@@ -53,6 +53,7 @@ over the global ones for that project. Restart the engine (<code>jo down &amp;&a
 <tr><td><code>httpsPort</code></td><td><code>4791</code></td><td>The same pages on https (the microphone and the service worker need a secure page). <code>false</code> turns it off.</td></tr>
 <tr><td><code>tlsCert</code>, <code>tlsKey</code></td><td><code>null</code></td><td>Paths to a real certificate and key for https (for example from <code>tailscale cert</code>). Without them orch makes its own in <code>ORCH_HOME/tls/</code>.</td></tr>
 <tr><td><code>defaultProject</code></td><td><code>null</code></td><td>A project id. A home link with a project route (for example <code>/#/r/5.0.3</code> from before the engine had projects) opens in that project.</td></tr>
+<tr><td><code>tailscaleCert</code></td><td><code>null</code></td><td>This machine's Tailscale name (<code>host.tailnet.ts.net</code>). With <code>tlsCert</code>/<code>tlsKey</code> set, <code>jo doctor --fix</code> fetches the certificate with <code>tailscale cert</code> and renews it 30 days before it ends. The https port answers that name with it (trusted) and every other address with orch's own certificate.</td></tr>
 <tr><td><code>tickMs</code></td><td><code>5000</code></td><td>How often the loop runs (a command also runs it at once).</td></tr>
 <tr><td><code>demo</code></td><td>(on)</td><td><code>false</code> turns off <code>/demo/</code>.</td></tr>
 </table></div>
