@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Performance budgets</title><link rel="stylesheet" href="assets/doc.css"></head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="os.html">The OS</a><a href="core.html">nimbus-core</a><a href="runtime.html">Apps runtime</a><a href="performance.html" class="on">Performance</a></nav>
+<main class="doc">
+<h1>Performance budgets</h1>
+<p class="sub">Product Knowledge · Performance</p>
+
+<table><tr><th>Device</th><th>Cold start</th><th>Idle memory</th><th>Size</th></tr>
+<tr><td>Pixel 7</td><td>1.0 s budget · <span class="pass">0.8 s</span></td><td>90 MB · <span class="pass">71 MB</span></td><td>25 MB APK</td></tr>
+<tr><td>M1</td><td>0.6 s budget · <span class="pass">0.4 s</span></td><td>120 MB</td><td>40 MB DMG</td></tr></table>
+<p>Measured with <code>adb shell am start -W</code>, five runs, the median.</p>
+</main>
+</body>
+</html>

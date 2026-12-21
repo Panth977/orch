@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: architecture</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="projects.html">Projects</a>
+      <a href="release-flow.html">Release flow</a>
+      <a href="offline.html">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html">CLI: jo</a>
+      <a href="api.html">HTTP API</a>
+      <a href="architecture.html" class="on">Architecture</a>
+      <a href="config.html">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>Architecture</h1>
+<p class="lead">Plain Node ESM with no dependencies. One process (<code>lib/engine.mjs</code>) serves every page and runs
+every project's loop. The lifecycle is pure functions over a JSON state, so tests drive it step by step.</p>
+
+<h2 id="process">One process, one loop</h2>
+<figure class="diagram">
+<svg viewBox="0 0 880 300" width="880" role="img" aria-label="The engine routes requests to the home, project and demo handlers, and ticks every project">
+  <defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6c7389"/></marker></defs>
+  <rect x="20" y="20" width="200" height="60" rx="10" fill="#1f2434" stroke="#2c3249"/>
+  <text x="120" y="45" text-anchor="middle" fill="#e9ebf3" font-size="13" font-weight="700">http :4790 / https :4791</text>
+  <text x="120" y="64" text-anchor="middle" fill="#a5abbf" font-size="11.5">the page, jo, agents</text>
+  <rect x="290" y="20" width="220" height="60" rx="10" fill="#1f2434" stroke="#ff9f43"/>
+  <text x="400" y="45" text-anchor="middle" fill="#ff9f43" font-size="13" font-weight="700">engine.mjs handler</text>
+  <text x="400" y="64" text-anchor="middle" fill="#a5abbf" font-size="11.5">routes by path</text>
+  <path d="M220,50 L288,50" stroke="#6c7389" stroke-width="1.4" marker-end="url(#a7)"/>
+  <g font-size="12" fill="#e9ebf3">
+    <rect x="580" y="10" width="280" height="28" rx="7" fill="#121521" stroke="#2c3249"/><text x="592" y="29">/p/&lt;id&gt;/...  → that project's handler</text>
+    <rect x="580" y="44" width="280" height="28" rx="7" fill="#121521" stroke="#2c3249"/><text x="592" y="63">/demo/...  → the demo handler (read only)</text>
+    <rect x="580" y="78" width="280" height="28" rx="7" fill="#121521" stroke="#2c3249"/><text x="592" y="97">/logo/&lt;id&gt;  → a project's logo file</text>
+    <rect x="580" y="112" width="280" height="28" rx="7" fill="#121521" stroke="#2c3249"/><text x="592" y="131">anything else  → the home handler</text>
+  </g>
+  <g stroke="#6c7389" stroke-width="1.2" fill="none" marker-end="url(#a7)"><path d="M510,40 L578,24"/><path d="M510,48 L578,58"/><path d="M510,58 L578,92"/><path d="M510,70 L578,126"/></g>
+  <rect x="20" y="170" width="840" height="114" rx="12" fill="#0d0f16" stroke="#2c3249" stroke-dasharray="5 5"/>
+  <text x="36" y="192" fill="#a5abbf" font-size="12" font-weight="700" letter-spacing="1">THE TICK: every tickMs (5 s), and at once after a command</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="36" y="206" width="120" height="58" rx="9" fill="#1f2434" stroke="#2c3249"/><text x="96" y="230" fill="#e9ebf3" font-weight="700">home</text><text x="96" y="248" fill="#a5abbf">heartbeat, threads</text>
+    <rect x="176" y="206" width="110" height="58" rx="9" fill="#1f2434" stroke="#2c3249"/><text x="231" y="230" fill="#e9ebf3" font-weight="700">runner.poll</text><text x="231" y="248" fill="#a5abbf">ended? timed out?</text>
+    <rect x="306" y="206" width="100" height="58" rx="9" fill="#1f2434" stroke="#2c3249"/><text x="356" y="230" fill="#e9ebf3" font-weight="700">pollRnd</text><text x="356" y="248" fill="#a5abbf">R&amp;D threads</text>
+    <rect x="426" y="206" width="90" height="58" rx="9" fill="#1f2434" stroke="#2c3249"/><text x="471" y="230" fill="#e9ebf3" font-weight="700">ring</text><text x="471" y="248" fill="#a5abbf">the bell</text>
+    <rect x="536" y="206" width="100" height="58" rx="9" fill="#1f2434" stroke="#ff9f43"/><text x="586" y="230" fill="#ff9f43" font-weight="700">flow.decide</text><text x="586" y="248" fill="#a5abbf">jobs to run</text>
+    <rect x="656" y="206" width="80" height="58" rx="9" fill="#1f2434" stroke="#2c3249"/><text x="696" y="230" fill="#e9ebf3" font-weight="700">syncGit</text><text x="696" y="248" fill="#a5abbf">commit, ship</text>
+    <rect x="756" y="206" width="94" height="58" rx="9" fill="#1f2434" stroke="#2c3249"/><text x="803" y="230" fill="#e9ebf3" font-weight="700">start / resume</text><text x="803" y="248" fill="#a5abbf">agents</text>
+  </g>
+  <g stroke="#6c7389" stroke-width="1.2" fill="none" marker-end="url(#a7)"><path d="M156,235 L174,235"/><path d="M286,235 L304,235"/><path d="M406,235 L424,235"/><path d="M516,235 L534,235"/><path d="M636,235 L654,235"/><path d="M736,235 L754,235"/></g>
+</svg>
+<figcaption>Requests are routed to one handler per scope. The tick runs home, then each registered project; ring, decide, git and starts run only for an enabled project.</figcaption>
+</figure>
+
+<h3>The tick</h3>
+<ol>
+  <li>Home: heartbeat, then <code>pollRnd</code> for the Main agent's threads; save.</li>
+  <li>For each project that is not archived: heartbeat; clear a usage-limit pause that has passed;
+  <code>runner.poll</code> (finished, crashed or timed-out runs; <code>flow.finish</code> reads each end);
+  <code>pollRnd</code>.</li>
+  <li>If the project is enabled: <code>ring</code> the bell; <code>flow.decide</code> picks the jobs (nothing when paused);
+  <code>syncGit</code> does the commits and ships marked due (before new agents start); each job starts
+  (<code>startJob</code>) or resumes (<code>resumeAgent</code>).</li>
+  <li><code>syncFlags</code> writes or removes the room flag file of each running agent; the state is saved.</li>
+</ol>
+<p>An error in one project's tick is stored in <code>state.engine.error</code> and the engine log; the other projects go on,
+and the doctor sees it. A command (<code>onCommand</code>) wakes the loop at once; ticks never overlap.</p>
+
+<h3>The hub and the registry</h3>
+<p>At start the engine opens the home state, then <code>registry.refresh()</code> reads
+<code>ORCH_HOME/projects/</code>: each project that is not archived gets its store, its handler
+(<code>createHandler</code>) and its running agents adopted. Home's <code>project.*</code> commands call
+<code>refresh()</code>, so a project made, changed or archived is picked up at once; new settings apply on the next tick.
+Home's page payload includes every project's live summary, and any project's change pushes a new home payload.</p>
+
+<h3>Agents</h3>
+<p><code>lib/runner.mjs</code> starts each job as <code>claude -p &lt;job prompt&gt; --output-format stream-json
+--json-schema &lt;outcome&gt; --append-system-prompt-file &lt;brief&gt; --session-id &lt;uuid&gt;</code> in the
+repository, detached, in its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The
+environment carries <code>JO_URL</code>, <code>JO_AGENT</code>, <code>JO_TOKEN</code>, <code>JO_FLAG</code>,
+<code>JO_PROJECT</code> and <code>bin/</code> on <code>PATH</code>. The outcome is
+<code>{ status: done|waiting|failed, summary, question_id? }</code>. A resume uses <code>--resume &lt;session&gt;</code>.
+A PostToolUse hook (<code>jo room hook</code>, only when the flag file exists) brings the owner's messages into a running
+session.</p>
+
+<h2 id="state">State</h2>
+<p>Each scope has one <code>state.json</code> (<code>lib/store.mjs</code>). Only the engine process writes it, atomically
+(tmp file + rename); agents and the owner change it only through <code>/api/cmd</code>. Listeners are told 300 ms after a
+save (the page's live stream).</p>
+<div class="tbl"><table>
+<tr><th>Key</th><th>What</th></tr>
+<tr><td><code>engine</code></td><td><code>paused</code>, <code>stopped</code>, <code>pid</code>, <code>started_at</code>, <code>heartbeat_at</code>, <code>rate_limited_until</code>, <code>error</code></td></tr>
+<tr><td><code>major</code>, <code>roadmap</code></td><td>N1 of the versions; <code>{ n, set_at, note }</code></td></tr>
+<tr><td><code>chat</code></td><td>The main room: the owner's messages, the lead's, the agents' in talks</td></tr>
+<tr><td><code>releases</code></td><td>Each with <code>stage</code>, <code>stages</code> (times), <code>doc</code>, <code>thread</code>, <code>tasks</code>, <code>qaqcPlan</code>, <code>qaqc</code>, <code>ops</code>, <code>failures</code>, <code>later</code>, <code>git</code>, <code>story</code></td></tr>
+<tr><td><code>agents</code></td><td>Every agent run: role, job, status, session, token, pid, log, cost, task list</td></tr>
+<tr><td><code>questions</code>, <code>talks</code></td><td>Forms to the owner; agents in the main room</td></tr>
+<tr><td><code>rnd</code></td><td>R&amp;D (or Main agent) threads and folders</td></tr>
+<tr><td><code>escalations</code>, <code>spawns</code></td><td>What woke the main orch; one-off jobs</td></tr>
+<tr><td><code>tts</code></td><td>The read-aloud voice</td></tr>
+<tr><td><code>cids</code></td><td>The last 500 client ids applied (<code>once()</code>)</td></tr>
+<tr><td><code>events</code>, <code>seq</code></td><td>The last 1000 events; id counters (A, Q, E, M, C, F, K)</td></tr>
+</table></div>
+<p>File locations are on <a href="projects.html#layout">Projects</a>.</p>
+
+<h2 id="map">Code map</h2>
+<h3><code>lib/</code></h3>
+<div class="tbl"><table>
+<tr><td><code>engine.mjs</code></td><td>The process: routes requests, the registry of projects, the tick, https, shutdown.</td></tr>
+<tr><td><code>server.mjs</code></td><td>One scope's page and API (<code>createHandler</code>); who may write; <code>once()</code> for client ids; readable agent logs.</td></tr>
+<tr><td><code>home.mjs</code></td><td>The home scope: its state and the <code>project.*</code> commands.</td></tr>
+<tr><td><code>projects.mjs</code></td><td>Project folders: create, update, order, archive, delete, import, logo.</td></tr>
+<tr><td><code>config.mjs</code></td><td>Defaults, <code>ORCH_HOME</code>, <code>PROJECT_KEYS</code>, project and home settings, placeholder <code>fill()</code>.</td></tr>
+<tr><td><code>flow.mjs</code></td><td>The lifecycle: <code>decide</code>, <code>claim</code>, <code>finish</code>; default answers, remark batching, escalations, the video check.</td></tr>
+<tr><td><code>commands.mjs</code></td><td>Every change agents and the owner can make, with who may make it.</td></tr>
+<tr><td><code>lead.mjs</code></td><td>The lead script: posts, opens releases and patches, says achieved, stops.</td></tr>
+<tr><td><code>store.mjs</code></td><td>The state file, stages, versions, task tree checks.</td></tr>
+<tr><td><code>runner.mjs</code></td><td>Runs <code>claude</code> headless: start, resume, time limit, crash, usage limit, adoption, shared build caches.</td></tr>
+<tr><td><code>prompts.mjs</code></td><td>The system prompt (common brief, role, skills, project brief, memory, Product Knowledge index) and each job's prompt.</td></tr>
+<tr><td><code>room.mjs</code></td><td>The main room: talks between the owner and agents; how a message reaches an agent.</td></tr>
+<tr><td><code>rnd.mjs</code></td><td>R&amp;D and Main agent threads: sessions, runs, answers with a video, delete.</td></tr>
+<tr><td><code>git.mjs</code></td><td>The lead's git: commit a release's paths, tag, ship.</td></tr>
+<tr><td><code>doctor.mjs</code></td><td>The watchdog, the main orch wake, launchd install.</td></tr>
+<tr><td><code>bell.mjs</code></td><td>Rings on this machine while something waits for the owner.</td></tr>
+<tr><td><code>mdfy.mjs</code></td><td>HTML documents to compact Markdown; document pages and checks.</td></tr>
+<tr><td><code>tts.mjs</code></td><td>Read-aloud: the voice setting, the Kokoro worker, its clip cache.</td></tr>
+<tr><td><code>stt.mjs</code></td><td>Voice notes to text with whisper.cpp and ffmpeg, on this machine.</td></tr>
+<tr><td><code>tls.mjs</code></td><td>The engine's own certificate for every address of the machine.</td></tr>
+</table></div>
+
+<h3><code>bin/</code></h3>
+<div class="tbl"><table>
+<tr><td><code>jo.mjs</code></td><td>The CLI; its header comment is the reference (<code>jo help</code>).</td></tr>
+<tr><td><code>jo</code></td><td>A shell wrapper that runs <code>jo.mjs</code>.</td></tr>
+<tr><td><code>rnd-guard.mjs</code></td><td>The R&amp;D PreToolUse hook: refuses edits in the repository (exit 2), allows its clone and its memory.</td></tr>
+<tr><td><code>emu.sh</code></td><td>Boots an Android emulator from its snapshot and waits until it is ready.</td></tr>
+<tr><td><code>tts-kokoro.py</code></td><td>The Kokoro worker: one JSON job per stdin line, one WAV per job.</td></tr>
+</table></div>
+
+<h3><code>web/</code> (the page: no framework, no build)</h3>
+<div class="tbl"><table>
+<tr><td><code>index.html</code></td><td>The shell: sidebar tree and view.</td></tr>
+<tr><td><code>app.js</code></td><td>The whole UI for home, projects and the demo: live stream, routes, chat, forms, threads, documents.</td></tr>
+<tr><td><code>app.css</code></td><td>The look: ink dark, one warm accent, a colour per stage and persona.</td></tr>
+<tr><td><code>say.js</code></td><td>Read-aloud: browser voice, tiny-voca or Kokoro, word by word.</td></tr>
+<tr><td><code>outbox.js</code></td><td>Messages that wait on the device until the engine has them.</td></tr>
+<tr><td><code>sw.js</code></td><td>The service worker: page cache, last state, Background Sync.</td></tr>
+<tr><td><code>manifest.webmanifest</code></td><td>Install as an app.</td></tr>
+<tr><td><code>draw.html</code></td><td>The drawing and mark-up editor for attachments (Excalidraw, vendored in <code>vendor/excalidraw</code>).</td></tr>
+<tr><td><code>icon.svg</code>, <code>icon-192.png</code>, <code>icon-512.png</code></td><td>App icons.</td></tr>
+<tr><td><code>avatars/</code></td><td>One picture per persona.</td></tr>
+</table></div>
+
+<h3><code>roles/</code>, <code>skills/</code>, <code>templates/</code>, <code>demo/</code>, <code>docs/</code></h3>
+<div class="tbl"><table>
+<tr><td><code>roles/_common.md</code></td><td>The brief every persona gets: the team, the shared stores, scope freeze, waiting, the main room.</td></tr>
+<tr><td><code>roles/product-owner.md</code>, <code>task-manager.md</code>, <code>developer.md</code>, <code>qaqc.md</code></td><td>One role brief per persona.</td></tr>
+<tr><td><code>roles/main.md</code></td><td>The main orch: what to do when woken.</td></tr>
+<tr><td><code>roles/rnd.md</code>, <code>roles/home.md</code></td><td>R&amp;D and the Main agent.</td></tr>
+<tr><td><code>skills/&lt;persona&gt;.md</code></td><td>Starter skills: recipes, checklists, the Claude Code skills to load.</td></tr>
+<tr><td><code>templates/doc/</code></td><td><code>page.html</code> and <code>assets/doc.css</code>: the start of every document (<code>jo doc new</code>).</td></tr>
+<tr><td><code>templates/memory/</code></td><td>The starter Persona Memory of a new project, and the Main agent's.</td></tr>
+<tr><td><code>demo/make.mjs</code>, <code>demo/docs/</code></td><td>The made-up state behind <code>/demo/</code> and its real document files.</td></tr>
+<tr><td><code>docs/</code></td><td>This site, served at <code>/docs/</code>.</td></tr>
+</table></div>
+<p>Placeholders in roles, skills and memory are filled per project: <code>{{OWNER}}</code>, <code>{{PROJECT}}</code>,
+<code>{{REPO}}</code>, <code>{{ORCH}}</code>, <code>{{KNOWLEDGE}}</code>, <code>{{MEMORY}}</code>, and per agent
+<code>{{AGENT}}</code>, <code>{{ROLE}}</code>, <code>{{COMMIT}}</code>.</p>
+
+<h3><code>test/</code> (<code>npm test</code>, <code>node --test</code>)</h3>
+<div class="tbl"><table>
+<tr><td><code>flow.test.mjs</code></td><td>The lifecycle: versions, a whole release, patches, questions and defaults, remarks, scope freeze, no chains, no finale, videos, spawns, roles.</td></tr>
+<tr><td><code>e2e.test.mjs</code></td><td>The whole engine as a process with a scripted brain on a scratch repository: intake, question, remark, a crash, a QAQC failure, patches, commits, tags and ship.</td></tr>
+<tr><td><code>runner.test.mjs</code></td><td>Runs: results, crashes, time limits, usage limits, billing errors, adoption after a restart.</td></tr>
+<tr><td><code>room.test.mjs</code></td><td>The main room: several agents, the owner away, messages never lost, forms, the held request.</td></tr>
+<tr><td><code>projects.test.mjs</code></td><td>Projects: create, settings, archive, delete, import; home commands; thread folders; the outbox and <code>once()</code>.</td></tr>
+<tr><td><code>server.test.mjs</code></td><td>The API: tokens, sanitizing, demo read only, files, uploads; demo data consistency.</td></tr>
+<tr><td><code>rnd.test.mjs</code></td><td>R&amp;D: sessions, stop, rename, delete, the edit guard, video answers.</td></tr>
+<tr><td><code>chat.test.mjs</code></td><td>Starred thread order, attachment renames, voice notes, the https certificate.</td></tr>
+<tr><td><code>git.test.mjs</code></td><td>The build commit takes only the release's paths; ship failures; commit off.</td></tr>
+<tr><td><code>bell.test.mjs</code></td><td>The bell's timing; session logs.</td></tr>
+<tr><td><code>speed.test.mjs</code></td><td><code>jo wait</code>; shared build caches.</td></tr>
+<tr><td><code>tts.test.mjs</code></td><td>Voice settings, Kokoro worker, clip cache.</td></tr>
+<tr><td><code>mdfy.test.mjs</code></td><td>HTML to Markdown; document checks.</td></tr>
+<tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
+</table></div>
+
+  </div></main>
+</div>
+</body>
+</html>

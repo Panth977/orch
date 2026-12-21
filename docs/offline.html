@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: offline and PWA</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="projects.html">Projects</a>
+      <a href="release-flow.html">Release flow</a>
+      <a href="offline.html" class="on">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html">CLI: jo</a>
+      <a href="api.html">HTTP API</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="config.html">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>Offline and PWA</h1>
+<p class="lead">The orch page installs as an app, opens with no engine (the page and the last state it saw), and keeps
+the messages you write meanwhile on the device until the engine is back.</p>
+
+<p>Three files do it: <code>web/manifest.webmanifest</code> (install), <code>web/sw.js</code> (the service worker: the
+cache) and <code>web/outbox.js</code> (the outbox: messages that wait). The engine side is <code>once()</code> in
+<code>lib/server.mjs</code>.</p>
+
+<h2 id="install">Install</h2>
+<p>The manifest names the app "orch", starts at <code>/</code>, runs standalone, with the dark theme colour
+<code>#0a0b10</code> and 192, 512 and SVG icons. Install it from the browser's menu (Add to Home Screen on a phone, Install
+on desktop). The page registers the service worker only on a secure page and never in the demo.</p>
+
+<h2 id="cache">What the service worker caches</h2>
+<div class="tbl"><table>
+<tr><th>Request</th><th>Strategy</th></tr>
+<tr><td>The page itself (any navigation: <code>/</code>, <code>/p/&lt;id&gt;/</code>)</td><td>Network first; offline, the cached page.</td></tr>
+<tr><td>Its files: <code>app.js</code>, <code>app.css</code>, <code>say.js</code>, <code>outbox.js</code>, the manifest, the icons, the persona avatars</td><td>Precached on install. Network first, so a new version shows at once; offline, the cache. One copy for every scope: <code>/p/&lt;id&gt;/app.js</code> is cached as <code>/app.js</code>.</td></tr>
+<tr><td><code>GET /api/state</code></td><td>Network first; offline, the last copy of <i>that</i> scope (home and each project are kept apart).</td></tr>
+<tr><td>Everything else: <code>/api/stream</code>, <code>/api/cmd</code>, uploads, <code>/media/</code>, <code>/doc/</code>, <code>/file/</code>, read-aloud, the drawing editor</td><td>Network only.</td></tr>
+</table></div>
+<p>The cache is named <code>orch-v1</code>; activating a new service worker deletes any other cache.</p>
+
+<h2 id="outbox">The outbox</h2>
+<p>Every message you send from the main room (<code>chat.send</code>) or from a thread with R&amp;D or the Main agent
+(<code>rnd.send</code>) goes into the outbox first, then out to the engine.</p>
+<ul>
+  <li><b>Kept in IndexedDB</b> (database <code>orch-outbox</code>, store <code>items</code>) until the engine has it.
+  Each item: <code>{ cid, seq, base, name, args, files, at, tries, error }</code>.</li>
+  <li><b>A client id</b> (<code>cid</code>, like <code>c-lq3k9x-4f8a2b1c</code>) is made once per message and sent with it:
+  <code>POST /api/cmd { name, args, cid }</code>.</li>
+  <li><b>The engine applies a cid once.</b> <code>once(state, cid, run)</code> keeps the last 500 cids in
+  <code>state.cids</code> with their result. A cid seen before answers the stored result with <code>duplicate: true</code>
+  and changes nothing. So sending again after a lost answer never makes a second message.</li>
+  <li><b>Attachments are queued as blobs.</b> A file attached while the engine is away stays in the item as a blob; it is
+  uploaded first (<code>/api/upload</code>), its path is saved in the item (a retry does not upload it again), then the
+  command goes out with the paths.</li>
+  <li><b>Order is kept.</b> Items go oldest first. When one item of a scope must wait, the rest of that scope waits too.</li>
+  <li><b>"Try later" or "no".</b> No answer, 408, 429 or 5xx means try later. Any other error marks the item failed: the
+  page shows "Not sent" with <b>Try again</b> and <b>Discard</b>.</li>
+</ul>
+<h3>When it sends</h3>
+<ul>
+  <li>at once, when you press Send;</li>
+  <li>when the browser goes online, when the page is shown again, and every 10 seconds;</li>
+  <li>when the page's live stream to the engine reconnects;</li>
+  <li>by <b>Background Sync</b> (tag <code>orch-outbox</code>), where the browser has it: the service worker loads
+  <code>outbox.js</code> and sends the outbox even with no page open.</li>
+</ul>
+
+<figure class="diagram">
+<svg viewBox="0 0 880 480" width="880" role="img" aria-label="Outbox sequence: the page puts a message in IndexedDB, the send fails offline, later a trigger or Background Sync sends it with its cid, and the engine applies it once">
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a5abbf"/></marker>
+    <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+    <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#51cf66"/></marker>
+  </defs>
+  <g font-size="13" font-weight="700" text-anchor="middle">
+    <rect x="40" y="14" width="140" height="36" rx="9" fill="#1f2434" stroke="#ff9f43"/><text x="110" y="37" fill="#e9ebf3">Page</text>
+    <rect x="260" y="14" width="160" height="36" rx="9" fill="#1f2434" stroke="#4dabf7"/><text x="340" y="37" fill="#e9ebf3">Outbox (IndexedDB)</text>
+    <rect x="490" y="14" width="140" height="36" rx="9" fill="#1f2434" stroke="#b197fc"/><text x="560" y="37" fill="#e9ebf3">Service worker</text>
+    <rect x="700" y="14" width="140" height="36" rx="9" fill="#1f2434" stroke="#51cf66"/><text x="770" y="37" fill="#e9ebf3">Engine</text>
+  </g>
+  <g stroke="#2c3249" stroke-width="1.5" stroke-dasharray="3 4"><path d="M110,50 V466"/><path d="M340,50 V466"/><path d="M560,50 V466"/><path d="M770,50 V466"/></g>
+  <g font-size="12" fill="#d9dce7">
+    <path d="M110,82 H336" stroke="#a5abbf" stroke-width="1.4" marker-end="url(#a4)"/>
+    <text x="118" y="76">Send: put({ base, name, args, files })</text>
+    <text x="350" y="104" fill="#a5abbf">new cid, saved to IndexedDB</text>
+    <path d="M340,130 H700" stroke="#ff6b6b" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#a5)"/>
+    <text x="350" y="124" fill="#ff6b6b">POST /api/upload, /api/cmd: no answer (offline)</text>
+    <text x="710" y="135" fill="#ff6b6b" font-size="15" font-weight="700">x</text>
+    <path d="M340,162 H114" stroke="#a5abbf" stroke-width="1.4" marker-end="url(#a4)"/>
+    <text x="120" y="156">"Waits on this device" bubble</text>
+    <rect x="60" y="182" width="800" height="30" rx="7" fill="#181c2a" stroke="#2c3249"/>
+    <text x="460" y="202" text-anchor="middle" fill="#a5abbf">later: online again · page shown again · every 10 s · the live stream reconnects</text>
+    <path d="M560,240 H344" stroke="#b197fc" stroke-width="1.4" marker-end="url(#a4)"/>
+    <text x="352" y="234" fill="#b197fc">sync "orch-outbox" (Background Sync, no page needed)</text>
+    <path d="M340,276 H766" stroke="#a5abbf" stroke-width="1.4" marker-end="url(#a4)"/>
+    <text x="350" y="270">POST /api/upload: each queued blob, its path saved</text>
+    <path d="M340,312 H766" stroke="#a5abbf" stroke-width="1.4" marker-end="url(#a4)"/>
+    <text x="350" y="306">POST /api/cmd { name, args: { ..., attachments }, cid }</text>
+    <text x="778" y="340" fill="#51cf66">once(cid):</text>
+    <text x="778" y="356" fill="#51cf66">apply, remember</text>
+    <path d="M770,384 H344" stroke="#51cf66" stroke-width="1.4" marker-end="url(#a6)"/>
+    <text x="352" y="378" fill="#51cf66">200 { ok, result }: the item is deleted</text>
+    <path d="M340,420 H766" stroke="#a5abbf" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#a4)"/>
+    <text x="350" y="414">the answer was lost: the same cid again</text>
+    <path d="M770,452 H344" stroke="#51cf66" stroke-width="1.4" marker-end="url(#a6)"/>
+    <text x="352" y="446" fill="#51cf66">{ ..., duplicate: true }: no second message</text>
+  </g>
+</svg>
+<figcaption>A message written offline: kept on the device, sent later with its client id, applied once.</figcaption>
+</figure>
+
+<h2 id="not-offline">What does not work offline</h2>
+<ul>
+  <li><b>Answering a form.</b> <code>question.answer</code> goes straight to the engine, not through the outbox: the Send
+  fails with an error. Answer when the engine is back (a form with recommended answers goes on with them meanwhile).</li>
+  <li><b>Starting or pausing the engine</b>, and every other command (remarks, project changes, thread rename, star,
+  folders): only messages go through the outbox.</li>
+  <li><b>Voice transcripts.</b> A voice note is written out by the engine when it is uploaded. Recorded offline, it goes up
+  later from the outbox as a file, but its words are not added to the message text.</li>
+  <li><b>Live updates</b>, documents, question and story videos, attachments and the Kokoro voice: they all come from
+  the engine. The browser read-aloud voice still works.</li>
+</ul>
+
+<h2 id="secure">Secure context: https or localhost</h2>
+<p>Browsers run service workers only on a secure page: <code>https://</code>, or <code>http://localhost</code> /
+<code>127.0.0.1</code>. The same rule gives the microphone (voice notes) only to a secure page.</p>
+<div class="tbl"><table>
+<tr><th>How you open orch</th><th>Service worker (offline page, Background Sync)</th><th>Outbox</th></tr>
+<tr><td><code>http://localhost:4790/</code> on the engine's machine</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>http://&lt;LAN or tailnet address&gt;:4790/</code></td><td>no: not a secure page</td><td>yes, while the page stays open</td></tr>
+<tr><td><code>https://&lt;address&gt;:4791/</code> with orch's own certificate, after clicking through the warning</td><td>no: browsers refuse a service worker over a certificate error</td><td>yes, while the page stays open</td></tr>
+<tr><td><code>https://&lt;name&gt;:4791/</code> with a certificate the device trusts</td><td>yes</td><td>yes</td></tr>
+</table></div>
+<p>On plain http the outbox still works: <code>outbox.js</code> runs in the page, IndexedDB needs no secure page, and the
+page retries every 10 seconds and when it is online again. What you lose is the page opening with no engine and sending
+with no page open.</p>
+
+<h3>Get a certificate the device trusts</h3>
+<p>The engine serves https on <code>httpsPort</code> (4791). Without settings it makes its own self-signed certificate
+with openssl for every address and host name of the machine (<code>lib/tls.mjs</code>), kept in
+<code>ORCH_HOME/tls/</code> and made again when a new address appears. That is enough for the microphone after one
+warning, not for the service worker on other devices. Two ways to fix it:</p>
+<ol>
+  <li><b>A real certificate</b> (recommended). For example with Tailscale's HTTPS certificates:
+<pre><code>tailscale cert &lt;host&gt;.&lt;tailnet&gt;.ts.net
+<span class="c"># writes &lt;host&gt;.&lt;tailnet&gt;.ts.net.crt and &lt;host&gt;.&lt;tailnet&gt;.ts.net.key</span></code></pre>
+  Point <code>ORCH_HOME/config.json</code> at the files and restart the engine (<code>jo down &amp;&amp; jo up</code>):
+<pre><code>{
+  "tlsCert": "/abs/path/&lt;host&gt;.&lt;tailnet&gt;.ts.net.crt",
+  "tlsKey": "/abs/path/&lt;host&gt;.&lt;tailnet&gt;.ts.net.key"
+}</code></pre>
+  Then open <code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net:4791/</code> by that name. Such certificates expire; renew
+  them with the same command.</li>
+  <li><b>Trust orch's own certificate</b> on each device: install <code>ORCH_HOME/tls/cert.pem</code> as trusted (the page
+  also offers it at <code>/tls/cert.pem</code>). It is made again when the machine gets a new address, and then must be
+  trusted again.</li>
+</ol>
+<div class="note"><p>Writes still need a trusted network address. Over https from a phone on the tailnet the address is
+in 100.64.0.0/10, so sending works; from a LAN address the engine answers "read only from this network".</p></div>
+
+  </div></main>
+</div>
+</body>
+</html>

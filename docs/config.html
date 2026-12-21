@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: configuration</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="projects.html">Projects</a>
+      <a href="release-flow.html">Release flow</a>
+      <a href="offline.html">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html">CLI: jo</a>
+      <a href="api.html">HTTP API</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="config.html" class="on">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>Configuration</h1>
+<p class="lead">Settings come from <code>DEFAULTS</code> in <code>lib/config.mjs</code>, then
+<code>ORCH_HOME/config.json</code>, then environment variables. A project's own settings (<code>PROJECT_KEYS</code>) win
+over the global ones for that project. Restart the engine (<code>jo down &amp;&amp; jo up</code>) after editing
+<code>config.json</code>; project settings apply on the next tick.</p>
+
+<pre><code>{
+  "owner": "Sam",
+  "host": "127.0.0.1",
+  "maxDevs": 2,
+  "tlsCert": "/abs/path/host.crt",
+  "tlsKey": "/abs/path/host.key"
+}</code></pre>
+
+<h2 id="settings">Settings</h2>
+<p><span class="pill">project</span> marks a key a project may also set for itself.</p>
+
+<h3>Server</h3>
+<div class="tbl"><table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>host</code></td><td><code>0.0.0.0</code></td><td>Address the engine listens on. <code>127.0.0.1</code> keeps it to this machine.</td></tr>
+<tr><td><code>port</code></td><td><code>4790</code></td><td>The http port: every page and the API.</td></tr>
+<tr><td><code>httpsPort</code></td><td><code>4791</code></td><td>The same pages on https (the microphone and the service worker need a secure page). <code>false</code> turns it off.</td></tr>
+<tr><td><code>tlsCert</code>, <code>tlsKey</code></td><td><code>null</code></td><td>Paths to a real certificate and key for https (for example from <code>tailscale cert</code>). Without them orch makes its own in <code>ORCH_HOME/tls/</code>.</td></tr>
+<tr><td><code>tickMs</code></td><td><code>5000</code></td><td>How often the loop runs (a command also runs it at once).</td></tr>
+<tr><td><code>demo</code></td><td>(on)</td><td><code>false</code> turns off <code>/demo/</code>.</td></tr>
+</table></div>
+
+<h3>Agents</h3>
+<div class="tbl"><table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>owner</code></td><td>your OS user name</td><td>The person the agents work for; fills <code>{{OWNER}}</code> in every brief.</td></tr>
+<tr><td><code>claudeBin</code></td><td><code>~/.local/bin/claude</code></td><td>The Claude Code CLI.</td></tr>
+<tr><td><code>model</code> <span class="pill">project</span></td><td><code>opus</code></td><td>Model for every agent (<code>--model</code>).</td></tr>
+<tr><td><code>rndModel</code> <span class="pill">project</span></td><td>(<code>model</code>)</td><td>Model for R&amp;D and Main agent threads.</td></tr>
+<tr><td><code>permissionMode</code> <span class="pill">project</span></td><td><code>bypassPermissions</code></td><td>Claude Code permission mode for agents. They run commands and edit files without asking.</td></tr>
+<tr><td><code>maxAgents</code> <span class="pill">project</span></td><td><code>8</code></td><td>Agents running at once, per project.</td></tr>
+<tr><td><code>maxDevs</code> <span class="pill">project</span></td><td><code>4</code></td><td>Developers running at once, per project.</td></tr>
+<tr><td><code>runTimeoutMin</code> <span class="pill">project</span></td><td><code>120</code></td><td>One agent run; then it is stopped and resumed. Also the limit of R&amp;D runs and a main orch wake.</td></tr>
+<tr><td><code>maxResumes</code></td><td><code>4</code></td><td>Timeouts, crashes or send-backs in a row before the main orch is woken.</td></tr>
+<tr><td><code>workingQuietMin</code></td><td><code>15</code></td><td>A run that wrote within this many minutes of its limit is working, not hung.</td></tr>
+<tr><td><code>maxWorkedTimeouts</code></td><td><code>6</code></td><td>How many such working runs are resumed without counting as failures.</td></tr>
+<tr><td><code>stallHours</code></td><td><code>6</code></td><td>A release with no event for this long, and no agent on it, wakes the main orch.</td></tr>
+<tr><td><code>rateLimitWaitMin</code></td><td><code>15</code></td><td>After a usage limit (or a refused account) nothing starts for this long.</td></tr>
+<tr><td><code>defaultAnswerMin</code> <span class="pill">project</span></td><td><code>20</code></td><td>A form with recommended answers goes on with them after this long, unless <code>--must-answer</code>.</td></tr>
+<tr><td><code>remarkBatchMin</code> <span class="pill">project</span></td><td><code>30</code></td><td>While a release builds, remarks wait up to this long to be settled together.</td></tr>
+<tr><td><code>buildCache</code> <span class="pill">project</span></td><td><code>true</code></td><td>Shared build caches for agents: sccache when installed, gradle's build cache.</td></tr>
+<tr><td><code>rndClones</code> <span class="pill">project</span></td><td><code>&lt;repo&gt;-rnd</code></td><td>Where R&amp;D threads clone the repository (one folder per thread).</td></tr>
+<tr><td><code>homeCwd</code></td><td>your home folder</td><td>Where the Main agent's sessions run.</td></tr>
+</table></div>
+
+<h3>Releases and git</h3>
+<div class="tbl"><table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>major</code> <span class="pill">project</span></td><td><code>1</code></td><td>N1 of the project's versions <code>N1.N2.N3</code>; fixed.</td></tr>
+<tr><td><code>commit</code> <span class="pill">project</span></td><td><code>true</code></td><td>The lead commits each release (its own paths only) and tags it. Agents never commit.</td></tr>
+<tr><td><code>ship</code> <span class="pill">project</span></td><td><code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code></td><td>Run in the repository on an achieved release, after the tag, with <code>JO_VERSION</code>, <code>JO_TAG</code>, <code>JO_SHA</code>. <code>false</code> = tag only.</td></tr>
+<tr><td><code>knowledge</code> <span class="pill">project</span></td><td><code>knowledge</code></td><td>The Product Knowledge folder, inside the repository.</td></tr>
+</table></div>
+
+<h3>The owner's attention: bell, voice</h3>
+<div class="tbl"><table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>bell</code> <span class="pill">project</span></td><td><code>true</code></td><td>Ring on this machine when a form or an agent in the main room waits for the owner.</td></tr>
+<tr><td><code>bellEveryMin</code></td><td><code>60</code></td><td>Ring again this often until they answer.</td></tr>
+<tr><td><code>bellCmd</code></td><td>macOS: play a sound twice and show a notification; elsewhere empty</td><td>A shell command. <code>$BELL_TEXT</code> holds what waits (as data, never as script).</td></tr>
+<tr><td><code>whisperBin</code></td><td><code>/opt/homebrew/bin/whisper-cli</code></td><td>whisper.cpp, to write out voice notes.</td></tr>
+<tr><td><code>whisperModel</code></td><td>a <code>ggml-small.en.bin</code> under <code>~/.cache</code></td><td>The whisper model file.</td></tr>
+<tr><td><code>ffmpegBin</code></td><td><code>/opt/homebrew/bin/ffmpeg</code></td><td>Turns any recording into 16 kHz mono WAV first.</td></tr>
+<tr><td><code>tsvgPlayer</code></td><td>a local <code>tsvg-player.js</code> path</td><td>The TSVG player whose tiny-voca voice reads messages aloud in the browser.</td></tr>
+<tr><td><code>tsvgCache</code></td><td><code>~/.cache/tsvg/cdn</code></td><td>tiny-voca's files when already on this machine.</td></tr>
+</table></div>
+<p>Voice notes are written out only when <code>whisperBin</code>, <code>whisperModel</code> and <code>ffmpegBin</code> all
+exist; otherwise a voice note goes as a file without text.</p>
+
+<h2 id="env">Environment variables</h2>
+<div class="tbl"><table>
+<tr><th>Variable</th><th>Meaning</th></tr>
+<tr><td><code>ORCH_HOME</code></td><td>The data folder (default <code>~/.orch</code>). <code>jo install</code> writes it into the launchd jobs.</td></tr>
+<tr><td><code>JO_PORT</code>, <code>JO_HTTPS_PORT</code></td><td>Override <code>port</code> and <code>httpsPort</code> (<code>JO_HTTPS_PORT=0</code> turns https off).</td></tr>
+<tr><td><code>JO_TICK_MS</code></td><td>Override <code>tickMs</code>.</td></tr>
+<tr><td><code>JO_CLAUDE_BIN</code></td><td>Override <code>claudeBin</code>.</td></tr>
+<tr><td><code>JO_BELL_CMD</code></td><td>Override <code>bellCmd</code>; empty turns the bell off (the tests use it).</td></tr>
+<tr><td><code>JO_URL</code></td><td>The project address <code>jo</code> talks to (set for agents; wins over everything).</td></tr>
+<tr><td><code>JO_PROJECT</code></td><td>The project <code>jo</code> talks to, by id.</td></tr>
+<tr><td><code>JO_HOME_URL</code></td><td>The home address (default <code>http://127.0.0.1:&lt;port&gt;</code>).</td></tr>
+<tr><td><code>JO_TOKEN</code></td><td>An agent's (or thread's) key, sent as <code>Authorization: Bearer</code>.</td></tr>
+<tr><td><code>JO_AGENT</code></td><td>The agent's id (A12): <code>jo show</code> shows its own task and list.</td></tr>
+<tr><td><code>JO_MAIN</code></td><td>Set for the main orch: <code>jo</code> sends <code>x-jo-actor: main</code>.</td></tr>
+<tr><td><code>JO_FLAG</code></td><td>The agent's room flag file, tested by its PostToolUse hook.</td></tr>
+<tr><td><code>JO_STATE_DIR</code>, <code>JO_REPO</code>, <code>JO_MEMORY_DIR</code></td><td>Point a lone engine (one state folder, one repository, no projects) at scratch folders. The tests use them; agents get the first and last for <code>jo story facts</code>.</td></tr>
+<tr><td><code>JO_COMMIT</code></td><td><code>1</code> or <code>0</code>: override <code>commit</code> for a lone engine.</td></tr>
+<tr><td><code>JO_KOKORO_PYTHON</code>, <code>JO_KOKORO_DIR</code></td><td>The Python with <code>kokoro_onnx</code> and the folder with the Kokoro model files. Otherwise looked up under <code>TSVG_CACHE</code> (<code>~/.cache/tsvg</code>).</td></tr>
+</table></div>
+
+<h2 id="launchd">launchd (macOS)</h2>
+<p><code>jo install</code> writes and loads two LaunchAgents in <code>~/Library/LaunchAgents/</code>, with your
+<code>PATH</code>, <code>HOME</code> and <code>ORCH_HOME</code>:</p>
+<div class="tbl"><table>
+<tr><th>Label</th><th>Runs</th><th>When</th><th>Output</th></tr>
+<tr><td><code>dev.orch.engine</code></td><td><code>node lib/engine.mjs</code></td><td>at login, kept alive</td><td><code>ORCH_HOME/engine.out</code></td></tr>
+<tr><td><code>dev.orch.doctor</code></td><td><code>node bin/jo.mjs doctor --fix</code></td><td>every 120 s</td><td><code>ORCH_HOME/doctor.out</code></td></tr>
+</table></div>
+<p>A hand-started engine is stopped first so launchd's own can take the port. <code>jo uninstall</code> unloads and removes
+both. <code>jo down</code> unloads the engine job and leaves a <code>down</code> file so the doctor does not restart it;
+<code>jo up</code> loads it again. Without launchd, run <code>jo up</code> yourself, and <code>jo doctor --fix</code> from
+any scheduler you like.</p>
+
+  </div></main>
+</div>
+</body>
+</html>

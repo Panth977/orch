@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: projects</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="projects.html" class="on">Projects</a>
+      <a href="release-flow.html">Release flow</a>
+      <a href="offline.html">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html">CLI: jo</a>
+      <a href="api.html">HTTP API</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="config.html">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>Projects</h1>
+<p class="lead">A project is one repository and the release team that builds it. One engine runs every project
+(<code>lib/projects.mjs</code>, <code>lib/home.mjs</code>).</p>
+
+<h2 id="create">Creating a project</h2>
+<p>Three ways, all ending in the same <code>project.create</code> command on the home API:</p>
+<ol>
+  <li><b>The page</b>: home, Projects, the new-project form.</li>
+  <li><b>The CLI</b>:
+<pre><code>jo project create --name "My app" --repo /abs/path/to/my-app \
+  [--desc "what it is, for whom"] [--logo logo.png | --logo "MA"] [--color #4dabf7] \
+  [--major 1] [--model opus] [--max-agents 8] [--max-devs 4] [--ship "cmd" | --ship false] \
+  [--commit false] [--knowledge docs/knowledge] [--brief-file rules.md]</code></pre></li>
+  <li><b>The Main agent</b>: ask in a home thread. It checks the path (exists, is a git repository, is not already a
+  project), reads the repository's <code>CLAUDE.md</code> and README to write the description, proposes a logo and
+  colour, and asks before anything destructive such as <code>git init</code>.</li>
+</ol>
+<p>A new project is <b>enabled</b> but its engine is <b>paused</b>: nothing runs until the owner presses Start engine on
+its page (or <code>jo start --project &lt;id&gt;</code>). Send the intake first (what to build, documents, mockups),
+then start.</p>
+
+<h2 id="fields">Fields</h2>
+<div class="tbl"><table>
+<tr><th>Field</th><th>Rules</th></tr>
+<tr><td><code>id</code></td><td>Made from the name (lowercase, dashes, at most 40 characters), or from <code>id</code> if given. A taken id gets <code>-2</code>, <code>-3</code>, ... The page lives at <code>/p/&lt;id&gt;/</code>.</td></tr>
+<tr><td><code>name</code></td><td>Required, at most 60 characters.</td></tr>
+<tr><td><code>repo</code></td><td>Required. An existing folder; <code>~</code> is expanded; stored as an absolute path. No two active (not archived) projects may share a repository.</td></tr>
+<tr><td><code>desc</code></td><td>At most 2000 characters.</td></tr>
+<tr><td><code>logo</code></td><td>A picture file (png, jpg, webp, gif, svg; at most 2 MB), copied into the project folder as <code>logo.&lt;ext&gt;</code> and served at <code>/logo/&lt;id&gt;</code>. Or an emoji, or up to 2 letters. Empty removes it.</td></tr>
+<tr><td><code>color</code></td><td><code>#rrggbb</code>. Without one, a colour is picked from the id.</td></tr>
+<tr><td><code>enabled</code></td><td>Default true. A disabled project keeps its page and R&amp;D, but its release loop decides nothing.</td></tr>
+<tr><td><code>order</code></td><td>The place in the home list (drag on the page, or <code>project.order</code>).</td></tr>
+<tr><td><code>settings</code></td><td>The project's own values for the keys below.</td></tr>
+<tr><td><code>brief</code></td><td>Text written to <code>brief.md</code> (see below).</td></tr>
+</table></div>
+
+<h2 id="settings">Per-project settings</h2>
+<p>A project may set these keys for itself (<code>PROJECT_KEYS</code> in <code>lib/config.mjs</code>); every other
+setting is global. A project's value wins over the global one; an empty value falls back to it. Changes take effect on
+the next tick. Unknown keys are refused.</p>
+<div class="tbl"><table>
+<tr><th>Key</th><th>Type</th><th>What</th></tr>
+<tr><td><code>model</code></td><td>text</td><td>Claude model for the team (<code>opus</code>).</td></tr>
+<tr><td><code>rndModel</code></td><td>text</td><td>Model for R&amp;D threads (falls back to <code>model</code>).</td></tr>
+<tr><td><code>permissionMode</code></td><td>text</td><td>Claude Code permission mode (<code>bypassPermissions</code>).</td></tr>
+<tr><td><code>maxAgents</code></td><td>number</td><td>Agents at once (8).</td></tr>
+<tr><td><code>maxDevs</code></td><td>number</td><td>Developers at once (4).</td></tr>
+<tr><td><code>runTimeoutMin</code></td><td>number</td><td>Minutes per agent run (120).</td></tr>
+<tr><td><code>major</code></td><td>number</td><td>N1 of the versions (1).</td></tr>
+<tr><td><code>commit</code></td><td>boolean</td><td>The lead commits each release (true).</td></tr>
+<tr><td><code>ship</code></td><td>text or false</td><td>Command run on an achieved release after the tag; false = tag only.</td></tr>
+<tr><td><code>knowledge</code></td><td>text</td><td>The Product Knowledge folder in the repository (<code>knowledge</code>).</td></tr>
+<tr><td><code>buildCache</code></td><td>boolean</td><td>Shared sccache and gradle cache for agents (true).</td></tr>
+<tr><td><code>defaultAnswerMin</code></td><td>number</td><td>Minutes before a form goes on with its recommended answers (20).</td></tr>
+<tr><td><code>remarkBatchMin</code></td><td>number</td><td>How long remarks wait to be settled together while building (30).</td></tr>
+<tr><td><code>rndClones</code></td><td>text</td><td>Folder of R&amp;D clones (<code>&lt;repo&gt;-rnd</code>).</td></tr>
+<tr><td><code>bell</code></td><td>boolean</td><td>Ring on this machine when the owner is needed (true).</td></tr>
+</table></div>
+<p>The CLI sets <code>model</code>, <code>major</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>ship</code>,
+<code>commit</code> and <code>knowledge</code> with flags; the rest through the page or the API
+(<code>project.update</code> with <code>settings: {...}</code>). All defaults are on <a href="config.html">Configuration</a>.</p>
+
+<h2 id="brief">brief.md: the project's own rules</h2>
+<p><code>ORCH_HOME/projects/&lt;id&gt;/brief.md</code> is optional. When it has text, it is added to every agent's
+system prompt for this project (and to its R&amp;D threads) under "&lt;name&gt;: the project's own rules". Use it for
+what every persona must know: the stack, build commands, a build lock, what never to touch. Set it with
+<code>--brief-file</code>, on the page, or edit the file.</p>
+
+<h2 id="archive">Archive and delete</h2>
+<p>Deleting is two steps, so nothing is lost by a slip:</p>
+<ol>
+  <li><b>Archive</b> (<code>jo project archive &lt;id&gt;</code>): the engine drops the project at once. Its folder,
+  state and memory stay. <code>jo project unarchive &lt;id&gt;</code> brings it back.</li>
+  <li><b>Delete</b> an archived project (<code>jo project delete &lt;id&gt;</code>): its folder under
+  <code>ORCH_HOME/projects/</code> is removed. The repository is never touched (R&amp;D clones next to it stay too).
+  Only the owner may delete; the Main agent may not.</li>
+</ol>
+
+<h2 id="import">Importing an engine that ran on its own</h2>
+<p>An older orch ran one project from its own folder (<code>&lt;orch&gt;/state/</code>, <code>&lt;orch&gt;/memory/</code>,
+<code>&lt;orch&gt;/config.json</code>). Bring it in as a project:</p>
+<pre><code>jo project import --from /path/to/old/orch --name "My app" [--repo /path/to/repo] [--major 5]</code></pre>
+<ul>
+  <li>The project is created as usual; its settings come from the old <code>config.json</code> (only
+  <code>PROJECT_KEYS</code>). The repository is <code>--repo</code>, else the old config's <code>repo</code>, else the
+  folder above the old orch folder.</li>
+  <li><code>state/state.json</code> is copied, and with it <code>state/media</code>, <code>state/inbox</code>,
+  <code>state/rnd</code> and <code>state/memory-snap</code>; <code>memory/</code> is copied over the starter memory.</li>
+  <li><b>Run logs stay where they are.</b> <code>state/runs/</code> (the big part) is not copied: the state names each
+  log by its absolute path. Keep the old folder as long as you want to read old agent logs.</li>
+  <li>The imported engine starts <b>paused</b>. Stop the old engine first, then press Start.</li>
+</ul>
+<p>Only the owner may import.</p>
+
+<h2 id="layout">The ORCH_HOME folder</h2>
+<p>All data lives in <code>ORCH_HOME</code> (default <code>~/.orch</code>); the code folder holds none of it.</p>
+<pre><code>~/.orch/
+  config.json                 <span class="c">global settings (optional; see Configuration)</span>
+  engine.pid  engine.log      <span class="c">the running engine, its log</span>
+  engine.out  doctor.out      <span class="c">stdout/stderr of the engine and the doctor</span>
+  down                        <span class="c">present after `jo down`: the doctor leaves the engine down</span>
+  tls/                        <span class="c">the engine's own certificate (cert.pem, key.pem, names.txt)</span>
+  tts/                        <span class="c">Kokoro read-aloud clips</span>
+  home/
+    state.json                <span class="c">the home scope: Main agent threads</span>
+    memory/home.md            <span class="c">the Main agent's memory</span>
+    rnd/                      <span class="c">Main agent run logs</span>
+  projects/&lt;id&gt;/
+    project.json              <span class="c">id, name, repo, desc, logo, color, enabled, order, settings</span>
+    brief.md                  <span class="c">optional: the project's own rules</span>
+    logo.&lt;ext&gt;                <span class="c">optional: its logo picture</span>
+    memory/&lt;persona&gt;.md       <span class="c">Persona Memory</span>
+    state/
+      state.json              <span class="c">the release engine's whole state</span>
+      runs/                   <span class="c">agent run logs (A12-1.jsonl), system prompts, main orch logs</span>
+      rnd/                    <span class="c">R&amp;D run logs</span>
+      inbox/                  <span class="c">files the owner and agents attached</span>
+      media/                  <span class="c">question and story videos</span>
+      memory-snap/&lt;version&gt;/  <span class="c">the memory as each release started planning</span>
+      room/&lt;agent&gt;.new        <span class="c">flag: the owner wrote to this running agent</span>
+      main.json               <span class="c">the last main orch wake</span></code></pre>
+<p>In the repository the team writes <code>knowledge/</code> (or your <code>knowledge</code> setting). R&amp;D clones go to
+<code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> beside it.</p>
+
+  </div></main>
+</div>
+</body>
+</html>

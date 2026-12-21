@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Expectations</title><link rel="stylesheet" href="assets/doc.css"></head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="expectations.html" class="on">Expectations</a><a href="design.html">Design</a><a href="bridge.html">The bridge</a></nav>
+<main class="doc">
+<h1>Expectations</h1>
+<p class="sub">5.1.0 Apps runtime · every one is checked by QAQC</p>
+
+<div class="exp"><b>E1</b> A bundle (<code>nimbus.json</code> + <code>ui/</code> + <code>backend.wasm</code>) installs from Files and appears in the App grid.</div>
+<div class="exp"><b>E2</b> The Frontend runs sealed: no network except <code>os.net</code>, no other App's data.</div>
+<div class="exp"><b>E3</b> A Frontend call reaches the Backend in under 5 ms (Pixel 7).</div>
+<div class="exp"><b>E4</b> Tier 2 permissions show the ask sheet, remembered per App; an update without new permissions keeps the decision (The owner, Q3).</div>
+<div class="exp"><b>E5</b> <code>os.kv</code>, <code>os.fs</code>, <code>os.sql</code>, <code>os.notify</code>, <code>os.net</code> work from Frontend and Backend.</div>
+<div class="exp"><b>E6</b> The Hello App builds with the <code>nimbus</code> CLI and passes E1 to E5 on Android and macOS.</div>
+<div class="exp"><b>E7</b> The dock hides while the App grid scrolls (The owner's feature, C19).</div>
+<h2>Budgets</h2><table><tr><th>Measure</th><th>Budget</th></tr><tr><td>Frontend to Backend call</td><td>5 ms</td></tr><tr><td>Hello App install</td><td>1.5 s</td></tr><tr><td>Backend idle memory</td><td>4 MB</td></tr></table>
+</main>
+</body>
+</html>

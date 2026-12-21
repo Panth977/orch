@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>nimbus-core</title><link rel="stylesheet" href="assets/doc.css"></head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="os.html">The OS</a><a href="core.html" class="on">nimbus-core</a><a href="runtime.html">Apps runtime</a><a href="performance.html">Performance</a></nav>
+<main class="doc">
+<h1>nimbus-core</h1>
+<p class="sub">Product Knowledge · nimbus-core (Rust)</p>
+
+<h2>The boundary</h2>
+<pre><code>#[uniffi::export]
+fn open_app(id: AppId) -> Result&lt;AppHandle, CoreError&gt;
+#[uniffi::export]
+fn policy_check(req: NetRequest) -> Verdict</code></pre>
+<h2>Modules</h2>
+<table><tr><th>Module</th><th>Does</th></tr><tr><td><code>core/registry</code></td><td>Installed Apps and their manifests</td></tr><tr><td><code>core/store</code></td><td>One SQLite file per App, opened lazily (5.0.1, after QAQC F2)</td></tr><tr><td><code>core/net</code></td><td>The network policy; the relay shim in every webview</td></tr></table>
+<div class="note">Decided in 5.0.0 (M5): UniFFI proc-macros, not UDL files. Do not add UDL.</div>
+</main>
+</body>
+</html>

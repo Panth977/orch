@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Product Knowledge: Nimbus</title><link rel="stylesheet" href="assets/doc.css"></head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="os.html">The OS</a><a href="core.html">nimbus-core</a><a href="runtime.html">Apps runtime</a><a href="performance.html">Performance</a></nav>
+<main class="doc">
+<h1>Product Knowledge: Nimbus</h1>
+<p class="sub">The product as it is now (after 5.0.1). Kept by the product owner; every persona reads it before it works.</p>
+
+<h2>In two minutes</h2>
+<iframe class="video" title="Video: nimbusOS today" src="releases/5.1.0/assets/walkthrough.html" loading="lazy" allowfullscreen></iframe><p class="caption">How an App runs, and what exists after 5.0.1.</p>
+<h2>Areas</h2>
+<table><tr><th>Area</th><th>What it is</th><th>Code</th><th>State</th></tr>
+<tr><td><a href="os.html">The OS</a></td><td>Shells, home screen, OS Native Apps</td><td><code>shells/</code>, <code>os-web/</code></td><td class="pass">built (5.0.1)</td></tr>
+<tr><td><a href="core.html">nimbus-core</a></td><td>Registry, stores, network policy, the core boundary</td><td><code>core/</code></td><td class="pass">built (5.0.1)</td></tr>
+<tr><td><a href="runtime.html">Apps runtime</a></td><td>Bundles, sealed Frontend, Wasm Backend, permissions</td><td><code>core/bridge/</code>, <code>core/wasm/</code></td><td class="warn">building (5.1.0)</td></tr>
+<tr><td><a href="performance.html">Performance</a></td><td>Budgets per device and what we measure</td><td><code>tests/perf/</code></td><td class="pass">met</td></tr></table>
+<h2>Rules that hold everywhere</h2>
+<ul><li>Every request from any webview goes through the core network policy. Service workers are off for App origins.</li><li>Stores open on first use, never at start.</li><li>The mark is one solid colour; no emoji in anything a person reads.</li></ul>
+</main>
+</body>
+</html>

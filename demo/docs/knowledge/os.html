@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The OS</title><link rel="stylesheet" href="assets/doc.css"></head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="os.html" class="on">The OS</a><a href="core.html">nimbus-core</a><a href="runtime.html">Apps runtime</a><a href="performance.html">Performance</a></nav>
+<main class="doc">
+<h1>The OS</h1>
+<p class="sub">Product Knowledge · The OS</p>
+
+<h2>What exists</h2>
+<table><tr><th>Part</th><th>Where</th><th>Must</th></tr>
+<tr><td>Android shell</td><td><code>shells/android/</code> (Kotlin, UniFFI)</td><td>Android 12+, APK under 25 MB</td></tr>
+<tr><td>macOS shell</td><td><code>shells/macos/</code> (Swift)</td><td>macOS 14+, one WKWebView per App</td></tr>
+<tr><td>Home, dock, App grid</td><td><code>os-web/home/</code></td><td>Matches the 01-phone and 02-desktop mockups</td></tr>
+<tr><td>Settings, App Info</td><td><code>os-web/settings/</code></td><td>OS Native Apps; icons carry the seal stamp</td></tr></table>
+<h2>How it looks</h2>
+<div class="mocks"><div class="phone">9:41<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:18px"><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:11px;background:#22273a"></span></div><div style="position:absolute;left:12px;right:12px;bottom:14px;height:46px;border-radius:16px;background:#1a1e2b"></div></div><div class="desk"><div style="display:flex;gap:10px;height:100%"><div style="width:90px;border-radius:8px;background:#151824"></div><div style="flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-content:start;padding-top:10px"><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span><span style="aspect-ratio:1;border-radius:10px;background:#22273a"></span></div></div></div></div>
+<p class="caption">Phone and desktop home, dark. The accent is the one colour the person picks.</p>
+<h2>Tokens</h2>
+<div class="tokens"><span class="tok"><i style="background:#0a0b10"></i>bg #0a0b10</span><span class="tok"><i style="background:#e8eaf2"></i>text #e8eaf2</span><span class="tok"><i style="background:#ff9f43"></i>accent (picked)</span></div>
+</main>
+</body>
+</html>

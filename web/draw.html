@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Draw · orch</title>
+  <!-- The drawing and mark-up editor for chat attachments. The page opens it in a frame and talks to it with
+       postMessage: { type: 'open', name, image?: dataURL, scene? } in, { type: 'save', name, png: Blob, scene } or
+       { type: 'cancel' } out. Excalidraw 0.17.6 + React 18 are vendored in vendor/excalidraw (offline). -->
+  <style>
+    html, body, #root { height: 100%; margin: 0; background: #121212; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #e9ecef; }
+    .bar { position: fixed; z-index: 10; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: #1e1f26; border: 1px solid #343a40; border-radius: 12px; padding: 7px 9px; box-shadow: 0 6px 24px rgba(0,0,0,.45); max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; }
+    .bar input { background: #121318; color: #e9ecef; border: 1px solid #343a40; border-radius: 8px; padding: 7px 9px; font: inherit; width: 150px; }
+    .bar button { font: 600 13px/1 inherit; border-radius: 8px; padding: 8px 12px; border: 1px solid #343a40; background: #25262d; color: #e9ecef; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+    .bar button:hover { border-color: #5c636a; }
+    .bar button.on { border-color: #ff9f43; color: #ff9f43; }
+    .bar button.primary { background: #ff9f43; border-color: #ff9f43; color: #121212; }
+    .bar .sep { width: 1px; height: 22px; background: #343a40; }
+    .bar i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+    .wait { position: fixed; inset: 0; display: grid; place-items: center; color: #868e96; }
+  </style>
+</head>
+<body>
+  <div id="root"><div class="wait">Loading the editor...</div></div>
+  <script>window.EXCALIDRAW_ASSET_PATH = new URL('vendor/excalidraw/', location.href).href;</script>
+  <script src="vendor/excalidraw/react.production.min.js"></script>
+  <script src="vendor/excalidraw/react-dom.production.min.js"></script>
+  <script src="vendor/excalidraw/excalidraw.production.min.js"></script>
+  <script>
+  (() => {
+    const { Excalidraw, exportToBlob, convertToExcalidrawElements } = ExcalidrawLib;
+    const h = React.createElement;
+    const parent = window.parent !== window ? window.parent : null;
+    const post = (m) => parent?.postMessage(m, location.origin);
+    // Pens the owner explains with: a red marker, a yellow highlighter (see-through), plus Excalidraw's own shapes, arrows and text.
+    const PENS = {
+      marker: { label: 'Marker', color: '#e03131', opacity: 100, width: 2, tool: 'freedraw' },
+      highlight: { label: 'Highlight', color: '#fcc419', opacity: 40, width: 4, tool: 'freedraw' },
+      box: { label: 'Box', color: '#e03131', opacity: 100, width: 2, tool: 'rectangle' },
+      arrow: { label: 'Arrow', color: '#e03131', opacity: 100, width: 2, tool: 'arrow' },
+      text: { label: 'Text', color: '#e03131', opacity: 100, width: 2, tool: 'text' },
+    };
+    let job = null; // { name, image, scene }
+    window.addEventListener('message', (e) => {
+      if (e.origin !== location.origin || e.data?.type !== 'open') return;
+      job = e.data;
+      mount();
+    });
+    post({ type: 'ready' });
+    // Opened on its own (not in the page's frame): a blank drawing to try it.
+    setTimeout(() => { if (!job && !parent) { job = { name: 'drawing.png' }; mount(); } }, 300);
+
+    function size(img) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => ok({ w: 1200, h: 800 }); i.src = img; }); }
+
+    async function initialData() {
+      if (job.scene) return { elements: job.scene.elements, files: job.scene.files ?? {}, appState: { viewBackgroundColor: '#ffffff', theme: 'light' }, scrollToContent: true };
+      if (!job.image) return { appState: { viewBackgroundColor: '#ffffff', theme: 'light', currentItemStrokeColor: '#1e1e1e' } };
+      // Mark-up: the picture is the locked background; everything drawn goes on top of it.
+      const { w, h: ht } = await size(job.image);
+      const k = Math.min(1, 1600 / Math.max(w, ht));
+      const fileId = 'pic';
+      const mime = (job.image.match(/^data:([^;]+)/) ?? [])[1] ?? 'image/png';
+      const [el] = convertToExcalidrawElements([{ type: 'image', x: 0, y: 0, width: Math.round(w * k), height: Math.round(ht * k), fileId, locked: true }]);
+      el.status = 'saved';
+      return { elements: [el], files: { [fileId]: { id: fileId, dataURL: job.image, mimeType: mime, created: Date.now() } }, appState: { viewBackgroundColor: '#ffffff', theme: 'light' }, scrollToContent: true };
+    }
+
+    async function mount() {
+      const data = await initialData();
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      function App() {
+        const [api, setApi] = React.useState(null);
+        const [pen, setPen] = React.useState(job.image ? 'marker' : null);
+        const [name, setName] = React.useState(job.name ?? 'drawing.png');
+        const [busy, setBusy] = React.useState(false);
+        const pick = (k) => {
+          const p = PENS[k];
+          setPen(k);
+          api.updateScene({ appState: { currentItemStrokeColor: p.color, currentItemOpacity: p.opacity, currentItemStrokeWidth: p.width, currentItemRoughness: 0 } });
+          api.setActiveTool({ type: p.tool });
+        };
+        React.useEffect(() => { if (api && job.image) pick('marker'); }, [api]);
+        const save = async () => {
+          if (!api || busy) return;
+          setBusy(true);
+          const elements = api.getSceneElements();
+          const files = api.getFiles();
+          const png = await exportToBlob({ elements, files, mimeType: 'image/png', exportPadding: job.image ? 0 : 16, appState: { ...api.getAppState(), exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: '#ffffff' } });
+          let n = name.trim().replace(/[^A-Za-z0-9._ -]/g, '').replace(/\s+/g, '-') || 'drawing';
+          if (!/\.png$/i.test(n)) n = n.replace(/\.\w+$/, '') + '.png';
+          post({ type: 'save', name: n, png, scene: { elements, files } });
+        };
+        return h(React.Fragment, null,
+          h(Excalidraw, { excalidrawAPI: setApi, initialData: data, theme: 'light', UIOptions: { canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false } } }),
+          h('div', { className: 'bar' },
+            ...Object.entries(PENS).map(([k, p]) => h('button', { key: k, className: pen === k ? 'on' : '', onClick: () => pick(k), title: p.label }, h('i', { style: { background: p.color, opacity: p.opacity / 100 } }), p.label)),
+            h('span', { className: 'sep' }),
+            h('input', { value: name, onChange: (e) => setName(e.target.value), 'aria-label': 'Name of the attachment', title: 'Its name in the message' }),
+            h('button', { onClick: () => post({ type: 'cancel' }) }, 'Cancel'),
+            h('button', { className: 'primary', onClick: save, disabled: busy }, busy ? 'Saving...' : 'Attach')));
+      }
+      root.render(h(App));
+    }
+  })();
+  </script>
+</body>
+</html>

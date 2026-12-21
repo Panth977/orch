@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: release flow</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="projects.html">Projects</a>
+      <a href="release-flow.html" class="on">Release flow</a>
+      <a href="offline.html">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html">CLI: jo</a>
+      <a href="api.html">HTTP API</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="config.html">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>Release flow</h1>
+<p class="lead">How one release goes from the owner's message to a tagged, shipped version. The lifecycle is a set of pure
+functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks the jobs to start on every tick,
+<code>claim</code> marks what a job takes, <code>finish</code> reads what an agent's end means.</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 900 250" width="900" role="img" aria-label="Release stages: queued, planning, tasking, build, qaqc, deploy, knowledge, achieved; a QAQC failure opens a patch that runs the same cycle">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6c7389"/></marker>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+  </defs>
+  <g font-size="11" fill="#6c7389" text-anchor="middle">
+    <text x="56" y="52">lead</text><text x="164" y="52">product owner</text><text x="272" y="52">task manager</text>
+    <text x="380" y="52">developers</text><text x="488" y="52">QAQC</text><text x="596" y="52">a developer</text>
+    <text x="704" y="52">product owner</text><text x="823" y="52">lead: tag + ship</text>
+  </g>
+  <g font-size="13" font-weight="700" text-anchor="middle">
+    <rect x="10" y="60" width="92" height="44" rx="9" fill="#1f2434" stroke="#6c7389"/><text x="56" y="87" fill="#a5abbf">queued</text>
+    <rect x="118" y="60" width="92" height="44" rx="9" fill="#1f2434" stroke="#b197fc"/><text x="164" y="87" fill="#b197fc">planning</text>
+    <rect x="226" y="60" width="92" height="44" rx="9" fill="#1f2434" stroke="#66d9e8"/><text x="272" y="87" fill="#66d9e8">tasking</text>
+    <rect x="334" y="60" width="92" height="44" rx="9" fill="#1f2434" stroke="#4dabf7"/><text x="380" y="87" fill="#4dabf7">build</text>
+    <rect x="442" y="60" width="92" height="44" rx="9" fill="#1f2434" stroke="#ffd43b"/><text x="488" y="87" fill="#ffd43b">qaqc</text>
+    <rect x="550" y="60" width="92" height="44" rx="9" fill="#1f2434" stroke="#ff922b"/><text x="596" y="87" fill="#ff922b">deploy</text>
+    <rect x="658" y="60" width="92" height="44" rx="9" fill="#1f2434" stroke="#63e6be"/><text x="704" y="87" fill="#63e6be">knowledge</text>
+    <rect x="766" y="60" width="114" height="44" rx="9" fill="#1f2434" stroke="#51cf66"/><text x="823" y="87" fill="#51cf66">achieved</text>
+    <rect x="442" y="160" width="92" height="44" rx="9" fill="#1f2434" stroke="#ff6b6b"/><text x="488" y="187" fill="#ff6b6b">patched</text>
+  </g>
+  <g stroke="#6c7389" stroke-width="1.4" fill="none" marker-end="url(#a2)">
+    <path d="M102,82 L116,82"/><path d="M210,82 L224,82"/><path d="M318,82 L332,82"/><path d="M426,82 L440,82"/>
+    <path d="M534,82 L548,82"/><path d="M642,82 L656,82"/><path d="M750,82 L764,82"/>
+  </g>
+  <path d="M528,60 C560,6 700,6 742,58" stroke="#6c7389" stroke-width="1.2" stroke-dasharray="4 3" fill="none" marker-end="url(#a2)"/>
+  <text x="636" y="20" text-anchor="middle" fill="#6c7389" font-size="11">no release operations</text>
+  <path d="M488,104 L488,158" stroke="#ff6b6b" stroke-width="1.4" fill="none" marker-end="url(#a3)"/>
+  <text x="496" y="136" fill="#ff6b6b" font-size="11">fail</text>
+  <path d="M442,182 L56,182 L56,106" stroke="#ff6b6b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#a3)"/>
+  <text x="250" y="200" text-anchor="middle" fill="#ff6b6b" font-size="11.5">patch N1.N2.(N3+1) opens with the failures: the same cycle again</text>
+  <text x="450" y="238" text-anchor="middle" fill="#6c7389" font-size="11.5">Achieved or patched: the task manager tells the release's story as one video. Then the product owner picks what is next.</text>
+</svg>
+<figcaption>The stages of a release (<code>STAGES</code> in <code>lib/store.mjs</code>). Only one release is in flight at a time.</figcaption>
+</figure>
+
+<h2 id="steps">One release, step by step</h2>
+<ol class="steps">
+  <li><b>The owner writes to the lead.</b> In the project's main room, a <i>feature</i> (or a zip, documents, mockups).
+  The lead passes it to the product owner. The first message is the <b>intake</b>; one intake runs at a time and later
+  messages wait for it. A <i>bug</i> goes to QAQC instead (<a href="#bugs">below</a>).</li>
+  <li><b>Intake (product owner).</b> Builds a mental model from the owner's words and documents, asks what it must
+  (one video and one form), sets the roadmap (<code>jo roadmap set --n 4</code>: the lead says "We expect the roadmap of 4
+  releases") and asks for the first release (<code>jo release start --title ... --goal ...</code>). It is sent back until
+  both exist.</li>
+  <li><b>queued → planning.</b> When nothing is in flight, the next queued release starts (patches before releases).
+  The engine snapshots the Persona Memory. The product owner writes the <b>release document</b> (HTML, in
+  <code>knowledge/releases/&lt;version&gt;/</code>, each page with its own video) and sets it with
+  <code>jo release update --doc &lt;path&gt;</code>. Work deferred from earlier releases (<code>jo later add</code>) is
+  handed to this plan.</li>
+  <li><b>tasking (task manager).</b> Splits the document into the biggest pieces that can be built at once:
+  <code>jo task add --title --desc --accept --deps --paths</code>, with disjoint <code>--paths</code>. Plans the QAQC
+  aspects (<code>jo qaqc plan --file aspects.json</code>) and the <b>release operations</b>: every change to production
+  once QAQC passes (<code>jo ops plan --file ops.json</code>, or <code>--none "why"</code>). All three are required.
+  Product gaps go to the product owner as remarks; engineering choices are left "Open for the developer".</li>
+  <li><b>build (developers).</b> Every task whose dependencies are done and whose paths do not overlap a task being built
+  gets a developer, up to <code>maxDevs</code>. A developer posts decisions (<code>jo thread post --kind decision</code>,
+  checked by the task manager), rejects a task that cannot be built (<code>jo task reject --why</code>), and builds only
+  inside its paths. A task built and only waiting for the owner does not hold up the tasks that need it (unless they share
+  files). A task that fails 3 times escalates. Tasks never touch production.</li>
+  <li><b>Build commit.</b> When every task is done (and no task remark to the task manager is open), the lead commits the
+  release's paths and moves to <code>qaqc</code>. QAQC reviews that commit (<code>git show &lt;sha&gt;</code>).</li>
+  <li><b>qaqc (QAQC).</b> One agent per planned aspect writes a QAQC document and gives a verdict
+  (<code>jo qaqc verdict --verdict pass|fail --summary ... --doc ... --failures-file f.json</code>). Every failure has a
+  severity (critical, major, minor), <i>where</i> (file:line, or screen &gt; element) and <i>proof</i> (the number against
+  the budget, the command and its output, a screenshot); one without is refused.</li>
+  <li><b>The lead's verdict.</b> A failed aspect, a QAQC run that failed, or any critical or major failure: a patch opens
+  with those failures and this release becomes <code>patched</code>. Otherwise: with release operations, <code>deploy</code>;
+  without, straight to <code>knowledge</code>. Every failure, even a minor one, starts a developer <b>lessons</b> job:
+  the root cause with file:line, a rule in the developer memory, or a remark when the task or document was the cause.</li>
+  <li><b>deploy (one developer).</b> Runs the operations in order and records each
+  (<code>jo ops done O1 --text "what I did, how I checked"</code>, or <code>jo ops fail</code>). It cannot finish while one
+  is not done; one that cannot be done goes to the owner in the main room, never skipped.</li>
+  <li><b>knowledge (product owner).</b> Updates the Product Knowledge to what the product now is. Then
+  <code>achieved</code>: the lead commits the Product Knowledge, tags <code>v&lt;version&gt;</code>, runs
+  <code>ship</code>, and tells the owner to try it.</li>
+  <li><b>The story (task manager).</b> At every release end, achieved or patched, the task manager tells the release's
+  story as one video: <code>jo story facts</code> gives the numbers (cost by role, hours per stage, tasks planned against
+  added, questions, QAQC, memory changes since planning); it writes <code>what-happened.html</code> beside the release
+  document and publishes the video with <code>jo release story --video story.tsvg --text "one line"</code>. The lead posts
+  it in the main room.</li>
+  <li><b>What next (product owner).</b> When nothing is in flight or queued and the owner has no new message, the lead
+  asks the product owner: start the next release, ask the owner, or say the roadmap is done
+  (<code>jo engine done</code>). Done: the engine stops (paused) and the lead tells the owner.</li>
+</ol>
+
+<h2 id="bugs">The owner's bugs</h2>
+<p>A message sent as a bug goes to QAQC, on the last achieved release. QAQC reproduces it. Confirmed
+(<code>jo bug confirm --failures-file f.json</code>): a patch of that release opens with the failures, and the developers
+get a lessons job. Not reproduced: the lead tells the owner why. If nothing is released yet, the bug is passed to the
+product owner as product input.</p>
+
+<h2 id="oneoff">One-off jobs</h2>
+<p><code>jo agent spawn --role &lt;persona&gt; [--release v] [--doc &lt;folder|page&gt;] --prompt-file f.md</code> gives a
+persona a job outside the stages (fix a document, redo a video). With <code>--doc</code> it is done only when every page
+of that document has its video. Only the owner or the main orch may spawn.</p>
+
+<h2 id="speed">Speed rules</h2>
+<p>Each rule comes from a release that ran slow, and the engine enforces it.</p>
+<div class="tbl"><table>
+<tr><th>Rule</th><th>What the engine does</th><th>Where</th></tr>
+<tr><td><b>Scope freeze</b></td><td>Once a release builds, a new task needs <code>--blocker "the row that cannot ship without it"</code>, at most 3 per release. Everything else goes to <code>jo later add</code>, which the next release's plan receives.</td><td><code>task.add</code>, <code>later.add</code></td></tr>
+<tr><td><b>No chains</b></td><td>While building, a task added or changed may wait only for an unfinished task with overlapping <code>--paths</code>. Anything else runs side by side.</td><td><code>noChain</code> in <code>lib/commands.mjs</code></td></tr>
+<tr><td><b>No finale task</b></td><td>No task may depend on every other task (with 3 or more others). The whole-release device test is a QAQC aspect; production changes are the release operations.</td><td><code>noFinale</code></td></tr>
+<tr><td><b><code>jo wait</code>, never <code>sleep</code></b></td><td>Waits for a log line, a pid or a file, checks every 5 s, returns as soon as it is there; exit 2 while still running. Every command that can hang runs under <code>timeout</code>.</td><td><code>bin/jo.mjs</code> <code>waitFor</code></td></tr>
+<tr><td><b>Remark batching</b></td><td>While building, remarks to a persona wait up to <code>remarkBatchMin</code>; at once when someone waits on one, a task was rejected, or nothing is left to build. Lessons for the product owner wait for the end of the build.</td><td><code>remarksDue</code> in <code>lib/flow.mjs</code></td></tr>
+<tr><td><b>Questions go on</b></td><td>A form with a recommended answer for every decision goes on with them after <code>defaultAnswerMin</code>, unless <code>--must-answer</code>.</td><td><code>defaultAnswers</code></td></tr>
+<tr><td><b>Short reads</b></td><td><code>jo show</code> prints open items, the agent's own and the latest in full, older settled items as one line or a count.</td><td><code>bin/jo.mjs</code> <code>show</code></td></tr>
+<tr><td><b>Shared caches</b></td><td>With <code>buildCache</code>: one sccache for every agent (<code>~/.cache/orch-sccache</code>, 40 GB, <code>CARGO_INCREMENTAL=0</code>) and gradle's build cache. <code>bin/emu.sh &lt;avd&gt; &lt;port&gt;</code> boots an Android emulator from its snapshot.</td><td><code>cacheEnv</code> in <code>lib/runner.mjs</code></td></tr>
+</table></div>
+
+<h2 id="git">Git: commit, tag, ship</h2>
+<p>Agents never commit, push, tag or deploy. The lead does it (<code>lib/git.mjs</code>), on every tick before new agents
+start:</p>
+<ul>
+  <li><b>Build done</b>: commits only the release's paths (every task's <code>--paths</code> and
+  <code>knowledge/releases/&lt;version&gt;</code>), with <code>git commit -- &lt;paths&gt;</code>, never <code>-a</code>:
+  the working tree is shared with other agents and the owner, and their staged work stays staged. Message:
+  <code>&lt;project&gt; &lt;version&gt;: &lt;title&gt;</code>.</li>
+  <li><b>Achieved</b>: commits the Product Knowledge and the release's paths, makes an annotated tag
+  <code>v&lt;version&gt;</code>, then runs <code>ship</code> in the repository with <code>JO_VERSION</code>,
+  <code>JO_TAG</code> and <code>JO_SHA</code> set (10 minute limit). The default ship is
+  <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>; <code>ship: false</code> tags only.</li>
+  <li>A failed step escalates to the main orch; <code>jo release git &lt;version&gt; build|ship</code> retries it after a fix.</li>
+  <li>With <code>commit: false</code> the lead does no git at all, and agents are told the owner has not allowed commits.</li>
+</ul>
+
+  </div></main>
+</div>
+</body>
+</html>

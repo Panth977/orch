@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The bridge</title><link rel="stylesheet" href="assets/doc.css"></head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="expectations.html">Expectations</a><a href="design.html">Design</a><a href="bridge.html" class="on">The bridge</a></nav>
+<main class="doc">
+<h1>The bridge</h1>
+<p class="sub">5.1.0 Apps runtime · Frontend, core, Backend</p>
+
+<iframe class="video" title="Video: The bridge" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe><p class="caption">The call path, start to end.</p>
+<pre><code>// Frontend
+const v = await os.kv.get('count')
+// Backend (TinyGo)
+//go:wasmexport on_call
+func onCall(ptr, len uint32) uint64</code></pre>
+<p>Messages are CBOR (developer decision M14, accepted). The budget is the only contract: 5 ms on a Pixel 7.</p>
+</main>
+</body>
+</html>

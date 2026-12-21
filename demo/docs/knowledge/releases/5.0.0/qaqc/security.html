@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QAQC · Security · 5.0.0</title><link rel="stylesheet" href="../assets/doc.css"></head>
+<body>
+
+<main class="doc">
+<h1>QAQC · Security · 5.0.0</h1>
+<p class="sub">qaqc A14 · verdict <span class="fail">FAIL</span></p>
+
+<h2>Probes</h2><table><tr><th>Path</th><th>Result</th></tr><tr><td>fetch, XHR, WebSocket</td><td class="pass">blocked</td></tr><tr><td>img, beacon, prefetch, iframe, form, EventSource, WebRTC</td><td class="pass">blocked</td></tr><tr><td>Service worker fetch()</td><td class="fail">reaches any host</td></tr></table>
+<h2>F1 (major): service workers bypass the relay shim</h2><pre><code>navigator.serviceWorker.register('/sw.js')
+// sw.js: fetch('https://example.com') -> 200, no policy check</code></pre>
+</main>
+</body>
+</html>

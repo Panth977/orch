@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Apps runtime</title><link rel="stylesheet" href="assets/doc.css"></head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="os.html">The OS</a><a href="core.html">nimbus-core</a><a href="runtime.html" class="on">Apps runtime</a><a href="performance.html">Performance</a></nav>
+<main class="doc">
+<h1>Apps runtime</h1>
+<p class="sub">Product Knowledge · being built in 5.1.0</p>
+
+<iframe class="video" title="Video: How an App runs" src="releases/5.1.0/assets/walkthrough.html" loading="lazy" allowfullscreen></iframe><p class="caption">Bundle, core, sealed Frontend, bridge, Wasm Backend.</p>
+<h2>Expected (from the 5.1.0 release document)</h2>
+<div class="exp"><b>E2</b> The Frontend runs sealed: no network except <code>os.net</code>.</div>
+<div class="exp"><b>E3</b> A Frontend call reaches the Backend in under 5 ms (Pixel 7).</div>
+<div class="note">The code under <code>core/wasm/</code> is unfinished until 5.1.0 is achieved; trust this page, not the code, for what it must do.</div>
+</main>
+</body>
+</html>

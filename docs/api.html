@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: HTTP API</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="projects.html">Projects</a>
+      <a href="release-flow.html">Release flow</a>
+      <a href="offline.html">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html">CLI: jo</a>
+      <a href="api.html" class="on">HTTP API</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="config.html">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>HTTP API</h1>
+<p class="lead">The page, <code>jo</code> and the agents all use the same small JSON API, served by the engine
+(<code>lib/engine.mjs</code> routes, <code>lib/server.mjs</code> answers). Every scope has the same routes under its own
+prefix.</p>
+
+<h2 id="prefixes">Addresses</h2>
+<div class="tbl"><table>
+<tr><th>Prefix</th><th>Scope</th></tr>
+<tr><td><code>/</code></td><td>Home: the projects and the Main agent's threads.</td></tr>
+<tr><td><code>/p/&lt;id&gt;/</code></td><td>One project. <code>/p/&lt;id&gt;</code> redirects to <code>/p/&lt;id&gt;/</code>; an unknown or archived project redirects to <code>/#/projects</code>.</td></tr>
+<tr><td><code>/demo/</code></td><td>The project page on made-up data. Reads work; every write answers 403.</td></tr>
+</table></div>
+<p>So the state of project <code>app</code> is <code>GET /p/app/api/state</code>, and home's is <code>GET /api/state</code>.
+The engine answers on http (<code>port</code>, 4790) and, when it can, on https (<code>httpsPort</code>, 4791).</p>
+
+<h2 id="who">Who may write</h2>
+<div class="tbl"><table>
+<tr><th>Caller</th><th>How it is known</th><th>Actor</th></tr>
+<tr><td>An agent</td><td><code>Authorization: Bearer &lt;its token&gt;</code> (<code>JO_TOKEN</code>, made when it starts)</td><td><code>agent</code>, with its role</td></tr>
+<tr><td>An R&amp;D or Main agent thread</td><td>Bearer token of its session</td><td><code>rnd</code>: in a project only <code>todo.*</code>; at home also <code>project.*</code> except delete and import</td></tr>
+<tr><td>The main orch</td><td>no token, a trusted address, header <code>x-jo-actor: main</code></td><td><code>main</code></td></tr>
+<tr><td>The owner</td><td>no token, a trusted address: 127.0.0.1 / ::1, or the Tailscale range 100.64.0.0/10</td><td>the owner</td></tr>
+<tr><td>Anyone else</td><td>-</td><td>reads only: writes answer 403 "read only from this network"</td></tr>
+</table></div>
+<p>An unknown token answers 401. Reads (<code>GET</code>) need nothing: anyone who reaches the port can read the state and
+logs (tokens are removed from the state first). Set <code>host</code> to <code>127.0.0.1</code> to keep it local.</p>
+
+<h2 id="routes">Routes</h2>
+<h3>State and commands</h3>
+<div class="tbl"><table>
+<tr><th>Route</th><th>What</th></tr>
+<tr><td><code>GET /api/state</code></td><td><code>{ mode, scope, now, labels, owner, project, config, state }</code>; home adds <code>projects</code> (each with its live summary). <code>config</code> is the part the page needs: <code>bellEveryMin</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>runTimeoutMin</code>, <code>httpsPort</code>, <code>commit</code>, <code>knowledge</code>.</td></tr>
+<tr><td><code>GET /api/stream</code></td><td>Server-sent events: the same payload on every change (batched), plus <code>here</code> (true when the page is on the engine's machine). A ping comment every 25 s.</td></tr>
+<tr><td><code>POST /api/cmd</code></td><td>Body <code>{ name, args, cid? }</code>. Runs one command (below). Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a <code>cid</code> already applied, or 400 <code>{ error }</code>.</td></tr>
+<tr><td><code>GET /api/log/&lt;agent&gt;?n=400</code></td><td>What an agent did in all its runs, as readable lines (<code>say</code>, <code>tool</code>, <code>result</code>, <code>error</code>, <code>run</code>); the last <code>n</code> (1 to 2000).</td></tr>
+<tr><td><code>GET /api/room/next?wait=&lt;s&gt;</code></td><td>Agents only (Bearer). What the owner wrote to this agent in the main room, held open up to <code>wait</code> seconds (at most 60) until they write. <code>{ news }</code>, null when nothing came. Waiting marks the talk as "the owner's turn".</td></tr>
+</table></div>
+<p>For <code>ask</code>, <code>room.join</code>, <code>room.say</code> and <code>release.story</code>, an
+<code>args.video_html</code> (the packed video page) is saved to <code>state/media/</code> and replaced by its file name in
+<code>args.video</code>. A request body may be up to 20 MB.</p>
+
+<h3>Files and documents</h3>
+<div class="tbl"><table>
+<tr><th>Route</th><th>What</th></tr>
+<tr><td><code>POST /api/upload?name=&lt;file&gt;</code></td><td>Trusted addresses only. The raw body is saved to <code>state/inbox/&lt;ms&gt;-&lt;name&gt;</code>; answers <code>{ path, size }</code>. A recording (webm, ogg, m4a, mp3, wav, aac, opus) also gets <code>{ transcript, sttError }</code> from whisper.cpp on this machine.</td></tr>
+<tr><td><code>POST /api/upload/rename</code></td><td>Trusted only. <code>{ path, name }</code> → <code>{ path }</code>: name an attachment before sending it; its kind (extension) stays.</td></tr>
+<tr><td><code>GET /file/&lt;name&gt;</code></td><td>A picture or a recording attached in a chat (<code>state/inbox</code>). Other files are not served.</td></tr>
+<tr><td><code>GET /media/&lt;name&gt;.html</code></td><td>A question's or a story's video page, sandboxed (<code>Content-Security-Policy: sandbox allow-scripts ...</code>).</td></tr>
+<tr><td><code>GET /doc/&lt;path&gt;</code></td><td>A document file under the Product Knowledge folder of the repository (pages, assets, videos), sandboxed. A folder serves its <code>index.html</code>. Anything outside the folder answers 403.</td></tr>
+<tr><td><code>GET /api/docs?dir=&lt;path&gt;</code></td><td>The HTML pages of a document folder, index first. For the Product Knowledge itself <code>releases/</code> and <code>assets/</code> are left out.</td></tr>
+<tr><td><code>GET /api/persona?persona=&lt;p&gt;</code></td><td>A persona's starter context: <code>{ persona, memory, role, skills }</code>, placeholders filled.</td></tr>
+<tr><td><code>GET /api/memory?persona=&lt;p&gt;</code></td><td>A Persona Memory: <code>{ text }</code>.</td></tr>
+<tr><td><code>GET /logo/&lt;id&gt;</code></td><td>A project's logo picture (engine level, not under <code>/p/</code>).</td></tr>
+<tr><td><code>GET /tls/cert.pem</code></td><td>orch's own certificate, to trust on a device.</td></tr>
+<tr><td><code>GET /docs/...</code></td><td>These docs (static files from <code>docs/</code>).</td></tr>
+</table></div>
+
+<h3>Read-aloud</h3>
+<div class="tbl"><table>
+<tr><th>Route</th><th>What</th></tr>
+<tr><td><code>GET /api/tts</code></td><td>The chosen voice (<code>settings</code>) and whether Kokoro can run here (<code>kokoro</code>).</td></tr>
+<tr><td><code>GET /api/tts/voices</code></td><td>Trusted only. Kokoro's voices (starts the worker).</td></tr>
+<tr><td><code>POST /api/tts</code></td><td>Trusted only. <code>{ parts, voice, speed }</code> → <code>{ url, durs, cached }</code>: one WAV for all parts and each part's length.</td></tr>
+<tr><td><code>GET /tts/&lt;hash&gt;.wav</code></td><td>A Kokoro clip.</td></tr>
+<tr><td><code>GET /vendor/tsvg-player.js</code>, <code>/vendor/tsvg-voice/...</code></td><td>The TSVG player and its in-browser voice files, from this machine (<code>tsvgPlayer</code>, <code>tsvgCache</code>); the voice files fall back to a public CDN.</td></tr>
+</table></div>
+<p>Any other path serves the page (<code>web/</code>); an unknown path serves <code>index.html</code>, and an unknown
+<code>/api/</code> path answers 404.</p>
+
+<h2 id="commands">Commands by scope</h2>
+<p>The <code>name</code> of <code>POST /api/cmd</code>. The owner and the main orch may run every project command, except
+that only the owner sends chat and answers questions, and only the owner deletes or imports projects. Agents may run the
+commands of their role.</p>
+
+<h3>Home (<code>lib/home.mjs</code>)</h3>
+<div class="tbl"><table>
+<tr><th>Command</th><th>Args</th><th>Who</th></tr>
+<tr><td><code>project.list</code>, <code>project.show</code></td><td><code>id</code> for show</td><td>anyone who may write</td></tr>
+<tr><td><code>project.create</code></td><td><code>name, repo, desc, logo, color, enabled, settings, brief, id</code></td><td>owner, main, Main agent</td></tr>
+<tr><td><code>project.update</code></td><td><code>id</code> + any field, <code>archived</code></td><td>owner, main, Main agent</td></tr>
+<tr><td><code>project.archive</code></td><td><code>id, archived</code> (false = unarchive)</td><td>owner, main, Main agent</td></tr>
+<tr><td><code>project.order</code></td><td><code>ids</code></td><td>owner, main, Main agent</td></tr>
+<tr><td><code>project.delete</code></td><td><code>id</code> (archived only)</td><td>owner, main</td></tr>
+<tr><td><code>project.import</code></td><td><code>from, name, repo, major, desc, logo, color</code></td><td>owner, main</td></tr>
+<tr><td><code>rnd.*</code>, <code>tts.set</code>, <code>todo.*</code></td><td>as in a project</td><td>as in a project</td></tr>
+</table></div>
+
+<h3>Project (<code>lib/commands.mjs</code>)</h3>
+<div class="tbl"><table>
+<tr><th>Who</th><th>Commands</th></tr>
+<tr><td>Owner only</td><td><code>chat.send</code> (<code>text, kind: feature|bug, to, attachments, question</code>), <code>question.answer</code> (<code>question, answers, text, note</code>)</td></tr>
+<tr><td>Owner or main orch</td><td><code>engine.start</code>, <code>engine.pause</code>, <code>question.withdraw</code> (<code>ids, why, prompt, say</code>), <code>room.close</code> (<code>agent</code>), <code>escalation.close</code> (<code>id, text</code>), <code>agent.spawn</code> (<code>role, release, doc, prompt</code>), <code>agent.retry</code> (<code>agent, text</code>), <code>release.git</code> (<code>release, step</code>), <code>release.stage</code> (<code>release, stage, why</code>), <code>tts.set</code></td></tr>
+<tr><td>Owner or main orch: threads</td><td><code>rnd.new</code>, <code>rnd.send</code> (<code>session, text, attachments</code>), <code>rnd.rename</code>, <code>rnd.pin</code>, <code>rnd.order</code>, <code>rnd.move</code>, <code>rnd.stop</code>, <code>rnd.delete</code>, <code>rnd.folder.new</code>, <code>rnd.folder.rename</code>, <code>rnd.folder.delete</code>, <code>rnd.folder.open</code></td></tr>
+<tr><td>Every agent (and R&amp;D: <code>todo.*</code> only)</td><td><code>todo.set</code>, <code>todo.mark</code>, <code>thread.post</code>, <code>remark</code>, <code>remark.resolve</code>, <code>ask</code>, <code>room.join</code>, <code>room.say</code>, <code>room.leave</code></td></tr>
+<tr><td>Product owner</td><td><code>roadmap.set</code>, <code>release.start</code>, <code>release.update</code>, <code>engine.done</code>, <code>later.add</code></td></tr>
+<tr><td>Task manager</td><td><code>task.add</code>, <code>task.update</code>, <code>qaqc.plan</code>, <code>ops.plan</code>, <code>release.story</code>, <code>later.add</code></td></tr>
+<tr><td>Developer</td><td><code>task.reject</code>, <code>task.remark</code>, <code>ops.done</code>, <code>ops.fail</code> (deploy job only), <code>thread.post</code> with <code>kind: decision</code>, <code>later.add</code></td></tr>
+<tr><td>QAQC</td><td><code>qaqc.verdict</code>, <code>bug.confirm</code>, <code>later.add</code></td></tr>
+</table></div>
+
+<h3>Example</h3>
+<pre><code><span class="c"># the owner, from the engine's machine: a feature to project "app"</span>
+curl -s localhost:4790/p/app/api/cmd -H 'content-type: application/json' \
+  -d '{"name":"chat.send","args":{"text":"Add a dark mode","kind":"feature"},"cid":"c-1"}'
+<span class="c"># {"ok":true,"result":{"id":"C41", ...}}   the same again: {"ok":true,"result":...,"duplicate":true}</span></code></pre>
+
+  </div></main>
+</div>
+</body>
+</html>

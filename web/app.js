@@ -1,0 +1,2196 @@
+// The engine's page. One state from the server (live over server-sent events),
+// drawn as one tree on the left (chat, releases with their document, thread,
+// tasks and QAQC, Product Knowledge, Persona Memory, the engine) and the
+// selected node on the right. Routes live in the hash: #/r/5.1.0/t/T3.
+import { createReader, sayBtn, VOCA_VOICES, kokoroLabel, kokoroLang } from './say.js';
+
+// Three scopes share this page: the main scope (/: the Main agent's threads and the projects), one project
+// (/p/<id>/: its release engine) and the demo (/demo/: a project on made-up data).
+const PROJ = location.pathname.match(/^\/p\/([^/]+)/)?.[1] ?? null;
+const BASE = location.pathname.startsWith('/demo') ? '/demo' : PROJ ? `/p/${PROJ}` : '';
+const DEMO = BASE === '/demo';
+const HOME = !DEMO && !PROJ;
+
+let data = null; // { mode, now, labels, config, state }
+let skew = 0;
+const ui = {
+  route: [],
+  open: new Set(['sec:releases', 'sec:knowledge', 'sec:memory', 'sec:engine', 'sec:projects']),
+  started: false,
+  logs: {}, // agent id -> { at, lines }
+  files: {}, // path -> text (knowledge, memory)
+  knowledge: null, // Product Knowledge pages
+  pages: {}, // document folder -> its pages
+  crumb: [], actions: '', immersive: false,
+  chatKind: 'feature',
+  attach: [], // [{ name, path, kind: image|drawing|audio|file, img, file, scene, transcript, stt }]
+  attachMenu: false, rec: null, renaming: null, // the attach menu, a voice note being recorded, the chip being renamed
+  threadsOpen: false, // R&D's thread list on a phone
+  // r21: both sidebars fold away on a wide screen too; the choice is kept per browser
+  threadsHidden: localStorage.getItem('orch.threads') === 'closed',
+  to: null, auto: 'lead', // who the next message in the main room is for: picked by the owner, or worked out
+  sel: {}, // question id -> { decision id -> picked option }: what the owner picked, sent only on Send
+  threadFilter: 'all',
+  expanded: new Set(), // long texts and folded runs the owner opened
+  drawer: null, // { id, total }: the agent whose session is open on the side
+  pending: false,
+  last: { side: '', main: '' },
+};
+
+// ── helpers ────────────────────────────────────────────────────────────────
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const now = () => Date.now() + skew;
+function ago(t) {
+  if (!t) return '-';
+  const s = Math.max(0, (now() - Date.parse(t)) / 1000);
+  if (s < 45) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} d ago`;
+}
+function dur(ms) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  return `${Math.floor(h / 24)} d ${h % 24} h`;
+}
+const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const day = (t) => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+const usd = (n) => `$${(n ?? 0).toFixed(n >= 100 ? 0 : 2)}`;
+const href = (...parts) => `#/${parts.map((p) => encodeURIComponent(p)).join('/')}`;
+
+const P = {
+  panth: { ab: 'Y', name: 'You' },
+  lead: { ab: 'LD', name: 'Lead', note: 'script' },
+  'product-owner': { ab: 'PO', name: 'Product owner' },
+  'task-manager': { ab: 'TM', name: 'Task manager' },
+  developer: { ab: 'DV', name: 'Developer team' },
+  qaqc: { ab: 'QA', name: 'QAQC team' },
+  main: { ab: 'MO', name: 'Main orch' },
+  rnd: { ab: 'RD', name: 'R&D' },
+};
+const PERSONAS = ['lead', 'product-owner', 'task-manager', 'developer', 'qaqc'];
+const pname = (r) => P[r]?.name ?? r;
+// Every persona has its own picture (web/avatars/<persona>.svg): in the tree, the threads, the chat, the agents.
+const avatar = (r, small = false) => `<img class="av${small ? ' sm' : ''}" src="avatars/${P[r] ? esc(r) : 'lead'}.svg" alt="${esc(pname(r))}" title="${esc(pname(r))}" draggable="false">`;
+const STEPS = ['planning', 'tasking', 'build', 'qaqc', 'deploy', 'knowledge', 'achieved'];
+const SHORT = { queued: 'Queued', planning: 'Planning', tasking: 'Tasking', build: 'Build', qaqc: 'QAQC', deploy: 'Deploy', knowledge: 'Knowledge', achieved: 'Achieved', patched: 'Patched' };
+const stageChip = (st) => `<span class="chip st" data-st="${esc(st)}">${esc(SHORT[st] ?? st)}</span>`;
+// The one sign for "this waits for somebody": an agent, its task, its persona, its release.
+const warn = (why = 'Waiting') => `<svg class="warn" viewBox="0 0 16 16" role="img" aria-label="${esc(why)}"><title>${esc(why)}</title><path d="M8 2.2 14.6 13.6H1.4z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.4v3.3M8 11.6v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+const statusChip = (s, why) => `<span class="chip ts" data-s="${esc(s)}">${s === 'waiting' ? warn(why) : ''}${esc(s)}</span>`;
+const verdictChip = (v) => `<span class="chip vd" data-v="${esc(v ?? 'planned')}">${esc(v ?? 'planned')}</span>`;
+const KIND = { lead: 'lead', note: 'note', handoff: 'handoff', remark: 'remark', decision: 'decision', lesson: 'lesson', qaqc: 'QAQC', question: 'question' };
+
+// Markdown, as agents write it: "most of the output is md"): headings, lists (nested, numbered, tasks),
+// tables, code, quotes, rules, **bold**, *italic*, ~~strike~~, `code`, links. With a release, ids lead somewhere:
+// T12 the task, A30 the session, M82 the message. Everything is escaped first; only these tags come back.
+function mdInline(s, r) {
+  const parts = esc(s).split(/(`[^`\n]+`)/);
+  return parts.map((p, i) => {
+    if (i % 2) return `<code>${p.slice(1, -1)}</code>`;
+    return ids(p
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|#\/[^\s)]*)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+      .replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>').replace(/__([^_\n]+?)__/g, '<b>$1</b>')
+      .replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?!\w)/g, '$1<i>$2</i>').replace(/(^|[^_\w])_([^_\s][^_\n]*?)_(?!\w)/g, '$1<i>$2</i>')
+      .replace(/~~([^~\n]+)~~/g, '<s>$1</s>'), r);
+  }).join('');
+}
+/** T12, A30, M82 as links (outside tags and links). */
+function ids(html, r) {
+  return html.split(/(<a [^>]*>.*?<\/a>|<[^>]+>)/).map((p, i) => (i % 2 ? p : p.replace(/\b([TAM])(\d+)\b/g, (x, k) => {
+    if (k === 'A') return agent(x) ? `<a class="idl" href="${href('a', x)}">${x}</a>` : x;
+    if (k === 'T') return r?.tasks?.some((t) => t.id === x) ? `<a class="idl" href="${href('r', r.id, 't', x)}">${x}</a>` : x;
+    return r?.thread?.some((m) => m.id === x) ? `<button class="idl" data-goto="${x}">${x}</button>` : x;
+  }))).join('');
+}
+function md(src, r = null) {
+  const lines = String(src ?? '').replace(/\r/g, '').split('\n');
+  let html = '';
+  let code = null;
+  let table = null;
+  let para = null;
+  let quote = null;
+  const lists = []; // open lists: { tag, indent }
+  const inline = (x) => mdInline(x, r);
+  const closeLists = (to = 0) => { while (lists.length > to) html += `</li></${lists.pop().tag}>`; };
+  const flushPara = () => { if (para != null) { html += `<p>${para}</p>`; para = null; } };
+  const flushQuote = () => { if (quote != null) { html += `<blockquote>${md(quote.join('\n'), r)}</blockquote>`; quote = null; } };
+  const flushTable = () => {
+    if (!table) return;
+    const rows = table.filter((x) => !/^\s*\|?\s*:?-{2,}/.test(x)).map((x) => x.replace(/^\s*\||\|\s*$/g, '').split('|').map((c) => c.trim()));
+    html += `<div class="mdt"><table><thead><tr>${rows[0].map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map((x) => `<tr>${x.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    table = null;
+  };
+  const flush = () => { flushPara(); flushQuote(); flushTable(); };
+  for (const l of lines) {
+    const fence = l.match(/^\s*(```|~~~)/);
+    if (code != null) { if (fence) { html += `<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>`; code = null; } else code += `${l}\n`; continue; }
+    if (fence) { flush(); closeLists(); code = ''; continue; }
+    if (/^\s*>/.test(l)) { flushPara(); flushTable(); closeLists(); (quote ??= []).push(l.replace(/^\s*> ?/, '')); continue; }
+    flushQuote();
+    if (/^\s*\|/.test(l)) { flushPara(); closeLists(); (table ??= []).push(l); continue; }
+    flushTable();
+    if (!l.trim()) { flushPara(); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flushPara(); closeLists(); html += '<hr>'; continue; }
+    const h = l.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+    if (h) { flushPara(); closeLists(); const n = Math.min(h[1].length + 1, 6); html += `<h${n}>${inline(h[2])}</h${n}>`; continue; }
+    const li = l.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+    if (li) {
+      flushPara();
+      const indent = li[1].replace(/\t/g, '    ').length;
+      const tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+      while (lists.length && indent < lists.at(-1).indent) html += `</li></${lists.pop().tag}>`;
+      const top = lists.at(-1);
+      if (!top || indent > top.indent) { html += `<${tag}${tag === 'ol' && parseInt(li[2], 10) > 1 ? ` start="${parseInt(li[2], 10)}"` : ''}>`; lists.push({ tag, indent }); }
+      else if (top.tag !== tag) { html += `</li></${lists.pop().tag}><${tag}>`; lists.push({ tag, indent }); }
+      else html += '</li>';
+      const task = li[3].match(/^\[([ xX])\]\s+(.*)$/);
+      html += task ? `<li class="tk"><span class="tkb${task[1] === ' ' ? '' : ' on'}"></span>${inline(task[2])}` : `<li>${inline(li[3])}`;
+      continue;
+    }
+    if (lists.length && /^\s+\S/.test(l)) { html += ` ${inline(l.trim())}`; continue; } // a wrapped list item
+    closeLists();
+    para = para == null ? inline(l.trim()) : `${para}${/ {2}$/.test(l) ? '<br>' : ' '}${inline(l.trim())}`;
+  }
+  if (code != null) html += `<pre><code>${esc(code)}</code></pre>`;
+  flush();
+  closeLists();
+  return html;
+}
+/** A block of Markdown an agent wrote. */
+const mdx = (text, r = null) => `<div class="md">${md(text, r)}</div>`;
+
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = text;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2800);
+}
+
+async function cmd(name, args) {
+  if (DEMO) { toast('This is the demo: nothing changes here.'); return null; }
+  let r;
+  try { r = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); }
+  catch { toast('The engine is not answering. Messages wait on this device; this needs the engine.'); return null; }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(body.error ?? 'Failed'); return null; }
+  return body.result;
+}
+
+// ── the outbox (web/outbox.js): a message goes in here first and waits on this device until the engine has it ──
+const OB = window.OrchOutbox;
+ui.outbox = [];
+async function outboxLoad() { if (!OB) return; ui.outbox = (await OB.list()).filter((x) => x.base === BASE); ui.last.main = ''; schedule(); }
+OB?.on((e) => {
+  if (e.sent?.name === 'rnd.send' && !e.sent.args.session && ui.route[0] === 'rnd' && ui.route[1] === 'new' && e.result?.session) location.hash = `#/rnd/${e.result.session}`;
+  outboxLoad();
+});
+/** Sends a message through the outbox. True when it is on its way (sent, or kept to send later). */
+async function post(name, args, files = []) {
+  if (DEMO) { toast('This is the demo: nothing changes here.'); return false; }
+  if (!OB) return !!(await cmd(name, args));
+  await OB.put({ base: BASE, name, args, files });
+  OB.wake?.();
+  return true;
+}
+const waiting = (pred) => (ui.outbox ?? []).filter((x) => pred(x));
+/** A message of the owner's that has not reached the engine yet. */
+const pendingBubble = (x) => `<div class="bub me pend${x.error ? ' bad' : ''}"><div class="bb"><div class="bt">${esc(x.args.text ?? '')}</div>${x.files?.length ? `<div class="fchips">${x.files.map((f) => `<span class="fchip">${esc(f.name)}</span>`).join('')}</div>` : ''}<div class="bm">${x.error ? `<span class="hot">Not sent: ${esc(x.error)}</span> <button class="idl" data-obretry="${esc(x.cid)}">Try again</button> <button class="idl" data-obdrop="${esc(x.cid)}">Discard</button>` : `<span class="clockic">◷</span> ${ui.offline ? 'Waits on this device: sends when the engine is back' : 'Sending'}`} · ${clock(x.at)}</div></div></div>`;
+
+// ── read-aloud (web/say.js): the voice picked on the TTS page; the demo keeps it in this browser ──
+const TTS_DEFAULT = { provider: 'browser', voice: null, rate: 1 };
+function ttsSettings() {
+  if (ui.ttsPending) { // picked, not yet back from the engine
+    const st = data?.state.tts;
+    if (!DEMO && st && st.provider === ui.ttsPending.provider && (st.voice ?? null) === (ui.ttsPending.voice ?? null) && st.rate === ui.ttsPending.rate) ui.ttsPending = null;
+    else return ui.ttsPending;
+  }
+  if (DEMO) { try { return { ...TTS_DEFAULT, ...JSON.parse(localStorage.getItem('jo.tts') ?? '{}') }; } catch { return TTS_DEFAULT; } }
+  return { ...TTS_DEFAULT, ...(data?.state.tts ?? {}) };
+}
+const reader = createReader({ base: BASE, settings: ttsSettings, toast, onState: (x) => { if (x.loading) { ui.ttsLoading = x.loading; ui.ttsVoca ??= 'loading'; } if (x.voca) ui.ttsVoca = x.voca; if (ui.route[0] === 'tts') schedule(); } });
+
+// ── data ───────────────────────────────────────────────────────────────────
+const S = () => data.state;
+const rel = (id) => S().releases.find((r) => r.id === id);
+const majors = () => S().releases.filter((r) => r.kind === 'major');
+const patchesOf = (id) => S().releases.filter((r) => r.parent === id);
+const agentsOf = (r) => S().agents.filter((a) => a.release === r.id);
+const running = () => S().agents.filter((a) => a.status === 'running');
+const isActive = (a) => ['running', 'waiting', 'resume', 'queued'].includes(a.status);
+const agent = (id) => S().agents.find((a) => a.id === id);
+/** Why an agent waits, in words: the owner's answer, or a persona's on a remark. */
+function waitsOn(a) {
+  if (a.status === 'resume' || a.status === 'queued') return 'Waits for a free place';
+  if (a.status !== 'waiting') return '';
+  if (a.question) return `Waits for your answer to ${a.question}`;
+  if (a.talk) return 'Waits for you in the lead agent room';
+  const r = a.release && rel(a.release);
+  const ms = (a.waiting_on ?? []).map((id) => r?.thread.find((m) => m.id === id)).filter(Boolean);
+  const who = [...new Set(ms.map((m) => pname(m.to)))].join(' and ');
+  return ms.length ? `Waits for ${who || 'the team'} on ${ms.map((m) => m.id).join(', ')}` : 'Waiting';
+}
+const JOB = { intake: 'reads your brief', plan: 'release document', tasking: 'tasks, QAQC plan, release operations', deploy: 'runs the release operations', story: 'the release story', remarks: 'remarks', build: 'build', qaqc: 'QAQC', lessons: 'lessons from QAQC', knowledge: 'Product Knowledge', next: 'what comes next', bug: 'your bug', feature: 'your feature', fix: 'a job from the main orch' };
+/** What an agent is on, short: "T12 Core to cloud", "QAQC: Security", "remarks". */
+function jobText(a) {
+  const r = a.release && rel(a.release);
+  const t = r && a.task && r.tasks.find((x) => x.id === a.task);
+  if (t) return `${t.id} ${t.title}`;
+  if (a.aspect) return `QAQC: ${r?.qaqcPlan?.find((x) => x.id === a.aspect)?.title ?? a.aspect}`;
+  return JOB[a.job] ?? a.job;
+}
+const spent = (a) => dur(Date.parse(a.ended_at ?? data.now) - Date.parse(a.started_at));
+const money = (a) => (a.cost_usd ? usd(a.cost_usd) : '');
+/** A task's chip: its status, or the warning when its agent waits. */
+function taskChip(t) {
+  const a = t.status === 'doing' && t.agent ? agent(t.agent) : null;
+  return a?.status === 'waiting' ? statusChip('waiting', waitsOn(a)) : statusChip(t.status);
+}
+/** One line an agent wrote: inline Markdown, ids that lead somewhere. Several lines: use mdx. */
+const rich = (text, r) => (/\n/.test(String(text ?? '')) ? mdx(text, r) : mdInline(text, r));
+/** A long text is cut to a few lines until it is opened; the choice survives redraws. */
+function clamp(key, html, long) {
+  if (!long) return html;
+  const open = ui.expanded.has(key);
+  return `<div class="clamp${open ? ' open' : ''}">${html}</div><button class="morebtn" data-expand="${esc(key)}">${open ? 'Show less' : 'Show all'}</button>`;
+}
+const openQs = () => S().questions.filter((q) => q.status === 'open');
+const onYou = (a) => a.status === 'waiting' && !!(a.question || a.talk);
+/** What waits for the owner: open forms, and agents standing in the main room (one entry per agent). */
+const needs = () => { const qs = openQs(); return [...qs, ...openTalks().filter((t) => t.asks_at && !qs.some((q) => q.agent === t.agent))]; };
+const openRemarks = (r) => r.thread.filter((m) => (m.kind === 'remark' || m.kind === 'decision' || m.kind === 'lesson') && m.status === 'open');
+const IN_FLIGHT = ['planning', 'tasking', 'build', 'qaqc', 'deploy', 'knowledge'];
+const current = () => S().releases.find((r) => IN_FLIGHT.includes(r.stage))
+  ?? S().releases.find((r) => r.stage === 'queued')
+  ?? [...S().releases].reverse().find((r) => r.stage === 'achieved');
+const ver = (v) => v.split('.').map(Number);
+const planned = () => {
+  const n = S().roadmap?.n ?? 0;
+  const ms = majors();
+  const left = Math.max(0, n - ms.length);
+  const top = ms.length ? Math.max(...ms.map((r) => ver(r.id)[1])) : -1;
+  return Array.from({ length: left }, (_, i) => `5.${top + 1 + i}.0`);
+};
+const docRoute = (ref) => {
+  let m = ref.match(/^knowledge\/releases\/([^/]+)\/qaqc\/([^/.]+)\.html$/);
+  if (m) return href('r', m[1], 'q', m[2]);
+  m = ref.match(/^knowledge\/releases\/([^/]+)\/(.+\.html)$/);
+  if (m) return m[2] === 'index.html' ? href('r', m[1], 'doc') : href('r', m[1], 'doc', m[2]);
+  return `#/k/${ref.split('/').map(encodeURIComponent).join('/')}`;
+};
+const dirOf = (p) => p.split('/').slice(0, -1).join('/');
+const pageName = (p) => { const b = p.split('/').pop().replace(/\.html?$/, ''); return b === 'index' ? 'Overview' : b.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\bOs\b/, 'OS'); };
+const docUrl = (p) => `${BASE}/doc/${p.split('/').map(encodeURIComponent).join('/')}`;
+async function loadPages(dir) {
+  if (ui.pages[dir] !== undefined) return;
+  ui.pages[dir] = null;
+  const j = await fetch(`${BASE}/api/docs?dir=${encodeURIComponent(dir)}`).then((r) => r.json()).catch(() => ({ pages: [] }));
+  ui.pages[dir] = j.pages ?? [];
+  ui.last.side = '';
+  schedule();
+}
+const pagesFor = (r) => { if (!r.doc) return []; const d = dirOf(r.doc); if (ui.pages[d] === undefined) loadPages(d); return ui.pages[d] ?? []; };
+
+function engineState() {
+  const e = S().engine;
+  if (DEMO) return { cls: 'live', text: 'running · demo' };
+  if (e.stopped) return { cls: 'idle', text: 'stopped · roadmap done' };
+  if (e.paused) return { cls: 'idle', text: 'paused' };
+  if (!e.heartbeat_at || now() - Date.parse(e.heartbeat_at) > 90_000) return { cls: 'bad', text: 'engine down' };
+  if (e.rate_limited_until && Date.parse(e.rate_limited_until) > now()) return { cls: 'warn', text: `usage limit until ${clock(e.rate_limited_until)}` };
+  if (e.error) return { cls: 'bad', text: 'engine error' };
+  const ask = needs()[0];
+  if (!running().length && ask) return { cls: 'warn', text: `waits for you · ${ago(ask.at)}` };
+  return { cls: 'live', text: `running · ${running().length} agent${running().length === 1 ? '' : 's'}` };
+}
+
+// ── connection ─────────────────────────────────────────────────────────────
+function connect() {
+  const es = new EventSource(`${BASE}/api/stream`);
+  es.onopen = () => { ui.offline = false; OB?.flush(); };
+  es.onmessage = (e) => {
+    if (ui.offline) { ui.offline = false; ui.last.head = ''; OB?.flush(); }
+    take(JSON.parse(e.data));
+  };
+  es.onerror = () => {
+    ui.offline = true;
+    ui.last.head = '';
+    // No engine: the last state this device saw (the service worker keeps it), so the page still opens.
+    if (!data) fetch(`${BASE}/api/state`).then((r) => r.json()).then((j) => { if (!data && j?.state) take({ ...j, stale: true }); }).catch(() => {});
+    else schedule();
+  };
+}
+let keptAt = 0;
+/** The last state, kept for the service worker: the page opens with it when the engine is away. */
+function keep(payload) {
+  if (DEMO || payload.stale || !self.caches || Date.now() - keptAt < 20_000) return;
+  keptAt = Date.now();
+  caches.open('orch-v1').then((c) => c.put(`${BASE}/api/state`, new Response(JSON.stringify(payload), { headers: { 'content-type': 'application/json' } }))).catch(() => {});
+}
+function take(payload) {
+  {
+    data = payload;
+    keep(payload);
+    if (!HOME) data.state.rnd ??= { sessions: [], folders: [] };
+    // An agent that stands by in the main room (`jo room wait`) is running for the engine and waiting for the owner.
+    for (const t of data.state.talks ?? []) if (t.status === 'open' && t.asks_at) { const a = agent(t.agent); if (a?.status === 'running') Object.assign(a, { status: 'waiting', talk: t.id }); }
+    skew = Date.parse(data.now) - Date.now();
+    bell();
+    if (!ui.started) {
+      ui.started = true;
+      const c = current();
+      if (c) { openRelease(c.id); ui.open.add(`tasks:${c.id}`); ui.open.add(`qaqc:${c.id}`); }
+      readHash();
+      resumeRec();
+      outboxLoad();
+    }
+    schedule();
+  }
+}
+
+// Never redraw under someone typing.
+function schedule() {
+  const a = document.activeElement;
+  if (a?.id === 'chatText') return render(); // the main room keeps the text and the cursor, so a reply shows while they type
+  if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && a.type !== 'file') { ui.pending = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (ui.pending) { ui.pending = false; schedule(); } }, 60));
+
+function openRelease(id) {
+  for (let r = rel(id); r; r = r.parent && rel(r.parent)) ui.open.add(`r:${r.id}`);
+}
+function readHash() {
+  ui.route = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  if (ui.route[0] === 'a') { // a link to an agent: its session opens beside the thread it works in
+    if (!data) return;
+    const id = ui.route[1];
+    const r = agent(id)?.release;
+    ui.route = r ? ['r', r, 'thread'] : ['chat'];
+    history.replaceState(null, '', href(...ui.route));
+    openDrawer(id);
+  }
+  if (HOME && !ui.route.length) { ui.route = ['projects']; history.replaceState(null, '', '#/projects'); }
+  if (!HOME && (!ui.route.length || ui.route[0] === 'agents')) { ui.route = ['chat']; history.replaceState(null, '', '#/chat'); } // no Overview or Agents page: the main room is home
+  const [a, b, c] = ui.route;
+  if (data && a === 'r' && b) {
+    openRelease(b);
+    if (c === 't') ui.open.add(`tasks:${b}`);
+    if (c === 'q') ui.open.add(`qaqc:${b}`);
+  }
+  document.body.classList.remove('side-open');
+}
+window.addEventListener('hashchange', () => { readHash(); ui.last.main = ''; render(); $('#main').scrollTop = 0; });
+
+// ── frame ──────────────────────────────────────────────────────────────────
+const PHONE = matchMedia('(max-width: 820px)'); // the left tree is a drawer below this
+const TLPHONE = matchMedia('(max-width: 900px)'); // R&D's threads are a drawer below this
+if (localStorage.getItem('orch.side') === 'closed') document.body.classList.add('side-closed');
+function render() {
+  if (!data) return;
+  const s = S();
+  // the sidebar head: brand, live or demo, the engine, Start
+  const es = engineState();
+  const head = headHtml(s, es);
+  if (head !== ui.last.head) { $('#sidehead').innerHTML = head; ui.last.head = head; }
+  // tree + view, only when they changed (keeps iframes and scroll still)
+  const side = tree();
+  if (side !== ui.last.side) { const st = $('#side').scrollTop; $('#side').innerHTML = side; $('#side').scrollTop = st; ui.last.side = side; }
+  ui.crumb = []; ui.actions = ''; ui.immersive = false;
+  const main = view();
+  const cb = ui.crumb.map(([t, to], i) => (to && i < ui.crumb.length - 1 ? `<a href="${to}">${t}</a>` : `<span>${t}</span>`)).join('<span class="sl">/</span>');
+  if (cb !== ui.last.crumb) { $('#crumbs').innerHTML = cb; ui.last.crumb = cb; }
+  if (ui.actions !== ui.last.actions) { $('#actions').innerHTML = ui.actions; ui.last.actions = ui.actions; }
+  $('#main').classList.toggle('immersive', ui.immersive);
+  if (main !== ui.last.main) {
+    const m = $('#main');
+    const log = $('#chatlog');
+    // A chat opens at its newest message and follows it; scrolled up, it stays where the owner reads.
+    const room = ui.route.join('/');
+    const atBottom = !log || ui.room !== room || !ui.hold && log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const logTop = log?.scrollTop ?? 0;
+    ui.room = room;
+    ui.hold = false;
+    const st = m.scrollTop;
+    const typing = document.activeElement?.id && m.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName) ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    const keep = [...m.querySelectorAll('textarea[id],input[id]:not([type=file])')].map((x) => [x.id, x.value]);
+    m.innerHTML = main;
+    for (const [id, v] of keep) { const x = document.getElementById(id); if (x && v) x.value = v; }
+    if (typing) { const x = document.getElementById(typing[0]); x?.focus({ preventScroll: true }); try { x?.setSelectionRange(typing[1], typing[2]); } catch {} }
+    m.scrollTop = st;
+    ui.last.main = main;
+    const nl = $('#chatlog');
+    syncRoom();
+    syncRnd();
+    if (nl) nl.scrollTop = atBottom ? nl.scrollHeight : logTop;
+    syncJump();
+    syncForms();
+  } else { syncRoom(); syncRnd(); }
+  drawer();
+  after();
+}
+
+// ── the tree ───────────────────────────────────────────────────────────────
+const chev = (key) => `<button class="tw${ui.open.has(key) ? ' open' : ''}" data-toggle="${esc(key)}" aria-label="Open or close"><svg viewBox="0 0 12 12"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+const sel = (...parts) => ui.route.join('/') === parts.join('/');
+function node({ key = null, to, depth = 0, icon = '', label, sub = '', right = '', on = false, cls = '', tip = '' }) {
+  return `<div class="node${on ? ' on' : ''} ${cls}" style="--d:${depth}">${key ? chev(key) : '<span class="tw-sp"></span>'}<a href="${to}"${tip ? ` title="${esc(tip)}"` : ''}>${icon}<span class="lbl">${label}</span>${sub ? `<span class="sub">${sub}</span>` : ''}</a>${right ? `<span class="rt">${right}</span>` : ''}</div>`;
+}
+const ICON = {
+  rnd: '<svg viewBox="0 0 16 16"><path d="M6 2h4M6.8 2v4L3 12.6A1 1 0 0 0 3.9 14h8.2a1 1 0 0 0 .9-1.4L9.2 6V2M4.8 10h6.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+  home: '<svg viewBox="0 0 16 16"><path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  chat: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  doc: '<svg viewBox="0 0 16 16"><path d="M4 2h5.5L12 4.5V14H4z M9.5 2v2.5H12 M6 7.5h4M6 10h4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  thread: '<svg viewBox="0 0 16 16"><circle cx="4.5" cy="5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="11.5" cy="5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="11" r="1.8" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M6 6.2 7 9.4M10 6.2 9 9.4" stroke="currentColor" stroke-width="1.2"/></svg>',
+  tasks: '<svg viewBox="0 0 16 16"><path d="M3 4h2M3 8h2M3 12h2M7 4h6M7 8h6M7 12h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  qaqc: '<svg viewBox="0 0 16 16"><path d="M8 2 13 4v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z M5.8 8.2l1.6 1.6 3-3.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  file: '<svg viewBox="0 0 16 16"><path d="M4 2h5.5L12 4.5V14H4z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  agents: '<svg viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+  spk: '<svg viewBox="0 0 16 16"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.4 5.6a3.4 3.4 0 0 1 0 4.8M12.2 3.8a6 6 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  deploy: '<svg viewBox="0 0 16 16"><path d="M9.5 2.5c2.3.2 3.8 1.7 4 4L9 11 5 7zM5 7 2.5 7.5 4 9.5M9 11l-.5 2.5-2-1.5M6.2 9.8 3.5 12.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="10.4" cy="5.6" r="1" fill="currentColor"/></svg>',
+  pulse: '<svg viewBox="0 0 16 16"><path d="M1.5 8.5h3l1.5-4 3 8 1.5-4h4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  grid: '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+  gear: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+};
+const ic = (k) => `<span class="ic">${ICON[k]}</span>`;
+const count = (n, cls = '') => (n ? `<span class="cnt ${cls}">${n}</span>` : '');
+
+function releaseNodes(r, depth) {
+  const k = `r:${r.id}`;
+  const done = r.tasks.filter((t) => t.status === 'done').length;
+  const qdone = r.qaqc.filter((q) => q.status === 'done').length;
+  const or = openRemarks(r).length;
+  const live = agentsOf(r).filter((a) => a.status === 'running').length;
+  let out = node({ key: k, to: href('r', r.id), depth, label: `<span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)}`, right: stageChip(r.stage), on: sel('r', r.id), cls: `rel${r.kind === 'patch' ? ' patch' : ''}` });
+  if (!ui.open.has(k)) return out;
+  const d = depth + 1;
+  if (r.doc) {
+    const pages = pagesFor(r);
+    const dk = `doc:${r.id}`;
+    out += node({ key: pages.length > 1 ? dk : null, to: href('r', r.id, 'doc'), depth: d, icon: ic('doc'), label: 'Release document', right: pages.length > 1 ? `<span class="n">${pages.length} pages</span>` : '', on: sel('r', r.id, 'doc') });
+    if (pages.length > 1 && ui.open.has(dk)) for (const p of pages.slice(1)) { const f = p.slice(dirOf(r.doc).length + 1); out += node({ to: href('r', r.id, 'doc', f), depth: d + 1, label: esc(pageName(p)), on: sel('r', r.id, 'doc', f), cls: 'leaf' }); }
+  }
+  out += node({ to: href('r', r.id, 'thread'), depth: d, icon: ic('thread'), label: 'Thread', right: `${agentsOf(r).filter((a) => a.status === 'waiting').map((a) => warn(`${a.id}: ${waitsOn(a)}`)).slice(0, 1).join('')}${live ? `<span class="cnt live" title="${live} working">${live}</span>` : ''}${or ? `<span title="${or} open">${count(or, 'hot')}</span>` : ''}<span class="n">${r.thread.length}</span>`, on: sel('r', r.id, 'thread') });
+  if (r.tasks.length) {
+    const tk = `tasks:${r.id}`;
+    out += node({ key: tk, to: href('r', r.id, 'tasks'), depth: d, icon: ic('tasks'), label: 'DEV', right: `<span class="n">${done}/${r.tasks.length}</span>`, on: sel('r', r.id, 'tasks') });
+    if (ui.open.has(tk)) for (const t of r.tasks) out += node({ to: href('r', r.id, 't', t.id), depth: d + 1, label: `<span class="tid">${esc(t.id)}</span>${esc(t.title)}`, tip: `${t.id} ${t.title}`, right: taskChip(t), on: sel('r', r.id, 't', t.id), cls: 'leaf' });
+  }
+  if (r.qaqcPlan?.length) {
+    const qk = `qaqc:${r.id}`;
+    out += node({ key: qk, to: href('r', r.id, 'qaqc'), depth: d, icon: ic('qaqc'), label: 'QAQC', right: `<span class="n">${qdone}/${r.qaqcPlan.length}</span>`, on: sel('r', r.id, 'qaqc') });
+    if (ui.open.has(qk)) {
+      for (const a of r.qaqcPlan) {
+        const run = r.qaqc.find((q) => q.aspect === a.id);
+        out += node({ to: href('r', r.id, 'q', a.id), depth: d + 1, label: esc(a.title), right: run ? (run.status === 'done' ? verdictChip(run.verdict) : statusChip('doing')) : verdictChip(null), on: sel('r', r.id, 'q', a.id), cls: 'leaf' });
+      }
+    }
+  }
+  if (r.tasks.length || r.ops) out += node({ to: href('r', r.id, 'deploy'), depth: d, icon: ic('deploy'), label: 'DEPLOY', right: r.ops?.length ? `<span class="n">${r.ops.filter((o) => o.status === 'done').length}/${r.ops.length}</span>` : `<span class="n">${r.ops_none ? 'none' : '-'}</span>`, on: sel('r', r.id, 'deploy') });
+  return out;
+}
+
+// The sidebar head. Home: orch itself. A project: the way back to every project, the project, its engine.
+const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#151824"/><circle cx="16" cy="16" r="9" fill="none" stroke="#ff9f43" stroke-width="2.4"/><circle cx="16" cy="7" r="3.2" fill="#ff9f43"/><circle cx="23.8" cy="20.5" r="2.2" fill="#4dabf7"/><circle cx="8.2" cy="20.5" r="2.2" fill="#b197fc"/></svg>';
+/** A project's logo: its picture, or its emoji / letters on its colour. */
+function plogo(p, cls = '') {
+  if (!p) return LOGO;
+  if (p.logo?.file) return `<img class="plogo ${cls}" src="/logo/${encodeURIComponent(p.id)}?v=${p.logo.v ?? 0}" alt="" draggable="false">`;
+  const t = p.logo?.text ?? (p.name ?? '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase();
+  return `<span class="plogo ${cls}" style="--pc:${esc(p.color ?? '#ff9f43')}" aria-hidden="true">${esc(t)}</span>`;
+}
+function headHtml(s, es) {
+  const off = ui.offline ? `<span class="pill offl" title="The engine does not answer. What you send waits on this device and goes out when it is back."><span class="dot bad"></span>offline${ui.outbox?.length ? ` · ${ui.outbox.length} waiting` : ''}</span>` : '';
+  if (HOME) {
+    return `<a class="brand" href="#/projects">${LOGO}<span>orch</span><small>${esc(data.owner ?? '')}</small></a>
+      <div class="row gap8">${off || `<span class="pill" id="engine"><span class="dot ok"></span>${(data.projects ?? []).filter((p) => p.live && !p.paused).length} running</span>`}<span class="grow"></span><a class="pill lnk" href="/docs/" target="_blank" rel="noopener">Docs</a><a class="pill lnk" href="/demo/">Demo</a></div>`;
+  }
+  const p = data.project;
+  return `<a class="backall" href="/#/projects">‹ All projects</a>
+    <a class="brand" href="#/chat">${plogo(p)}<span class="ell">${esc(p?.name ?? 'Project')}</span></a>
+    <div class="row gap8">${off || `<span class="pill" id="engine" title="${DEMO ? 'Made-up data; nothing here changes' : ''}"><span class="dot ${es.cls}"></span>${esc(es.text)}</span>`}</div>
+    ${DEMO ? '' : `<button class="btn ${s.engine.paused ? 'primary' : ''} wide" id="startBtn" title="${s.engine.paused ? 'Agents begin working on what is in the chat' : 'No new work starts; running agents finish'}">${s.engine.paused ? 'Start engine' : 'Pause engine'}</button>`}`;
+}
+
+// ── the agents' threads, in the tree: starred on top (drag to order), then folders, then the rest ──
+ui.foldShut = new Set(JSON.parse(localStorage.getItem('orch.folds') ?? '[]'));
+const FOLDER = '<svg viewBox="0 0 16 16"><path d="M2 4.5V12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H8L6.5 3.5H3A1 1 0 0 0 2 4.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const MOVE = '<svg viewBox="0 0 16 16"><path d="M2 4.5V12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H8L6.5 3.5H3A1 1 0 0 0 2 4.5zM6 9h4.5M9 7.5 10.5 9 9 10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const PLUS = '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const agentName = () => (HOME ? 'Main agent' : 'R&amp;D');
+function sideThread(x, cur, depth, pinned) {
+  const on = ui.route[0] === 'rnd' && x === cur;
+  const name = ui.renamingThread === x.id
+    ? `<input class="tname" id="threadName" data-threadname="${esc(x.id)}" value="${esc(x.title ?? '')}" aria-label="Thread name" spellcheck="false">`
+    : `<a href="#/rnd/${esc(x.id)}" title="${esc(x.title ?? x.id)}"><span class="lbl">${esc(x.title ?? 'New thread')}</span></a>`;
+  const busy = x.status === 'running' ? '<i class="typing in"><i></i><i></i><i></i></i>' : '';
+  const menu = ui.moveMenu === x.id ? `<div class="mmenu" role="menu"><div class="faint small">Move to</div>${(S().rnd.folders ?? []).map((f) => `<button data-rndmoveto="${esc(f.name)}" data-sid="${esc(x.id)}"${x.folder === f.name ? ' class="on"' : ''}>${FOLDER}${esc(f.name)}</button>`).join('')}<button data-rndmoveto="" data-sid="${esc(x.id)}"${!x.folder ? ' class="on"' : ''}>No folder</button><button data-rndmovenew="${esc(x.id)}">${PLUS}New folder…</button></div>` : '';
+  return `<div class="node trow thr${on ? ' on' : ''}" style="--d:${depth}" data-tid="${esc(x.id)}"${pinned ? '' : ' draggable="true"'}>${pinned ? `<span class="tgrip" data-grip="${esc(x.id)}" title="Drag to reorder" aria-hidden="true">${GRIP}</span>` : '<span class="tw-sp"></span>'}${name}
+    <span class="rt">${busy}<span class="tacts"><button class="tb${x.pinned != null ? ' on' : ''}" data-rndpin="${esc(x.id)}" title="${x.pinned != null ? 'Unstar' : 'Star: keep it on top'}" aria-label="Star">${STAR(x.pinned != null)}</button><button class="tb" data-rndmove="${esc(x.id)}" title="Move to a folder" aria-label="Move">${MOVE}</button><button class="tb" data-rndname="${esc(x.id)}" title="Rename" aria-label="Rename">${PEN}</button><button class="tb" data-rnddel="${esc(x.id)}" title="Delete" aria-label="Delete">${BIN}</button></span></span></div>${menu}`;
+}
+function threadTree() {
+  const all = rndSessions();
+  const cur = ui.route[0] === 'rnd' ? rndCur() : null;
+  const folders = S().rnd?.folders ?? [];
+  let out = node({ to: '#/rnd/new', icon: `<span class="ic plus">${PLUS}</span>`, label: 'Agent', on: sel('rnd', 'new'), cls: 'chatnode newag', tip: `A new thread with the ${HOME ? 'Main agent' : 'R&D agent'}`, right: `<button class="tb" data-foldnew="1" title="New folder" aria-label="New folder">${FOLDER}</button>` });
+  const pins = all.filter((x) => x.pinned != null).sort((a, b) => a.pinned - b.pinned);
+  if (pins.length) out += `<div class="tpins" id="tpins">${pins.map((x) => sideThread(x, cur, 0, true)).join('')}</div>`;
+  for (const f of folders) {
+    const kids = all.filter((x) => x.pinned == null && x.folder === f.name);
+    const shut = ui.foldShut.has(f.name);
+    const live = kids.some((x) => x.status === 'running');
+    out += `<div class="node tfold" style="--d:0" data-folder="${esc(f.name)}"><button class="tw${shut ? '' : ' open'}" data-fold="${esc(f.name)}" aria-label="Open or close"><svg viewBox="0 0 12 12"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><a data-fold="${esc(f.name)}"><span class="ic">${FOLDER}</span><span class="lbl">${esc(f.name)}</span></a><span class="rt">${live ? '<i class="typing in"><i></i><i></i><i></i></i>' : ''}<span class="n">${kids.length}</span><span class="tacts"><button class="tb" data-foldname="${esc(f.name)}" title="Rename the folder" aria-label="Rename">${PEN}</button><button class="tb" data-folddel="${esc(f.name)}" title="Delete the folder (its threads stay)" aria-label="Delete">${BIN}</button></span></span></div>`;
+    if (!shut) out += kids.map((x) => sideThread(x, cur, 1, false)).join('') || '<div class="node ghost" style="--d:1"><span class="tw-sp"></span><span class="lbl">Drag a thread here</span></div>';
+  }
+  const rest = all.filter((x) => x.pinned == null && (!x.folder || !folders.some((f) => f.name === x.folder)));
+  out += `<div class="tloose" data-folder="">${rest.map((x) => sideThread(x, cur, 0, false)).join('')}</div>`;
+  if (!all.length) out += `<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">No threads yet</span></div>`;
+  return out;
+}
+
+function tree() {
+  return HOME ? homeTree() : projectTree();
+}
+function homeTree() {
+  const ps = (data.projects ?? []).filter((p) => !p.archived);
+  let out = '<div class="tree">';
+  const asks = ps.reduce((n, p) => n + (p.asks ?? 0), 0);
+  out += node({ key: 'sec:projects', to: '#/projects', icon: ic('grid'), label: 'Projects', on: sel('projects'), cls: 'chatnode', right: `${asks ? `<span title="${asks} waiting for you">${count(asks, 'hot')}</span>` : ''}<span class="n">${ps.length}</span>` });
+  if (ui.open.has('sec:projects')) for (const p of ps) out += `<div class="node proj" style="--d:1"><span class="tw-sp"></span><a href="/p/${encodeURIComponent(p.id)}/">${plogo(p, 'sm')}<span class="lbl">${esc(p.name)}</span></a><span class="rt">${p.running ? `<span class="cnt live" title="${p.running} working">${p.running}</span>` : ''}${p.asks ? `<span title="${p.asks} waiting for you">${count(p.asks, 'hot')}</span>` : ''}${p.paused || !p.enabled ? '<span class="n">paused</span>' : ''}</span></div>`;
+  out += '<div class="sep"></div>';
+  out += threadTree();
+  return out + '</div>';
+}
+function projectTree() {
+  const s = S();
+  const q = needs().length;
+  const n = s.roadmap?.n;
+  const ach = majors().filter((r) => ['achieved', 'patched'].includes(r.stage) && (r.stage === 'achieved' || patchesOf(r.id).some((p) => p.stage === 'achieved'))).length;
+  let out = '<div class="tree">';
+  out += node({ to: '#/chat', icon: ic('chat'), label: 'Lead Agent', right: `${openTalks().some((t) => t.asks_at) ? warn('An agent waits for you') : ''}${q ? count(q, 'hot') : ''}`, on: sel('chat'), cls: 'chatnode' });
+  out += threadTree();
+  out += '<div class="sep"></div>';
+  // releases
+  out += `<div class="sec">${chev('sec:releases')}<span>Releases</span><span class="grow"></span>${n ? `<span class="faint">roadmap ${ach} of ${n}</span>` : ''}</div>`;
+  if (ui.open.has('sec:releases')) {
+    if (n) out += `<div class="rm">${roadmapBar(true)}</div>`;
+    // One flat list, newest on top: a patch is a release like any other.
+    const ms = [...s.releases].sort((a, b) => ver(b.id)[1] - ver(a.id)[1] || ver(b.id)[2] - ver(a.id)[2]);
+    const up = planned();
+    if (up.length) out += `<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">${up.length} more planned · ${esc(up[0])}${up.length > 1 ? ` to ${esc(up.at(-1))}` : ''}</span></div>`;
+    for (const r of ms) out += releaseNodes(r, 0);
+    if (!ms.length) out += '<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">No release yet</span></div>';
+  }
+  // product knowledge
+  out += `<div class="sec">${chev('sec:knowledge')}<span>Product Knowledge</span></div>`;
+  if (ui.open.has('sec:knowledge')) {
+    const files = ui.knowledge ?? [];
+    if (!files.length) out += '<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">Written by the product owner</span></div>';
+    for (const f of files) out += node({ to: `#/k/${f.split('/').map(encodeURIComponent).join('/')}`, icon: ic('doc'), label: esc(pageName(f)), sub: f.split('/').length > 2 ? esc(f.split('/').slice(1, -1).join('/')) : '', on: ui.route[0] === 'k' && ui.route.slice(1).join('/') === f });
+  }
+  // persona memory
+  out += `<div class="sec">${chev('sec:memory')}<span>Persona Memory</span></div>`;
+  if (ui.open.has('sec:memory')) for (const p of PERSONAS) out += node({ to: href('m', p), icon: avatar(p, true), label: esc(pname(p)), sub: p === 'lead' ? 'script' : '', on: sel('m', p) });
+  // engine
+  out += `<div class="sec">${chev('sec:engine')}<span>Engine</span></div>`;
+  if (ui.open.has('sec:engine')) {
+    out += node({ to: '#/activity', icon: ic('pulse'), label: 'Activity', on: sel('activity') });
+    const tt = ttsSettings();
+    out += node({ to: '#/tts', icon: ic('spk'), label: 'TTS', sub: esc(TTS_NAME[tt.provider] ?? tt.provider), on: sel('tts') });
+    if (!DEMO) out += node({ to: '#/settings', icon: ic('gear'), label: 'Project settings', on: sel('settings') });
+  }
+  return out + '</div>';
+}
+
+function roadmapBar(slim = false) {
+  const s = S();
+  const n = s.roadmap?.n ?? 0;
+  const ms = [...majors()].sort((a, b) => ver(a.id)[1] - ver(b.id)[1]);
+  const cells = [];
+  for (let i = 0; i < Math.max(n, ms.length); i++) {
+    const r = ms[i];
+    let st = 'planned';
+    if (r) st = r.stage === 'patched' ? (patchesOf(r.id).some((p) => p.stage === 'achieved') ? 'achieved' : (patchesOf(r.id).at(-1)?.stage ?? 'patched')) : r.stage;
+    const id = r?.id ?? planned()[i - ms.length];
+    cells.push(`<a class="cell" data-st="${st}" href="${r ? href('r', r.id) : '#/'}" title="${esc(id)}${r ? ` ${esc(r.title)}: ${esc(SHORT[st] ?? st)}` : ': planned'}">${slim ? '' : `<span class="v">${esc(id)}</span><span class="t">${esc(r?.title ?? 'planned')}</span>`}</a>`);
+  }
+  return `<div class="rmbar${slim ? ' slim' : ''}">${cells.join('')}</div>`;
+}
+
+// ── views ──────────────────────────────────────────────────────────────────
+function view() {
+  const [a, b, c, d] = ui.route;
+  if (HOME) {
+    if (a === 'rnd') return rndView();
+    if (a === 'projects' && b === 'new') return projectForm(null);
+    if (a === 'projects' && b && c === 'edit') return projectForm((data.projects ?? []).find((p) => p.id === b) ?? null, b);
+    if (a === 'tts') return ttsView();
+    return projectsView();
+  }
+  if (a === 'settings' && !DEMO) return projectForm(data.project, data.project?.id, true);
+  if (!a) return chatView(); // readHash sends '#/' to the main room
+  if (a === 'chat') return chatView();
+  if (a === 'rnd') return rndView();
+  if (a === 'r') {
+    const r = rel(b);
+    if (!r) return empty(`No release ${esc(b)}.`);
+    if (!c) return releaseView(r);
+    if (c === 'doc') return docView(r, ui.route.slice(3).join('/'));
+    if (c === 'thread') return threadView(r);
+    if (c === 'tasks') return tasksView(r);
+    if (c === 'qaqc') return qaqcView(r);
+    if (c === 'deploy') return deployView(r);
+    if (c === 't') return taskView(r, r.tasks.find((t) => t.id === d));
+    if (c === 'q') return aspectView(r, d);
+  }
+  if (a === 'k') return fileView(ui.route.slice(1).join('/'));
+  if (a === 'm') return memoryView(b, c);
+  if (a === 'activity') return activityView();
+  if (a === 'tts') return ttsView();
+  return empty('Nothing here.');
+}
+const empty = (t) => `<div class="empty">${t}</div>`;
+// The crumb bar sits above every view; a view names its place and the bar draws it.
+function crumbs(...items) { ui.crumb = items; return ''; }
+
+// How one release moves, for the empty overview: who does what, in order.
+function flowGuide() {
+  const steps = [
+    ['product-owner', 'Release document', 'HTML with a video, tables and mockups: every expectation testable'],
+    ['task-manager', 'Tasks and QAQC plan', 'the biggest parallel blocks; product gaps go back to the product owner'],
+    ['developer', 'Build', 'every unblocked task at once, with tests'],
+    ['lead', 'Commit', 'the release\'s paths only; QAQC reviews that commit'],
+    ['qaqc', 'QAQC', 'one agent per aspect; every failure with where and proof'],
+    ['developer', 'Lessons', 'after every QAQC report: root cause, a rule in the developer memory'],
+    ['product-owner', 'Product Knowledge', 'brought up to date with what was built'],
+    ['lead', 'Tag and ship', 'v5.N.M, then pushed; failures open patch 5.N.(M+1) instead'],
+  ];
+  return `<section><h3 class="h">How a release moves</h3><ol class="flowguide">${steps.map(([p, t, d]) => `<li>${avatar(p, true)}<div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ol></section>`;
+}
+function overview() {
+  crumbs(['Overview']);
+  const s = S();
+  const c = current();
+  const qs = needs();
+  const n = s.roadmap?.n;
+  const cost = s.agents.reduce((x, a) => x + (a.cost_usd ?? 0), 0);
+  let out = '<div class="page">';
+  if (!c && !n) {
+    return `${out}<div class="hero"><div class="kicker">Nothing yet</div><h1>Tell the lead what to build</h1><p class="muted">Open the <a href="#/chat">lead agent room</a>, attach the zip of the repository and the verdicts, and send it as a feature. Then press Start: the product owner reads it, asks you questions here, and sets the roadmap.</p></div>${personaStrip()}${flowGuide()}</div>`;
+  }
+  out += `<div class="hero"><div class="row between wrap"><div><div class="kicker">Roadmap</div><h1>${n ? `${majors().filter((r) => r.stage === 'achieved' || patchesOf(r.id).some((p) => p.stage === 'achieved')).length} of ${n} releases achieved` : 'Roadmap not set yet'}</h1></div>
+    <div class="stats"><div><b>${s.agents.length}</b><span>agent runs</span></div><div><b>${running().length}</b><span>working now</span></div><div><b>${usd(cost)}</b><span>spent</span></div></div></div>
+    ${n ? roadmapBar() : ''}</div>`;
+  if (qs.length) {
+    out += `<a class="callout" href="#/chat">${avatar(qs[0].role ?? qs[0].from)}<div><b>${qs.length === 1 ? `${esc(short(qs[0].role ?? qs[0].from, qs[0].agent))} waits for you in the lead agent room` : `${qs.length} agents wait for you in the lead agent room`}</b><div class="muted">${esc(qs[0].topic ?? qs[0].text)}</div></div><span class="go">Answer</span></a>`;
+  }
+  if (c) {
+    const fly = [c, ...patchesOf(c.id)].reverse().find((r) => IN_FLIGHT.includes(r.stage)) ?? c;
+    const done = fly.tasks.filter((t) => t.status === 'done').length;
+    out += `<section class="card big"><div class="row between wrap"><div><div class="kicker">${fly.stage === 'achieved' ? 'Last achieved' : 'In flight'}</div>
+      <h2><a href="${href('r', fly.id)}"><span class="v">${esc(fly.id)}</span> ${esc(fly.kind === 'patch' ? `Patch of ${fly.parent}` : fly.title)}</a></h2>
+      <p class="muted goal">${esc(fly.goal)}</p></div>${stageChip(fly.stage)}</div>
+      ${stepper(fly)}
+      <div class="row wrap gap16 meta">
+        <span>${data.labels[fly.stage] ?? ''}</span>
+        ${fly.tasks.length ? `<span><b>${done}/${fly.tasks.length}</b> tasks done</span>` : ''}
+        ${fly.qaqcPlan?.length ? `<span><b>${fly.qaqc.filter((q) => q.status === 'done').length}/${fly.qaqcPlan.length}</b> QAQC aspects</span>` : ''}
+        ${openRemarks(fly).length ? `<a href="${href('r', fly.id, 'thread')}" class="hot"><b>${openRemarks(fly).length}</b> open in the thread</a>` : ''}
+      </div>
+      ${fly.tasks.length ? dag(fly, true) : ''}
+    </section>`;
+  }
+  out += personaStrip();
+  const live = S().agents.filter(isActive);
+  if (live.length) out += `<section><h3 class="h">On it now</h3><div class="agents">${live.map(agentCard).join('')}</div></section>`;
+  const recent = s.chat.filter((m) => !['join', 'leave'].includes(m.kind)).slice(-4);
+  if (recent.length) out += `<section><h3 class="h">Lead agent room <a class="more" href="#/chat">open</a></h3><div class="mini-chat">${recent.map((m) => bubble(m, true)).join('')}</div></section>`;
+  return out + '</div>';
+}
+
+function personaStrip() {
+  const live = running();
+  const by = (p) => live.filter((a) => a.role === p).length;
+  const waiting = (p) => S().agents.filter((a) => a.role === p && a.status === 'waiting');
+  const cells = PERSONAS.map((p) => {
+    const k = p === 'lead' ? 0 : by(p);
+    const w = waiting(p);
+    const note = p === 'lead' ? 'script · passes messages' : [k ? `${k} working` : '', w.length ? `${w.length} waiting${w.some(onYou) ? ' on you' : ''}` : ''].filter(Boolean).join(' · ') || 'idle';
+    return `<a class="pcell${k ? ' on' : ''}${w.length ? ' wait' : ''}" data-p="${p}" href="${href('m', p)}">${avatar(p)}<div><b>${esc(pname(p))}${w.length ? warn(w.map((a) => `${a.id}: ${waitsOn(a)}`).join('\n')) : ''}</b><span>${note}</span></div></a>`;
+  });
+  return `<section><h3 class="h">The team</h3><div class="pstrip">${cells.join('<span class="arrow"></span>')}</div></section>`;
+}
+
+function stepper(r) {
+  const order = STEPS;
+  const at = r.stage === 'patched' ? order.indexOf('qaqc') : order.indexOf(r.stage);
+  const cells = order.map((st, i) => {
+    const span = r.stages?.[st];
+    let state = 'todo';
+    if (r.stage === 'achieved' || i < at) state = 'done';
+    else if (i === at) state = r.stage === 'patched' ? 'bad' : 'now';
+    if (r.stage === 'patched' && i > at) state = 'skip';
+    const time = span ? dur((span.ended_at ? Date.parse(span.ended_at) : now()) - Date.parse(span.started_at)) : '';
+    const label = r.stage === 'patched' && i === at ? 'QAQC failed' : SHORT[st];
+    return `<div class="step" data-state="${state}" data-st="${st}"><i></i><b>${label}</b><span>${state === 'done' || state === 'now' || state === 'bad' ? time : ''}</span></div>`;
+  });
+  const tail = r.stage === 'patched' ? patchesOf(r.id).map((p) => `<a class="patchlink" href="${href('r', p.id)}">patched by ${esc(p.id)} ${stageChip(p.stage)}</a>`).join('') : '';
+  return `<div class="stepper">${cells.join('')}</div>${tail ? `<div class="row wrap">${tail}</div>` : ''}`;
+}
+
+function releaseView(r) {
+  const parent = r.parent && rel(r.parent);
+  const ag = agentsOf(r);
+  const cost = ag.reduce((x, a) => x + (a.cost_usd ?? 0), 0);
+  let out = `<div class="page">${crumbs(['Releases', '#/'], [esc(r.id)])}
+    <div class="rhead"><div><h1><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? 'Patch' : r.title)}</h1>
+    <p class="muted goal">${esc(r.goal)}</p>
+    <div class="row wrap gap8">${stageChip(r.stage)}<span class="chip">${r.kind}</span>${parent ? `<a class="chip link" href="${href('r', parent.id)}">patch of ${esc(parent.id)}</a>` : ''}<span class="faint">opened ${ago(r.created_at)} · ${ag.length} agent runs · ${usd(cost)}</span></div></div></div>
+    ${stepper(r)}
+    <div class="tiles">
+      ${r.doc ? `<a class="tile" href="${href('r', r.id, 'doc')}">${ic('doc')}<b>Release document</b><span>by the product owner</span></a>` : `<div class="tile dim">${ic('doc')}<b>Release document</b><span>not written yet</span></div>`}
+      <a class="tile" href="${href('r', r.id, 'thread')}">${ic('thread')}<b>Thread</b><span>${r.thread.length} messages${openRemarks(r).length ? ` · <em class="hot">${openRemarks(r).length} open</em>` : ''}</span></a>
+      <a class="tile" href="${href('r', r.id, 'tasks')}">${ic('tasks')}<b>DEV</b><span>${r.tasks.filter((t) => t.status === 'done').length} of ${r.tasks.length} done</span></a>
+      <a class="tile" href="${href('r', r.id, 'qaqc')}">${ic('qaqc')}<b>QAQC</b><span>${r.qaqc.filter((q) => q.status === 'done').length} of ${r.qaqcPlan?.length ?? 0} checked</span></a>
+      <a class="tile" href="${href('r', r.id, 'deploy')}">${ic('deploy')}<b>DEPLOY</b><span>${deployLine(r)}</span></a>
+    </div>${agentsOf(r).some(isActive) ? `<section><h3 class="h">On it now</h3><div class="agents">${agentsOf(r).filter(isActive).map(agentCard).join('')}</div></section>` : ''}`;
+  if (r.failures?.length) out += `<section class="card"><h3 class="h">This patch fixes</h3>${failureList(r.failures)}</section>`;
+  if (r.story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went <span class="faint">by the task manager · ${ago(r.story.at)}</span></h3><p>${esc(r.story.text)}</p><div class="qvideo"><iframe class="video" title="The story of ${esc(r.id)}" src="${mediaUrl(r.story.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div></section>`;
+  else if (['achieved', 'patched'].includes(r.stage) && !r.no_story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went</h3><p class="faint">The task manager is making the release story video.</p></section>`;
+  if (r.notes) out += `<section class="card ok"><h3 class="h">Release notes</h3><p>${esc(r.notes)}</p></section>`;
+  const found = r.qaqc.flatMap((q) => q.failures ?? []);
+  if (found.length) out += `<section class="card bad"><h3 class="h">QAQC found ${found.length}, with proof${r.lessons_at ? ' <span class="chip">developers learned from it</span>' : r.lessonsDue?.length ? ' <span class="chip">lessons due</span>' : ''}</h3>${failureList(found)}</section>`;
+  out += opsCard(r);
+  if (r.git) out += gitCard(r);
+  if (r.tasks.length) out += `<section><h3 class="h">Task tree</h3>${dag(r)}</section>`;
+  if (r.qaqcPlan?.length) out += `<section><h3 class="h">QAQC</h3>${aspectGrid(r)}</section>`;
+  return out + '</div>';
+}
+
+// The release operations: what production needs, planned by the task manager, run by a developer only after QAQC passed.
+function opsCard(r) {
+  const ops = r.ops ?? [];
+  if (!ops.length && !r.ops_none && !r.carried_ops?.length) return '';
+  const when = r.stage === 'deploy' ? 'running now' : r.stages?.deploy?.ended_at ? `done ${ago(r.stages.deploy.ended_at)}` : r.stage === 'patched' ? 'never ran: QAQC failed, the patch plans them again' : 'run once QAQC passes';
+  const st = (o) => `<span class="chip ts" data-s="${o.status === 'done' ? 'done' : o.status === 'failed' ? 'failed' : r.stage === 'deploy' ? 'doing' : 'todo'}">${esc(o.status ?? 'todo')}</span>`;
+  return `<section class="card ops"><h3 class="h">Release operations <span class="faint">by the task manager · ${esc(when)}</span></h3>
+    ${r.ops_none ? `<p class="faint">Nothing changes in production: ${esc(r.ops_none)}</p>` : ''}
+    ${ops.map((o) => `<div class="oprow">${st(o)}<div class="grow"><b><span class="mono">${esc(o.id)}</span> ${esc(o.title)}</b><div class="opwhat mono">${esc(o.what)}</div>${o.verify ? `<div class="faint small">Check: ${esc(o.verify)}</div>` : ''}${o.note ? `<div class="opnote">${o.agent ? `<a class="mono" href="${href('a', o.agent)}">${esc(o.agent)}</a> ` : ''}${esc(o.note)}</div>` : ''}</div></div>`).join('')}
+    ${r.carried_ops?.length ? `<div class="faint small opcar">Handed over from ${esc([...new Set(r.carried_ops.map((o) => o.from))].join(', '))}, never ran: ${r.carried_ops.map((o) => `${esc(o.from)}/${esc(o.id)} ${esc(o.title)}`).join(' · ')}</div>` : ''}</section>`;
+}
+
+// What the lead did in git: the build commit QAQC reviewed, the tag, the ship.
+function gitCard(r) {
+  const g = r.git;
+  const row = (label, x, body) => x ? `<div class="gitrow" data-s="${esc(x.status)}"><span class="chip ts" data-s="${x.status === 'done' ? 'done' : x.status === 'failed' ? 'failed' : 'todo'}">${esc(x.status)}</span><b>${label}</b><span class="grow">${body}</span><span class="faint">${x.at ? ago(x.at) : ''}</span></div>${x.error ? `<div class="gitrow err mono">${esc(x.error)}</div>` : ''}` : '';
+  return `<section class="card"><h3 class="h">Git</h3>
+    ${row('Build commit', g.build, g.build?.sha ? `<span class="mono">${esc(g.build.sha.slice(0, 9))}</span> <span class="faint">what QAQC reviewed</span>` : g.build?.status === 'due' ? 'when QAQC starts' : '<span class="faint">nothing new</span>')}
+    ${row('Tag and ship', g.ship, g.ship?.tag ? `<span class="mono">${esc(g.ship.tag)}</span> at <span class="mono">${esc((g.ship.sha ?? '').slice(0, 9))}</span>${g.ship.shipped ? ` <span class="faint">shipped: ${esc(g.ship.cmd ?? '')}</span>` : ''}` : 'when achieved')}</section>`;
+}
+
+// Documents fill the whole view: the crumb bar above, the document below, nothing else.
+function frame(src, title) {
+  ui.immersive = true;
+  ui.actions = `<a class="btn small" href="${src}" target="_blank" rel="noopener">Open in a tab</a>`;
+  return `<iframe class="docframe" title="${esc(title)}" src="${src}" allow="fullscreen *; autoplay *" allowfullscreen></iframe>`;
+}
+function docView(r, page) {
+  if (!r.doc) return empty('The product owner has not written this release document yet.');
+  const dir = dirOf(r.doc);
+  const p = page ? `${dir}/${page}` : r.doc;
+  crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['Release document', page ? href('r', r.id, 'doc') : null], ...(page ? [[esc(pageName(p))]] : []));
+  return frame(docUrl(p), `${r.id} release document`);
+}
+
+// ── the release thread: a group chat room ─────────────────────────────────
+const PCOL = { lead: '--p-lead', 'product-owner': '--p-po', 'task-manager': '--p-tm', developer: '--p-dev', qaqc: '--p-qa' };
+const who = (id) => agent(id)?.role;
+/** One message as a bubble. `first` = it starts a run of the same sender: avatar and name only there. */
+function msgView(m, r, first = true) {
+  const by = m.by ?? 'lead';
+  const kind = m.kind ?? 'note';
+  const refs = (m.refs ?? []).map((f) => (/\.(html|md)$/.test(f) && f.startsWith('knowledge/') ? `<a class="ref" href="${docRoute(f)}">${ic('file')}${esc(f)}</a>` : `<span class="ref">${ic('file')}${esc(f)}</span>`)).join('');
+  const settler = m.resolved_by ? who(m.resolved_by) : null;
+  const tags = `${kind !== 'note' && kind !== 'lead' ? `<span class="kind" data-k="${esc(kind)}">${esc(KIND[kind] ?? kind)}</span>` : ''}${m.to ? `<span class="to">to ${esc(pname(m.to))}</span>` : ''}${m.task ? `<a class="tid" href="${href('r', r.id, 't', m.task)}">${esc(m.task)}</a>` : ''}`;
+  return `<div class="rmsg${first ? ' first' : ''}" id="m-${esc(m.id)}" style="--c:var(${PCOL[by] ?? '--text3'})" data-status="${esc(m.status ?? '')}">
+    <div class="rav">${first ? avatar(by) : ''}</div>
+    <div class="rb">${first ? `<div class="rname">${esc(pname(by))}${m.agent ? `<a class="mono" href="${href('a', m.agent)}" title="Open the session of ${esc(m.agent)}">${esc(m.agent)}</a>` : ''}</div>` : ''}
+      <div class="rbub">${tags ? `<div class="rtags">${tags}</div>` : ''}
+        ${clamp(m.id, `<div class="mt" data-say="t-${esc(r.id)}-${esc(m.id)}">${mdx(m.text, r)}</div>`, m.text.length > 520 || m.text.split('\n').length > 8)}
+        ${refs ? `<div class="refs">${refs}</div>` : ''}
+        <div class="rmeta">${sayBtn(`t-${esc(r.id)}-${esc(m.id)}`)}<span class="mono">${esc(m.id)}</span><span title="${esc(m.at)}">${clock(m.at)}</span></div></div>
+      ${m.resolution ? `<div class="rrep">${settler ? avatar(settler, true) : ''}<div>${m.resolved_by ? `<a class="mono" href="${href('a', m.resolved_by)}">${esc(m.resolved_by)}</a> ` : ''}${rich(m.resolution, r)}</div></div>`
+    : m.status === 'open' ? `<div class="ropen">${warn('Open')}waits for ${esc(pname(m.to))}</div>` : ''}
+    </div></div>`;
+}
+
+/** The lead hands every settled remark to the product owner as a lesson. They repeat what is above, so a run of them is one line. */
+function lessonsView(ms, r) {
+  const key = `les:${ms[0].id}`;
+  const open = ui.expanded.has(key);
+  const left = ms.filter((m) => m.status === 'open').length;
+  return `<div class="fold"><button class="sys" data-expand="${key}">${avatar('lead', true)}<span>Lead passed ${ms.length} lesson${ms.length > 1 ? 's' : ''} to the product owner${left ? `, <b class="hot">${left} open</b>` : ', settled'}</span><span class="idl">${open ? 'Hide' : 'Show'}</span></button>
+    ${open ? ms.map((m, i) => msgView(m, r, i === 0)).join('') : ''}</div>`;
+}
+/** A session that ended, where it ended: who, on what, how long, what came out. A click opens its log. */
+const sessionCard = (a) => `<a class="scard" data-s="${a.status}" href="${href('a', a.id)}">${avatar(a.role, true)}<div class="grow"><div class="sl1"><b>${esc(pname(a.role))}</b> <span class="mono faint">${esc(a.id)}</span> <span>${a.status === 'failed' ? 'failed' : 'finished'} ${esc(jobText(a))}</span></div>${a.summary ? `<div class="sl2">${esc(a.summary)}</div>` : ''}</div><div class="sl3"><span>${spent(a)}</span><span>${money(a)}</span></div></a>`;
+const joinedLine = (l) => `<div class="sys join">${l.map((a) => `<a href="${href('a', a.id)}">${avatar(a.role, true)}<b class="mono">${esc(a.id)}</b> joined: ${esc(jobText(a))}</a>`).join('')}</div>`;
+
+function threadView(r) {
+  const f = ui.threadFilter;
+  const ag = agentsOf(r);
+  const pick = { all: () => true, open: (m) => m.status === 'open', remarks: (m) => ['remark', 'decision', 'lesson'].includes(m.kind), qaqc: (m) => m.kind === 'qaqc', sessions: () => false };
+  const items = r.thread.filter(pick[f] ?? pick.all).map((m) => ({ at: m.at, m }));
+  if (f === 'all' || f === 'sessions') {
+    for (const a of ag) {
+      if (!['remarks', 'lessons'].includes(a.job)) items.push({ at: a.started_at, join: a });
+      if (!isActive(a) && a.ended_at) items.push({ at: a.ended_at, end: a });
+    }
+  }
+  items.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
+  let out = '';
+  let lastDay = '';
+  let prev = null;
+  for (let i = 0; i < items.length; i++) {
+    const x = items[i];
+    const d = day(x.at);
+    if (d !== lastDay) { out += `<div class="day">${esc(d)}</div>`; lastDay = d; prev = null; }
+    if (x.join) {
+      const l = [x.join];
+      while (items[i + 1]?.join) l.push(items[++i].join);
+      out += joinedLine(l); prev = null;
+    } else if (x.end) { out += sessionCard(x.end); prev = null; }
+    else if (x.m.kind === 'lesson' && x.m.by === 'lead' && f !== 'open') {
+      const l = [x.m];
+      while (items[i + 1]?.m?.kind === 'lesson') l.push(items[++i].m);
+      out += lessonsView(l, r); prev = null;
+    } else {
+      const m = x.m;
+      const first = !prev || prev.by !== m.by || prev.agent !== m.agent || Date.parse(m.at) - Date.parse(prev.at) > 600_000;
+      out += msgView(m, r, first);
+      prev = m;
+    }
+  }
+  const past = ag.filter((a) => !isActive(a)).length;
+  const tabs = [['all', 'All', r.thread.length], ['open', 'Open', openRemarks(r).length], ['remarks', 'Remarks', r.thread.filter(pick.remarks).length], ['qaqc', 'QAQC', r.thread.filter(pick.qaqc).length], ['sessions', 'Sessions', past]];
+  crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['Thread']);
+  ui.immersive = true;
+  const members = [...new Set(['lead', ...PERSONAS.filter((p) => ag.some((a) => a.role === p))])];
+  return `<div class="chatwrap room">
+    <div class="roomhead"><div class="stackav">${members.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>${esc(r.id)} ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)}</b><span class="faint">${members.length} personas · ${ag.length} sessions</span></div>
+      <div class="seg small">${tabs.map(([k, t, n]) => `<button data-filter="${k}" class="${f === k ? 'on' : ''}">${t} <span class="n">${n}</span></button>`).join('')}</div></div>
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol">${out || '<div class="empty small">Nothing here.</div>'}</div></div>${JUMP}</div>
+    ${dock(r)}</div>`;
+}
+/** Under the chat, where a group chat says who is typing: the agents on this release right now, the waiting ones first. */
+function dock(r) {
+  const l = agentsOf(r).filter(isActive).sort((a, b) => (b.status === 'waiting') - (a.status === 'waiting') || a.started_at.localeCompare(b.started_at));
+  if (!l.length) return `<div class="dock idle"><div class="chatcol faint">No agent is on this release right now.</div></div>`;
+  return `<div class="dock"><div class="chatcol docklist">${l.map((a) => {
+    const wait = a.status !== 'running';
+    const last = logOf(a).filter((x) => x.kind !== 'run').at(-1);
+    return `<a class="dk${wait ? ' wait' : ''}${ui.drawer?.id === a.id ? ' on' : ''}" href="${href('a', a.id)}" title="${esc(`${pname(a.role)} ${a.id}: ${jobText(a)}`)}"><span class="dkav">${avatar(a.role)}${wait ? warn(waitsOn(a)) : '<i class="typing"><i></i><i></i><i></i></i>'}</span><span class="dkt"><b><span class="mono">${esc(a.id)}</span> ${esc(jobText(a))}</b><span>${wait ? esc(waitsOn(a)) : todoNow(a) ? `${todoNow(a).d}/${todoNow(a).n} · ${esc(todoNow(a).cur)}` : last ? esc(shortLine(last)) : 'starting'}</span></span></a>`;
+  }).join('')}</div></div>`;
+}
+const JUMP = '<button class="jump" id="jump" hidden>Newest<svg viewBox="0 0 12 12"><path d="M6 2v7.5M2.8 6.6 6 9.8l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+const shortLine = (l) => (l.kind === 'tool' ? tidy(l.text) : l.text).replace(/\s+/g, ' ').slice(0, 160);
+const tidy = (t) => t.replace(/^mcp__(?:\w+?_)?([A-Za-z]+)__/, '$1 ').replace(/^(\w+) cd \S+ ?(?:&&|;)\s*/, '$1 ');
+function syncJump() {
+  const l = $('#chatlog');
+  const j = $('#jump');
+  if (l && j) j.hidden = l.scrollHeight - l.scrollTop - l.clientHeight < 160;
+}
+document.addEventListener('scroll', (e) => { if (e.target.id === 'chatlog') syncJump(); }, true);
+
+function dag(r, compact = false) {
+  const tasks = r.tasks;
+  const depth = new Map();
+  const d = (t) => {
+    if (!t) return 0;
+    if (depth.has(t.id)) return depth.get(t.id);
+    depth.set(t.id, 0);
+    const v = t.deps.length ? 1 + Math.max(...t.deps.map((x) => d(tasks.find((y) => y.id === x)))) : 0;
+    depth.set(t.id, v);
+    return v;
+  };
+  tasks.forEach(d);
+  const W = compact ? 200 : 232, GX = compact ? 44 : 60, H = compact ? 84 : 102, GY = 12;
+  const cols = [];
+  for (const t of tasks) (cols[depth.get(t.id)] ??= []).push(t);
+  const pos = new Map();
+  cols.forEach((col, x) => col.forEach((t, y) => pos.set(t.id, { x: x * (W + GX), y: y * (H + GY) })));
+  const width = cols.length * (W + GX) - GX;
+  const height = Math.max(...cols.map((c) => c.length)) * (H + GY) - GY;
+  const edges = tasks.flatMap((t) => t.deps.filter((dep) => pos.has(dep)).map((dep) => {
+    const a = pos.get(dep), b = pos.get(t.id);
+    const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
+    const ok = tasks.find((z) => z.id === dep)?.status === 'done';
+    return `<path d="M${x1} ${y1} C ${x1 + GX / 2} ${y1}, ${x2 - GX / 2} ${y2}, ${x2} ${y2}" class="edge${ok ? ' ok' : ''}"/>`;
+  })).join('');
+  const cards = tasks.map((t) => {
+    const p = pos.get(t.id);
+    return `<a class="tcard" data-s="${t.status}" href="${href('r', r.id, 't', t.id)}" style="left:${p.x}px;top:${p.y}px;width:${W}px;height:${H}px">
+      <div class="th"><span class="tid">${esc(t.id)}</span>${taskChip(t)}</div>
+      <div class="tt">${esc(t.title)}</div>
+      ${compact ? '' : `<div class="ta">${t.agent ? `<span class="mono">${esc(t.agent)}</span>` : ''}${t.attempts > 1 ? `<span>try ${t.attempts}</span>` : ''}<span class="mono path">${esc(t.paths.join(' '))}</span></div>`}
+    </a>`;
+  }).join('');
+  return `<div class="dag"><div style="position:relative;width:${width}px;height:${height}px"><svg width="${width}" height="${height}">${edges}</svg>${cards}</div></div>
+    ${compact ? '' : '<div class="legend faint">Arrows: what must finish first. Tasks in one column run at the same time, one developer each.</div>'}`;
+}
+
+function tasksView(r) {
+  const by = (s) => r.tasks.filter((t) => t.status === s).length;
+  return `<div class="page">${crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['DEV'])}
+    <h2 class="tight">DEV <span class="faint">${esc(r.id)}</span></h2>
+    <p class="muted">Split by the task manager into the biggest blocks that can run in parallel. ${['done', 'doing', 'todo', 'rejected', 'failed'].filter(by).map((s) => `${by(s)} ${s}`).join(' · ')}</p>
+    ${r.tasks.length ? dag(r) : '<div class="empty small">The task manager has not split this release yet.</div>'}
+    <div class="tlist">${r.tasks.map((t) => `<a class="trow" href="${href('r', r.id, 't', t.id)}"><span class="tid">${esc(t.id)}</span><span class="grow">${esc(t.title)}</span>${t.deps.length ? `<span class="faint">after ${esc(t.deps.join(', '))}</span>` : ''}${t.agent ? `<span class="mono faint">${esc(t.agent)}</span>` : ''}${taskChip(t)}</a>`).join('')}</div></div>`;
+}
+
+function taskView(r, t) {
+  if (!t) return empty('No such task.');
+  const a = t.agent && S().agents.find((x) => x.id === t.agent);
+  const msgs = r.thread.filter((m) => m.task === t.id);
+  const after = r.tasks.filter((x) => x.deps.includes(t.id));
+  return `<div class="page">${crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['DEV', href('r', r.id, 'tasks')], [esc(t.id)])}
+    <div class="rhead"><div><h1><span class="v">${esc(t.id)}</span> ${esc(t.title)}</h1><div class="row wrap gap8">${taskChip(t)}${t.attempts ? `<span class="faint">attempt ${t.attempts}</span>` : ''}${t.done_at ? `<span class="faint">done ${ago(t.done_at)}</span>` : ''}</div></div></div>
+    <div class="cols">
+      <div>
+        ${a ? `<div class="agents one">${agentCard(a)}</div>` : ''}${a?.todo?.length ? `<section class="card"><h3 class="h">${esc(a.id)}'s task list <span class="faint">${todoNow(a).d} of ${todoNow(a).n}</span></h3>${todoList(a.todo)}</section>` : ''}<section class="card longtext"><h3 class="h">What to build</h3>${clamp(`td:${r.id}:${t.id}`, mdx(t.desc, r), t.desc.length > 900)}<h3 class="h">Done when</h3>${clamp(`ta:${r.id}:${t.id}`, mdx(t.accept, r), t.accept.length > 900)}${t.remark ? `<h3 class="h">Developer note</h3>${clamp(`tr:${r.id}:${t.id}`, mdx(t.remark, r), t.remark.length > 900)}` : ''}</section>
+        ${msgs.length ? `<section><h3 class="h">In the thread</h3><div class="chatcol roomcol">${msgs.map((m) => msgView(m, r)).join('')}</div></section>` : ''}
+      </div>
+      <aside class="facts card">
+        <dl><dt>Release</dt><dd><a href="${href('r', r.id)}">${esc(r.id)}</a></dd>
+        <dt>After</dt><dd>${t.deps.length ? t.deps.map((x) => `<a class="tid" href="${href('r', r.id, 't', x)}">${esc(x)}</a>`).join(' ') : '<span class="faint">nothing, starts at once</span>'}</dd>
+        <dt>Unblocks</dt><dd>${after.length ? after.map((x) => `<a class="tid" href="${href('r', r.id, 't', x.id)}">${esc(x.id)}</a>`).join(' ') : '<span class="faint">-</span>'}</dd>
+        <dt>Paths</dt><dd>${t.paths.map((p) => `<code>${esc(p)}</code>`).join(' ')}</dd>
+        <dt>Developer</dt><dd>${a ? `<a class="mono" href="${href('a', a.id)}">${esc(a.id)}</a> ${statusChip(a.status, waitsOn(a))}` : '<span class="faint">none yet</span>'}</dd></dl>
+      </aside>
+    </div></div>`;
+}
+
+function failureList(list) {
+  return `<div class="fails">${list.map((f) => `<div class="fail" data-sev="${esc(f.sev)}"><span class="sev">${esc(f.sev)}</span><span class="mono faint">${esc(f.id ?? '')}</span><div><b>${esc(f.title)}</b>${f.detail ? `<div class="muted">${esc(f.detail)}</div>` : ''}
+    ${f.where || f.proof ? `<dl class="proof">${f.where ? `<dt>Where</dt><dd class="mono">${esc(f.where)}</dd>` : ''}${f.proof ? `<dt>Proof</dt><dd>${esc(f.proof)}</dd>` : ''}${f.expected ? `<dt>Expected</dt><dd>${esc(f.expected)}</dd>` : ''}${f.actual ? `<dt>Actual</dt><dd>${esc(f.actual)}</dd>` : ''}${f.shot ? `<dt>Screenshot</dt><dd><a class="mono" href="${docUrl(f.shot)}" target="_blank" rel="noopener">${esc(f.shot)}</a></dd>` : ''}</dl>` : ''}</div></div>`).join('')}</div>`;
+}
+
+function aspectGrid(r) {
+  return `<div class="aspects">${(r.qaqcPlan ?? []).map((a) => {
+    const run = r.qaqc.find((q) => q.aspect === a.id);
+    const v = run ? (run.status === 'done' ? run.verdict : 'running') : null;
+    return `<a class="aspect" data-v="${esc(v ?? 'planned')}" href="${href('r', r.id, 'q', a.id)}"><div class="row between"><b>${esc(a.title)}</b>${run?.status === 'done' ? verdictChip(run.verdict) : run ? statusChip('doing') : verdictChip(null)}</div><span class="muted">${esc(run?.summary ?? a.why)}</span>${run?.failures?.length ? `<span class="faint">${run.failures.length} failure${run.failures.length > 1 ? 's' : ''}</span>` : ''}</a>`;
+  }).join('')}</div>`;
+}
+
+// Each agent keeps its own task list (jo todo: the owner sees where it is, like Claude Code's todo list.
+function todoNow(a) {
+  const l = a?.todo ?? [];
+  if (!l.length) return null;
+  const cur = l.find((t) => t.status === 'doing') ?? l.find((t) => t.status === 'todo');
+  return { d: l.filter((t) => t.status === 'done' || t.status === 'skipped').length, n: l.length, cur: cur?.text ?? 'every step done' };
+}
+const todoBar = (a) => { const x = todoNow(a); return x ? `<div class="tdbar" title="${x.d} of ${x.n} steps"><span class="tdn">${x.d}/${x.n}</span><span class="tdtrack"><i style="width:${Math.round((100 * x.d) / x.n)}%"></i></span><span class="ell">${esc(x.cur)}</span></div>` : ''; };
+const TDMARK = { done: '<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>', doing: '<i></i>', skipped: '<svg viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', todo: '' };
+const todoList = (l) => `<ol class="todo">${l.map((t) => `<li data-s="${esc(t.status)}"><span class="tdbox">${TDMARK[t.status] ?? ''}</span><span>${esc(t.text)}</span></li>`).join('')}</ol>`;
+
+const deployLine = (r) => (r.ops?.length ? `${r.ops.filter((o) => o.status === 'done').length} of ${r.ops.length} done${r.stage === 'deploy' ? ' · running' : ''}` : r.ops_none ? 'nothing to deploy' : r.tasks.length ? 'no operations planned' : 'planned with the tasks');
+function deployView(r) {
+  const ag = agentsOf(r).filter((a) => a.job === 'deploy');
+  const live = ag.filter(isActive);
+  return `<div class="page">${crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['DEPLOY'])}
+    <h2 class="tight">DEPLOY <span class="faint">${esc(r.id)}</span></h2>
+    <p class="muted">What production needs from this release: planned by the task manager with the tasks, run by a developer only after QAQC passes. ${esc(deployLine(r))}.</p>
+    ${live.length ? `<div class="agents one">${live.map(agentCard).join('')}</div>${live.filter((a) => a.todo?.length).map((a) => `<section class="card"><h3 class="h">${esc(a.id)}'s task list</h3>${todoList(a.todo)}</section>`).join('')}` : ''}
+    ${opsCard(r) || `<div class="empty small">${r.tasks.length ? 'This release was planned before release operations existed: nothing runs here.' : 'The task manager plans the operations with the tasks.'}</div>`}
+    ${ag.filter((a) => !isActive(a)).map(sessionCard).join('')}</div>`;
+}
+
+function qaqcView(r) {
+  return `<div class="page">${crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['QAQC'])}
+    <h2 class="tight">QAQC <span class="faint">${esc(r.id)}</span></h2>
+    <p class="muted">Planned by the task manager; one QAQC agent per aspect, each writes its own document. A fail or a major failure opens a patch.</p>
+    ${r.qaqcPlan?.length ? aspectGrid(r) : '<div class="empty small">No QAQC plan yet.</div>'}</div>`;
+}
+
+function aspectView(r, id) {
+  const a = r.qaqcPlan?.find((x) => x.id === id);
+  if (!a) return empty('No such aspect.');
+  const run = r.qaqc.find((q) => q.aspect === id);
+  const ag = run?.agent && S().agents.find((x) => x.id === run.agent);
+  crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['QAQC', href('r', r.id, 'qaqc')], [esc(a.title)]);
+  const strip = `<div class="docstrip">${run?.status === 'done' ? verdictChip(run.verdict) : run ? statusChip('doing') : verdictChip(null)}
+    ${run ? `<a class="row gap6" href="${href('a', run.agent)}">${avatar('qaqc', true)}<span class="mono faint">${esc(run.agent)}</span></a>` : ''}
+    <span class="grow ell">${esc(run?.summary ?? `Why: ${a.why}`)}</span>
+    ${run?.failures?.length ? `<span class="fails-inline">${run.failures.map((f) => `<span class="fchip" data-sev="${esc(f.sev)}" title="${esc([f.where, f.proof].filter(Boolean).join(' | ') || f.detail || '')}">${esc(f.sev)} · ${esc(f.title)}</span>`).join('')}</span>` : ''}</div>`;
+  if (run?.doc) { const f = frame(docUrl(run.doc), a.title); return `<div class="stack">${strip}${f}</div>`; }
+  return `<div class="page">${strip}${!run ? '<div class="empty small">Runs when every task is done.</div>' : '<div class="empty small">No QAQC document yet.</div>'}${ag && isActive(ag) ? `<div class="agents one">${agentCard(ag)}</div>` : ''}</div>`;
+}
+
+// ── the main room ─────────────────────────────────────────────────────
+function bubble(m, mini = false) {
+  if (['roadmap', 'release'].includes(m.kind)) {
+    return `<div class="sys">${m.release ? `<a href="${href('r', m.release)}">${esc(m.text)}</a>` : esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`;
+  }
+  const me = m.from === 'panth';
+  const q = m.kind === 'question' ? S().questions.find((x) => x.id === m.question) : null;
+  let extra = '';
+  let text = m.text;
+  if (q && !mini) {
+    if (q.status === 'open') extra = qForm(q);
+    else if (q.status === 'answered' && q.defaulted && !q.changed) { // went on with the recommended answers; still theirs to change
+      ui.sel[q.id] ??= { ...q.answers };
+      extra = `<div class="qdef">${warn('No answer')}No answer in 20 min: work went on with the recommended answers (picked below). Change any and send; the agent is told.</div>${qForm(q, 'Change answers')}`;
+    } else if (q.status === 'answered') extra = qAnswered(q);
+    else { extra = '<div class="faint small">Withdrawn: asked again below as one video and one form.</div>'; text = q.text.length > 110 ? `${q.text.slice(0, 110)}...` : q.text; }
+  }
+  const tag = m.kind === 'feature' || m.kind === 'bug'
+    ? `<span class="tag" data-k="${m.kind}">${m.kind}</span>${m.status ? `<span class="tag st" data-s="${esc(m.status)}">${esc({ new: 'sent', working: 'being worked on', done: 'handled' }[m.status] ?? m.status)}</span>` : ''}`
+    : m.kind === 'question' ? `<span class="tag" data-k="question">${q?.form ? `${q.form.length} decision${q.form.length > 1 ? 's' : ''} for you from` : 'question from'} ${esc(pname(q?.from ?? 'product-owner'))}</span>` : '';
+  if (q?.form && q.status !== 'withdrawn') text = q.text;
+  const by = m.from === 'agent' ? m.role : me ? 'panth' : q && q.agent ? q.from : 'lead';
+  const to = me && m.to?.length ? ` to ${m.to.map((id) => esc(short(agent(id)?.role, id))).join(', ')}` : '';
+  return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${(q?.form && q.status !== 'withdrawn') || m.video ? ' wide' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
+    ${tag ? `<div class="tags">${tag}</div>` : ''}<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>${m.video ? `<div class="qvideo"><iframe class="video" title="Video: ${esc(text)}" src="${mediaUrl(m.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}${fileChips(m.attachments)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
+    <div class="bm">${me ? '' : sayBtn(`c-${esc(m.id)}`)}${me ? `You${to}` : esc(by === 'lead' ? 'Lead' : short(by, m.agent ?? q?.agent))} · ${clock(m.at)}</div></div></div>`;
+}
+
+// A question to the owner: the video that explains it, then ONE form with every decision. Picking an option only
+// selects it (no request); nothing goes anywhere until Send answers. Selections live in ui.sel, outside the HTML,
+// so the page can re-render without reloading the video.
+const formOf = (q) => q.form ?? [{ id: 'answer', q: q.text, options: q.options ?? [], recommended: null, why: '' }];
+const mediaUrl = (v) => `${BASE}/media/${encodeURIComponent(v)}`;
+function qForm(q, send = 'Send answers') {
+  const form = formOf(q);
+  return `<div class="qform" data-q="${esc(q.id)}">
+    ${q.video ? `<div class="qvideo"><iframe class="video" title="Video: ${esc(q.text)}" src="${mediaUrl(q.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}
+    <ol class="qlist">${form.map((x, i) => `<li class="qitem" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
+      ${x.why ? `<div class="qwhy">${esc(x.why)}</div>` : ''}
+      <div class="qopts" role="radiogroup">${x.options.map((o, k) => `<button type="button" class="qopt" role="radio" data-pick="${esc(q.id)}" data-id="${esc(x.id)}" data-text="${esc(o)}">${esc(o)}${x.recommended === k ? '<em>recommended</em>' : ''}</button>`).join('')}</div>
+      <input class="qother" id="oth-${esc(q.id)}-${esc(x.id)}" data-other="${esc(q.id)}" placeholder="Or your own answer" ${DEMO ? 'disabled' : ''}></li>`).join('')}</ol>
+    <textarea class="qnote" id="note-${esc(q.id)}" rows="2" placeholder="Anything else? (optional note, sent with your answers)" ${DEMO ? 'disabled' : ''}></textarea>
+    <div class="qsend"><span class="qcount" id="cnt-${esc(q.id)}"></span><button class="btn primary" data-submit="${esc(q.id)}" disabled>${send}</button></div></div>`;
+}
+function qAnswered(q) {
+  const form = formOf(q);
+  const ans = q.answers ?? { [form[0].id]: q.answer };
+  return `<div class="qdone"><div class="h">${q.defaulted && !q.changed ? 'Recommended answers (you did not answer)' : 'Your answers'}</div><ol>${form.map((x) => `<li><span class="faint">${esc(x.q)}</span><b>${esc(ans[x.id] ?? '')}</b></li>`).join('')}</ol>${q.note ? `<div class="faint small">Note: ${esc(q.note)}</div>` : ''}</div>`;
+}
+/** What the owner picked for one decision: their own words win over a picked option. */
+function qValue(qid, id) {
+  const other = document.getElementById(`oth-${qid}-${id}`)?.value.trim();
+  return other || ui.sel[qid]?.[id] || '';
+}
+/** Puts ui.sel back on the buttons and counts what is decided (after every render and every click). */
+function syncForms() {
+  for (const f of document.querySelectorAll('.qform')) {
+    const qid = f.dataset.q;
+    const items = [...f.querySelectorAll('.qitem')];
+    let n = 0;
+    for (const it of items) {
+      const id = it.dataset.id;
+      const other = document.getElementById(`oth-${qid}-${id}`)?.value.trim();
+      for (const b of it.querySelectorAll('.qopt')) {
+        const on = !other && ui.sel[qid]?.[id] === b.dataset.text;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      }
+      const done = !!qValue(qid, id);
+      it.classList.toggle('decided', done);
+      if (done) n += 1;
+    }
+    const c = f.querySelector('.qcount');
+    if (c) c.textContent = n === items.length ? `All ${n} decided. Nothing is sent until you press Send.` : `${n} of ${items.length} decided`;
+    const b = f.querySelector('[data-submit]');
+    if (b) b.disabled = DEMO || n !== items.length;
+  }
+}
+
+// The main room: the owner, the lead, and every agent that came to talk to them. The log, the line of who is at work and the
+// composer are three parts that redraw on their own, so a new message never reloads a playing video or a half-filled form.
+const openTalks = () => (S().talks ?? []).filter((t) => t.status === 'open');
+const talkOf = (id) => openTalks().find((t) => t.agent === id);
+const ONE = { 'product-owner': 'Product owner', 'task-manager': 'Task manager', developer: 'Developer', qaqc: 'QAQC' };
+const short = (role, id) => `${ONE[role] ?? pname(role)} ${id ?? ''}`.trim();
+
+function roomSys(m) { // an agent comes in, an agent leaves with what was settled
+  const a = agent(m.agent);
+  const r = a?.release && rel(a.release);
+  const name = `<a class="idl" href="${href('a', m.agent)}">${esc(short(m.role, m.agent))}</a>`;
+  if (m.kind === 'join') return `<div class="sys join2">${avatar(m.role, true)}<span>${name} came in${a?.task ? ` from ${esc(a.task)}` : ''}: ${esc(m.text)}</span><span class="faint">${clock(m.at)}</span></div>`;
+  return `<div class="sys left2" data-by="${esc(m.by)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${name} left${m.text ? `: ${m.by === 'panth' ? 'you ended the talk' : rich(m.text, r)}` : ''}</span><span class="faint">${clock(m.at)}</span></div>`;
+}
+const isPic = (f) => /\.(png|jpe?g|webp|gif)$/i.test(f);
+const isSound = (f) => /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(f);
+const fileChips = (l) => {
+  const pics = DEMO ? [] : (l ?? []).filter(isPic);
+  const sounds = DEMO ? [] : (l ?? []).filter(isSound);
+  const rest = (l ?? []).filter((f) => !pics.includes(f) && !sounds.includes(f));
+  const url = (f) => `${BASE}/file/${encodeURIComponent(String(f).split('/').pop())}`;
+  return `${sounds.length ? `<div class="audios">${sounds.map((f) => `<audio controls preload="none" src="${url(f)}" title="${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}"></audio>`).join('')}</div>` : ''}${pics.length ? `<div class="pics">${pics.map((f) => `<a href="${url(f)}" target="_blank" rel="noopener"><img src="${url(f)}" alt="${esc(String(f).split('/').pop())}"></a>`).join('')}</div>` : ''}${rest.length ? `<div class="atts">${rest.map((f) => `<span class="att">${ic('file')}${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}</span>`).join('')}</div>` : ''}`;
+};
+function agentBubble(m) {
+  const a = agent(m.agent);
+  const t = talkOf(m.agent);
+  const last = t && t.id === m.talk && !S().chat.some((x) => x.at > m.at && (x.talk === m.talk || x.to?.includes(m.agent)));
+  return `<div class="bub ag${t?.asks_at && last ? ' ask' : ''}${m.video ? ' wide' : ''}" style="--c:var(${PCOL[m.role] ?? '--text3'})">${avatar(m.role)}<div class="bb">
+    <div class="rname">${esc(ONE[m.role] ?? pname(m.role))}<a class="mono" href="${href('a', m.agent)}" title="Open its session">${esc(m.agent)}${a?.task ? ` · ${esc(a.task)}` : ''}</a></div>
+    <div class="bt" data-say="c-${esc(m.id)}">${mdx(m.text, a?.release && rel(a.release))}</div>${m.video ? `<div class="qvideo"><iframe class="video" title="Video" src="${mediaUrl(m.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}${fileChips(m.attachments)}
+    ${last && m.options?.length ? `<div class="replies">${m.options.map((o) => `<button class="rep" data-reply="${esc(m.agent)}" data-text="${esc(o)}" title="Puts it in the box; you press Send">${esc(o)}</button>`).join('')}</div>` : ''}
+    <div class="bm">${sayBtn(`c-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`;
+}
+
+function chatItems() {
+  const s = S();
+  let lastDay = '';
+  const out = [];
+  // Withdrawn questions fold into one line where the first of a run of them was.
+  const withdrawn = (id) => s.questions.find((x) => x.id === id)?.status === 'withdrawn';
+  const gone = (m, i) => m.from !== 'agent' && ((['question', 'answer'].includes(m.kind) && withdrawn(m.question))
+    || (m.kind === 'ack' && /^Passed your answer/.test(m.text) && s.chat[i - 1]?.kind === 'answer' && withdrawn(s.chat[i - 1].question))); // its old reply too
+  // Sessions that belong to no release (the product owner on your brief) end here; the others end in their thread.
+  const ends = s.agents.filter((a) => !a.release && !isActive(a) && a.ended_at).map((a) => ({ at: a.ended_at, end: a }));
+  const all = [...s.chat.map((m, i) => ({ at: m.at, m, i })), ...ends].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  for (const { at, m, i, end } of all) {
+    if (m && gone(m, i) && i > 0 && gone(s.chat[i - 1], i - 1)) continue;
+    const d = day(at);
+    if (d !== lastDay) out.push([`d:${d}`, `<div class="day">${esc(d)}</div>`]);
+    lastDay = d;
+    if (end) out.push([`e:${end.id}`, sessionCard(end)]);
+    else if (gone(m, i)) {
+      let n = 0;
+      for (let k = i; s.chat[k] && gone(s.chat[k], k); k++) if (s.chat[k].kind === 'question') n += 1;
+      out.push([m.id, `<div class="sys">${n ? `${n} question${n > 1 ? 's' : ''} withdrawn` : 'Withdrawn'}: asked again as one video and one form${s.chat.slice(i).some((x, k) => x.kind === 'answer' && gone(x, i + k)) ? ' (an answer sent by one click was not kept)' : ''}<span class="faint">${clock(m.at)}</span></div>`]);
+    } else if (m.kind === 'join' || m.kind === 'leave') out.push([m.id, roomSys(m)]);
+    else out.push([m.id, m.kind === 'say' ? agentBubble(m) : bubble(m)]);
+  }
+  for (const x of waiting((y) => y.name === 'chat.send')) out.push([`ob:${x.cid}`, pendingBubble(x)]);
+  return out;
+}
+
+/** Who a message goes to: what the owner picked; else the agent that waits for them; else the lead. While they type it
+ *  never moves to someone else: when that agent leaves, it is nobody ('') until they pick. */
+function target() {
+  const l = openTalks();
+  const ok = (v) => v === 'lead' || (v === 'all' ? l.length > 1 : l.some((t) => t.agent === v));
+  const typed = !!$('#chatText')?.value.trim() || ui.attach.length > 0;
+  if (ui.to && ok(ui.to)) return ui.to;
+  if (typed && (ui.to || ui.auto)) return !ui.to && ok(ui.auto) ? ui.auto : '';
+  ui.to = null;
+  const w = l.filter((t) => t.asks_at).sort((a, b) => b.asks_at.localeCompare(a.asks_at))[0];
+  return (ui.auto = w?.agent ?? (ok(ui.auto) && ui.auto !== 'all' ? ui.auto : 'lead') ?? 'lead');
+}
+// ── attachments (both rooms): one button for a file, a voice note or a drawing; paste or drop into the box; a picture
+// or a drawing can be marked up; every attachment can be renamed so the owner can refer to it by name ──
+const ATT_IC = {
+  audio: '<svg viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  drawing: '<svg viewBox="0 0 16 16"><path d="m10.5 2.5 3 3-7.5 7.5H3v-3z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="m9 4 3 3" stroke="currentColor" stroke-width="1.3"/></svg>',
+  file: '<svg viewBox="0 0 16 16"><path d="M4 1.5h5.5L13 5v9.5H4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.5 1.5V5H13" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  clip: '<svg viewBox="0 0 20 20"><path d="M13.5 6.5 7.8 12.2a1.8 1.8 0 0 0 2.5 2.5l6-6a3.5 3.5 0 0 0-5-5l-6.3 6.3a5.2 5.2 0 0 0 7.4 7.4l5-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  mark: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5h4M10 2.5l3.5 3.5-6.5 6.5H3.5V9z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+};
+function attChip(a, i) {
+  const name = ui.renaming === i
+    ? `<input class="attname" id="attName" data-attname="${i}" value="${esc(a.name)}" aria-label="Name of the attachment" spellcheck="false">`
+    : `<button class="attn" data-rename="${i}" title="Rename: refer to it by this name">${esc(a.name)}</button>`;
+  const thumb = a.img ? `<img src="${a.img}" alt="">` : `<span class="atic">${ATT_IC[a.kind] ?? ATT_IC.file}</span>`;
+  const tools = a.kind === 'image' || a.kind === 'drawing' ? `<button class="attb" data-markup="${i}" title="${a.kind === 'drawing' ? 'Edit the drawing' : 'Mark it up: marker, highlight, boxes, arrows, text'}">${ATT_IC.mark}</button>` : '';
+  const say = a.kind === 'audio' ? `<span class="attx">${a.stt === 'busy' ? 'writing it out...' : a.transcript ? `"${esc(a.transcript.length > 90 ? `${a.transcript.slice(0, 90)}...` : a.transcript)}"` : a.stt === 'none' ? 'no transcript on this Mac' : a.stt === 'error' ? 'could not write it out' : ''}</span>` : '';
+  return `<span class="att${a.path ? '' : ' busy'}" data-k="${esc(a.kind)}">${thumb}${name}${say}${tools}<button class="attb" data-unattach="${i}" aria-label="Remove" title="Remove">x</button></span>`;
+}
+function recBar() {
+  const r = ui.rec;
+  if (!r) return '';
+  const t = Math.floor((Date.now() - r.at) / 1000);
+  return `<div class="recbar"><i class="recdot"></i><b>Recording</b><span class="mono" id="recT">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</span><span class="faint small grow">It is written out on this Mac and sent with your message.</span><button class="idl" data-recstop="cancel">Cancel</button><button class="btn primary sm" data-recstop="keep">Stop and attach</button></div>`;
+}
+function composeBox(ph) {
+  const menu = ui.attachMenu ? `<div class="attmenu" role="menu">
+      <label role="menuitem">${ATT_IC.file}<span><b>File</b><i>Or paste it, or drop it on the box</i></span><input type="file" id="fileIn" multiple hidden ${DEMO ? 'disabled' : ''}></label>
+      <button role="menuitem" data-attnew="audio">${ATT_IC.audio}<span><b>Voice note</b><i>${window.isSecureContext ? 'Records from the mic, written out for the agent' : 'Opens the secure (https) page and records from the mic'}</i></span></button>
+      <button role="menuitem" data-attnew="drawing">${ATT_IC.drawing}<span><b>Drawing</b><i>Sketch it: shapes, arrows, text</i></span></button></div>` : '';
+  return `${recBar()}${ui.attach.length ? `<div class="atts">${ui.attach.map(attChip).join('')}</div>` : ''}
+      <div class="row gap8 end"><div class="attwrap">${menu}<button class="iconbtn${ui.attachMenu ? ' on' : ''}" id="attachBtn" aria-haspopup="menu" aria-expanded="${ui.attachMenu}" title="Attach a file, a voice note or a drawing">${ATT_IC.clip}</button></div>
+        <textarea id="chatText" rows="2" placeholder="${esc(ph)}" ${DEMO ? 'disabled' : ''}></textarea>
+        <button class="btn primary" id="sendBtn">Send</button></div>`;
+}
+const kindOf = (f) => (/^audio\//.test(f.type) || /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(f.name) && !/^video\//.test(f.type) ? 'audio' : /^image\//.test(f.type) ? 'image' : 'file');
+const blobUrl = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+async function renameUpload(a) {
+  if (!a.path || a.name === a.uploaded) return true;
+  const q = await fetch(`${BASE}/api/upload/rename`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: a.path, name: a.name }) }).catch(() => null);
+  const k = await q?.json().catch(() => ({}));
+  if (!q?.ok) { toast(`${a.name}: ${k?.error ?? 'rename failed'}`); a.name = a.uploaded; return false; }
+  a.path = k.path;
+  a.name = a.uploaded = k.path.split('/').pop().replace(/^\d{13}-/, '');
+  return true;
+}
+/** Uploads one attachment (again, after a mark-up); a voice note comes back written out. */
+async function upload(a, blob) {
+  a.path = null;
+  if (a.kind === 'audio') a.stt = 'busy';
+  render();
+  const q = await fetch(`${BASE}/api/upload?name=${encodeURIComponent(a.name)}`, { method: 'POST', body: blob }).catch(() => null);
+  const k = await q?.json().catch(() => ({}));
+  if (!q) { a.offline = true; if (a.kind === 'audio') a.stt = 'none'; return render(); } // no engine: it goes up with the message, from the outbox
+  if (!q.ok) { ui.attach = ui.attach.filter((x) => x !== a); toast(`${a.name}: ${k?.error ?? 'upload failed'}`); return render(); }
+  a.path = k.path;
+  a.uploaded = k.path.split('/').pop().replace(/^\d{13}-/, '');
+  if (a.kind === 'audio') { a.transcript = k.transcript ?? null; a.stt = k.transcript ? 'done' : k.sttError ? 'error' : 'none'; }
+  if (a.name !== a.uploaded) await renameUpload(a); // renamed while it uploaded
+  render();
+}
+/** The message text plus what the agent cannot see: what each voice note says. */
+function withTranscripts(v) {
+  const notes = ui.attach.filter((a) => a.kind === 'audio' && a.transcript);
+  return notes.length ? `${v}${v ? '\n\n' : ''}${notes.map((a) => `Voice note \`${a.name}\`: "${a.transcript}"`).join('\n')}` : v;
+}
+// The drawing and mark-up editor (web/draw.html in a frame over the page).
+function openDraw(job, done) {
+  if (DEMO) return cmd();
+  closeDraw();
+  const box = document.createElement('div');
+  box.className = 'drawbox';
+  box.innerHTML = '<iframe title="Draw" src="draw.html"></iframe>';
+  document.body.append(box);
+  ui.draw = { box, job, done };
+}
+function closeDraw() { ui.draw?.box.remove(); ui.draw = null; }
+window.addEventListener('message', async (e) => {
+  const d = ui.draw;
+  if (!d || e.origin !== location.origin || e.source !== d.box.querySelector('iframe').contentWindow) return;
+  if (e.data?.type === 'ready') d.box.querySelector('iframe').contentWindow.postMessage({ type: 'open', ...d.job }, location.origin);
+  if (e.data?.type === 'cancel') closeDraw();
+  if (e.data?.type === 'save') { closeDraw(); d.done(e.data); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.draw) closeDraw(); });
+/** the owner names an attachment: the kind of file (its extension) stays. */
+async function commitRename(el, keep = true) {
+  const i = Number(el.dataset.attname);
+  const a = ui.attach[i];
+  ui.renaming = null;
+  if (a && keep) {
+    const ext = (a.name.match(/\.\w+$/) ?? [''])[0];
+    let n = el.value.trim().replace(/[^A-Za-z0-9._ -]/g, '').replace(/\s+/g, '-');
+    if (n && !n.toLowerCase().endsWith(ext.toLowerCase())) n += ext;
+    if (n && n !== a.name) { a.name = n; if (a.path) await renameUpload(a); }
+  }
+  render();
+}
+document.addEventListener('keydown', (e) => {
+  if (!e.target.dataset?.attname) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Escape') { e.target.dataset.cancel = '1'; e.target.blur(); }
+});
+document.addEventListener('focusout', (e) => { if (e.target.dataset?.attname && ui.renaming != null) commitRename(e.target, !e.target.dataset.cancel); });
+document.addEventListener('keydown', (e) => {
+  if (!e.target.dataset?.threadname) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Escape') { e.target.dataset.cancel = '1'; e.target.blur(); }
+});
+document.addEventListener('focusout', async (e) => {
+  const el = e.target;
+  if (!el.dataset?.threadname || ui.renamingThread !== el.dataset.threadname) return;
+  ui.renamingThread = null;
+  const v = el.value.trim();
+  const x = S().rnd.sessions.find((y) => y.id === el.dataset.threadname);
+  if (!el.dataset.cancel && v && x && v !== x.title) { x.title = v; await cmd('rnd.rename', { session: x.id, title: v }); }
+  render();
+});
+async function newDrawing() {
+  const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+  openDraw({ name: `drawing-${stamp}.png` }, (r) => {
+    const a = { name: r.name, kind: 'drawing', img: URL.createObjectURL(r.png), file: r.png, scene: r.scene };
+    ui.attach.push(a);
+    upload(a, r.png);
+  });
+}
+async function markUp(i) {
+  const a = ui.attach[i];
+  if (!a?.file) return;
+  const job = a.scene ? { name: a.name, scene: a.scene } : { name: a.name.replace(/\.\w+$/, '') + '.png', image: await blobUrl(a.file) };
+  openDraw(job, async (r) => {
+    a.kind = a.kind === 'image' ? 'image' : 'drawing';
+    a.img = URL.createObjectURL(r.png);
+    a.file = r.png;
+    a.scene = r.scene;
+    a.name = r.name;
+    await upload(a, r.png); // the marked-up picture is sent instead of the plain one
+  });
+}
+// A voice note: recorded here when the page is allowed the microphone (https or localhost), else the phone's recorder.
+// Arrived from the http page to record (startRec): put the typed text back, then start the mic.
+function resumeRec() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('rec')) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  setTimeout(() => {
+    const box = $('#chatText');
+    if (box && q.get('draft')) box.value = q.get('draft');
+    if (box) startRec();
+  }, 300);
+}
+async function startRec() {
+  if (DEMO) return cmd();
+  // A browser gives the mic only to a secure page. On http (the tailnet address) the same page is open on
+  // https (lib/tls.mjs): go there with what is typed, and the recording starts at once.
+  if (!window.isSecureContext) {
+    const port = data?.config?.httpsPort;
+    if (!port) return toast('The microphone needs https, and https is off in orch (httpsPort).');
+    const q = new URLSearchParams({ rec: '1' });
+    const draft = $('#chatText')?.value ?? '';
+    if (draft) q.set('draft', draft.slice(0, 4000));
+    if (ui.attach.length) toast('Opening the secure page for the microphone. Attach the files again there.');
+    location.href = `https://${location.hostname}:${port}${location.pathname}?${q}${location.hash}`;
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('This browser cannot record from the microphone.');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast('The microphone is blocked for this page: allow it in the address bar, then tap Voice note again.'); }
+  const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
+  const rec = new MediaRecorder(stream, type ? { mimeType: type } : {});
+  const chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  ui.rec = { rec, stream, chunks, at: Date.now(), keep: false, tick: setInterval(() => { const el = $('#recT'); if (el && ui.rec) { const t = Math.floor((Date.now() - ui.rec.at) / 1000); el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; } }, 500) };
+  rec.onstop = () => {
+    const r = ui.rec;
+    clearInterval(r.tick);
+    r.stream.getTracks().forEach((t) => t.stop());
+    ui.rec = null;
+    if (!r.keep || !chunks.length) return render();
+    const ext = (rec.mimeType || 'audio/webm').includes('mp4') ? 'm4a' : 'webm';
+    const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+    const a = { name: `voice-${stamp}.${ext}`, kind: 'audio', img: null, file: blob };
+    ui.attach.push(a);
+    upload(a, blob);
+  };
+  rec.start(500);
+  render();
+}
+
+function composer() {
+  const l = openTalks();
+  const to = target();
+  const k = ui.chatKind;
+  const t = l.find((x) => x.agent === to);
+  const tabs = [['lead', avatar('lead', true), 'Lead'], ...l.map((x) => [x.agent, `<span class="tav">${avatar(x.role, true)}${x.asks_at ? warn('Waits for you') : ''}</span>`, esc(short(x.role, x.agent))]), ...(l.length > 1 ? [['all', '', `All ${l.length} agents`]] : [])];
+  const note = to === 'lead' ? `<div class="seg small">${['feature', 'bug'].map((x) => `<button data-kind="${x}" class="${k === x ? 'on' : ''}">${x === 'feature' ? 'Feature' : 'Bug'}</button>`).join('')}</div><span class="faint small">${k === 'bug' ? 'QAQC reproduces it first, then it becomes a patch.' : 'The product owner takes it into the roadmap.'}</span>`
+    : t ? `<span class="faint small grow ell">${esc(t.topic)}</span><button class="idl" data-endtalk="${esc(t.agent)}">End talk</button>`
+      : to === 'all' ? '<span class="faint small">Every agent in the room reads it.</span>' : '<span class="hot small">That agent left. Pick who this is for.</span>';
+  const ph = DEMO ? 'The demo is read only' : t ? `Write to ${short(t.role, t.agent)}` : to === 'all' ? 'Write to everyone in the room' : !to ? 'Pick who this is for' : k === 'bug' ? 'What went wrong, on which device, after what?' : `What should ${esc(data.project?.name ?? 'the product')} do? Paste a screenshot with Cmd+V.`;
+  return `<div class="chatcol"><div class="row gap8 torow"><span class="faint small">To</span><div class="tos" role="radiogroup" aria-label="Who gets this message">${tabs.map(([v, av, n]) => `<button role="radio" aria-checked="${v === to}" class="to${v === to ? ' on' : ''}" data-to="${esc(v)}">${av}${n}</button>`).join('')}</div></div>
+      <div class="row gap8 tonote">${note}</div>
+      ${composeBox(ph)}</div>`;
+}
+/** Agents at work that belong in this room: the ones that came in, and the ones on no release. */
+function atWork() {
+  const l = S().agents.filter((a) => a.status === 'running' && (talkOf(a.id) || !a.release));
+  return l.map((a) => { const last = logOf(a).filter((x) => x.kind !== 'run').at(-1); return `<a class="tyl" href="${href('a', a.id)}">${avatar(a.role, true)}<i class="typing in"><i></i><i></i><i></i></i><b>${esc(short(a.role, a.id))}</b>${todoNow(a) ? `<span class="tdn">${todoNow(a).d}/${todoNow(a).n}</span><span class="ell">${esc(todoNow(a).cur)}</span>` : `<span class="ell">${esc(last ? shortLine(last) : jobText(a))}</span>`}</a>`; }).join('');
+}
+function chatView() {
+  crumbs(['Lead Agent']);
+  ui.immersive = true;
+  return `<div class="chatwrap room main">
+    <div class="roomhead" id="roomhead"></div>
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="chatcol"></div><div class="chatcol tys" id="tys"></div></div>${JUMP}</div>
+    <div class="composer" id="composer"></div></div>`;
+}
+// ── R&D: the owner's own agent, in sessions (lib/rnd.mjs) ────────────────────
+const rndSessions = () => [...(S().rnd?.sessions ?? [])].filter((x) => !x.deleting).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+/** The session on screen: the one in the address, none for a new one, else the latest. */
+function rndCur() {
+  const b = ui.route[1];
+  if (b === 'new') return null;
+  return (b && S().rnd?.sessions.find((s) => s.id === b)) || (!b ? rndSessions()[0] ?? null : null);
+}
+function rndView() {
+  crumbs([HOME ? 'Main agent' : 'R&amp;D']);
+  ui.immersive = true;
+  return `<div class="chatwrap room main rnd">
+    <div class="roomhead" id="rndhead"></div>
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="rndcol"></div><div class="chatcol tys" id="rndtys"></div></div>${JUMP}</div>
+    <div class="composer" id="composer"></div></div>`;
+}
+const AGV = () => (HOME ? 'main' : 'rnd'); // the avatar of this scope's own agent
+function rndItems(s) {
+  const mine = waiting((x) => x.name === 'rnd.send' && (s ? x.args.session === s.id : !x.args.session)).map((x) => [`ob:${x.cid}`, pendingBubble(x)]);
+  if (!s) return mine;
+  return [...s.messages.map((m) => [m.id, m.from === 'sys' ? `<div class="sys">${esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`
+    : m.from === 'panth' ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(m.attachments)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`
+      : `<div class="bub ag wide" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${m.video ? `<div class="qvideo"><iframe class="video" title="Video" src="${mediaUrl(m.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`]), ...mine];
+}
+// R&D threads on the right, like chat threads: bookmarked ones on top in the owner's order (drag to reorder), then the
+// rest by last activity. Each one can be renamed, bookmarked or deleted from its row.
+const STAR = (on) => `<svg viewBox="0 0 16 16"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+const PEN = '<svg viewBox="0 0 16 16"><path d="m10.5 2.5 3 3-7.5 7.5H3v-3z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+const BIN = '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const GRIP = '<svg viewBox="0 0 16 16"><g fill="currentColor"><circle cx="6" cy="4" r="1.1"/><circle cx="10" cy="4" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12" r="1.1"/><circle cx="10" cy="12" r="1.1"/></g></svg>';
+// Drag a bookmarked thread by its grip (mouse or finger); the new order is saved when it is dropped.
+document.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('[data-grip]');
+  if (!g || DEMO) return;
+  e.preventDefault();
+  const row = g.closest('.trow');
+  const box = row.parentElement;
+  row.classList.add('dragging');
+  const move = (ev) => {
+    const others = [...box.children].filter((x) => x !== row);
+    const after = others.find((x) => ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+    box.insertBefore(row, after ?? null);
+  };
+  const up = async () => {
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', up);
+    row.classList.remove('dragging');
+    const ids = [...box.children].map((x) => x.dataset.tid);
+    const was = S().rnd.sessions.filter((x) => x.pinned != null).sort((a, b) => a.pinned - b.pinned).map((x) => x.id);
+    if (ids.join() !== was.join()) { S().rnd.sessions.forEach((x) => { const k = ids.indexOf(x.id); if (k >= 0) x.pinned = k + 1; }); await cmd('rnd.order', { ids }); }
+    ui.last.side = '';
+    render();
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+});
+const rndEmpty = () => (HOME
+  ? `<div class="chatempty">${avatar('main')}<h2>Main agent</h2>
+  <p class="muted">Your own agent, outside every project. Ask it to set up a project (it checks the folder, reads its CLAUDE.md, picks a logo and makes it), or anything across your projects.</p>
+  <ol class="steps"><li><b>One thread per topic</b><span>Each thread keeps its own conversation. Star the ones you come back to; sort the rest into folders.</span></li>
+  <li><b>It works through <code>jo project</code></b><span>It makes and changes projects, and reads any project's state; it never works inside a project's release flow.</span></li></ol></div>`
+  : `<div class="chatempty">${avatar('rnd')}<h2>R&amp;D</h2>
+  <p class="muted">Your own agent, outside the release team. Ask it anything: research, a feature definition, the product vision, a QAQC pass, a prototype. It reads everything; it builds only in its own clone of the repository and never touches the team's work.</p>
+  <ol class="steps"><li><b>One thread per topic</b><span>Each thread keeps its own conversation. Start a new one for a new question.</span></li>
+  <li><b>It remembers how, not what</b><span>Its memory holds how to do R&amp;D well, never the work of a thread.</span></li></ol></div>`);
+function syncRnd() {
+  const col = $('#rndcol');
+  if (!col) return;
+  const log = $('#chatlog');
+  const stick = !col.childElementCount || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const s = rndCur();
+  const all = rndSessions();
+  put($('#rndhead'), `${avatar(AGV(), true)}<div class="grow rtitle"><b class="ell">${esc(s?.title ?? 'New thread')}</b><span class="faint">${s ? `${esc(s.id)}${s.folder ? ` · ${esc(s.folder)}` : ''} · ${usd(s.cost_usd ?? 0)}${s.status === 'running' ? ' · working' : ''}` : HOME ? 'Your own agent, outside every project' : 'Your own agent, outside the release team'}</span></div>
+    ${s?.status === 'running' ? `<button class="idl" data-rndstop="${esc(s.id)}">Stop</button>` : ''}`);
+  void all;
+  const items = rndItems(s);
+  if (!items.length) put(col, rndEmpty());
+  else {
+    if (col.__h) { col.innerHTML = ''; col.__h = null; }
+    const have = new Map([...col.children].map((e) => [e.dataset.key, e]));
+    let at = col.firstElementChild;
+    for (const [key, html] of items) {
+      let el = have.get(key);
+      have.delete(key);
+      if (!el || el.__h !== html) {
+        const n = document.createElement('div');
+        n.className = 'ri';
+        n.dataset.key = key;
+        n.innerHTML = html;
+        n.__h = html;
+        if (el) { if (at === el) at = el.nextElementSibling; el.remove(); }
+        col.insertBefore(n, at);
+        el = n;
+      } else if (el === at) at = at.nextElementSibling;
+      else col.insertBefore(el, at);
+    }
+    for (const e of have.values()) e.remove();
+  }
+  put($('#rndtys'), s?.status === 'running' ? `<div class="tyl">${avatar(AGV(), true)}<i class="typing in"><i></i><i></i><i></i></i><b>${agentName()}</b>${todoNow(s) ? `<span class="tdn">${todoNow(s).d}/${todoNow(s).n}</span>` : ''}<span class="ell">${esc(s.activity ?? 'thinking')}</span></div>${s.todo?.length ? `<div class="card rtodo">${todoList(s.todo)}</div>` : ''}` : '');
+  const box = $('#composer');
+  const who = HOME ? 'the Main agent' : 'R&D';
+  const html = `<div class="chatcol">${composeBox(DEMO ? 'The demo is read only' : s ? `Ask ${who}` : `Ask ${who}: a new thread starts with this message`)}</div>`;
+  if (box.__h !== html) {
+    const t = $('#chatText');
+    const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, h: t.style.height };
+    put(box, html);
+    const n = $('#chatText');
+    if (was) { n.value = was.v; n.style.height = was.h; if (was.on) { n.focus({ preventScroll: true }); n.setSelectionRange(was.a, was.b); } }
+  }
+  if (stick) log.scrollTop = log.scrollHeight;
+  syncJump();
+}
+/** Fills the parts of the main room that changed. A message keeps its element while its text is the same. */
+function syncRoom() {
+  const col = $('#chatcol');
+  if (!col) return;
+  const log = $('#chatlog');
+  const stick = !col.childElementCount || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const l = openTalks();
+  const inside = [...new Set(['lead', ...l.map((t) => t.role)])];
+  put($('#roomhead'), `<div class="stackav">${inside.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>Lead agent room</b><span class="faint">${l.length ? `You, the lead, ${l.map((t) => esc(short(t.role, t.agent))).join(', ')}` : 'You and the lead. An agent that needs you comes in here by itself.'}</span></div>`);
+  const items = chatItems();
+  if (!items.length) put(col, chatEmpty());
+  else {
+    if (col.__h) { col.innerHTML = ''; col.__h = null; }
+    const have = new Map([...col.children].map((e) => [e.dataset.key, e]));
+    let at = col.firstElementChild;
+    for (const [key, html] of items) {
+      let el = have.get(key);
+      have.delete(key);
+      if (!el || el.__h !== html) {
+        const n = document.createElement('div');
+        n.className = 'ri';
+        n.dataset.key = key;
+        n.innerHTML = html;
+        n.__h = html;
+        if (el) { if (at === el) at = el.nextElementSibling; el.remove(); }
+        col.insertBefore(n, at);
+        el = n;
+      } else if (el === at) at = at.nextElementSibling;
+      else col.insertBefore(el, at);
+    }
+    for (const e of have.values()) e.remove();
+  }
+  put($('#tys'), atWork());
+  // the composer: the text, the cursor and the focus stay
+  const box = $('#composer');
+  const html = composer();
+  if (box.__h !== html) {
+    const t = $('#chatText');
+    const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, h: t.style.height };
+    put(box, html);
+    const on = box.querySelector('.to.on');
+    if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 60; // a phone shows three names
+    const n = $('#chatText');
+    if (was) { n.value = was.v; n.style.height = was.h; if (was.on) { n.focus({ preventScroll: true }); n.setSelectionRange(was.a, was.b); } }
+  }
+  if (stick) log.scrollTop = log.scrollHeight;
+  syncJump();
+  syncForms();
+}
+function put(el, html) { if (el.__h !== html) { el.innerHTML = html; el.__h = html; } }
+const chatEmpty = () => `<div class="chatempty">${avatar('lead')}<h2>The lead agent room</h2>
+  <p class="muted">The lead is a script, not an AI. It passes what you write to the team. An agent that needs you comes in here and talks to you directly.</p>
+  <ol class="steps"><li><b>Send the zip</b><span>The repository and the verdicts, as a feature. The product owner reads it and asks you what it needs.</span></li>
+  <li><b>Answer the questions</b><span>They come in here with a video and one form. Then the roadmap is set and release 5.0.0 starts.</span></li>
+  <li><b>Start the engine</b><span>Nothing runs until you press Start engine in the sidebar.</span></li></ol></div>`;
+
+// ── the projects (home): every project as a card; open one, make one, change one ──
+/** A command for the main scope, from any page (a project's settings are kept at home). */
+async function homeCall(name, args) {
+  if (DEMO) { toast('This is the demo: nothing changes here.'); return null; }
+  let r;
+  try { r = await fetch('/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); }
+  catch { toast('The engine is not answering.'); return null; }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(body.error ?? 'Failed'); return null; }
+  return body.result;
+}
+function projectState(p) {
+  if (p.archived) return ['archived', 'Archived'];
+  if (!p.enabled) return ['off', 'Disabled'];
+  if (p.error) return ['bad', 'Engine error'];
+  if (p.paused) return ['idle', 'Paused'];
+  if (p.stopped) return ['idle', 'Roadmap done'];
+  return p.running ? ['ok', `${p.running} agent${p.running > 1 ? 's' : ''} working`] : ['ok', 'Running'];
+}
+function projectsView() {
+  crumbs(['Projects']);
+  const all = data.projects ?? [];
+  const live = all.filter((p) => !p.archived);
+  const arch = all.filter((p) => p.archived);
+  const card = (p) => {
+    const [cls, txt] = projectState(p);
+    return `<div class="pcard${p.archived ? ' arch' : ''}" style="--pc:${esc(p.color ?? '#ff9f43')}">
+      <a class="pmain" href="${p.archived ? `#/projects/${encodeURIComponent(p.id)}/edit` : `/p/${encodeURIComponent(p.id)}/`}">
+        <div class="row gap12">${plogo(p, 'lg')}<div class="grow"><h3 class="ell">${esc(p.name)}</h3><div class="mono faint small ell" title="${esc(p.repo)}">${esc(p.repo)}</div></div></div>
+        ${p.desc ? `<p class="pdesc">${esc(p.desc)}</p>` : ''}
+        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : '<span class="pill faint">no release yet</span>'}${p.asks ? `<span class="pill hot">${p.asks} waiting for you</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
+      </a>
+      <div class="pacts"><a class="btn sm" href="#/projects/${encodeURIComponent(p.id)}/edit">Edit</a>${p.archived ? '' : `<a class="btn sm primary" href="/p/${encodeURIComponent(p.id)}/">Open</a>`}</div>
+    </div>`;
+  };
+  return `<div class="page projects">
+    <div class="rhead"><div class="row gap12"><div class="grow"><h1 class="tight">Projects</h1><span class="muted">Each project has its own release team, Product Knowledge and Persona Memory. Open one to work in it.</span></div><a class="btn primary" href="#/projects/new">+ New project</a></div></div>
+    <div class="pgrid">${live.map(card).join('')}<a class="pcard pnew" href="#/projects/new"><span class="pplus">${PLUS}</span><b>New project</b><span class="muted small">A folder on this machine: its agents work in it. Or ask the Main agent to set one up.</span></a></div>
+    ${arch.length ? `<h2 class="sub2">Archived</h2><div class="pgrid">${arch.map(card).join('')}</div>` : ''}
+  </div>`;
+}
+const SETTINGS = [
+  ['major', 'Major version', 'number', 'N1 of every release: N1.0.0, N1.1.0, ... (fixed)'],
+  ['model', 'Model', 'text', 'The agents\' model (opus, sonnet, a full model id); empty = the default'],
+  ['maxDevs', 'Developers at once', 'number', 'How many build tasks run side by side'],
+  ['maxAgents', 'Agents at once', 'number', 'Every persona together'],
+  ['knowledge', 'Product Knowledge folder', 'text', 'In the repository; default knowledge'],
+  ['ship', 'Ship command', 'text', 'Runs after an achieved release is tagged (JO_VERSION, JO_TAG, JO_SHA); "false" = tag only'],
+];
+function projectForm(p, id = null, inProject = false) {
+  if (id && !p) return empty(`No project ${esc(id)}.`);
+  crumbs(...(inProject ? [['Project settings']] : [['Projects', '#/projects'], [p ? esc(p.name) : 'New project']]));
+  const key = p?.id ?? 'new';
+  if (ui.pform?.key !== key) ui.pform = { key, logo: null, logoPreview: null };
+  const f = ui.pform;
+  const st = p?.settings ?? {};
+  const v = (x) => esc(x ?? '');
+  const logoNow = f.logoPreview ? `<img class="plogo lg" src="${f.logoPreview}" alt="">` : f.logo === '' ? plogo({ ...p, name: p?.name ?? '?', logo: null }, 'lg') : plogo(p ?? { name: '?', color: '#ff9f43' }, 'lg');
+  return `<div class="page pform">
+    <div class="rhead"><h1 class="tight">${p ? `${esc(p.name)}: settings` : 'New project'}</h1><span class="muted">${p ? 'Changes apply on the engine\'s next tick.' : 'Its agents work in the folder you name. The engine starts paused: press Start on its page.'}</span></div>
+    <div class="card form">
+      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60"></label>
+      <label class="fl"><span>Repository folder</span><input id="pf-repo" class="mono" value="${v(p?.repo)}" placeholder="/Users/you/Dev/my-product" spellcheck="false"><small class="faint">An absolute path on this machine. Agents read and build here; the lead commits each release here.</small></label>
+      <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two">${v(p?.desc)}</textarea></label>
+      <div class="fl"><span>Logo</span><div class="row gap12">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><label class="btn sm">Upload picture<input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(p?.color ?? '#ff9f43')}"></label></div></div>
+      <details class="fl"${p ? ' open' : ''}><summary>Engine settings</summary>
+        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => `<label class="fl"><span>${label}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"><small class="faint">${esc(tip)}</small></label>`).join('')}
+        <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>The lead commits each release (only its own paths)</span></label>
+        ${p ? `<label class="fl chk"><input type="checkbox" id="pf-enabled"${p.enabled ? ' checked' : ''}><span>Enabled (off: no agent starts; running ones finish)</span></label>` : ''}</div>
+      </details>
+      <div class="row gap8 factions"><button class="btn primary" data-psave="${v(p?.id ?? '')}">${p ? 'Save' : 'Create project'}</button>${p ? `<button class="btn" data-parchive="${v(p.id)}">${p.archived ? 'Bring back' : 'Archive'}</button>${p.archived ? `<button class="btn danger" data-pdelete="${v(p.id)}">Delete</button>` : ''}` : ''}<span class="grow"></span>${p && !p.archived && !inProject ? `<a class="btn" href="/p/${encodeURIComponent(p.id)}/">Open</a>` : ''}</div>
+    </div></div>`;
+}
+async function saveProject(btn) {
+  const val = (id) => document.getElementById(id)?.value.trim() ?? '';
+  const settings = {};
+  for (const [k] of SETTINGS) { const x = val(`pf-s-${k}`); settings[k] = x; }
+  settings.commit = !!document.getElementById('pf-s-commit')?.checked;
+  const f = ui.pform ?? {};
+  const typed = val('pf-logotext');
+  const logo = f.logo && f.logoPreview ? f.logo : f.logo === '' && !typed ? '' : typed || undefined;
+  const args = { name: val('pf-name'), repo: val('pf-repo'), desc: val('pf-desc'), color: val('pf-color'), settings, ...(logo !== undefined ? { logo } : {}) };
+  if (!args.name || !args.repo) return toast('A name and a repository folder, first.');
+  const id = btn.dataset.psave;
+  if (id) { const en = document.getElementById('pf-enabled'); if (en) args.enabled = en.checked; }
+  btn.disabled = true;
+  const r = await homeCall(id ? 'project.update' : 'project.create', id ? { id, ...args } : args);
+  btn.disabled = false;
+  if (!r) return;
+  ui.pform = null;
+  toast(id ? 'Saved.' : `${r.name} is made. Its engine starts paused.`);
+  if (HOME) location.hash = id ? '#/projects' : '#/projects';
+  else render();
+}
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'pf-logofile' || !e.target.files?.[0]) return;
+  const file = e.target.files[0];
+  const r = await fetch(`/api/upload?name=${encodeURIComponent(file.name.replace(/[^A-Za-z0-9._-]/g, '_'))}`, { method: 'POST', body: file }).catch(() => null);
+  const j = await r?.json().catch(() => ({}));
+  if (!r?.ok) return toast(j?.error ?? 'Upload failed');
+  ui.pform = { ...(ui.pform ?? {}), logo: j.path, logoPreview: URL.createObjectURL(file) };
+  ui.last.main = '';
+  render();
+});
+// Drag a thread onto a folder (or out of every folder) in the tree.
+document.addEventListener('dragstart', (e) => { const r = e.target.closest?.('.thr[draggable]'); if (r) { e.dataTransfer.setData('text/orch-thread', r.dataset.tid); e.dataTransfer.effectAllowed = 'move'; } });
+document.addEventListener('dragover', (e) => { const f = e.target.closest?.('[data-folder]'); if (f && [...e.dataTransfer.types].includes('text/orch-thread')) { e.preventDefault(); f.classList.add('dropin'); } });
+document.addEventListener('dragleave', (e) => e.target.closest?.('[data-folder]')?.classList.remove('dropin'));
+document.addEventListener('drop', async (e) => {
+  const f = e.target.closest?.('[data-folder]');
+  const id = e.dataTransfer?.getData('text/orch-thread');
+  if (!f || !id) return;
+  e.preventDefault();
+  f.classList.remove('dropin');
+  await cmd('rnd.move', { session: id, folder: f.dataset.folder });
+});
+
+// ── knowledge, memory ─────────────────────────────────────────────────────
+function fileView(p) {
+  crumbs(['Product Knowledge', '#/k/knowledge/index.html'], [esc(pageName(p))]);
+  return frame(docUrl(p), pageName(p));
+}
+// Persona Memory: what this persona learned (sections as cards, lessons first), its role brief and starter skills.
+function memoryView(p, tab = 'memory') {
+  const key = `persona:${p}`;
+  const ctx = ui.files[key];
+  if (ctx == null) fetchFile(key, `${BASE}/api/persona?persona=${encodeURIComponent(p)}`, (j) => j);
+  const tabs = [['memory', 'Memory'], ['role', 'Role brief'], ['skills', 'Starter skills']];
+  crumbs(['Persona Memory', '#/'], [esc(pname(p)), href('m', p)], ...(tab !== 'memory' ? [[tabs.find((t) => t[0] === tab)?.[1] ?? '']] : []));
+  if (p === 'lead') {
+    return `<div class="page">${personaHead(p)}<article class="card prose"><p>The lead is a script, not an AI: it has no memory and no prompt. It passes the owner's words to the product owner (features) or QAQC (bugs), brings their questions back to the chat, opens releases and patches, commits each release when its build is done and tags and ships it when it is achieved.</p></article></div>`;
+  }
+  if (ctx == null) return `<div class="page">${personaHead(p)}<div class="card faint">Loading...</div></div>`;
+  const nav = `<nav class="seg small">${tabs.map(([t, l]) => `<a class="${t === tab ? 'on' : ''}" href="${t === 'memory' ? href('m', p) : href('m', p, t)}">${l}</a>`).join('')}</nav>`;
+  let body;
+  if (tab === 'memory') {
+    const secs = sections(ctx.memory);
+    const lessons = secs.filter((x) => /^Lessons/i.test(x.title));
+    const rest = secs.filter((x) => !/^Lessons/i.test(x.title));
+    let k = 0;
+    const n = lessons.reduce((k, x) => k + (x.body.match(/^- /gm) ?? []).length, 0);
+    body = `${secs.intro ? `<p class="muted lead-in">${md(secs.intro).replace(/<\/?p>/g, '')}</p>` : ''}
+      ${lessons.map((x) => `<section class="card lessons"><h3 class="h">${esc(x.title.replace(/`/g, ""))} <span class="chip">${n} learned</span></h3><div class="prose">${md(x.body).replace(/<li>(.*?)<\/li>/gs, (z, t) => { k += 1; return `<li>${clamp(`les:${p}:${k}`, t, t.length > 330)}</li>`; }) || '<p class="faint">None yet.</p>'}</div></section>`).join('')}
+      <div class="memgrid">${rest.map((x) => `<section class="card"><h3 class="h">${esc(x.title.replace(/`/g, ""))}</h3><div class="prose">${md(x.body)}</div></section>`).join('')}</div>`;
+  } else {
+    const text = tab === 'role' ? ctx.role : ctx.skills;
+    body = `<p class="muted lead-in">${tab === 'role' ? 'The brief this persona gets as its system prompt, after the common brief every persona shares.' : 'Checklists, recipes and the Claude Code skills it loads; part of its system prompt.'}</p><article class="card prose">${md(text.replace(/^# .*\n/, '')) || '<p class="faint">None.</p>'}</article>`;
+  }
+  return `<div class="page">${personaHead(p, nav)}${body}</div>`;
+}
+const personaHead = (p, right = '') => `<div class="rhead"><div class="row gap12">${avatar(p)}<div class="grow"><h1 class="tight">${esc(pname(p))}</h1><span class="muted">${p === 'lead' ? 'A script' : 'Read before every job; grows with every remark and QAQC report.'}</span></div>${right}</div></div>`;
+/** Markdown split at "## " headings: [{ title, body }], with .intro = the text before the first heading. */
+function sections(text) {
+  const out = [];
+  let cur = null;
+  let intro = '';
+  for (const l of String(text ?? '').split('\n')) {
+    if (/^# /.test(l)) continue;
+    const h = l.match(/^## (.*)/);
+    if (h) { cur = { title: h[1].trim(), body: '' }; out.push(cur); continue; }
+    if (cur) cur.body += l + '\n'; else intro += l + '\n';
+  }
+  out.intro = intro.trim();
+  return out;
+}
+async function fetchFile(key, url, pick = (j) => j.text ?? '') {
+  if (key in ui.files) return;
+  ui.files[key] = undefined;
+  const j = await fetch(url).then((r) => r.json()).catch(() => ({}));
+  ui.files[key] = pick(j);
+  ui.last.main = '';
+  schedule();
+}
+async function loadKnowledge() {
+  const j = await fetch(`${BASE}/api/docs`).then((r) => r.json()).catch(() => ({ pages: [] }));
+  ui.knowledge = j.pages ?? [];
+  ui.pages = {}; // release documents grow too
+  ui.last.side = '';
+  if (data) render();
+}
+
+// ── engine ────────────────────────────────────────────────────────────────
+function agentCard(a) {
+  const last = logOf(a).filter((x) => x.kind !== 'run').at(-1);
+  const wait = a.status === 'waiting';
+  return `<a class="acard${ui.drawer?.id === a.id ? ' on' : ''}" data-s="${a.status}" href="${href('a', a.id)}"><div class="row gap8 top">${avatar(a.role)}<div class="grow"><b>${esc(pname(a.role))}</b> <span class="mono faint">${esc(a.id)}</span><div class="faint small two">${esc(jobText(a))}${a.release ? ` · ${esc(a.release)}` : ''}</div></div>${statusChip(a.status, waitsOn(a))}</div>
+    ${isActive(a) ? todoBar(a) : ''}${wait ? `<div class="why">${warn(waitsOn(a))}${esc(waitsOn(a))}</div>` : last ? `<div class="lastline" data-k="${last.kind}">${esc(shortLine(last))}</div>` : ''}
+    <div class="row gap12 faint small foot"><span>${spent(a)}</span>${money(a) ? `<span>${money(a)}</span>` : ''}${a.runs > 1 ? `<span>${a.runs} runs</span>` : ''}<span>${a.status === 'running' ? `active ${ago(a.last_output_at)}` : ago(a.ended_at ?? a.last_output_at)}</span></div></a>`;
+}
+function logOf(a) { return a.demo_log ?? ui.logs[a.id]?.lines ?? []; }
+// ── the session drawer: one agent's log beside whatever is open (from below on a phone) ──
+let drawerBack = null; // where the focus returns to
+function openDrawer(id) {
+  if (ui.drawer?.id === id) return;
+  if (!ui.drawer) drawerBack = document.activeElement;
+  ui.drawer = { id, total: 0 };
+  ui.last.drawer = '';
+  $('#dlog').innerHTML = ''; // never the last agent's lines under this one's name
+  drawerLog();
+  if (!data) return;
+  ui.last.main = '';
+  render();
+  $('#drawer .x')?.focus({ preventScroll: true });
+}
+function closeDrawer() {
+  if (!ui.drawer) return;
+  ui.drawer = null;
+  ui.last.main = '';
+  render();
+  if (drawerBack?.isConnected) drawerBack.focus({ preventScroll: true });
+}
+function drawer() {
+  const el = $('#drawer');
+  const a = ui.drawer && agent(ui.drawer.id);
+  document.body.classList.toggle('drawer-open', !!a);
+  el.inert = !a;
+  if (!a) return;
+  const why = waitsOn(a);
+  const head = `<div class="dhead">${avatar(a.role)}<div class="grow"><div class="row gap8"><b>${esc(pname(a.role))}</b><span class="mono faint">${esc(a.id)}</span>${statusChip(a.status, why)}</div>
+      <div class="dsub">${a.release ? `<a href="${a.task ? href('r', a.release, 't', a.task) : href('r', a.release, 'thread')}">${esc(a.release)} · ${esc(jobText(a))}</a>` : esc(jobText(a))}</div></div><button class="iconbtn x" data-close aria-label="Close the session"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
+    <div class="dfacts"><span>started ${clock(a.started_at)}</span><span>${spent(a)}</span>${money(a) ? `<span>${money(a)}</span>` : ''}${a.runs > 1 ? `<span>${a.runs} runs</span>` : ''}<span>last output ${ago(a.last_output_at)}</span></div>
+    ${why ? `<div class="why">${warn(why)}<span class="grow">${esc(why)}</span>${onYou(a) ? '<a class="btn primary small" href="#/chat">Answer</a>' : ''}</div>` : ''}
+    ${a.todo?.length ? `<div class="dtodo"><div class="row between"><b>Task list</b><span class="faint">${todoNow(a).d} of ${todoNow(a).n}${a.todo_at ? ` · ${ago(a.todo_at)}` : ''}</span></div>${todoList(a.todo)}</div>` : isActive(a) ? '<div class="dtodo faint small">No task list yet.</div>' : ''}
+    ${a.summary && a.status !== 'running' ? `<div class="dsum">${clamp(`sum:${a.id}`, mdx(a.summary, a.release && rel(a.release)), a.summary.length > 260)}</div>` : ''}`;
+  if (head !== ui.last.drawer) { $('#dtop').innerHTML = head; ui.last.drawer = head; }
+}
+const logLine = (l) => {
+  const t = l.at ? `<time>${clock(l.at)}</time>` : '';
+  if (l.kind === 'run') return `<div class="lrun">${esc(l.text)}${l.at ? ` · ${clock(l.at)}` : ''}</div>`;
+  if (l.kind === 'tool') { const x = tidy(l.text); const [, name, arg] = x.match(/^(\S+)\s*([\s\S]*)$/) ?? [null, x, '']; return `<div class="lt" role="button" tabindex="0" title="Show all of it"><span class="ltn">${esc(name)}</span><span class="lta">${esc(arg)}</span>${t}</div>`; }
+  return `<div class="ls" data-k="${esc(l.kind)}">${l.kind === 'say' || l.kind === 'result' ? mdx(l.text) : `<span>${esc(l.text)}</span>`}${t}</div>`;
+};
+/** Fetches the log of the open drawer and adds only what is new, so an opened line and the scroll stay. */
+async function drawerLog() {
+  const d = ui.drawer;
+  if (!d || d.busy) return;
+  d.busy = true;
+  const j = await fetch(`${BASE}/api/log/${encodeURIComponent(d.id)}?n=600`).then((x) => x.json()).catch(() => null);
+  d.busy = false;
+  if (!j?.lines || ui.drawer !== d) return;
+  const box = $('#dlog');
+  const fresh = !d.shown;
+  const stick = fresh || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const add = j.total - d.total;
+  if (fresh || DEMO || add < 0 || add > j.lines.length) box.innerHTML = j.lines.map(logLine).join('') || '<div class="empty small">No output yet.</div>';
+  else if (add > 0) box.insertAdjacentHTML('beforeend', j.lines.slice(-add).map(logLine).join(''));
+  d.shown = true;
+  d.total = j.total;
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+setInterval(() => { const a = data && ui.drawer && agent(ui.drawer.id); if (a && (a.status === 'running' || a.last_output_at !== ui.drawer.seen)) { ui.drawer.seen = a.last_output_at; drawerLog(); } }, 2500);
+
+// ── the bell ──────────────────────────────────────────────────────────────
+// The engine rings on its own Mac (lib/bell.mjs) and stamps the question. A page open on another device rings at
+// the same stamps. Browsers allow sound only after a first click or key on the page, so a ring before that waits for it.
+let audio = null;
+let owed = false;
+function chime() {
+  audio ??= new AudioContext();
+  if (audio.state !== 'running') { owed = true; audio.resume().catch(() => {}); return; }
+  owed = false;
+  for (const [t, f] of [[0, 880], [0.28, 1174.7], [0.9, 880], [1.18, 1174.7]]) {
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, audio.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(0.35, audio.currentTime + t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + t + 0.9);
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + t);
+    o.stop(audio.currentTime + t + 1);
+  }
+}
+function bell() {
+  const qs = needs();
+  document.title = `${qs.length && !DEMO ? `(${qs.length}) Waiting for you · ` : ''}${HOME ? 'orch' : `${data.project?.name ?? 'Project'} · orch`}`;
+  if (!qs.length) owed = false;
+  if (DEMO || data.here || !data.config.bellEveryMin) return;
+  const stamp = qs.map((q) => q.rung_at ?? '').sort().at(-1);
+  if (!stamp || stamp <= (localStorage.getItem('orch-rung') ?? '')) return;
+  localStorage.setItem('orch-rung', stamp);
+  chime();
+}
+for (const k of ['pointerdown', 'keydown']) document.addEventListener(k, () => { if (owed) audio.resume().then(chime).catch(() => {}); });
+
+/** When the engine could not go on by itself, the main orch was woken: what for, and what it fixed. */
+function repairs() {
+  const es = S().escalations ?? [];
+  const open = es.filter((e) => e.status === 'open');
+  const fixed = es.filter((e) => e.status !== 'open');
+  return `${open.length ? `<section class="card bad"><h3 class="h">Main orch woken</h3>${open.map((e) => `<p>${esc(e.text)}</p>`).join('')}</section>` : ''}${fixed.length ? `<details class="card"><summary>${fixed.length} fixed by the main orch</summary>${fixed.map((e) => `<p><b>${esc(e.text)}</b><br><span class="muted">${esc(e.fix ?? '')}</span></p>`).join('')}</details>` : ''}`;
+}
+// ── TTS: which voice reads messages aloud (web/say.js, lib/tts.mjs) ─────────
+const TTS_NAME = { browser: 'Browser voice', voca: 'tiny-voca', kokoro: 'Kokoro' };
+const TTS_SAMPLE = 'This is how messages sound. Tap any word while I talk and I jump there. The button pauses and plays, and a message you played once plays again at once.';
+function ttsLoad() {
+  const t = (ui.tts ??= { status: null, kvoices: null, bvoices: [], asked: false });
+  if (!t.asked) {
+    t.asked = true;
+    fetch(`${BASE}/api/tts`).then((r) => r.json()).then((j) => { t.status = j.kokoro; schedule(); }).catch(() => { t.status = { ok: false, why: 'The engine did not answer' }; schedule(); });
+    if (typeof speechSynthesis !== 'undefined') {
+      const read = () => { t.bvoices = speechSynthesis.getVoices().map((v) => ({ id: v.voiceURI, name: v.name, lang: v.lang, local: v.localService, def: v.default })); schedule(); };
+      read();
+      speechSynthesis.addEventListener('voiceschanged', read);
+    }
+  }
+  if (t.status?.ok && !t.kvoices && !t.kasked) {
+    t.kasked = true;
+    fetch(`${BASE}/api/tts/voices`).then((r) => r.json()).then((j) => { t.kvoices = j.voices ?? []; if (j.error) t.kerror = j.error; schedule(); }).catch((e) => { t.kerror = e.message; schedule(); });
+  }
+  return t;
+}
+async function ttsSet(next) {
+  const cfg = { ...ttsSettings(), ...next };
+  if (next.provider && !('voice' in next)) cfg.voice = null;
+  reader.stop();
+  if (DEMO) { localStorage.setItem('jo.tts', JSON.stringify(cfg)); ui.last.side = ''; return render(); }
+  ui.ttsPending = cfg;
+  render();
+  if (!(await cmd('tts.set', cfg))) ui.ttsPending = null; // refused: back to what the engine has
+}
+function ttsView() {
+  crumbs(['Engine', '#/activity'], ['TTS']);
+  const t = ttsLoad();
+  const cfg = ttsSettings();
+  const engine = ui.ttsVoca;
+  const kst = !t.status ? 'Checking this Mac...' : t.status.ok ? `Runs on the Mac that runs the engine${t.kvoices ? ` · ${t.kvoices.length} voices` : ''}` : esc(t.status.why);
+  const cards = [
+    ['browser', 'Browser voice', 'Built into this browser. Nothing to download; the voices differ per device.', typeof speechSynthesis === 'undefined' ? 'This browser has no voices' : `${t.bvoices.length} voices on this device`],
+    ['voca', 'tiny-voca', 'The TSVG voice, run in this tab. About 32 MB once, then it works offline.', engine === 'ready' ? 'Loaded in this tab' : engine === 'loading' ? esc(ui.ttsLoading ?? 'Loading...') : 'Loads on first use'],
+    ['kokoro', 'Kokoro', 'The best voice. The page asks the engine; this Mac voices it and keeps the sound.', kst],
+  ];
+  const pick = (v, label, sub = '') => `<button class="vopt${(cfg.voice ?? null) === v ? ' on' : ''}" data-ttsvoice="${esc(v ?? '')}">${esc(label)}${sub ? `<span>${esc(sub)}</span>` : ''}</button>`;
+  let voices = '';
+  if (cfg.provider === 'browser') {
+    const l = [...t.bvoices].sort((a, b) => (b.lang.startsWith('en') - a.lang.startsWith('en')) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+    const groups = {};
+    for (const v of l) (groups[v.lang.split('-')[0] === 'en' ? `English (${v.lang})` : v.lang] ??= []).push(v);
+    voices = `<div class="vgroup"><div class="vg">Default</div><div class="vlist">${pick(null, 'The browser default')}</div></div>${Object.entries(groups).map(([g, vs]) => `<div class="vgroup"><div class="vg">${esc(g)}</div><div class="vlist">${vs.map((v) => pick(v.id, v.name, v.local ? '' : 'online')).join('')}</div></div>`).join('')}`;
+  } else if (cfg.provider === 'voca') {
+    voices = `<div class="vgroup"><div class="vlist">${VOCA_VOICES.map(([v, n]) => `<button class="vopt${(cfg.voice ?? 'M2') === v ? ' on' : ''}" data-ttsvoice="${v}">${n}<span>${v}</span></button>`).join('')}</div></div>`;
+  } else if (!t.status?.ok) voices = `<div class="card faint">${kst}</div>`;
+  else if (!t.kvoices) voices = `<div class="card faint">${t.kerror ? esc(t.kerror) : 'Starting Kokoro on this Mac...'}</div>`;
+  else {
+    const groups = {};
+    for (const v of t.kvoices) (groups[kokoroLang(v)] ??= []).push(v);
+    const order = Object.keys(groups).sort((a, b) => (b.startsWith('American') - a.startsWith('American')) || (b.startsWith('British') - a.startsWith('British')) || a.localeCompare(b));
+    voices = order.map((g) => `<div class="vgroup"><div class="vg">${esc(g)}</div><div class="vlist">${groups[g].map((v) => `<button class="vopt${(cfg.voice ?? 'af_heart') === v ? ' on' : ''}" data-ttsvoice="${esc(v)}">${esc(kokoroLabel(v).split(' · ')[0])}<span>${esc(kokoroLabel(v).split(' · ')[1].split(' ').pop())}</span></button>`).join('')}</div></div>`).join('');
+  }
+  return `<div class="page tts"><h2 class="tight">Read aloud</h2>
+    <p class="muted">Every message has a speaker button. It reads the message with the voice you pick here and lights up each word as it is said. Tap a word to jump there; the button pauses and plays. Picking a voice plays it.${DEMO ? ' In the demo your pick stays in this browser.' : ' Your pick holds on every device you open this page on.'}</p>
+    <div class="provs" role="radiogroup" aria-label="Voice engine">${cards.map(([id, name, what, st]) => `<button role="radio" aria-checked="${cfg.provider === id}" class="prov${cfg.provider === id ? ' on' : ''}" data-ttsprov="${id}"><b>${name}</b><span class="pw">${what}</span><span class="ps">${st}</span></button>`).join('')}</div>
+    <h3>Try it</h3>
+    <div class="card trysay"><div class="bt" data-say="tts-sample">${esc(TTS_SAMPLE)}</div><div class="bm">${sayBtn('tts-sample')}<span class="faint">${esc(TTS_NAME[cfg.provider])} · ${esc(cfg.provider === 'browser' ? (t.bvoices.find((v) => v.id === cfg.voice)?.name ?? 'default voice') : cfg.provider === 'kokoro' ? kokoroLabel(cfg.voice ?? 'af_heart') : (cfg.voice ?? 'M2'))}</span></div></div>
+    <div class="row gap8 ttsbar"><h3 class="grow">Voice</h3><span class="faint small">Speed</span><div class="seg small">${[0.8, 1, 1.2, 1.5].map((r) => `<button class="${cfg.rate === r ? 'on' : ''}" data-ttsrate="${r}">${r}x</button>`).join('')}</div></div>
+    ${voices}
+  </div>`;
+}
+
+function activityView() {
+  const ev = [...S().events].reverse().slice(0, 300);
+  let lastDay = '';
+  return `<div class="page">${crumbs(['Engine', '#/'], ['Activity'])}<h2 class="tight">Activity</h2>${repairs()}<div class="timeline">${ev.map((e) => {
+    const d = day(e.at);
+    const sep = d !== lastDay ? `<div class="day">${esc(d)}</div>` : '';
+    lastDay = d;
+    return `${sep}<div class="ev" data-k="${esc(e.kind)}"><span class="faint mono">${clock(e.at)}</span><i></i><span>${rich(e.text, e.release && rel(e.release))}</span>${e.release ? `<a class="chip link" href="${href('r', e.release)}">${esc(e.release)}</a>` : ''}</div>`;
+  }).join('')}</div></div>`;
+}
+
+// ── after a render ─────────────────────────────────────────────────────────
+function after() {
+  if (DEMO) return;
+  const [a, b, c, d] = ui.route;
+  let want = [];
+  if (a === 'r' && (!c || c === 'thread')) want = agentsOf(rel(b) ?? { id: null }).filter(isActive).map((x) => x.id);
+  else if (a === 'r' && c === 't') want = [rel(b)?.tasks.find((t) => t.id === d)?.agent];
+  else if (a === 'r' && c === 'q') want = [rel(b)?.qaqc.find((q) => q.aspect === d)?.agent];
+  else if (a === 'chat') want = S().agents.filter((x) => isActive(x) && (talkOf(x.id) || !x.release)).map((x) => x.id);
+  else if (!a) want = running().map((x) => x.id);
+  for (const id of want.filter(Boolean)) {
+    const ag = S().agents.find((x) => x.id === id);
+    if (!ag || (ui.logs[id] && (ag.status !== 'running' || ui.logs[id].at > Date.now() - 5000))) continue;
+    ui.logs[id] = { at: Date.now(), lines: ui.logs[id]?.lines ?? [] };
+    fetch(`${BASE}/api/log/${id}?n=4`).then((r) => r.json()).then((j) => { ui.logs[id] = { at: Date.now(), lines: j.lines ?? [] }; schedule(); }).catch(() => {});
+  }
+}
+
+// ── input ─────────────────────────────────────────────────────────────────
+document.addEventListener('click', async (e) => {
+  if (ui.attachMenu && !e.target.closest('.attwrap')) { ui.attachMenu = false; render(); }
+  const link = e.target.closest('a[href^="#/a/"]');
+  if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); return openDrawer(decodeURIComponent(link.getAttribute('href').slice(4))); }
+  const line = e.target.closest('.lt');
+  if (line && !String(getSelection())) return line.classList.toggle('open');
+  const t = e.target.closest('[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obretry],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,#startBtn,#menuBtn,#scrim');
+  if (!t) return;
+  if (t.hasAttribute('data-close') || t.id === 'dscrim') return closeDrawer();
+  if (t.id === 'jump') { const l = $('#chatlog'); return l.scrollTo({ top: l.scrollHeight }); }
+  if (t.dataset.expand) { const k = t.dataset.expand; ui.expanded.has(k) ? ui.expanded.delete(k) : ui.expanded.add(k); ui.last.drawer = ''; ui.hold = true; return render(); }
+  if (t.dataset.goto) return goTo(t.dataset.goto);
+  if (t.dataset.toggle) {
+    e.preventDefault();
+    ui.open.has(t.dataset.toggle) ? ui.open.delete(t.dataset.toggle) : ui.open.add(t.dataset.toggle);
+    return render();
+  }
+  if (t.id === 'menuBtn' || t.id === 'scrim') { // a phone slides the tree over the page; a wide screen folds it away
+    if (t.id === 'menuBtn' && !PHONE.matches) return localStorage.setItem('orch.side', document.body.classList.toggle('side-closed') ? 'closed' : 'open');
+    return document.body.classList.toggle('side-open');
+  }
+  if (t.dataset.filter) { ui.threadFilter = t.dataset.filter; ui.room = null; return render(); }
+  if (t.dataset.kind) { ui.chatKind = t.dataset.kind; return render(); }
+  if (t.dataset.to) { ui.to = t.dataset.to; render(); return $('#chatText')?.focus(); }
+  if (t.dataset.reply) { // a suggested reply goes into the box: Send stays the owner's click
+    if (DEMO) return cmd();
+    ui.to = t.dataset.reply;
+    render();
+    const x = $('#chatText');
+    x.value = x.value.trim() ? `${x.value.trim()} ${t.dataset.text}` : t.dataset.text;
+    return x.focus();
+  }
+  if (t.dataset.endtalk) {
+    if (DEMO) return cmd();
+    const k = talkOf(t.dataset.endtalk);
+    if (!k || !confirm(`End the talk with ${short(k.role, k.agent)}? It goes on with its work without an answer.`)) return;
+    return cmd('room.close', { agent: k.agent });
+  }
+  if (t.dataset.unattach) { ui.attach.splice(Number(t.dataset.unattach), 1); return render(); }
+  if (t.id === 'attachBtn') { if (DEMO) return cmd(); ui.attachMenu = !ui.attachMenu; return render(); }
+  if (t.dataset.attnew) { ui.attachMenu = false; render(); return t.dataset.attnew === 'audio' ? startRec() : newDrawing(); }
+  if (t.dataset.rename) { ui.renaming = Number(t.dataset.rename); render(); const n = $('#attName'); if (n) { n.focus(); n.setSelectionRange(0, n.value.replace(/\.\w+$/, '').length); } return; }
+  if (t.dataset.markup) return markUp(Number(t.dataset.markup));
+  if (t.dataset.recstop) { if (ui.rec) { ui.rec.keep = t.dataset.recstop === 'keep'; ui.rec.rec.stop(); } return; }
+  if (t.id === 'threadsBtn' || t.dataset.tl) {
+    if (TLPHONE.matches) ui.threadsOpen = !ui.threadsOpen;
+    else { ui.threadsHidden = !ui.threadsHidden; localStorage.setItem('orch.threads', ui.threadsHidden ? 'closed' : 'open'); }
+    return render();
+  }
+  if (t.dataset.thread) { ui.threadsOpen = false; location.hash = `#/rnd/${t.dataset.thread}`; return; }
+  if (ui.moveMenu && !t.dataset.rndmove && t.dataset.rndmoveto == null && !t.dataset.rndmovenew) { ui.moveMenu = null; ui.last.side = ''; render(); }
+  if (t.dataset.rndmove) { if (DEMO) return cmd(); ui.moveMenu = ui.moveMenu === t.dataset.rndmove ? null : t.dataset.rndmove; ui.last.side = ''; return render(); }
+  if (t.dataset.rndmoveto != null) { ui.moveMenu = null; await cmd('rnd.move', { session: t.dataset.sid, folder: t.dataset.rndmoveto }); return; }
+  if (t.dataset.rndmovenew) {
+    ui.moveMenu = null;
+    const name = prompt('New folder');
+    if (name?.trim()) await cmd('rnd.move', { session: t.dataset.rndmovenew, folder: name.trim() });
+    return render();
+  }
+  if (t.dataset.foldnew) { e.preventDefault(); if (DEMO) return cmd(); const name = prompt('New folder'); if (name?.trim()) await cmd('rnd.folder.new', { name: name.trim() }); return; }
+  if (t.dataset.fold) {
+    const f = t.dataset.fold;
+    ui.foldShut.has(f) ? ui.foldShut.delete(f) : ui.foldShut.add(f);
+    localStorage.setItem('orch.folds', JSON.stringify([...ui.foldShut]));
+    return render();
+  }
+  if (t.dataset.foldname) { const to = prompt('Rename the folder', t.dataset.foldname); if (to?.trim() && to.trim() !== t.dataset.foldname) await cmd('rnd.folder.rename', { from: t.dataset.foldname, to: to.trim() }); return; }
+  if (t.dataset.folddel) { if (confirm(`Delete the folder "${t.dataset.folddel}"? Its threads stay, outside any folder.`)) await cmd('rnd.folder.delete', { name: t.dataset.folddel }); return; }
+  if (t.dataset.obretry) { await OB?.retry(t.dataset.obretry); return; }
+  if (t.dataset.obdrop) { if (confirm('Discard this message? It was never sent.')) await OB?.drop(t.dataset.obdrop); return; }
+  if (t.dataset.psave != null) return saveProject(t);
+  if (t.dataset.parchive) {
+    const p = (data.projects ?? []).find((x) => x.id === t.dataset.parchive) ?? data.project;
+    if (!p) return;
+    if (!p.archived && !confirm(`Archive ${p.name}? Its engine stops; nothing is lost and you can bring it back.`)) return;
+    await homeCall('project.archive', { id: p.id, archived: !p.archived });
+    return;
+  }
+  if (t.dataset.pdelete) {
+    const p = (data.projects ?? []).find((x) => x.id === t.dataset.pdelete);
+    if (!p || !confirm(`Delete ${p.name} for good? Its state, run logs and Persona Memory go. The repository ${p.repo} is not touched.`)) return;
+    if (await homeCall('project.delete', { id: p.id })) location.hash = '#/projects';
+    return;
+  }
+  if (t.dataset.pclearlogo) { ui.pform = { ...(ui.pform ?? {}), logo: '', logoPreview: null }; ui.last.main = ''; return render(); }
+  if (t.dataset.rndpin) { const x = S().rnd.sessions.find((y) => y.id === t.dataset.rndpin); await cmd('rnd.pin', { session: x.id, pinned: x.pinned == null }); return; }
+  if (t.dataset.pick) { // select only: no request
+    const qid = t.dataset.pick;
+    (ui.sel[qid] ??= {})[t.dataset.id] = t.dataset.text;
+    const o = document.getElementById(`oth-${qid}-${t.dataset.id}`);
+    if (o) o.value = '';
+    return syncForms();
+  }
+  if (t.dataset.submit) {
+    const qid = t.dataset.submit;
+    const q = S().questions.find((x) => x.id === qid);
+    if (!q) return;
+    const answers = Object.fromEntries(formOf(q).map((x) => [x.id, qValue(qid, x.id)]));
+    if (Object.values(answers).some((v) => !v)) return toast('Decide every question first.');
+    const note = document.getElementById(`note-${qid}`)?.value.trim() ?? '';
+    if (!confirm(`Send your ${Object.keys(answers).length} answer${Object.keys(answers).length > 1 ? 's' : ''} to ${pname(q.from).toLowerCase()}?`)) return;
+    t.disabled = true;
+    if (await cmd('question.answer', { question: qid, answers, note })) { delete ui.sel[qid]; toast('Answers sent; the agent carries on.'); }
+    else t.disabled = false;
+    return;
+  }
+  if (t.dataset.ttsprov) {
+    if (t.dataset.ttsprov === 'voca' && ui.ttsVoca !== 'ready') { ui.ttsVoca = 'loading'; reader.loadVoca().catch((err) => { ui.ttsVoca = null; toast(err.message); schedule(); }); }
+    return ttsSet({ provider: t.dataset.ttsprov });
+  }
+  if (t.dataset.ttsvoice !== undefined) { await ttsSet({ voice: t.dataset.ttsvoice || null }); return reader.start('tts-sample'); }
+  if (t.dataset.ttsrate) return ttsSet({ rate: Number(t.dataset.ttsrate) });
+  if (t.dataset.rndnew) { location.hash = '#/rnd/new'; return; }
+  if (t.dataset.rndstop) { await cmd('rnd.stop', { session: t.dataset.rndstop }); return; }
+  if (t.dataset.rndname) {
+    if (DEMO) return cmd();
+    ui.renamingThread = t.dataset.rndname;
+    ui.last.side = '';
+    render();
+    const n = $('#threadName');
+    if (n) { n.focus(); n.select(); }
+    return;
+  }
+  if (t.dataset.rnddel) {
+    const x = S().rnd.sessions.find((y) => y.id === t.dataset.rnddel);
+    if (!confirm(`Delete the thread "${x?.title ?? t.dataset.rnddel}"? Its conversation and its clone of the repository are removed.`)) return;
+    if (await cmd('rnd.delete', { session: t.dataset.rnddel }) && rndCur()?.id === t.dataset.rnddel) location.hash = '#/rnd';
+    return;
+  }
+  if (t.id === 'sendBtn' && ui.route[0] === 'rnd') {
+    if (DEMO) return cmd();
+    const v = $('#chatText').value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
+    if (!v && !ui.attach.length) return toast('Write something first.');
+    if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) return toast('Wait, an attachment is still uploading.');
+    if (ui.rec) return toast('Stop the recording first.');
+    const cur = rndCur();
+    t.disabled = true;
+    // Through the outbox: it waits on this device if the engine is away. A new thread opens when the engine has it.
+    const ok = await post('rnd.send', { session: cur?.id, text: withTranscripts(v), attachments: ui.attach.filter((a) => a.path).map((a) => a.path) }, ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })));
+    t.disabled = false;
+    if (!ok) return;
+    $('#chatText').value = '';
+    ui.attach = [];
+    if (!cur) ui.route = ['rnd', 'new'];
+    render();
+    return;
+  }
+  if (t.id === 'sendBtn') {
+    if (DEMO) return cmd();
+    const v = $('#chatText').value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
+    if (!v && !ui.attach.length) return toast('Write something first.');
+    if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) return toast('Wait, an attachment is still uploading.');
+    if (ui.rec) return toast('Stop the recording first.');
+    const to = target();
+    if (!to) return toast('That agent left the room. Pick who this is for.');
+    const files = ui.attach.filter((a) => a.path).map((a) => a.path);
+    const later = ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })); // attached offline: uploaded from the outbox
+    t.disabled = true; // one press, one message
+    const tv = withTranscripts(v);
+    const ok = await post('chat.send', to === 'lead' ? { text: tv, kind: ui.chatKind, attachments: files } : { text: tv, to: to === 'all' ? openTalks().map((x) => x.agent) : [to], attachments: files }, later);
+    t.disabled = false;
+    if ($('#sendBtn')) $('#sendBtn').disabled = false;
+    if (!ok) return;
+    $('#chatText').value = '';
+    ui.attach = [];
+    ui.to = to === 'lead' ? null : to; // the talk goes on with the same agent until they pick another or it leaves
+    if (ui.offline) toast('Saved on this device: it goes out when the engine is back.');
+    else if (to === 'lead') toast(ui.chatKind === 'bug' ? 'Sent. QAQC reproduces it first.' : 'Sent to the lead.');
+    const l = $('#chatlog');
+    render();
+    l.scrollTop = l.scrollHeight;
+    $('#chatText').focus();
+    return;
+  }
+  if (t.id === 'startBtn') {
+    const paused = S().engine.paused;
+    if (paused && !confirm('Start the engine? Agents begin working on what is in the chat.')) return;
+    await cmd(paused ? 'engine.start' : 'engine.pause', {});
+  }
+});
+document.addEventListener('input', (e) => { if (e.target.dataset?.other) syncForms(); });
+/** Files for the next chat message: from the attach menu, pasted (Cmd+V) or dropped on the box. */
+async function attach(files) {
+  if (DEMO) return cmd();
+  ui.attachMenu = false;
+  for (const f of files) {
+    const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+    const kind = kindOf(f);
+    const name = /^image\.\w+$/.test(f.name) || !f.name ? `pasted-${stamp}.${(f.type.split('/')[1] ?? 'bin').replace('jpeg', 'jpg')}` : f.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    const a = { name, kind, path: null, img: kind === 'image' ? URL.createObjectURL(f) : null, file: f };
+    ui.attach.push(a);
+    upload(a, f);
+  }
+}
+document.addEventListener('change', (e) => { if (e.target.id === 'fileIn' && e.target.files?.length) attach([...e.target.files]); });
+document.addEventListener('paste', (e) => {
+  if (!['chat', 'rnd'].includes(ui.route[0]) || e.target.closest?.('.qform')) return; // an answer form takes text only
+  const files = [...(e.clipboardData?.files ?? [])];
+  if (!files.length) return; // text pastes as text
+  e.preventDefault();
+  attach(files);
+});
+const onChat = (e) => ['chat', 'rnd'].includes(ui.route[0]) && [...(e.dataTransfer?.types ?? [])].includes('Files');
+document.addEventListener('dragover', (e) => { if (onChat(e)) { e.preventDefault(); $('.composer')?.classList.add('drop'); } });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('.composer')?.classList.remove('drop'); });
+document.addEventListener('drop', (e) => { if (!onChat(e)) return; e.preventDefault(); $('.composer')?.classList.remove('drop'); attach([...e.dataTransfer.files]); });
+/** Shows a message of the thread: opens the fold or filter it hides behind, scrolls to it and marks it. */
+function goTo(id) {
+  if (!document.getElementById(`m-${id}`)) {
+    const r = rel(ui.route[1]);
+    const m = r?.thread.find((x) => x.id === id);
+    if (!m) return;
+    if (ui.route[2] !== 'thread') { location.hash = href('r', r.id, 'thread'); return setTimeout(() => goTo(id), 120); }
+    ui.threadFilter = 'all';
+    if (m.kind === 'lesson') for (const x of r.thread) if (x.kind === 'lesson') ui.expanded.add(`les:${x.id}`);
+    render();
+  }
+  const el = document.getElementById(`m-${id}`);
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1600);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && ui.drawer) return closeDrawer();
+  if (e.target.classList?.contains('lt') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return e.target.classList.toggle('open'); }
+  if (e.target.id === 'chatText' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#sendBtn').click();
+});
+
+setInterval(() => data && schedule(), 15000); // keep "ago" fresh
+if (!HOME) setInterval(loadKnowledge, 60000);
+readHash();
+if (!HOME) loadKnowledge();
+connect();
+// Installable, and opens with no engine (web/sw.js). Browsers allow a service worker only on a secure page.
+if ('serviceWorker' in navigator && isSecureContext && !DEMO) navigator.serviceWorker.register('/sw.js').catch(() => {});

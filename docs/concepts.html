@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: concepts</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html" class="on">Concepts</a>
+      <a href="projects.html">Projects</a>
+      <a href="release-flow.html">Release flow</a>
+      <a href="offline.html">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html">CLI: jo</a>
+      <a href="api.html">HTTP API</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="config.html">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>Concepts</h1>
+<p class="lead">The words orch uses, what each one is, and where it lives in the code.</p>
+
+<h2 id="scopes">Scopes</h2>
+<p>One engine process serves three scopes. Each scope has its own page, its own state and its own set of commands
+(<code>lib/server.mjs</code> <code>createHandler</code>, one per scope).</p>
+<div class="tbl"><table>
+<tr><th>Scope</th><th>Address</th><th>State</th><th>Commands</th></tr>
+<tr><td>Home</td><td><code>/</code></td><td><code>ORCH_HOME/home/state.json</code></td><td><code>project.*</code>, the Main agent's threads (<code>rnd.*</code>), <code>tts.set</code>, <code>todo.*</code> (<code>lib/home.mjs</code>)</td></tr>
+<tr><td>Project</td><td><code>/p/&lt;id&gt;/</code></td><td><code>ORCH_HOME/projects/&lt;id&gt;/state/state.json</code></td><td>the release commands (<code>lib/commands.mjs</code>)</td></tr>
+<tr><td>Demo</td><td><code>/demo/</code></td><td>made up in memory (<code>demo/make.mjs</code>)</td><td>none: every write answers 403</td></tr>
+</table></div>
+<p>A project command sent to home is refused ("a project's own commands go to /p/&lt;id&gt;/"). The docs are served at
+<code>/docs/</code> in every scope.</p>
+
+<h2 id="projects">Projects</h2>
+<p>A project is a repository plus a release team. It has a name, a description, a logo, a colour and its own settings.
+Its folder under <code>ORCH_HOME/projects/&lt;id&gt;/</code> holds <code>project.json</code>, its state, its Persona
+Memory and an optional <code>brief.md</code>. Only one active project may work in a given repository. See
+<a href="projects.html">Projects</a>.</p>
+
+<h2 id="personas">Personas</h2>
+<p>Every persona except the lead is a headless Claude Code session (<code>claude -p</code>) that the engine starts,
+resumes and stops. Its system prompt is <code>roles/_common.md</code> + <code>roles/&lt;persona&gt;.md</code> +
+<code>skills/&lt;persona&gt;.md</code> + the project's <code>brief.md</code> + its Persona Memory + the Product
+Knowledge index (<code>lib/prompts.mjs</code>). Agents talk to the engine only through <code>jo</code>, with their own token.</p>
+<div class="tbl"><table>
+<tr><th>Persona</th><th>Is</th><th>Does</th></tr>
+<tr><td>Lead</td><td>a script (<code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code>)</td><td>Routes the owner's messages, opens releases and patches, asks QAQC "ok or patch", commits, tags and ships, tells the owner when a release is achieved.</td></tr>
+<tr><td>Product owner</td><td>agent</td><td>Decides what the product is, from the owner's words and the Product Knowledge only; never reads the code. Writes the roadmap, each release document and the Product Knowledge after each release.</td></tr>
+<tr><td>Task manager</td><td>agent</td><td>Splits a release document into the biggest parallel tasks, plans the QAQC aspects and the release operations. Never decides product: a gap is a remark to the product owner.</td></tr>
+<tr><td>Developers</td><td>agents, up to <code>maxDevs</code> (4)</td><td>One unblocked task each. Post decisions, reject a task that cannot be built, run the release operations in the deploy stage, and turn QAQC failures into lessons.</td></tr>
+<tr><td>QAQC</td><td>agents, one per aspect</td><td>Each checks one aspect (performance, security, code review, ...) and writes a QAQC document. Every failure needs <i>where</i> and <i>proof</i>. Also reproduces the owner's bugs.</td></tr>
+<tr><td>Main orch</td><td>agent, woken by the doctor</td><td>Repairs the engine or a stuck job of one project (<code>roles/main.md</code>).</td></tr>
+<tr><td>R&amp;D</td><td>agent sessions, per project</td><td>The owner's own research agent, beside the team (<code>roles/rnd.md</code>).</td></tr>
+<tr><td>Main agent</td><td>agent sessions, at home</td><td>The owner's agent outside every project: sets up projects, answers across them (<code>roles/home.md</code>).</td></tr>
+</table></div>
+<p>Inside one project at most <code>maxAgents</code> (8) agents run at once, at most <code>maxDevs</code> of them
+developers. R&amp;D, the Main agent and the main orch do not count.</p>
+
+<h2 id="releases">Releases and versions</h2>
+<p>Versions are <code>N1.N2.N3</code>. <code>N1</code> is the project's <code>major</code> setting (default 1) and never
+changes. The first release is <code>N1.0.0</code>; every new release raises <code>N2</code> (1.0.0, 1.1.0, 1.2.0).
+A <b>patch</b> raises <code>N3</code> within the same <code>N2</code> (1.0.1, 1.0.2) and runs the whole cycle again
+until the release is right (<code>lib/store.mjs</code> <code>nextMajor</code>, <code>nextPatch</code>).</p>
+<p>A patch opens when QAQC fails a release, or when QAQC confirms a bug the owner reported. It carries the failures to fix
+and the parent's release operations that never ran. Queued patches start before queued releases. Only one release is in
+flight at a time.</p>
+
+<h2 id="stages">Stages</h2>
+<div class="pipe" style="margin:14px 0">
+  <span class="st queued">queued</span><span class="ar">→</span>
+  <span class="st planning">planning</span><span class="ar">→</span>
+  <span class="st tasking">tasking</span><span class="ar">→</span>
+  <span class="st build">build</span><span class="ar">→</span>
+  <span class="st qaqc">qaqc</span><span class="ar">→</span>
+  <span class="st deploy">deploy</span><span class="ar">→</span>
+  <span class="st knowledge">knowledge</span><span class="ar">→</span>
+  <span class="st achieved">achieved</span>
+  <span class="ar">or</span> <span class="st patched">patched</span>
+</div>
+<div class="tbl"><table>
+<tr><th>Stage</th><th>Who</th><th>What</th></tr>
+<tr><td>queued</td><td>-</td><td>Waits for the release in flight to finish.</td></tr>
+<tr><td>planning</td><td>product owner</td><td>Writes the release document (HTML, with a video per page).</td></tr>
+<tr><td>tasking</td><td>task manager</td><td>Tasks, the QAQC plan, and the release operations (or why there are none).</td></tr>
+<tr><td>build</td><td>developers</td><td>Every unblocked task, side by side. Scope is frozen.</td></tr>
+<tr><td>qaqc</td><td>QAQC</td><td>One agent per aspect, on the build commit.</td></tr>
+<tr><td>deploy</td><td>one developer</td><td>Runs the release operations in order (skipped when there are none).</td></tr>
+<tr><td>knowledge</td><td>product owner</td><td>Updates the Product Knowledge.</td></tr>
+<tr><td>achieved</td><td>lead</td><td>Commits the Product Knowledge, tags <code>v&lt;version&gt;</code>, runs <code>ship</code>.</td></tr>
+<tr><td>patched</td><td>lead</td><td>QAQC failed: a patch release carries on.</td></tr>
+</table></div>
+<p>The full lifecycle is on <a href="release-flow.html">Release flow</a>.</p>
+
+<h2 id="thread">The release thread</h2>
+<p>Each release has a thread: its group chat. The lead posts notices; agents post notes, developer decisions, handoffs;
+a <b>remark</b> (<code>jo remark --to &lt;persona&gt;</code>) asks another persona to act and stays open until it is
+resolved. A remark to a persona becomes that persona's next job. While a release builds, remarks are batched
+(<code>remarkBatchMin</code>, 30 min), except when someone waits on one or a task was rejected.</p>
+
+<h2 id="room">The main room and the lead</h2>
+<p>The main room is where the owner is. In a project it is the chat with the <b>Lead</b>:</p>
+<ul>
+  <li>A <b>feature</b> message goes to the product owner. The first one is the <i>intake</i>: the product owner builds a
+  mental model, asks questions, sets a roadmap of N releases and asks for the first release.</li>
+  <li>A <b>bug</b> goes to QAQC, which reproduces it on the last achieved release. Confirmed, it becomes a patch;
+  not reproduced, the lead says so. Before anything is released, a bug is treated as product input.</li>
+</ul>
+<p>An agent that needs the owner joins the room by itself (<code>jo room join</code>, or <code>jo ask</code> with a form)
+and talks to them directly; the lead only opens the door. Several agents can be in the room; each message of the owner
+names who it is for. An agent leaves with what was settled (<code>jo room leave</code>), which goes to the release thread,
+and to the product owner with <code>--product</code>.</p>
+<p>The owner's message reaches an agent three ways (<code>lib/room.mjs</code>):</p>
+<ol>
+  <li>it stands by in <code>jo room wait</code>: the held request returns at once;</li>
+  <li>it is busy: a hook after its next tool call shows the message (one flag file per agent);</li>
+  <li>its run ended: its session is resumed with the message, before any other job.</li>
+</ol>
+<p>While a form or an agent in the room waits for the owner, the engine rings on its machine at once and then every
+<code>bellEveryMin</code> (60) minutes (<code>lib/bell.mjs</code>), but not within 5 minutes of the owner's last message
+in that talk. An open page on another device rings too, after the first click on it.</p>
+
+<h2 id="questions">Questions: one video and one form</h2>
+<p>The owner watches and decides; they do not read long text. A question (<code>jo ask</code>) is:</p>
+<ul>
+  <li>a <b>title</b>: one line, at most 140 characters;</li>
+  <li>one <b>video</b> (a TSVG video packed as one HTML page) that explains every decision. Required for agents;</li>
+  <li>one <b>form</b>: 1 to 12 decisions, each with 2 to 5 options, an optional recommended option and a one-line why.</li>
+</ul>
+<p>Nothing is sent until every decision is filled in. If every decision has a recommended option and nobody answered in
+<code>defaultAnswerMin</code> (20) minutes, the work goes on with the recommended answers. The owner can still change
+them later on the form; the agent that asked is told (in the room if it still runs, else as a remark). A question marked
+<code>--must-answer "why"</code> (destructive, money, outward) never defaults. The main orch or the owner can withdraw
+questions (<code>jo withdraw</code>); the asking agent resumes.</p>
+
+<h2 id="threads">R&amp;D and Main agent threads</h2>
+<p>Both are plain chat agents with threads, built on the same code (<code>lib/rnd.mjs</code>). Each thread is one Claude
+Code session: a message starts or resumes it, and the answer comes back as a chat bubble. While it works, its current
+tool call shows. Per thread you can <b>star</b> it (starred threads stay on top, in the order you drag them),
+<b>move</b> it into a <b>folder</b> (make, rename, fold; deleting a folder keeps its threads), <b>rename</b>,
+<b>stop</b> and <b>delete</b> it.</p>
+<div class="tbl"><table>
+<tr><th></th><th>R&amp;D (a project)</th><th>Main agent (home)</th></tr>
+<tr><td>Role</td><td><code>roles/rnd.md</code></td><td><code>roles/home.md</code></td></tr>
+<tr><td>Works in</td><td>the project's repository, read only; edits in its own clone <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> (<code>rndClones</code>)</td><td><code>homeCwd</code> (default: your home folder)</td></tr>
+<tr><td>Edit guard</td><td><code>bin/rnd-guard.mjs</code>, a PreToolUse hook, refuses edits in the repository</td><td>none</td></tr>
+<tr><td>Its key may</td><td>only its own task list (<code>jo todo</code>)</td><td>its task list, and <code>jo project</code> list, show, create, update, archive, order (not delete or import)</td></tr>
+<tr><td>Memory</td><td><code>memory/rnd.md</code> of the project</td><td><code>ORCH_HOME/home/memory/home.md</code></td></tr>
+<tr><td>Delete</td><td>stops the run and removes its clone</td><td>stops the run</td></tr>
+</table></div>
+<p>A run stops at <code>runTimeoutMin</code> (120); send a message to carry on. An answer longer than 700 characters
+without a video is sent back once to be made into a video: the agent names it on a <code>VIDEO: &lt;file&gt;.html</code>
+line and the page plays it in the chat.</p>
+
+<h2 id="memory">Persona Memory and Product Knowledge</h2>
+<p><b>Persona Memory</b> is what each persona learned on this project: one Markdown file per persona in the project's
+<code>memory/</code> folder, started from <code>templates/memory/</code> when the project is made. Agents read it before
+every job and add lessons as they go. After every QAQC report with failures a developer <code>lessons</code> job finds
+each root cause and writes the rule into the developer memory. When a release starts planning the engine snapshots the
+memory (<code>state/memory-snap/&lt;version&gt;</code>), so the release story can show what each persona learned.</p>
+<p><b>Product Knowledge</b> is the product as it is: an HTML document in the repository (<code>knowledge/</code> by
+default, the <code>knowledge</code> setting): <code>index.html</code> and one page per area. Release documents live in
+<code>knowledge/releases/&lt;version&gt;/</code>, QAQC documents in <code>knowledge/releases/&lt;version&gt;/qaqc/</code>.
+Agents read documents as compact Markdown with <code>jo read</code> (<code>lib/mdfy.mjs</code>). Every page of a release
+document and of the Product Knowledge embeds its own video; a job that leaves a page without one is sent back
+(<code>videoGap</code> in <code>lib/flow.mjs</code>).</p>
+
+<h2 id="doctor">The doctor and the main orch</h2>
+<p>The doctor (<code>jo doctor --fix</code>, every 2 minutes from launchd after <code>jo install</code>) checks the whole engine:</p>
+<ul>
+  <li>the engine process is alive, its heartbeat is under 90 s old, and <code>/api/state</code> answers. If not, it
+  restarts the engine (unless you took it down with <code>jo down</code>); running agents are adopted;</li>
+  <li>for each enabled project: an engine loop error, an open escalation, an agent silent for over an hour, an agent
+  waiting over 30 minutes on something that is not a question to the owner, or a release nobody worked on for 30 minutes
+  while the owner has nothing to answer.</li>
+</ul>
+<p>What the engine cannot fix itself wakes that project's <b>main orch</b>: a Claude Code session with
+<code>roles/main.md</code> that finds the cause, fixes it, and closes the escalation. One at a time per project; one
+running past <code>runTimeoutMin</code> is stopped and the next doctor run wakes a fresh one.</p>
+<p>The engine itself raises escalations when a task fails 3 times, a release has no event for <code>stallHours</code>
+(6), a job is sent back more than <code>maxResumes</code> (4) times, a commit or ship fails, or a lessons job fails.</p>
+
+<h3>How it keeps going</h3>
+<div class="tbl"><table>
+<tr><th>What goes wrong</th><th>What happens</th></tr>
+<tr><td>A run hits <code>runTimeoutMin</code></td><td>Stopped and resumed in the same session ("carry on"). A run still writing in its last <code>workingQuietMin</code> minutes does not count as a failure (up to <code>maxWorkedTimeouts</code> times).</td></tr>
+<tr><td>An agent process dies</td><td>Resumed in the same session.</td></tr>
+<tr><td>A usage limit, or the account is refused</td><td>Nothing starts for <code>rateLimitWaitMin</code> (15) minutes, then the agent resumes.</td></tr>
+<tr><td>The engine dies or the machine restarts</td><td>launchd (or the doctor) restarts it; agents still running are adopted, dead ones resumed.</td></tr>
+<tr><td>An agent finishes without doing its job</td><td>Sent back with what is missing; after <code>maxResumes</code> the main orch is woken.</td></tr>
+<tr><td><code>maxResumes</code> failures in a row</td><td>The agent fails and the main orch is woken.</td></tr>
+</table></div>
+<p>Agents write to log files, not pipes, in their own process groups, so an engine restart does not kill them.</p>
+
+  </div></main>
+</div>
+</body>
+</html>

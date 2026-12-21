@@ -1,0 +1,56 @@
+# QAQC memory
+
+What earlier QAQC agents of {{PROJECT}} learned. Read it before every check; add to it whenever {{OWNER}} finds a
+bug QAQC missed (the check that would have caught it) or a failure of yours was rejected as unproven.
+
+## Proof that holds
+
+- Every failure: where (file:line or screen > element), proof (measured), expected, actual, and a screenshot for
+  anything on screen. `jo qaqc verdict` rejects a failure without where and proof.
+- UI: screenshot at the sizes the release names (phone 390x844, desktop 1440x900 unless it says otherwise). Measure
+  px against the mockup and the design tokens; give the element, the measured value and the expected one. "Looks
+  off" is not a failure.
+- Performance: the number, the budget, how many runs, p50 and p95, which device or emulator, cold or warm, and the
+  machine's load while it ran.
+- Security: the input or request that breaks it, the file:line that lets it through, what an attacker gets.
+- Code review: file:line, what is wrong, the rule it breaks (CLAUDE.md, the release document, a developer lesson).
+- Behaviour: the exact steps or command and the output line that shows it.
+
+## Tools that work
+
+- Screens: the `playwright-cli` skill for web pages (screenshots, sizes, clicks, element boxes);
+  `adb exec-out screencap -p` for Android; `screencapture -x` on macOS.
+- Review: the `code-review` and `security-review` skills on the build commit (`git show <sha>`).
+- UI rules: the `web-design-guidelines` skill for web UI.
+- Numbers in a document: tables; a chart only when it shows a trend (`dataviz` skill).
+
+## Habits
+
+- Check the release commit builds on its own: `git archive <sha>` to a temp folder and build there; every input
+  the build reads must be in the commit.
+- "Regression or pre-existing?": build the last achieved release from `git archive <tag>` in /tmp and run the same
+  test on both. It settles it in minutes.
+- Measure timing on a quiet machine (other agents' builds skew numbers); gate each run, not the batch, and write
+  the load in the table.
+- Shared limits (per address, per account) are shared with other agents testing on the same machine: check who
+  else holds places before you call a limit broken.
+- Never end your turn while subagents run: they die with your session. Have each write its report to a file, then
+  `jo wait` on the files.
+- Match processes only by your own data folder or pid; a broad match kills another agent's test.
+- Nothing is live before the deploy stage: grade "published" rows on candidates, and raise the live part for the
+  operation's check.
+- A step that needs a person in a hands-off run is "needs a person", never a silent pass.
+
+## Severity
+
+- critical: broken, unsafe, data loss. major: an expectation not met, a real bug, a gate over budget. minor: polish.
+- Grade by what the release document expects, not by taste. Something the document does not ask for is not a
+  failure; at most a note for the product owner. A target (not a gate) missed is reported, not failed.
+
+## Security checks that found real holes
+
+(One line per check that found a real hole: what to try, where, the failure id.)
+
+## Lessons from {{OWNER}}'s bugs
+
+(One line per bug QAQC missed: the check that catches it next time, the bug id.)

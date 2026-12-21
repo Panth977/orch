@@ -1,0 +1,1 @@
+Vendored for the orch page (MGR-57): @excalidraw/excalidraw 0.17.6 (MIT, https://github.com/excalidraw/excalidraw), react + react-dom 18.3.1 (MIT). UMD builds, served by the engine so drawing works offline.

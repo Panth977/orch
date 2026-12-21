@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>orch</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0a0b10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="side" id="sidebar">
+      <div class="sidehead" id="sidehead"></div>
+      <div class="sidetree" id="side"></div>
+    </aside>
+    <section class="mainwrap">
+      <div class="crumbbar">
+        <button class="iconbtn menu" id="menuBtn" aria-label="Open the tree"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <div class="crumbs" id="crumbs"></div>
+        <div class="grow"></div>
+        <div class="actions" id="actions"></div>
+      </div>
+      <main class="main" id="main"><div class="empty">Loading...</div></main>
+    </section>
+  </div>
+  <div class="scrim" id="scrim"></div>
+  <div class="dscrim" id="dscrim"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-label="Agent session" inert><div id="dtop"></div><div class="dlog" id="dlog"></div></aside>
+  <script src="/outbox.js"></script>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

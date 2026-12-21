@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orch docs: jo, the CLI</title>
+  <meta name="theme-color" content="#0a0b10">
+  <link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="index.html"><span class="dot">o</span><span>orch <small>docs</small></span></a>
+    <nav>
+      <div class="grp">Start</div>
+      <a href="index.html">Overview</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="projects.html">Projects</a>
+      <a href="release-flow.html">Release flow</a>
+      <a href="offline.html">Offline and PWA</a>
+      <div class="grp">Reference</div>
+      <a href="cli.html" class="on">CLI: jo</a>
+      <a href="api.html">HTTP API</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="config.html">Configuration</a>
+    </nav>
+    <div class="back"><a href="/">Open orch (when it runs)</a></div>
+  </aside>
+  <main><div class="page">
+
+<h1>jo: the CLI</h1>
+<p class="lead"><code>jo</code> (<code>bin/jo.mjs</code>, or the <code>bin/jo</code> wrapper) is the one command everybody uses
+to talk to the engine: the owner, the main orch and every agent. <code>jo help</code> prints the reference from the
+file's header comment.</p>
+
+<h2 id="target">Which engine and which project</h2>
+<ul>
+  <li><b>Home commands</b> (<code>jo project ...</code>, <code>jo up</code>, <code>jo down</code>) talk to
+  <code>http://127.0.0.1:&lt;port&gt;</code>, or <code>JO_HOME_URL</code>.</li>
+  <li><b>Project commands</b> need a project: <code>--project &lt;id&gt;</code>, or <code>JO_PROJECT</code>, or run them
+  inside the project's repository (the deepest matching repository wins). Agents have <code>JO_URL</code> set, which wins.</li>
+  <li><b>Who you are</b>: an agent sends its <code>JO_TOKEN</code>; the main orch sends <code>x-jo-actor: main</code>
+  (<code>JO_MAIN=1</code>); everyone else is the owner, which works only from this machine or the tailnet.</li>
+  <li>Flags take a value unless the next word starts with <code>--</code>. Errors print <code>error: ...</code> and exit 1.</li>
+</ul>
+
+<h2 id="projects">Projects (home: the owner and the Main agent)</h2>
+<div class="tbl"><table>
+<tr><th>Command</th><th>What</th></tr>
+<tr><td><code>jo project list</code> (<code>jo projects</code>)</td><td>Every project: running, paused, off, disabled or archived; its release and what waits for you.</td></tr>
+<tr><td><code>jo project show &lt;id&gt;</code></td><td>One project as JSON, with its live summary.</td></tr>
+<tr class="wrap"><td class="wrap"><code>jo project create --name "X" --repo /abs/path [--logo pic.png|emoji] [--color #hex] [--desc "..."] [--major 1] [--model opus] [--max-agents 8] [--max-devs 4] [--ship "cmd" | --ship false] [--commit false] [--knowledge dir] [--brief-file rules.md]</code></td><td>Make a project. It starts paused.</td></tr>
+<tr><td><code>jo project update &lt;id&gt; [same flags] [--enabled false]</code></td><td>Change it.</td></tr>
+<tr><td><code>jo project archive|unarchive &lt;id&gt;</code></td><td>Stop and keep it / bring it back.</td></tr>
+<tr><td><code>jo project delete &lt;id&gt;</code></td><td>Remove an archived project's folder (never the repository). The owner only.</td></tr>
+<tr><td class="wrap"><code>jo project import --from &lt;old orch folder&gt; --name X [--repo /path] [--major 5]</code></td><td>Bring in an engine that ran on its own. The owner only.</td></tr>
+<tr><td><code>jo project open &lt;id&gt;</code></td><td>Print its page address.</td></tr>
+</table></div>
+
+<h2 id="owner">The owner and the main orch</h2>
+<div class="tbl"><table>
+<tr><th>Command</th><th>What</th></tr>
+<tr><td><code>jo chat "text" [--kind feature|bug] [--file x.zip]</code></td><td>Write to the lead (what the page's chat does).</td></tr>
+<tr><td><code>jo say A28 "text" [--file x.png]</code></td><td>Write to an agent in the main room.</td></tr>
+<tr><td><code>jo room close A28</code></td><td>End that agent's talk; its open forms are withdrawn.</td></tr>
+<tr><td><code>jo answer Q1 "text"</code> or <code>--json '{"id":"choice"}' [--note "..."]</code></td><td>Answer a question's form (what the page's Send does). Every decision is required.</td></tr>
+<tr><td><code>jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]</code></td><td>Withdraw questions; the asking agent resumes with the prompt.</td></tr>
+<tr><td><code>jo start</code> | <code>jo pause</code></td><td>Let the project's engine start work / stop starting new work (running agents finish).</td></tr>
+<tr><td><code>jo escalation close E1 [--text "..."]</code></td><td>Close an escalation, saying what fixed it.</td></tr>
+<tr><td><code>jo agent retry A12 [--text "..."]</code></td><td>Resume a failed agent, with a better prompt.</td></tr>
+<tr><td class="wrap"><code>jo agent spawn --role &lt;persona&gt; [--release v] [--doc &lt;folder&gt;] --prompt "..." | --prompt-file f.md</code></td><td>A one-off job for a persona. With <code>--doc</code>: done only when every page has its video.</td></tr>
+<tr><td><code>jo release stage 1.0.0 build [--why "..."]</code></td><td>Force a release into a stage.</td></tr>
+<tr><td><code>jo release git 1.0.0 build|ship</code></td><td>Retry the lead's commit, or its tag and ship, after a fix.</td></tr>
+</table></div>
+
+<h2 id="agents">Agents</h2>
+<p>Agents get <code>JO_URL</code>, <code>JO_AGENT</code> and <code>JO_TOKEN</code>. The engine refuses a command a persona
+may not run (<code>&lt;role&gt; may not do this</code>).</p>
+<h3>Every persona</h3>
+<div class="tbl"><table>
+<tr><th>Command</th><th>What</th></tr>
+<tr><td><code>jo show [1.0.0] [--all]</code>, <code>jo show M12</code></td><td>The release: stage, document, thread, tasks, QAQC, operations, questions. One thread item in full.</td></tr>
+<tr><td><code>jo status</code></td><td>The project's engine: pid, heartbeat, releases, active agents, room, questions, escalations.</td></tr>
+<tr><td><code>jo todo set "step one | step two | ..."</code></td><td>Your own task list, on the owner's page (3 to 12 steps, at most 15).</td></tr>
+<tr><td><code>jo todo doing 2</code> | <code>done 2</code> | <code>skip 2</code></td><td>Tick it as you go; done starts the next one.</td></tr>
+<tr><td><code>jo thread post [--kind note|decision|handoff] "text" [--refs a,b]</code></td><td>Post in the release thread. A decision (developers) goes to the task manager.</td></tr>
+<tr><td><code>jo remark --to product-owner|task-manager|developer|qaqc "text" [--task T3]</code></td><td>Ask another persona to act.</td></tr>
+<tr><td><code>jo remark resolve M12 --text "how it was settled"</code></td><td>Settle a remark to you.</td></tr>
+<tr><td><code>jo later add --title "..." --why "..."</code></td><td>Work for the next release (scope is frozen while building).</td></tr>
+<tr><td class="wrap"><code>jo ask --form form.json --video q.tsvg [--title "..."] [--must-answer "why"]</code></td><td>One video and one form to the owner: <code>{ title, questions: [{ id, q, options, recommended, why }] }</code>. You join the main room with it.</td></tr>
+<tr><td><code>jo room join --topic "one line" "message"</code></td><td>Come to the main room and talk to the owner directly.</td></tr>
+<tr><td><code>jo room say "message" [--options "Yes|No"] [--video x.tsvg] [--file shot.png]</code></td><td>At most 600 characters; at most 4 options.</td></tr>
+<tr><td><code>jo room wait [--min 9]</code></td><td>Stand by until the owner writes (Bash timeout 600000); prints what they wrote.</td></tr>
+<tr><td><code>jo room leave --text "what was settled" [--product]</code></td><td>Leave; <code>--product</code> sends the decision to the product owner as a remark.</td></tr>
+<tr><td class="wrap"><code>jo wait --log run.log --until '^exit' [--pid 123] [--file x] [--max 9] [--tail 20]</code></td><td>Instead of <code>sleep</code>: returns within 5 s of the line, the pid ending or the file appearing; exit 2 when still running at <code>--max</code> minutes.</td></tr>
+<tr><td><code>jo read &lt;page.html|folder&gt; [--all]</code></td><td>A document as compact Markdown.</td></tr>
+<tr><td><code>jo doc new &lt;folder&gt; --title "..." [--pages "Expectations,Design"]</code></td><td>Start an HTML document: index, pages, <code>assets/doc.css</code> (<code>templates/doc/</code>).</td></tr>
+<tr><td><code>jo doc check &lt;folder|page.html&gt;</code></td><td>Broken links, missing media; exit 1 on a problem.</td></tr>
+<tr><td><code>jo video x.tsvg --html &lt;doc&gt;/assets/&lt;page&gt;.html</code></td><td>A video for a document: <code>tsvg make</code> bakes the Kokoro voices, then <code>tsvg pack</code>.</td></tr>
+</table></div>
+
+<h3>Product owner</h3>
+<div class="tbl"><table>
+<tr><td><code>jo roadmap set --n 4 [--note "..."]</code></td><td>The roadmap: how many releases.</td></tr>
+<tr><td><code>jo release start --title t --goal g</code></td><td>Ask the lead for the next release.</td></tr>
+<tr><td><code>jo release update [v] --doc &lt;path&gt; [--title] [--goal]</code></td><td>Set the release document.</td></tr>
+<tr><td><code>jo engine done --why "..."</code></td><td>The roadmap is done: the engine stops.</td></tr>
+</table></div>
+
+<h3>Task manager</h3>
+<div class="tbl"><table>
+<tr><td class="wrap"><code>jo task add --title --desc --accept --deps T1,T2 --paths dir1,dir2 [--blocker "row and why"]</code></td><td>A task. While building only with <code>--blocker</code> (3 per release).</td></tr>
+<tr><td><code>jo task update T3 [--title --desc --accept --deps --paths]</code></td><td>Rework a task; a rejected or failed one goes back to todo.</td></tr>
+<tr><td><code>jo qaqc plan --file aspects.json</code></td><td><code>[{ id, title, why }]</code>, one QAQC agent each.</td></tr>
+<tr><td><code>jo ops plan --file ops.json</code> | <code>--none "why"</code></td><td>Release operations <code>[{ title, what, verify }]</code>, or why production does not change.</td></tr>
+<tr><td><code>jo story facts [v]</code></td><td>The numbers for the release story (JSON).</td></tr>
+<tr><td><code>jo release story [v] --video story.tsvg --text "one line"</code></td><td>Publish the story of an ended release.</td></tr>
+</table></div>
+
+<h3>Developer</h3>
+<div class="tbl"><table>
+<tr><td><code>jo task reject --why "..."</code></td><td>The task cannot be built as written: a remark to the task manager.</td></tr>
+<tr><td><code>jo task remark "what I built"</code></td><td>A note on your task (what the next task needs to know).</td></tr>
+<tr><td><code>jo ops done O1 --text "what I did, how I checked"</code></td><td>Deploy job only.</td></tr>
+<tr><td><code>jo ops fail O1 --text "why"</code></td><td>Deploy job only.</td></tr>
+</table></div>
+
+<h3>QAQC</h3>
+<div class="tbl"><table>
+<tr><td class="wrap"><code>jo qaqc verdict --verdict pass|fail --summary s --doc &lt;path&gt; [--failures-file f.json] [--metrics-file m.json]</code></td><td>Your aspect's verdict. A fail lists its failures.</td></tr>
+<tr><td><code>jo bug confirm --failures-file f.json</code></td><td>The owner's bug is real: it becomes a patch.</td></tr>
+</table></div>
+<p>A failures file: <code>[{ sev: "critical|major|minor", title, where: "file:line | screen &gt; element", proof: "px off / number vs budget / command + output", expected, actual, shot: "path/to/screenshot.png" }]</code>.
+<code>where</code> and <code>proof</code> are required.</p>
+
+<h2 id="ops">Engine operations</h2>
+<div class="tbl"><table>
+<tr><th>Command</th><th>What</th></tr>
+<tr><td><code>jo up</code></td><td>Start the engine detached (through launchd when installed); prints the address.</td></tr>
+<tr><td><code>jo down</code></td><td>Stop it. Running agents keep going and are adopted on the next <code>up</code>. The doctor leaves it down.</td></tr>
+<tr><td><code>jo status</code></td><td>With a project: its engine. Without: the project list.</td></tr>
+<tr><td><code>jo url</code></td><td>The home, demo and current project addresses.</td></tr>
+<tr><td><code>jo logs</code> | <code>jo logs A12</code></td><td>The last 60 lines of the engine log, or what an agent did in all its runs.</td></tr>
+<tr><td><code>jo doctor [--fix]</code></td><td>Is everything alive? <code>--fix</code> restarts the engine and wakes the main orch.</td></tr>
+<tr><td><code>jo install</code> | <code>jo uninstall</code></td><td>macOS launchd: the engine and the doctor survive reboots.</td></tr>
+<tr><td><code>jo room hook</code></td><td>Internal: the PostToolUse hook that brings the owner's message into a running agent.</td></tr>
+</table></div>
+
+  </div></main>
+</div>
+</body>
+</html>

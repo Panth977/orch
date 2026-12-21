@@ -1,0 +1,533 @@
+#!/usr/bin/env node
+// jo: the one command everybody uses to talk to the engine.
+//
+// Agents (JO_URL, JO_AGENT, JO_TOKEN are set for them):
+//   jo show [5.0.0]                               the release: stage, document, thread, tasks, QAQC
+//   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
+//   jo todo doing 2 | jo todo done 2 | jo todo skip 2   tick it as you go (done starts the next one)
+//   jo thread post [--kind note|decision|handoff] "text" [--refs a,b]
+//   jo remark --to product-owner|task-manager|developer|qaqc "text" [--task T3]
+//   jo remark resolve M12 --text "how it was settled"
+//   jo ask --form form.json --video q.tsvg        to the owner: ONE video that explains, ONE form with
+//                                                 every decision ({ title, questions: [{ id, q, options, recommended, why }] });
+//                                                 you join the main room with it. No answer in 20 min: you go on with the
+//                                                 recommended answers. --must-answer "why" (destructive, money, outward) waits.
+//   jo wait --log run.log --until '^exit' [--pid 123] [--max 9] [--tail 20]   instead of sleep loops: returns 5 s after
+//                                                 the line appears, the pid ends or the file appears (--file x); Bash timeout 600000
+//   jo room join --topic "one line" "message"     come to the main room and talk to the owner directly (any persona)
+//   jo room say "message" [--options "Yes|No"] [--video x.tsvg] [--file shot.png]     at most 600 characters
+//   jo room wait [--min 9]                        stand by until they write (Bash timeout 600000); prints what they wrote
+//   jo room leave --text "what was settled" [--product]   settled: leave. --product: they decided something about the
+//                                                 product; the product owner gets it as a remark
+//   jo read <doc.html|doc folder> [--all]         a document as compact Markdown (read documents this way, not raw HTML)
+//   jo doc new <folder> --title "..." [--pages "Expectations,Design"]   start an HTML document (index + pages + assets/doc.css)
+//   jo doc check <folder|page.html>               broken links, missing media; what a person will see
+//   jo video x.tsvg --html <doc>/assets/<page>.html   a video for a document: bakes the Kokoro voices (tsvg make), then packs
+//   product owner:  jo roadmap set --n 4 | jo release start --title t --goal g | jo release update --doc <path>
+//                   jo engine done --why "..."
+//   task manager:   jo task add --title --desc --accept --deps T1,T2 --paths dir1,dir2
+//                   jo task update T3 [--desc --accept --deps --paths]  |  jo qaqc plan --file aspects.json
+//                   jo ops plan --file ops.json ([{ title, what, verify }]) | jo ops plan --none "why nothing changes in production"
+//   developer:      jo task reject --why "..."  |  jo task remark "what I built"
+//                   deploy job only: jo ops done O1 --text "what I did, how I checked" | jo ops fail O1 --text "why"
+//   qaqc:           jo qaqc verdict --verdict pass|fail --summary s --doc <path> [--failures-file f.json]
+//                   jo bug confirm --failures-file f.json
+//                   f.json = [{ sev, title, where: "file:line | screen > element", proof: "px off / number vs budget /
+//                              command + output", expected, actual, shot: "path/to/screenshot.png" }]  (where + proof required)
+//
+// Projects (the main scope; the owner and the Main agent):
+//   jo project list                          every project: running, paused, what waits for you
+//   jo project create --name "X" --repo /abs/path [--logo pic.png|emoji] [--color #hex] [--desc "..."] [--major 1]
+//                     [--model opus] [--max-devs 4] [--ship "cmd" | --ship false] [--brief-file rules.md]
+//   jo project update <id> [same flags] [--enabled false]  |  jo project archive|unarchive|delete <id>
+//   jo project import --from <old orch folder> --name X [--repo /path] [--major 5]   an engine that ran on its own
+//   jo project open <id>                     its page
+//   Any project command takes --project <id> (or JO_PROJECT), or runs inside the project's repository.
+//
+// The owner and the main orch:
+//   jo chat "text" [--kind feature|bug] [--file x.zip]   write to the lead (what the page's chat does)
+//   jo say A28 "text" [--file x.png]          write to an agent in the main room  |  jo room close A28 ends the talk
+//   jo answer Q1 "text" | --json '{"id":"choice"}' [--note]   answer a question's form (what the page's Send does)
+//   jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]   withdraw questions; the asking agent resumes
+//   jo up | down | status | url              run the engine (detached) / stop it / how it is
+//   jo start | pause                         let the engine start work / stop starting new work
+//   jo logs [A12]                            the engine log, or what an agent did
+//   jo doctor [--fix]                        is everything alive? --fix restarts and wakes the main orch
+//   jo escalation close E1 [--text "..."]  |  jo agent retry A12  |  jo release stage 5.0.0 build
+//   jo agent spawn --role product-owner [--release 5.0.0] [--doc <folder>] --prompt "..." | --prompt-file f.md
+//                                            a one-off job for a persona (fix a document, redo a video); --doc: done only
+//                                            when every page of it has its video
+//   jo release git 5.0.0 build|ship          retry the lead's commit, or its tag + ship, after a fix
+//   jo install | uninstall                   launchd: the engine and the doctor survive reboots
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { homeUrl, loadConfig, ROOT } from '../lib/config.mjs';
+
+const cfg = loadConfig();
+const [, , ...argv] = process.argv;
+const flags = {};
+const pos = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a.startsWith('--')) {
+    const k = a.slice(2);
+    if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) flags[k] = argv[++i];
+    else flags[k] = true;
+  } else pos.push(a);
+}
+const die = (m) => { console.error(m); process.exit(1); };
+const HOME = homeUrl(cfg);
+// Which project a command is for: agents have JO_URL; the owner names it (--project, JO_PROJECT) or stands in its
+// repository. Home commands (jo project ..., jo up, jo status) need none.
+const BASE = process.env.JO_URL || (() => {
+  const id = flags.project ?? process.env.JO_PROJECT ?? projectHere();
+  return id ? `${HOME}/p/${encodeURIComponent(id)}` : null;
+})();
+function projectHere() {
+  const dir = path.join(cfg.home, 'projects');
+  if (!fs.existsSync(dir)) return null;
+  const here = fs.realpathSync(process.cwd());
+  let best = null;
+  for (const id of fs.readdirSync(dir)) {
+    let p; try { p = JSON.parse(fs.readFileSync(path.join(dir, id, 'project.json'), 'utf8')); } catch { continue; }
+    if (p.archived) continue;
+    let repo; try { repo = fs.realpathSync(p.repo); } catch { continue; }
+    if ((here === repo || here.startsWith(repo + path.sep)) && (!best || repo.length > best.len)) best = { id: p.id, len: repo.length };
+  }
+  return best?.id ?? null;
+}
+const needProject = () => BASE ?? die('Which project? --project <id> (jo project list), JO_PROJECT, or run it inside the project\'s repository.');
+const readJson = (f) => JSON.parse(fs.readFileSync(path.resolve(f), 'utf8'));
+const text = () => flags.text ?? pos.slice(2).join(' ');
+
+async function api(p, init, base = needProject()) {
+  const headers = { 'content-type': 'application/json' };
+  if (process.env.JO_TOKEN) headers.authorization = `Bearer ${process.env.JO_TOKEN}`;
+  if (process.env.JO_MAIN) headers['x-jo-actor'] = 'main';
+  let res;
+  try { res = await fetch(base + p, { ...init, headers }); } catch (e) { if (p.startsWith('/api/room/')) throw e; die(`The engine is not answering at ${base}. Start it with: jo up`); }
+  const body = await res.json().catch(() => ({ error: `${res.status} (not orch?)` }));
+  if (!res.ok) die(`error: ${body.error}`);
+  return body;
+}
+const cmd = async (name, args) => {
+  const r = await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name, args }) });
+  console.log(JSON.stringify(r.result, null, 2));
+};
+// The main scope: the projects (the Main agent's key, JO_TOKEN, works here too).
+const homeCmd = async (name, args) => {
+  const r = await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name, args }) }, HOME);
+  return r.result;
+};
+const settingsOf = () => {
+  const out = {};
+  for (const k of ['model', 'major', 'max-agents', 'max-devs', 'ship', 'commit', 'knowledge']) if (flags[k] != null) out[k.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = flags[k];
+  return Object.keys(out).length ? out : undefined;
+};
+async function project(sub, id) {
+  const show = (p) => console.log(`${p.id.padEnd(16)} ${p.archived ? 'archived' : p.enabled ? (p.paused ? 'paused' : p.live ? 'running' : 'off') : 'disabled'}  ${p.name}  ${p.repo}${p.release ? `  ${p.release.id} ${p.release.stage}` : ''}${p.asks ? `  ${p.asks} waiting for you` : ''}`);
+  const fields = () => ({ name: flags.name, repo: flags.repo, desc: flags.desc, logo: flags.logo != null ? (flags.logo === true ? '' : path.isAbsolute(String(flags.logo)) || !fs.existsSync(String(flags.logo)) ? flags.logo : path.resolve(String(flags.logo))) : undefined, color: flags.color, brief: flags['brief-file'] ? fs.readFileSync(path.resolve(flags['brief-file']), 'utf8') : undefined, settings: settingsOf() });
+  switch (sub) {
+    case undefined: case 'list': { const l = await homeCmd('project.list', {}); if (!l.length) console.log('No projects yet: jo project create --name "X" --repo /path/to/repo'); return l.forEach(show); }
+    case 'show': return console.log(JSON.stringify(await homeCmd('project.show', { id: id ?? die('jo project show <id>') }), null, 2));
+    case 'create': return console.log(JSON.stringify(await homeCmd('project.create', fields()), null, 2));
+    case 'update': return console.log(JSON.stringify(await homeCmd('project.update', { id: id ?? die('jo project update <id> --name ... --repo ...'), ...fields(), enabled: flags.enabled }), null, 2));
+    case 'archive': return console.log(JSON.stringify(await homeCmd('project.archive', { id }), null, 2));
+    case 'unarchive': return console.log(JSON.stringify(await homeCmd('project.archive', { id, archived: false }), null, 2));
+    case 'delete': return console.log(JSON.stringify(await homeCmd('project.delete', { id }), null, 2));
+    case 'import': return console.log(JSON.stringify(await homeCmd('project.import', { from: flags.from ?? die('jo project import --from <old orch folder> --name X [--repo /path] [--major 5]'), name: flags.name, repo: flags.repo, major: flags.major, logo: flags.logo, color: flags.color }), null, 2));
+    case 'open': return console.log(`${HOME}/p/${encodeURIComponent(id ?? die('jo project open <id>'))}/`);
+    default: die('jo project list | show <id> | create --name --repo [--logo f|emoji] [--color #hex] [--desc] [--major N] | update <id> ... | archive <id> | unarchive <id> | delete <id> | import --from <dir> | open <id>');
+  }
+}
+
+const [a0, a1] = pos;
+const key = `${a0 ?? ''} ${a1 ?? ''}`.trim();
+
+await main();
+
+async function main() {
+  const two = {
+    'todo set': () => cmd('todo.set', { items: flags.items ?? text() }),
+    'todo doing': () => cmd('todo.mark', { n: pos[2], status: 'doing' }),
+    'todo done': () => cmd('todo.mark', { n: pos[2], status: 'done' }),
+    'todo skip': () => cmd('todo.mark', { n: pos[2], status: 'skipped' }),
+    'thread post': () => cmd('thread.post', { kind: flags.kind, text: text(), refs: flags.refs, release: flags.release, task: flags.task }),
+    'remark resolve': () => cmd('remark.resolve', { id: pos[2], text: flags.text ?? pos.slice(3).join(' '), release: flags.release }),
+    'roadmap set': () => cmd('roadmap.set', { n: flags.n, note: flags.note }),
+    'release start': () => cmd('release.start', { title: flags.title, goal: flags.goal }),
+    'release update': () => cmd('release.update', { release: flags.release ?? pos[2], doc: flags.doc, title: flags.title, goal: flags.goal }),
+    'release stage': () => cmd('release.stage', { release: pos[2], stage: pos[3], why: flags.why }),
+    'release story': async () => cmd('release.story', { release: flags.release ?? pos[2], text: flags.text, video_html: await videoPage() }),
+    'story facts': () => storyFacts(pos[2]),
+    'release git': () => cmd('release.git', { release: pos[2], step: pos[3] }),
+    'engine done': () => cmd('engine.done', { why: flags.why ?? text() }),
+    'task add': () => cmd('task.add', { release: flags.release, id: flags.id, title: flags.title, desc: flags.desc, accept: flags.accept, deps: flags.deps, paths: flags.paths, blocker: flags.blocker }),
+    'later add': () => cmd('later.add', { release: flags.release, title: flags.title ?? text(), why: flags.why, refs: flags.refs }),
+    'task update': () => cmd('task.update', { release: flags.release, id: pos[2], title: flags.title, desc: flags.desc, accept: flags.accept, deps: flags.deps, paths: flags.paths }),
+    'task reject': () => cmd('task.reject', { release: flags.release, task: flags.task, why: flags.why ?? text() }),
+    'task remark': () => cmd('task.remark', { release: flags.release, task: flags.task, text: text() }),
+    'ops plan': () => cmd('ops.plan', flags.none ? { release: flags.release, none: flags.none } : { release: flags.release, ops: readJson(flags.file ?? die('--file ops.json, or --none "why"')) }),
+    'ops done': () => cmd('ops.done', { release: flags.release, op: pos[2] ?? die('which operation? jo ops done O1 --text ...'), text: flags.text }),
+    'ops fail': () => cmd('ops.fail', { release: flags.release, op: pos[2] ?? die('which operation? jo ops fail O1 --text ...'), text: flags.text }),
+    'qaqc plan': () => cmd('qaqc.plan', { release: flags.release, aspects: readJson(flags.file ?? die('--file is required')) }),
+    'qaqc verdict': () => cmd('qaqc.verdict', { release: flags.release, verdict: flags.verdict, summary: flags.summary, doc: flags.doc, failures: flags['failures-file'] ? readJson(flags['failures-file']) : [], metrics: flags['metrics-file'] ? readJson(flags['metrics-file']) : null }),
+    'bug confirm': () => cmd('bug.confirm', { release: flags.release, chat: flags.chat, failures: readJson(flags['failures-file'] ?? die('--failures-file is required')) }),
+    'escalation close': () => cmd('escalation.close', { id: pos[2], text: flags.text }),
+    'room join': () => roomSay('room.join', flags.text ?? pos.slice(2).join(' ')),
+    'room say': () => roomSay('room.say', flags.text ?? pos.slice(2).join(' ')),
+    'room wait': () => roomWait(),
+    'room leave': () => cmd('room.leave', { text: flags.text ?? pos.slice(2).join(' '), product: !!flags.product }),
+    'room close': () => cmd('room.close', { agent: pos[2] }),
+    'room hook': () => roomHook(),
+    'doc new': () => docNew(pos[2], flags),
+    'doc check': () => docCheck(pos[2]),
+    'agent retry': () => cmd('agent.retry', { agent: pos[2], text: flags.text }),
+    'agent spawn': () => cmd('agent.spawn', { role: flags.role, release: flags.release, doc: flags.doc, prompt: flags['prompt-file'] ? fs.readFileSync(path.resolve(flags['prompt-file']), 'utf8') : flags.prompt }),
+  };
+  if (two[key]) return two[key]();
+  switch (a0) {
+    case 'project': return project(pos[1], pos[2]);
+    case 'projects': return project('list');
+    case 'ask': return ask();
+    case 'wait': return waitFor();
+    case 'video': return videoCmd(pos[1], flags);
+    case 'remark': return cmd('remark', { to: flags.to, text: flags.text ?? pos.slice(1).join(' '), task: flags.task, refs: flags.refs, release: flags.release });
+    case 'chat': return chat();
+    case 'say': return cmd('chat.send', { to: pos[1], text: flags.text ?? pos.slice(2).join(' '), attachments: await uploads() });
+    case 'read': return docRead(pos[1], flags);
+    case 'answer': return cmd('question.answer', { question: pos[1], text: flags.text ?? pos.slice(2).join(' '), answers: flags.json ? JSON.parse(flags.json) : undefined, note: flags.note });
+    case 'withdraw': return cmd('question.withdraw', { ids: pos.slice(1).join(','), why: flags.why, prompt: flags.prompt, say: flags.say });
+    case 'start': return cmd('engine.start', {});
+    case 'pause': return cmd('engine.pause', {});
+    case 'show': return show(pos[1], !!flags.all);
+    case 'status': return BASE ? status() : project('list');
+    case 'url': return console.log(`${HOME}/   demo: ${HOME}/demo/${BASE ? `   this project: ${BASE}/` : ''}`);
+    case 'up': return up();
+    case 'down': return down();
+    case 'logs': return logs(pos[1]);
+    case 'doctor': return (await import('../lib/doctor.mjs')).doctor(cfg, { fix: !!flags.fix });
+    case 'install': return (await import('../lib/doctor.mjs')).install(cfg);
+    case 'uninstall': return (await import('../lib/doctor.mjs')).uninstall(cfg);
+    case undefined: case 'help': case '-h': case '--help': {
+      const src = fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n');
+      return console.log(src.slice(1, src.findIndex((l) => l.startsWith('import'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    }
+    default: die(`unknown command: ${pos.join(' ')} (jo help)`);
+  }
+}
+
+async function uploads() {
+  const attachments = [];
+  for (const f of [flags.file].flat().filter(Boolean)) {
+    const r = await fetch(`${needProject()}/api/upload?name=${encodeURIComponent(path.basename(f))}`, { method: 'POST', body: fs.readFileSync(f) });
+    const j = await r.json();
+    if (!r.ok) die(`upload failed: ${j.error}`);
+    attachments.push(j.path);
+  }
+  return attachments;
+}
+async function chat() {
+  const attachments = await uploads();
+  return cmd('chat.send', { text: flags.text ?? pos.slice(1).join(' '), kind: flags.kind, attachments });
+}
+
+async function getState() { return (await api('/api/state')).state; }
+
+// jo ask --form form.json --video q.tsvg [--title "..."]: one video that explains, one form with every decision.
+async function ask() {
+  if (!flags.form) die('jo ask --form form.json --video q.tsvg   (form.json = { "title": "one line", "questions": [{ "id", "q", "options": [...], "recommended": 0, "why" }] })');
+  const form = readJson(flags.form);
+  return cmd('ask', { title: flags.title ?? form.title, form, video_html: await videoPage(), release: flags.release, must_answer: flags['must-answer'] ?? form.must_answer });
+}
+
+// jo wait: agents waited 29 of 66 hours in 5.0.0, mostly in `sleep 590` loops that overslept a finished run by minutes
+// . This checks every 5 s and returns as soon as the run is done. Exit 0 = done, 2 = still running at --max.
+async function waitFor() {
+  const max = Math.min(Number(flags.max) || 9, 9.5) * 60_000;
+  const log = flags.log && path.resolve(flags.log);
+  const file = flags.file && path.resolve(flags.file);
+  const pid = flags.pid ? Number(flags.pid) : null;
+  if (!log && !file && !pid) die('jo wait --log run.log --until "^exit" | --file out.txt | --pid 123   [--max 9] [--tail 20]');
+  let re = null;
+  if (flags.until) { try { re = new RegExp(flags.until, 'm'); } catch (e) { die(`--until: ${e.message}`); } }
+  const alive = (p) => { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  const t0 = Date.now();
+  let why = null;
+  for (;;) {
+    if (file && fs.existsSync(file) && !log) why = `${flags.file} is there`;
+    if (log && fs.existsSync(log) && re) {
+      const m = fs.readFileSync(log, 'utf8').match(re);
+      if (m) why = `${flags.log}: "${m[0].slice(0, 120)}"`;
+    } else if (log && !re && pid == null && fs.existsSync(log)) why = `${flags.log} is there`;
+    if (!why && pid != null && !alive(pid)) why = `pid ${pid} ended`;
+    if (why || Date.now() - t0 >= max) break;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  const secs = Math.round((Date.now() - t0) / 1000);
+  if (log && fs.existsSync(log)) {
+    const lines = fs.readFileSync(log, 'utf8').split('\n');
+    console.log(lines.slice(-(Number(flags.tail) || 20) - 1).join('\n').trimEnd());
+  }
+  if (why) { console.log(`-- done after ${secs} s: ${why}`); return; }
+  console.log(`-- still running after ${secs} s: call \`jo wait\` again (do something else first if you can)`);
+  process.exit(2);
+}
+
+// ── the main room ─────────────────────────────────────────────────────────
+async function roomSay(name, text) {
+  const options = typeof flags.options === 'string' ? flags.options.split('|') : [];
+  return cmd(name, { topic: flags.topic, text, options, attachments: await uploads(), video_html: await videoPage() });
+}
+function roomNext(wait) { return api(`/api/room/next?wait=${wait}`); }
+/** Stands by in the room. Short requests in a row, so an engine restart in between costs nothing. */
+async function roomWait() {
+  const end = Date.now() + Math.min(Number(flags.min) || 9, 9.5) * 60_000;
+  while (Date.now() < end) {
+    let r = null;
+    try { r = await roomNext(Math.max(1, Math.min(25, Math.round((end - Date.now()) / 1000)))); } catch (e) { if (!/fetch failed|terminated/.test(e.message)) throw e; await new Promise((x) => setTimeout(x, 1500)); } // the engine restarts
+    if (r?.news) return console.log(r.news);
+  }
+  console.log('The owner has not written yet. Finish with status "waiting" now: you stay in the room and are resumed the moment they write.');
+}
+/** Claude Code runs this after a tool call when the engine left the flag: what the owner wrote lands in the session. */
+async function roomHook() {
+  const r = await roomNext(0).catch(() => ({}));
+  if (r.news) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: `[orch, the main room] ${r.news}` } }));
+}
+
+/** A TSVG video as one HTML page that plays offline, with Kokoro voices baked in (owner feedback: Kokoro, never the
+ *  browser's tiny-voca): tsvg make bakes the voices into the .tsvg, then tsvg pack --html. */
+function bakeAndPack(src, out) {
+  const run = (args) => spawnSync('tsvg', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const m = run(['make', src]);
+  if (m.status !== 0) die(`tsvg make failed (fix the video, then again): ${(m.stderr || m.stdout || '').trim().slice(-600)}`);
+  if (!/<voices\b/.test(fs.readFileSync(src, 'utf8'))) die(`${src}: no Kokoro voices after tsvg make (does it have narration and a kokoro tts?)`);
+  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  const p = run(['pack', src, '--html', out]);
+  if (p.status !== 0 || !fs.existsSync(out)) die(`tsvg pack failed: ${(p.stderr || p.stdout || '').trim().slice(-400)}`);
+  return out;
+}
+// jo video x.tsvg --html assets/page.html: the one way to put a video in a document
+function videoCmd(src, f) {
+  if (!src || !src.endsWith('.tsvg') || !fs.existsSync(src)) die('jo video <x.tsvg> --html <document>/assets/<page>.html');
+  const out = typeof f.html === 'string' ? f.html : src.replace(/\.tsvg$/, '.html');
+  bakeAndPack(path.resolve(src), path.resolve(out));
+  console.log(`${out} · ${(fs.statSync(out).size / 1048576).toFixed(1)} MB · Kokoro voices baked. Embed: <iframe class="video" title="Video: ..." src="assets/${path.basename(out)}" loading="lazy" allowfullscreen></iframe>`);
+}
+
+/** --video x.tsvg (packed here) or its .html page, as HTML the page can play. */
+async function videoPage() {
+  let video_html = null;
+  const v = flags.video && path.resolve(flags.video);
+  if (v) {
+    if (!fs.existsSync(v)) die(`no such video: ${v}`);
+    if (v.endsWith('.tsvg')) {
+      const out = path.join(path.dirname(v), `${path.basename(v, '.tsvg')}.page.html`);
+      bakeAndPack(v, out);
+      video_html = fs.readFileSync(out, 'utf8');
+    } else if (/\.html?$/.test(v)) video_html = fs.readFileSync(v, 'utf8');
+    else die('--video is a .tsvg file (packed for you) or the .html page of one (tsvg pack x.tsvg --html x.html)');
+  }
+  return video_html;
+}
+
+async function show(id, all = false) {
+  const s = await getState();
+  const me = process.env.JO_AGENT && s.agents.find((a) => a.id === process.env.JO_AGENT);
+  if (/^M\d+$/.test(id ?? '')) { // one thread item, whole
+    const m = s.releases.flatMap((x) => x.thread).find((x) => x.id === id) ?? die(`no thread item ${id}`);
+    return console.log(`${m.id} ${m.at} ${m.by}${m.agent ? ` ${m.agent}` : ''} [${m.kind}${m.to ? ` -> ${m.to}` : ''}${m.status ? ` ${m.status}` : ''}${m.task ? ` ${m.task}` : ''}]\n${m.text}${m.refs?.length ? `\nrefs: ${m.refs.join(', ')}` : ''}${m.resolution ? `\nsettled: ${m.resolution}` : ''}`);
+  }
+  if (me?.todo?.length && !id) console.log(`Your task list (the owner sees it; \`jo todo done <n>\` as you go):\n${me.todo.map((t, i) => `  ${i + 1}. [${t.status}] ${t.text}`).join('\n')}\n`);
+  const r = s.releases.find((x) => x.id === (id || me?.release));
+  if (!r) {
+    console.log(`Roadmap: ${s.roadmap.n ?? '?'} release(s)${s.roadmap.note ? ` (${s.roadmap.note})` : ''}`);
+    for (const x of s.releases) console.log(`  ${x.id.padEnd(8)} ${x.stage.padEnd(10)} ${x.title}`);
+    const chat = me?.chat && s.chat.find((m) => m.id === me.chat);
+    if (chat) console.log(`\nThe owner's message ${chat.id}: ${chat.text}${chat.attachments?.length ? `\nattached: ${chat.attachments.join(', ')}` : ''}`);
+    const qs = s.questions.filter((q) => q.agent === me?.id);
+    for (const q of qs) console.log(`${q.id} [${q.status}] ${q.text}${q.answer ? ` -> ${q.answer}` : ''}`);
+    return;
+  }
+  const L = [];
+  L.push(`# ${r.id} ${r.title}  [${r.kind}${r.parent ? ` of ${r.parent}` : ''}]  stage: ${r.stage}`);
+  L.push(`Goal: ${r.goal || '-'}`, `Release document: ${r.doc ?? '-'}`);
+  const fl = (f) => `- ${f.id} [${f.sev}] (${f.aspect}) ${f.title}${f.detail ? ` :: ${f.detail}` : ''}${f.where ? `\n    where: ${f.where}` : ''}${f.proof ? `\n    proof: ${f.proof}` : ''}${f.expected ? `\n    expected: ${f.expected}  actual: ${f.actual ?? '-'}` : ''}${f.shot ? `\n    screenshot: ${f.shot}` : ''}`;
+  if (r.git?.build?.sha) L.push(`Build commit: ${r.git.build.sha.slice(0, 9)} (git show ${r.git.build.sha.slice(0, 9)})`);
+  if (r.failures.length) { L.push('', '## Failures to fix'); for (const f of r.failures) L.push(fl(f)); }
+  const qf = r.qaqc.flatMap((q) => q.failures ?? []);
+  if (me?.job === 'lessons') { L.push('', '## QAQC failures to learn from'); for (const f of qf.filter((x) => (me.lessons ?? []).includes(x.id))) L.push(fl(f)); for (const f of s.chat.flatMap((m) => (m.confirmed === r.id ? m.failures : [])).filter((x) => (me.lessons ?? []).includes(x.id))) L.push(fl(f)); }
+  L.push('', '## Thread');
+  // Every agent starts with \`jo show\`; the whole 5.0.0 thread was 438 KB (~110k tokens) per read. By default:
+  // open items, the agent's own and the last 12 in full; settled ones as a line; older ones only counted.
+  const full = (m) => all || m.status === 'open' || (me && (m.agent === me.id || (me.task && m.task === me.task)));
+  const recent = new Set(r.thread.slice(-12).map((m) => m.id));
+  const lined = new Set(r.thread.slice(-40).map((m) => m.id));
+  const hidden = r.thread.filter((m) => !full(m) && !recent.has(m.id) && !lined.has(m.id)).length;
+  if (hidden) L.push(`(${hidden} older settled items not shown: \`jo show M<n>\` for one, \`jo show --all\` for the whole thread)`);
+  const cut = (t, n) => (t.length > n ? `${t.slice(0, n)}...` : t);
+  for (const m of r.thread) {
+    if (!full(m) && !recent.has(m.id)) { if (lined.has(m.id)) L.push(`- ${m.id} ${m.by} [${m.kind}${m.to ? ` -> ${m.to}` : ''}${m.status ? ` ${m.status}` : ''}${m.task ? ` ${m.task}` : ''}] ${cut(m.text.replace(/\s+/g, ' '), 140)}`); continue; }
+    L.push(`- ${m.id} ${m.by}${m.agent ? ` ${m.agent}` : ''} [${m.kind}${m.to ? ` -> ${m.to}` : ''}${m.status ? ` ${m.status}` : ''}${m.task ? ` ${m.task}` : ''}] ${m.text}${m.refs?.length ? `  (refs: ${m.refs.join(', ')})` : ''}${m.resolution ? `\n    settled: ${m.resolution}` : ''}`);
+  }
+  L.push('', '## Tasks');
+  const mine = me?.task ? r.tasks.find((t) => t.id === me.task) : null;
+  for (const t of r.tasks) L.push(`- ${t.id} [${t.status}] ${t.title}${t.deps.length ? `  after ${t.deps.join(',')}` : ''}${t.paths.length ? `  owns ${t.paths.join(',')}` : ''}${t.remark ? `\n    remark: ${all || me?.task === t.id || mine?.deps.includes(t.id) ? t.remark : cut(t.remark.replace(/\s+/g, ' '), 200)}` : ''}${me?.task === t.id || (me?.role === 'task-manager' && (all || t.status !== 'done')) ? `\n    desc: ${t.desc}\n    done when: ${t.accept}` : ''}`);
+  if (r.qaqcPlan.length) { L.push('', '## QAQC plan'); for (const p of r.qaqcPlan) { const q = r.qaqc.find((x) => x.aspect === p.id); L.push(`- ${p.id} ${p.title}: ${all || ['qaqc', 'task-manager'].includes(me?.role) ? p.why : cut(p.why.replace(/\s+/g, ' '), 120)}${q ? `  [${q.status}${q.verdict ? ` ${q.verdict}` : ''}] ${q.summary ?? ''}` : ''}`); } }
+  if (r.ops?.length || r.ops_none || r.carried_ops?.length) {
+    L.push('', '## Release operations (run by a developer once QAQC passes)');
+    if (r.ops_none) L.push(`- none: ${r.ops_none}`);
+    for (const o of r.ops ?? []) L.push(`- ${o.id} [${o.status}] ${o.title}\n    what: ${o.what}${o.verify ? `\n    check: ${o.verify}` : ''}${o.note ? `\n    note: ${o.note}` : ''}`);
+    for (const o of r.carried_ops ?? []) L.push(`- from ${o.from}/${o.id} (never ran) ${o.title}: ${o.what}`);
+  }
+  const qs = s.questions.filter((q) => q.release === r.id);
+  if (r.later?.length) { L.push('', '## Later (deferred to a next release)'); for (const l of r.later) L.push(`- ${l.id} (${l.by}${l.taken ? `, taken by ${l.taken}` : ''}) ${l.title}${l.why ? `: ${l.why}` : ''}`); }
+  if (r.stage === 'build') L.push('', `Scope is frozen while ${r.id} builds: new work goes to \`jo later add\`; a task only with --blocker (${r.tasks.filter((t) => t.added_in === 'build').length}/3 used).`);
+  if (qs.length) { L.push('', '## Questions to the owner'); for (const q of qs) L.push(`- ${q.id} [${q.status}] ${q.text}${q.answer ? `\n    answer: ${q.answer}` : ''}`); }
+  console.log(L.join('\n'));
+}
+
+async function status() {
+  const s = await getState();
+  const e = s.engine;
+  const age = e.heartbeat_at ? Math.round((Date.now() - Date.parse(e.heartbeat_at)) / 1000) : null;
+  console.log(`engine pid ${e.pid ?? '-'} · ${e.paused ? 'PAUSED' : 'running'} · heartbeat ${age ?? '-'} s ago${e.rate_limited_until ? ` · usage limit until ${e.rate_limited_until}` : ''}${e.error ? `\nerror: ${e.error.split('\n')[0]}` : ''}`);
+  if (e.stopped) console.log(`stopped: ${e.stopped.why}`);
+  console.log(`roadmap: ${s.roadmap.n ?? '-'} release(s)`);
+  for (const r of s.releases) console.log(`  ${r.id.padEnd(8)} ${r.stage.padEnd(10)} ${r.title}`);
+  const run = s.agents.filter((a) => ['running', 'waiting', 'resume'].includes(a.status));
+  console.log(`agents: ${run.length} active`);
+  for (const a of run) console.log(`  ${a.id.padEnd(5)} ${a.status.padEnd(8)} ${a.role} ${a.job} ${a.release ?? ''} ${a.task ?? a.aspect ?? a.chat ?? ''}`);
+  for (const t of (s.talks ?? []).filter((x) => x.status === 'open')) console.log(`in the main room: ${t.agent} ${t.role}${t.asks_at ? ' (waits for the owner)' : ''}: ${t.topic}`);
+  const open = s.questions.filter((q) => q.status === 'open');
+  if (open.length) console.log(`questions for the owner: ${open.map((q) => q.id).join(', ')}`);
+  const esc = s.escalations.filter((x) => x.status === 'open');
+  if (esc.length) console.log(`open escalations: ${esc.map((x) => `${x.id} ${x.text}`).join(' | ')}`);
+}
+
+function enginePid() {
+  const f = path.join(cfg.home, 'engine.pid');
+  const pid = fs.existsSync(f) ? Number(fs.readFileSync(f, 'utf8')) : 0;
+  try { if (pid) { process.kill(pid, 0); return pid; } } catch {}
+  return 0;
+}
+
+async function up() {
+  fs.rmSync(path.join(cfg.home, 'down'), { force: true });
+  const { LABELS } = await import('../lib/doctor.mjs');
+  const plist = path.join(process.env.HOME, 'Library/LaunchAgents', `${LABELS.ENGINE_LABEL}.plist`);
+  if (fs.existsSync(plist) && !enginePid()) {
+    const { execFileSync } = await import('node:child_process');
+    try { execFileSync('launchctl', ['bootstrap', `gui/${process.getuid()}`, plist], { stdio: 'ignore' }); } catch {}
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  const pid = enginePid();
+  if (pid) return console.log(`engine already up (pid ${pid}) at ${HOME}/`);
+  fs.mkdirSync(cfg.home, { recursive: true });
+  const out = fs.openSync(path.join(cfg.home, 'engine.out'), 'a');
+  const child = spawn(process.execPath, [path.join(ROOT, 'lib/engine.mjs')], { cwd: ROOT, detached: true, stdio: ['ignore', out, out], env: process.env });
+  child.unref();
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    try { await fetch(HOME + '/api/state'); return console.log(`engine up (pid ${child.pid}) at ${HOME}/   demo: ${HOME}/demo/`); } catch {}
+  }
+  die(`engine did not answer; see ${path.join(cfg.home, 'engine.out')}`);
+}
+
+async function down() {
+  fs.mkdirSync(cfg.home, { recursive: true });
+  fs.writeFileSync(path.join(cfg.home, 'down'), new Date().toISOString()); // the doctor leaves it down
+  const { LABELS } = await import('../lib/doctor.mjs');
+  const { execFileSync } = await import('node:child_process');
+  try { execFileSync('launchctl', ['bootout', `gui/${process.getuid()}/${LABELS.ENGINE_LABEL}`], { stdio: 'ignore' }); } catch {}
+  const pid = enginePid();
+  if (!pid) return console.log('engine is not running');
+  process.kill(pid, 'SIGTERM');
+  console.log(`engine stopped (pid ${pid}); agents that are running keep going and are adopted on the next up`);
+}
+
+async function logs(agentId) {
+  if (!agentId) {
+    const f = path.join(cfg.home, 'engine.log');
+    return console.log(fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').slice(-60).join('\n') : '(no log)');
+  }
+  const r = await api(`/api/log/${agentId}`);
+  for (const l of r.lines) console.log(`${l.kind.padEnd(6)} ${l.text}`);
+}
+
+// ── documents ─────────────────────────────────────────────────────────────
+function docTarget(p) {
+  if (!p) die('which document? a page (.html) or a document folder');
+  for (const c of [path.resolve(p), path.resolve(cfg.repo, p)]) if (fs.existsSync(c)) return c;
+  die(`no such document: ${p}`);
+}
+async function docRead(p, f) {
+  const { readDoc } = await import('../lib/mdfy.mjs');
+  console.log(readDoc(docTarget(p), { all: !!f.all }));
+}
+async function docCheck(p) {
+  const { checkDoc } = await import('../lib/mdfy.mjs');
+  const r = checkDoc(docTarget(p));
+  console.log(`${r.pages} page(s) · ${Object.entries(r.has).map(([k, v]) => `${v} ${k}`).join(' · ')}`);
+  for (const x of r.problems) console.log(`problem: ${x}`);
+  for (const k of r.missing) console.log(`missing: no ${k} yet (a person reads this: add one where it helps)`);
+  if (r.problems.length) process.exit(1);
+}
+function docNew(dir, f) {
+  if (!dir) die('jo doc new <folder> --title "..." [--pages "A,B"]');
+  const target = path.resolve(dir);
+  const title = f.title ?? path.basename(target);
+  const pages = [{ name: 'index.html', title }, ...String(f.pages ?? '').split(',').map((x) => x.trim()).filter(Boolean).map((t) => ({ name: `${t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.html`, title: t }))];
+  const tpl = fs.readFileSync(path.join(ROOT, 'templates/doc/page.html'), 'utf8');
+  fs.mkdirSync(path.join(target, 'assets'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'templates/doc/assets/doc.css'), path.join(target, 'assets/doc.css'));
+  for (const pg of pages) {
+    const file = path.join(target, pg.name);
+    if (fs.existsSync(file)) { console.log(`kept ${path.relative(process.cwd(), file)}`); continue; }
+    const nav = pages.length > 1 ? `<nav class="pages">${pages.map((x) => `<a href="${x.name}"${x === pg ? ' class="on"' : ''}>${x === pages[0] ? 'Overview' : x.title}</a>`).join('')}</nav>` : '';
+    fs.writeFileSync(file, tpl.replaceAll('{{TITLE}}', pg.title).replaceAll('{{SUB}}', pg === pages[0] ? title : `${title} · ${pg.title}`).replaceAll('{{UP}}', '').replace('{{NAV}}', nav));
+    console.log(`wrote ${path.relative(process.cwd(), file)}`);
+  }
+  console.log('Next: write the pages; make the video with the tsvg skill and `jo video x.tsvg --html assets/walkthrough.html` (bakes the Kokoro voices); then `jo doc check`.');
+}
+
+// jo story facts [<release>]: everything the release story needs, counted by the engine (the task manager
+// writes the story; the numbers are not its to guess).
+async function storyFacts(id) {
+  const s = await getState();
+  const me = process.env.JO_AGENT && s.agents.find((a) => a.id === process.env.JO_AGENT);
+  const r = s.releases.find((x) => x.id === (id || me?.release)) ?? die('no such release');
+  const ag = s.agents.filter((a) => a.release === r.id && a.id !== me?.id);
+  const sum = (xs) => Math.round(xs.reduce((x, a) => x + (a.cost_usd ?? 0), 0) * 100) / 100;
+  const by = {};
+  for (const a of ag) { const k = `${a.role} ${a.job}`; (by[k] ??= { runs: 0, usd: 0 }).runs += 1; by[k].usd = Math.round((by[k].usd + (a.cost_usd ?? 0)) * 100) / 100; }
+  const stages = Object.fromEntries(Object.entries(r.stages).map(([k, v]) => [k, { from: v.started_at, to: v.ended_at, hours: v.ended_at ? Math.round((Date.parse(v.ended_at) - Date.parse(v.started_at)) / 360_000) / 10 : null }]));
+  const routes = {};
+  for (const m of r.thread) { const k = `${m.by} ${m.kind}${m.to ? ` -> ${m.to}` : ''}`; routes[k] = (routes[k] ?? 0) + 1; }
+  const qs = s.questions.filter((q) => q.release === r.id || (q.agent && ag.some((a) => a.id === q.agent)));
+  const talks = (s.talks ?? []).filter((t) => ag.some((a) => a.id === t.agent));
+  const snap = path.join(cfg.stateDir, 'memory-snap', r.id);
+  const memDir = cfg.memoryDir;
+  const memory = fs.existsSync(snap)
+    ? fs.readdirSync(memDir).filter((f) => f.endsWith('.md')).map((f) => { const before = fs.existsSync(path.join(snap, f)) ? fs.readFileSync(path.join(snap, f), 'utf8') : ''; const now = fs.readFileSync(path.join(memDir, f), 'utf8'); return { file: `memory/${f}`, changed: before !== now, lines_before: before.split('\n').length, lines_now: now.split('\n').length, diff: before !== now ? `diff -u ${path.join(snap, f)} ${path.join(memDir, f)}` : null }; })
+    : `no snapshot from the start of ${r.id}; read the lessons in the thread and the memory files as they are now (${memDir})`;
+  const kids = s.releases.filter((x) => x.parent === r.id).map((x) => ({ id: x.id, stage: x.stage, fixes: (x.failures ?? []).map((f) => f.title) }));
+  const next = r.stage === 'achieved' ? (kids.length ? 'a patch' : s.releases.find((x) => x.kind !== 'patch' && Date.parse(x.created_at) > Date.parse(r.created_at))?.id ?? 'the product owner decides the next release') : kids.map((k) => k.id).join(', ') || 'a patch';
+  console.log(JSON.stringify({
+    release: { id: r.id, title: r.title, kind: r.kind, parent: r.parent, stage: r.stage, goal: r.goal, doc: r.doc, next },
+    cost_usd: { total: sum(ag), by_role_job: by },
+    stages,
+    tasks: { planned: r.planned_tasks ?? null, total: r.tasks.length, added_while_building: r.tasks.filter((t) => t.added_in === 'build').length, list: r.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, attempts: t.attempts, reworked: t.reworked ?? 0, deps: t.deps, blocker: t.blocker ?? null, remark: t.remark ? t.remark.slice(0, 300) : null })) },
+    thread: { items: r.thread.length, by_route: routes, decisions: r.thread.filter((m) => m.kind === 'decision').length, rejected: r.thread.filter((m) => m.kind === 'remark' && /cannot be built/.test(m.text)).length, lessons: r.thread.filter((m) => m.kind === 'lesson').length, read_one: 'jo show M<n>', read_all: `jo show ${r.id} --all` },
+    questions_to_panth: qs.map((q) => ({ id: q.id, from: q.from, status: q.status, text: q.text, decisions: q.form?.length ?? 1, answers: q.answers ?? q.answer })),
+    talks_with_panth: talks.map((t) => ({ id: t.id, role: t.role, topic: t.topic, status: t.status, outcome: t.outcome ?? null })),
+    qaqc: r.qaqc.map((q) => ({ aspect: q.aspect, title: q.title, verdict: q.verdict, summary: q.summary, doc: q.doc, failures: (q.failures ?? []).map((f) => `${f.id} [${f.sev}] ${f.title}`) })),
+    operations: { planned: (r.ops ?? []).map((o) => ({ id: o.id, title: o.title, what: o.what, status: o.status, note: o.note })), none: r.ops_none ?? null, carried_from_parent: r.carried_ops ?? [] },
+    patches: kids,
+    later: r.later ?? [],
+    memory,
+    git: r.git ?? null,
+  }, null, 2));
+}
