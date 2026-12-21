@@ -626,6 +626,8 @@ function roadmapBar(slim = false) {
 function view() {
   const [a, b, c, d] = ui.route;
   if (HOME) {
+    // A link from before projects (#/r/5.0.3, #/knowledge): it belongs to the default project, when one is set.
+    if (a && !['rnd', 'projects', 'tts'].includes(a) && data.defaultProject) { location.replace(`/p/${encodeURIComponent(data.defaultProject)}/${location.hash}`); return ''; }
     if (a === 'rnd') return rndView();
     if (a === 'projects' && b === 'new') return projectForm(null);
     if (a === 'projects' && b && c === 'edit') return projectForm((data.projects ?? []).find((p) => p.id === b) ?? null, b);
