@@ -5,6 +5,7 @@
 //   jo show [5.0.0]                               the release: stage, document, thread, tasks, QAQC
 //   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
 //   jo todo doing 2 | jo todo done 2 | jo todo skip 2   tick it as you go (done starts the next one)
+//   jo setup done --major N --summary "..."   the Setup Agent: the project is set up; the lead takes over
 //   jo thread post [--kind note|decision|handoff] "text" [--refs a,b]
 //   jo remark --to product-owner|task-manager|developer|qaqc "text" [--task T3]
 //   jo remark resolve M12 --text "how it was settled"
@@ -153,6 +154,8 @@ async function main() {
     'todo doing': () => cmd('todo.mark', { n: pos[2], status: 'doing' }),
     'todo done': () => cmd('todo.mark', { n: pos[2], status: 'done' }),
     'todo skip': () => cmd('todo.mark', { n: pos[2], status: 'skipped' }),
+    'setup done': () => cmd('setup.done', { summary: flags.summary ?? text(), major: flags.major }),
+    'setup reopen': () => cmd('setup.reopen', {}),
     'thread post': () => cmd('thread.post', { kind: flags.kind, text: text(), refs: flags.refs, release: flags.release, task: flags.task }),
     'remark resolve': () => cmd('remark.resolve', { id: pos[2], text: flags.text ?? pos.slice(3).join(' '), release: flags.release }),
     'roadmap set': () => cmd('roadmap.set', { n: flags.n, note: flags.note }),

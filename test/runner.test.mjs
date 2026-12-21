@@ -187,3 +187,20 @@ test('after an engine restart a dead agent is resumed, a finished one is read', 
   assert.equal(a.status, 'done');
   assert.equal(b.status, 'resume');
 });
+
+test('a machine sleep is not run time: the limit and quiet time skip it', async () => {
+  const { cfg, state } = setup(['hang'], { runTimeoutMin: 120, killGraceMs: 200 });
+  const [job] = decide(state, cfg);
+  const a = startJob(cfg, state, job);
+  await sleep(300);
+  const t0 = Date.now(), m0 = performance.now();
+  poll(cfg, state, t0, m0);
+  const started = Date.parse(a.run_started_at);
+  // 4 h later on the wall clock, 5 s later on the monotonic clock (2026-12-21: hibernated 22:09-02:04)
+  poll(cfg, state, t0 + 4 * 3600_000, m0 + 5000);
+  assert.equal(a.status, 'running');
+  assert.equal(a.resumes ?? 0, 0);
+  assert.ok(Date.parse(a.run_started_at) - started > 3.9 * 3600_000);
+  assert.equal(state.engine.woke_at, new Date(t0 + 4 * 3600_000).toISOString());
+  process.kill(-a.pid, 'SIGKILL');
+});

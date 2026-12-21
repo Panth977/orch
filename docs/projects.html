@@ -56,7 +56,8 @@ then start.</p>
 <tr><td><code>name</code></td><td>Required, at most 60 characters.</td></tr>
 <tr><td><code>repo</code></td><td>Required. An existing folder; <code>~</code> is expanded; stored as an absolute path. No two active (not archived) projects may share a repository.</td></tr>
 <tr><td><code>desc</code></td><td>At most 2000 characters.</td></tr>
-<tr><td><code>logo</code></td><td>A picture file (png, jpg, webp, gif, svg; at most 2 MB), copied into the project folder as <code>logo.&lt;ext&gt;</code> and served at <code>/logo/&lt;id&gt;</code>. Or an emoji, or up to 2 letters. Empty removes it.</td></tr>
+<tr><td><code>logo</code></td><td>A picture file (png, jpg, webp, gif, svg; at most 2 MB), copied into the project folder as <code>logo.&lt;ext&gt;</code> and served at <code>/logo/&lt;id&gt;</code>. Or an emoji, or up to 2 letters. Empty removes it. Without one, <code>project.create</code> looks in the repository for <code>logo</code>, <code>icon</code>, <code>favicon</code>, <code>app-icon</code> or <code>mark</code> (.svg first, then .png; <code>static/</code> and <code>public/</code> folders first) and uses the best match.</td></tr>
+<tr><td><code>starred</code></td><td>Boolean. Starred projects sit at the top of the home sidebar, above a line. Toggle with the star on the row; drag the grip to reorder within each group.</td></tr>
 <tr><td><code>color</code></td><td><code>#rrggbb</code>. Without one, a colour is picked from the id.</td></tr>
 <tr><td><code>enabled</code></td><td>Default true. A disabled project keeps its page and R&amp;D, but its release loop decides nothing.</td></tr>
 <tr><td><code>order</code></td><td>The place in the home list (drag on the page, or <code>project.order</code>).</td></tr>
@@ -89,6 +90,21 @@ the next tick. Unknown keys are refused.</p>
 <p>The CLI sets <code>model</code>, <code>major</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>ship</code>,
 <code>commit</code> and <code>knowledge</code> with flags; the rest through the page or the API
 (<code>project.update</code> with <code>settings: {...}</code>). All defaults are on <a href="config.html">Configuration</a>.</p>
+
+<h2 id="setup">The Setup Agent</h2>
+<p>A project that has had no release, no roadmap and no finished setup is <b>fresh</b>. Its page opens on the
+<b>Setup Agent</b> (<code>#/setup</code>) instead of the Lead Agent. The Setup Agent is one R&amp;D thread with the role
+<code>setup</code> (brief: <code>roles/setup.md</code>) that works in the repository itself and asks the owner before
+every decision:</p>
+<ol>
+  <li><b>Branches</b>: reads the git state, agrees the release branch, never throws away uncommitted work, never pushes.</li>
+  <li><b>Versions</b>: finds the version the product has today and proposes the major (N1), so the first release continues it.</li>
+  <li><b>Product Knowledge</b>: reads the code and writes what the product is today (<code>jo doc new</code> in the knowledge folder).</li>
+  <li><b>Rules</b>: proposes the project brief and a <code>CLAUDE.md</code>, and a baseline commit with the owner's yes.</li>
+</ol>
+<p>It ends with <code>jo setup done --major &lt;N1&gt; --summary "..."</code>: the project's <code>major</code> setting is
+updated and the page opens on the Lead Agent. The owner can run <code>jo setup reopen</code> to bring it back. A Setup
+Agent may run only <code>setup.done</code> and the todo commands.</p>
 
 <h2 id="brief">brief.md: the project's own rules</h2>
 <p><code>ORCH_HOME/projects/&lt;id&gt;/brief.md</code> is optional. When it has text, it is added to every agent's

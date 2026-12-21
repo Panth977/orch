@@ -376,7 +376,8 @@ function readHash() {
     openDrawer(id);
   }
   if (HOME && !ui.route.length) { ui.route = ['projects']; history.replaceState(null, '', '#/projects'); }
-  if (!HOME && (!ui.route.length || ui.route[0] === 'agents')) { ui.route = ['chat']; history.replaceState(null, '', '#/chat'); } // no Overview or Agents page: the main room is home
+  if (!HOME && (!ui.route.length || ui.route[0] === 'agents')) { ui.route = ['chat']; history.replaceState(null, '', '#/chat'); }
+  if (!HOME && data && ui.route[0] === 'chat' && fresh()) { ui.route = ['setup']; history.replaceState(null, '', '#/setup'); } // a fresh project starts with the Setup Agent // no Overview or Agents page: the main room is home
   const [a, b, c] = ui.route;
   if (data && a === 'r' && b) {
     openRelease(b);
@@ -400,7 +401,7 @@ function render() {
   if (head !== ui.last.head) { $('#sidehead').innerHTML = head; ui.last.head = head; }
   // tree + view, only when they changed (keeps iframes and scroll still)
   const side = tree();
-  if (side !== ui.last.side) { const st = $('#side').scrollTop; $('#side').innerHTML = side; $('#side').scrollTop = st; ui.last.side = side; }
+  if (side !== ui.last.side && !ui.dragging) { const st = $('#side').scrollTop; $('#side').innerHTML = side; $('#side').scrollTop = st; ui.last.side = side; }
   ui.crumb = []; ui.actions = ''; ui.immersive = false;
   const main = view();
   const cb = ui.crumb.map(([t, to], i) => (to && i < ui.crumb.length - 1 ? `<a href="${to}">${t}</a>` : `<span>${t}</span>`)).join('<span class="sl">/</span>');
@@ -414,11 +415,15 @@ function render() {
     const room = ui.route.join('/');
     const atBottom = !log || ui.room !== room || !ui.hold && log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const logTop = log?.scrollTop ?? 0;
+    const sameRoom = ui.room === room; // a draft stays in its own room
     ui.room = room;
     ui.hold = false;
     const st = m.scrollTop;
     const typing = document.activeElement?.id && m.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName) ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     const keep = [...m.querySelectorAll('textarea[id],input[id]:not([type=file])')].map((x) => [x.id, x.value]);
+    // The composer is drawn after the view (syncRoom, syncRnd): carry its text, cursor and focus over by hand.
+    const ct = $('#chatText');
+    const chat = ct && { v: ct.value, on: document.activeElement === ct, a: ct.selectionStart, b: ct.selectionEnd, h: ct.style.height };
     m.innerHTML = main;
     for (const [id, v] of keep) { const x = document.getElementById(id); if (x && v) x.value = v; }
     if (typing) { const x = document.getElementById(typing[0]); x?.focus({ preventScroll: true }); try { x?.setSelectionRange(typing[1], typing[2]); } catch {} }
@@ -427,6 +432,11 @@ function render() {
     const nl = $('#chatlog');
     syncRoom();
     syncRnd();
+    const nt = $('#chatText');
+    if (chat && sameRoom && nt && nt !== ct) {
+      if (!nt.value) { nt.value = chat.v; nt.style.height = chat.h; }
+      if (chat.on) { nt.focus({ preventScroll: true }); try { nt.setSelectionRange(chat.a, chat.b); } catch {} }
+    }
     if (nl) nl.scrollTop = atBottom ? nl.scrollHeight : logTop;
     syncJump();
     syncForms();
@@ -520,9 +530,10 @@ function headHtml(s, es) {
 // ── the agents' threads, in the tree: starred on top (drag to order), then folders, then the rest ──
 ui.foldShut = new Set(JSON.parse(localStorage.getItem('orch.folds') ?? '[]'));
 const FOLDER = '<svg viewBox="0 0 16 16"><path d="M2 4.5V12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H8L6.5 3.5H3A1 1 0 0 0 2 4.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const WAND = '<svg viewBox="0 0 16 16"><path d="m2.5 13.5 8-8M9 4l1.5-1.5 3 3L12 7M11 1.5v1M14.5 5h-1M3.5 3.5l.7.7M6 1.5v1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const MOVE = '<svg viewBox="0 0 16 16"><path d="M2 4.5V12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H8L6.5 3.5H3A1 1 0 0 0 2 4.5zM6 9h4.5M9 7.5 10.5 9 9 10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const PLUS = '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-const agentName = () => (HOME ? 'Main agent' : 'R&amp;D');
+const agentName = () => (HOME ? 'Main agent' : SETUP() ? 'Setup Agent' : 'R&amp;D');
 function sideThread(x, cur, depth, pinned) {
   const on = ui.route[0] === 'rnd' && x === cur;
   const name = ui.renamingThread === x.id
@@ -561,7 +572,15 @@ function homeTree() {
   let out = '<div class="tree">';
   const asks = ps.reduce((n, p) => n + (p.asks ?? 0), 0);
   out += node({ key: 'sec:projects', to: '#/projects', icon: ic('grid'), label: 'Projects', on: sel('projects'), cls: 'chatnode', right: `${asks ? `<span title="${asks} waiting for you">${count(asks, 'hot')}</span>` : ''}<span class="n">${ps.length}</span>` });
-  if (ui.open.has('sec:projects')) for (const p of ps) out += `<div class="node proj" style="--d:1"><span class="tw-sp"></span><a href="/p/${encodeURIComponent(p.id)}/">${plogo(p, 'sm')}<span class="lbl">${esc(p.name)}</span></a><span class="rt">${p.running ? `<span class="cnt live" title="${p.running} working">${p.running}</span>` : ''}${p.asks ? `<span title="${p.asks} waiting for you">${count(p.asks, 'hot')}</span>` : ''}${p.paused || !p.enabled ? '<span class="n">paused</span>' : ''}</span></div>`;
+  if (ui.open.has('sec:projects')) {
+    // Starred projects first, in the order the owner drags them into; then the rest. Each group reorders by its grip.
+    const row = (p) => `<div class="node trow proj" style="--d:1" data-pid="${esc(p.id)}"><span class="tgrip" data-grip="${esc(p.id)}" title="Drag to reorder" aria-hidden="true">${GRIP}</span><a href="/p/${encodeURIComponent(p.id)}/">${plogo(p, 'sm')}<span class="lbl">${esc(p.name)}</span></a><span class="rt">${p.running ? `<span class="cnt live" title="${p.running} working">${p.running}</span>` : ''}${p.asks ? `<span title="${p.asks} waiting for you">${count(p.asks, 'hot')}</span>` : ''}${p.paused || !p.enabled ? '<span class="n pz">paused</span>' : ''}<span class="tacts"><button class="tb${p.starred ? ' on' : ''}" data-pstar="${esc(p.id)}" title="${p.starred ? 'Unstar' : 'Star: keep it on top'}" aria-label="Star">${STAR(p.starred)}</button></span></span></div>`;
+    const st = ps.filter((p) => p.starred);
+    const rest = ps.filter((p) => !p.starred);
+    if (st.length) out += `<div class="pgroup starred">${st.map(row).join('')}</div>`;
+    if (st.length && rest.length) out += '<div class="psep"></div>';
+    out += `<div class="pgroup">${rest.map(row).join('')}</div>`;
+  }
   out += '<div class="sep"></div>';
   out += threadTree();
   return out + '</div>';
@@ -572,7 +591,8 @@ function projectTree() {
   const n = s.roadmap?.n;
   const ach = majors().filter((r) => ['achieved', 'patched'].includes(r.stage) && (r.stage === 'achieved' || patchesOf(r.id).some((p) => p.stage === 'achieved'))).length;
   let out = '<div class="tree">';
-  out += node({ to: '#/chat', icon: ic('chat'), label: 'Lead Agent', right: `${openTalks().some((t) => t.asks_at) ? warn('An agent waits for you') : ''}${q ? count(q, 'hot') : ''}`, on: sel('chat'), cls: 'chatnode' });
+  if (fresh()) out += node({ to: '#/setup', icon: `<span class="ic">${WAND}</span>`, label: 'Setup Agent', right: setupSession()?.status === 'running' ? '<i class="typing in"><i></i><i></i><i></i></i>' : '<span class="n">start here</span>', on: sel('setup'), cls: 'chatnode', tip: 'Sets the project up: branches, versions, Product Knowledge. The Lead Agent room opens when it is done.' });
+  else out += node({ to: '#/chat', icon: ic('chat'), label: 'Lead Agent', right: `${openTalks().some((t) => t.asks_at) ? warn('An agent waits for you') : ''}${q ? count(q, 'hot') : ''}`, on: sel('chat'), cls: 'chatnode' });
   out += threadTree();
   out += '<div class="sep"></div>';
   // releases
@@ -637,7 +657,7 @@ function view() {
   if (a === 'settings' && !DEMO) return projectForm(data.project, data.project?.id, true);
   if (!a) return chatView(); // readHash sends '#/' to the main room
   if (a === 'chat') return chatView();
-  if (a === 'rnd') return rndView();
+  if (a === 'rnd' || a === 'setup') return rndView();
   if (a === 'r') {
     const r = rel(b);
     if (!r) return empty(`No release ${esc(b)}.`);
@@ -1404,15 +1424,20 @@ function chatView() {
     <div class="composer" id="composer"></div></div>`;
 }
 // ── R&D: the owner's own agent, in sessions (lib/rnd.mjs) ────────────────────
-const rndSessions = () => [...(S().rnd?.sessions ?? [])].filter((x) => !x.deleting).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+// A fresh project (no release, no roadmap, setup not done) shows the Setup Agent instead of the lead.
+const fresh = () => !HOME && !DEMO && !S().releases?.length && !S().roadmap?.n && !S().roadmap?.set_at && !S().setup?.done;
+const setupSession = () => (S().rnd?.sessions ?? []).find((x) => x.role === 'setup' && !x.deleting) ?? null;
+const SETUP = () => ui.route[0] === 'setup';
+const rndSessions = () => [...(S().rnd?.sessions ?? [])].filter((x) => !x.deleting && x.role !== 'setup').sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 /** The session on screen: the one in the address, none for a new one, else the latest. */
 function rndCur() {
+  if (SETUP()) return setupSession();
   const b = ui.route[1];
   if (b === 'new') return null;
   return (b && S().rnd?.sessions.find((s) => s.id === b)) || (!b ? rndSessions()[0] ?? null : null);
 }
 function rndView() {
-  crumbs([HOME ? 'Main agent' : 'R&amp;D']);
+  crumbs([agentName()]);
   ui.immersive = true;
   return `<div class="chatwrap room main rnd">
     <div class="roomhead" id="rndhead"></div>
@@ -1441,6 +1466,7 @@ document.addEventListener('pointerdown', (e) => {
   const row = g.closest('.trow');
   const box = row.parentElement;
   row.classList.add('dragging');
+  ui.dragging = true; // no redraw of the tree under the finger
   const move = (ev) => {
     const others = [...box.children].filter((x) => x !== row);
     const after = others.find((x) => ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
@@ -1450,6 +1476,14 @@ document.addEventListener('pointerdown', (e) => {
     document.removeEventListener('pointermove', move);
     document.removeEventListener('pointerup', up);
     row.classList.remove('dragging');
+    ui.dragging = false;
+    if (box.classList.contains('pgroup')) { // projects: save the whole order, starred ones first
+      const ids = [...document.querySelectorAll('.pgroup > .trow')].map((x) => x.dataset.pid);
+      const ps = data.projects ?? [];
+      if (ids.join() !== ps.filter((p) => !p.archived).map((p) => p.id).join()) { ids.forEach((id, i) => { const p = ps.find((x) => x.id === id); if (p) p.order = i; }); ps.sort((a, b) => a.order - b.order); await homeCall('project.order', { ids }); }
+      ui.last.side = '';
+      return render();
+    }
     const ids = [...box.children].map((x) => x.dataset.tid);
     const was = S().rnd.sessions.filter((x) => x.pinned != null).sort((a, b) => a.pinned - b.pinned).map((x) => x.id);
     if (ids.join() !== was.join()) { S().rnd.sessions.forEach((x) => { const k = ids.indexOf(x.id); if (k >= 0) x.pinned = k + 1; }); await cmd('rnd.order', { ids }); }
@@ -1459,7 +1493,15 @@ document.addEventListener('pointerdown', (e) => {
   document.addEventListener('pointermove', move);
   document.addEventListener('pointerup', up);
 });
-const rndEmpty = () => (HOME
+const rndEmpty = () => (SETUP()
+  ? `<div class="chatempty">${avatar('rnd')}<h2>Setup Agent</h2>
+  <p class="muted">This project has not had a release yet. The Setup Agent gets it ready for the release team, in the repository itself, and asks you before every decision.</p>
+  <ol class="steps"><li><b>Branches and a clean start</b><span>It checks the git state, agrees the release branch with you and never throws away uncommitted work.</span></li>
+  <li><b>Versions</b><span>It finds the version the product has now and proposes the major, so the first release continues it.</span></li>
+  <li><b>Product Knowledge</b><span>It reads the code and writes what the product is today: the base the product owner plans from.</span></li>
+  <li><b>Then the Lead Agent</b><span>When it runs <code>jo setup done</code>, the Lead Agent room opens and you send the first feature.</span></li></ol>
+  <p class="muted small">Say hi, or tell it what you know about the project.</p></div>`
+  : HOME
   ? `<div class="chatempty">${avatar('main')}<h2>Main agent</h2>
   <p class="muted">Your own agent, outside every project. Ask it to set up a project (it checks the folder, reads its CLAUDE.md, picks a logo and makes it), or anything across your projects.</p>
   <ol class="steps"><li><b>One thread per topic</b><span>Each thread keeps its own conversation. Star the ones you come back to; sort the rest into folders.</span></li>
@@ -1475,7 +1517,7 @@ function syncRnd() {
   const stick = !col.childElementCount || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   const s = rndCur();
   const all = rndSessions();
-  put($('#rndhead'), `${avatar(AGV(), true)}<div class="grow rtitle"><b class="ell">${esc(s?.title ?? 'New thread')}</b><span class="faint">${s ? `${esc(s.id)}${s.folder ? ` · ${esc(s.folder)}` : ''} · ${usd(s.cost_usd ?? 0)}${s.status === 'running' ? ' · working' : ''}` : HOME ? 'Your own agent, outside every project' : 'Your own agent, outside the release team'}</span></div>
+  put($('#rndhead'), `${avatar(AGV(), true)}<div class="grow rtitle"><b class="ell">${esc(SETUP() ? 'Setup Agent' : s?.title ?? 'New thread')}</b><span class="faint">${s ? `${esc(s.id)}${s.folder ? ` · ${esc(s.folder)}` : ''} · ${usd(s.cost_usd ?? 0)}${s.status === 'running' ? ' · working' : ''}` : HOME ? 'Your own agent, outside every project' : SETUP() ? (S().setup?.done ? 'Setup done: the Lead Agent room is open' : 'Sets the project up before the first release') : 'Your own agent, outside the release team'}</span></div>
     ${s?.status === 'running' ? `<button class="idl" data-rndstop="${esc(s.id)}">Stop</button>` : ''}`);
   void all;
   const items = rndItems(s);
@@ -1503,7 +1545,7 @@ function syncRnd() {
   }
   put($('#rndtys'), s?.status === 'running' ? `<div class="tyl">${avatar(AGV(), true)}<i class="typing in"><i></i><i></i><i></i></i><b>${agentName()}</b>${todoNow(s) ? `<span class="tdn">${todoNow(s).d}/${todoNow(s).n}</span>` : ''}<span class="ell">${esc(s.activity ?? 'thinking')}</span></div>${s.todo?.length ? `<div class="card rtodo">${todoList(s.todo)}</div>` : ''}` : '');
   const box = $('#composer');
-  const who = HOME ? 'the Main agent' : 'R&D';
+  const who = HOME ? 'the Main agent' : SETUP() ? 'the Setup Agent' : 'R&D';
   const html = `<div class="chatcol">${composeBox(DEMO ? 'The demo is read only' : s ? `Ask ${who}` : `Ask ${who}: a new thread starts with this message`)}</div>`;
   if (box.__h !== html) {
     const t = $('#chatText');
@@ -1601,7 +1643,7 @@ function projectsView() {
       <a class="pmain" href="${p.archived ? `#/projects/${encodeURIComponent(p.id)}/edit` : `/p/${encodeURIComponent(p.id)}/`}">
         <div class="row gap12">${plogo(p, 'lg')}<div class="grow"><h3 class="ell">${esc(p.name)}</h3><div class="mono faint small ell" title="${esc(p.repo)}">${esc(p.repo)}</div></div></div>
         ${p.desc ? `<p class="pdesc">${esc(p.desc)}</p>` : ''}
-        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : '<span class="pill faint">no release yet</span>'}${p.asks ? `<span class="pill hot">${p.asks} waiting for you</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
+        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : p.setup ? '<span class="pill">needs setup</span>' : '<span class="pill faint">no release yet</span>'}${p.asks ? `<span class="pill hot">${p.asks} waiting for you</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
       </a>
       <div class="pacts"><a class="btn sm" href="#/projects/${encodeURIComponent(p.id)}/edit">Edit</a>${p.archived ? '' : `<a class="btn sm primary" href="/p/${encodeURIComponent(p.id)}/">Open</a>`}</div>
     </div>`;
@@ -1966,7 +2008,7 @@ document.addEventListener('click', async (e) => {
   if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); return openDrawer(decodeURIComponent(link.getAttribute('href').slice(4))); }
   const line = e.target.closest('.lt');
   if (line && !String(getSelection())) return line.classList.toggle('open');
-  const t = e.target.closest('[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obretry],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,#startBtn,#menuBtn,#scrim');
+  const t = e.target.closest('[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obretry],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,#startBtn,#menuBtn,#scrim');
   if (!t) return;
   if (t.hasAttribute('data-close') || t.id === 'dscrim') return closeDrawer();
   if (t.id === 'jump') { const l = $('#chatlog'); return l.scrollTo({ top: l.scrollHeight }); }
@@ -2045,6 +2087,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (t.dataset.pclearlogo) { ui.pform = { ...(ui.pform ?? {}), logo: '', logoPreview: null }; ui.last.main = ''; return render(); }
+  if (t.dataset.pstar) { e.preventDefault(); const p = (data.projects ?? []).find((x) => x.id === t.dataset.pstar); if (!p) return; p.starred = !p.starred; ui.last.side = ''; render(); await homeCall('project.update', { id: p.id, starred: p.starred }); return; }
   if (t.dataset.rndpin) { const x = S().rnd.sessions.find((y) => y.id === t.dataset.rndpin); await cmd('rnd.pin', { session: x.id, pinned: x.pinned == null }); return; }
   if (t.dataset.pick) { // select only: no request
     const qid = t.dataset.pick;
@@ -2089,7 +2132,7 @@ document.addEventListener('click', async (e) => {
     if (await cmd('rnd.delete', { session: t.dataset.rnddel }) && rndCur()?.id === t.dataset.rnddel) location.hash = '#/rnd';
     return;
   }
-  if (t.id === 'sendBtn' && ui.route[0] === 'rnd') {
+  if (t.id === 'sendBtn' && (ui.route[0] === 'rnd' || SETUP())) {
     if (DEMO) return cmd();
     const v = $('#chatText').value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
     if (!v && !ui.attach.length) return toast('Write something first.');
@@ -2098,12 +2141,12 @@ document.addEventListener('click', async (e) => {
     const cur = rndCur();
     t.disabled = true;
     // Through the outbox: it waits on this device if the engine is away. A new thread opens when the engine has it.
-    const ok = await post('rnd.send', { session: cur?.id, text: withTranscripts(v), attachments: ui.attach.filter((a) => a.path).map((a) => a.path) }, ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })));
+    const ok = await post('rnd.send', { session: cur?.id, ...(SETUP() && !cur ? { setup: true } : {}), text: withTranscripts(v), attachments: ui.attach.filter((a) => a.path).map((a) => a.path) }, ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })));
     t.disabled = false;
     if (!ok) return;
     $('#chatText').value = '';
     ui.attach = [];
-    if (!cur) ui.route = ['rnd', 'new'];
+    if (!cur && !SETUP()) ui.route = ['rnd', 'new'];
     render();
     return;
   }
@@ -2196,3 +2239,6 @@ if (!HOME) loadKnowledge();
 connect();
 // Installable, and opens with no engine (web/sw.js). Browsers allow a service worker only on a secure page.
 if ('serviceWorker' in navigator && isSecureContext && !DEMO) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// For browser tests: ?debug exposes the redraw.
+if (new URLSearchParams(location.search).has('debug')) window.orch = { ui, render };

@@ -878,3 +878,15 @@ details.fl > summary { cursor: pointer; color: var(--text2); font-weight: 550; }
 .chatwrap.room.rnd { grid-template-columns: minmax(0, 1fr); } /* the threads live in the tree now */
 .pcard .grow { min-width: 0; }
 .sidehead .pill.lnk { flex: none; }
+
+/* projects in the home sidebar: starred group first, a grip to reorder, a star on hover */
+.pgroup .trow.proj .tgrip { opacity: 0; }
+.pgroup .trow.proj:hover .tgrip, .pgroup .trow.proj.dragging .tgrip { opacity: .6; }
+.trow.proj .tacts { display: none; }
+.trow.proj:hover .tacts { display: inline-flex; }
+.trow.proj:hover .pz { display: none; }
+.trow.proj .tb.on { color: var(--accent, #ff9f43); }
+.pgroup.starred .trow.proj .tacts { display: inline-flex; }
+.pgroup.starred .trow.proj .tb:not(:hover) { opacity: .7; }
+.psep { height: 1px; background: rgba(255,255,255,.07); margin: 4px 12px 4px 34px; }
+img.plogo { background: none; border: 0; }

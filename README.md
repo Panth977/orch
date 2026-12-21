@@ -26,6 +26,9 @@ No dependencies: plain Node.js, its own UI, no build step.
   shipped with a command you choose.
 - **R&D and a Main agent.** Research threads per project that edit only their own clone, and a Main agent at home that
   sets up projects and answers across them. Threads can be starred, foldered, renamed and deleted.
+- **Setup Agent.** A fresh project opens on a Setup Agent instead of the lead: it agrees the branches, finds the
+  current version and writes the first Product Knowledge, asking before every decision.
+- **Your sidebar.** Star and drag projects to order them; logos are picked up from the repository.
 - **Persona Memory and Product Knowledge.** Every persona learns lessons per project; the product is documented as HTML
   in the repository, and agents read it as compact Markdown.
 - **Self-healing.** Time limits, crashes, usage limits and engine restarts resume the same session. A doctor checks

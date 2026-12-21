@@ -8,7 +8,7 @@ import test from 'node:test';
 import { apply } from '../lib/commands.mjs';
 import { projectCfg, loadConfig, fill } from '../lib/config.mjs';
 import { homeApply } from '../lib/home.mjs';
-import { createProject, deleteProject, getProject, importProject, listProjects, updateProject } from '../lib/projects.mjs';
+import { createProject, deleteProject, findRepoLogo, getProject, importProject, listProjects, updateProject } from '../lib/projects.mjs';
 import { once } from '../lib/server.mjs';
 import { newState, nextMajor } from '../lib/store.mjs';
 
@@ -104,4 +104,41 @@ test('the outbox sends again until it gets an answer: one client id, one message
   assert.equal(again.duplicate, true);
   assert.deepEqual(again.result, first.result);
   assert.equal(once(s, null, () => 7).result, 7);
+});
+
+test('a fresh project: the Setup Agent thread, its key marks the setup done and picks the major', () => {
+  const s = newState({ major: 1 });
+  const OWNER = { kind: 'panth' };
+  const a = apply(s, 'rnd.send', { text: 'set it up', setup: true }, OWNER);
+  const b = apply(s, 'rnd.send', { text: 'and the branch?', setup: true }, OWNER);
+  assert.equal(a.session, b.session, 'one Setup Agent thread per project');
+  const ss = s.rnd.sessions.find((x) => x.id === a.session);
+  assert.equal(ss.role, 'setup');
+  assert.equal(ss.title, 'Setup');
+  const other = apply(s, 'rnd.send', { text: 'research' }, OWNER);
+  assert.notEqual(other.session, a.session);
+  // a plain R&D key changes nothing; the Setup Agent's key may mark the setup done (and keep its task list)
+  assert.throws(() => apply(s, 'setup.done', { major: 4 }, { kind: 'rnd', id: other.session }), /R&D changes nothing/);
+  assert.throws(() => apply(s, 'setup.done', { major: 'x' }, { kind: 'rnd', id: a.session, role: 'setup' }), /major/);
+  const r = apply(s, 'setup.done', { major: 4, summary: 'main, v4, 6 pages' }, { kind: 'rnd', id: a.session, role: 'setup' });
+  assert.equal(r.done, true);
+  assert.equal(s.major, 4);
+  assert.equal(nextMajor(s), '4.0.0');
+  assert.throws(() => apply(s, 'setup.reopen', {}, { kind: 'rnd', id: a.session, role: 'setup' }), /R&D changes nothing/);
+  assert.equal(apply(s, 'setup.reopen', {}, OWNER).done, false);
+});
+
+test('fill knows names with an underscore; a project can be starred; a repository icon becomes the logo', () => {
+  assert.equal(fill('{{PROJECT_BRIEF}} {{OWNER}}', { owner: 'Sam' }, { PROJECT_BRIEF: '/x/brief.md' }), '/x/brief.md Sam');
+  const r2 = path.join(tmp, 'repo-icon');
+  fs.mkdirSync(path.join(r2, 'web', 'static'), { recursive: true });
+  fs.mkdirSync(path.join(r2, 'node_modules', 'x'), { recursive: true });
+  fs.writeFileSync(path.join(r2, 'node_modules', 'x', 'logo.svg'), '<svg/>');
+  fs.writeFileSync(path.join(r2, 'web', 'static', 'icon-512.png'), 'png');
+  fs.writeFileSync(path.join(r2, 'web', 'static', 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  assert.equal(findRepoLogo(r2), path.join(r2, 'web', 'static', 'favicon.svg'));
+  const p = createProject(home, { name: 'Icon App', repo: r2 });
+  assert.equal(p.logo.file, 'logo.svg');
+  assert.equal(updateProject(home, p.id, { starred: true }).starred, true);
+  assert.equal(getProject(home, p.id).starred, true);
 });

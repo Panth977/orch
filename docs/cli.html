@@ -66,6 +66,8 @@ file's header comment.</p>
 <tr><td><code>jo answer Q1 "text"</code> or <code>--json '{"id":"choice"}' [--note "..."]</code></td><td>Answer a question's form (what the page's Send does). Every decision is required.</td></tr>
 <tr><td><code>jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]</code></td><td>Withdraw questions; the asking agent resumes with the prompt.</td></tr>
 <tr><td><code>jo start</code> | <code>jo pause</code></td><td>Let the project's engine start work / stop starting new work (running agents finish).</td></tr>
+<tr><td><code>jo setup done --major 2 --summary "..."</code></td><td>Finish the Setup Agent (it or the owner): sets the project's major and opens the Lead Agent.</td></tr>
+<tr><td><code>jo setup reopen</code></td><td>Owner only: show the Setup Agent again.</td></tr>
 <tr><td><code>jo escalation close E1 [--text "..."]</code></td><td>Close an escalation, saying what fixed it.</td></tr>
 <tr><td><code>jo agent retry A12 [--text "..."]</code></td><td>Resume a failed agent, with a better prompt.</td></tr>
 <tr><td class="wrap"><code>jo agent spawn --role &lt;persona&gt; [--release v] [--doc &lt;folder&gt;] --prompt "..." | --prompt-file f.md</code></td><td>A one-off job for a persona. With <code>--doc</code>: done only when every page has its video.</td></tr>
