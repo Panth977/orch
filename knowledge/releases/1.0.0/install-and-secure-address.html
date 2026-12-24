@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install and secure address</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="steady-thread.html">Steady thread</a><a href="project-switcher.html">Project switcher</a><a href="install-and-secure-address.html" class="on">Install and secure address</a><a href="offline.html">Offline</a><a href="orch-wide-settings.html">Orch-wide settings</a><a href="how-agents-answer.html">How agents answer</a></nav>
+<main class="doc">
+  <h1>Install and secure address</h1>
+  <p class="sub">1.0.0 · Item 3 · install orch as an app, on the address the browser trusts</p>
+
+  <iframe class="video" title="Video: Install and secure address" src="assets/install-and-secure-address.html" allowfullscreen></iframe>
+  <p class="caption">Why the bare IP blocks install, the secure name, the banner, the Install button in each browser.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>The problem</td><td>The owner opens <code>https://&lt;Tailscale IP&gt;:4791</code>, marked "Not Secure". On an untrusted certificate Chrome refuses to install the app and to run the service worker, so install and offline cannot work there.</td></tr>
+    <tr><td>The secure name</td><td><code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, e.g. <code>https://mac.tailnet.ts.net:4791/</code>, served with the real Tailscale certificate. It exists when the <code>tailscaleCert</code> setting is set and its certificate has not expired.</td></tr>
+    <tr><td>Where orch sends the owner</td><td>To the secure name: <code>jo url</code>, <code>jo project open</code>, the banner's button, the Install button on a non-secure address.</td></tr>
+    <tr><td>On any other address</td><td>A banner with one button to the secure name (Q1).</td></tr>
+    <tr><td>Install</td><td>An <b>Install orch</b> button at the bottom of the home sidebar; on Safari it shows the steps to add orch to the Home Screen or Dock.</td></tr>
+    <tr><td>Is the secure name working today?</td><td>Not known (Q1: the team checks and tells the owner). A release operation checks it read-only and tells the owner the result.</td></tr>
+  </table>
+
+  <h2>The banner</h2>
+  <div class="mocks">
+    <div>
+      <div class="state-label">On a non-secure address, a secure name exists</div>
+      <div class="m" style="width:520px">
+        <div class="banner"><span>You are on <b>&lt;Tailscale IP&gt;:4791</b>. Install and offline work on orch's secure name.</span><span class="btn" style="margin-left:auto">Open secure name</span><span class="dim">&#10005;</span></div>
+        <div style="padding:10px" class="dim">the page as usual below</div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">No secure name set up</div>
+      <div class="m" style="width:520px">
+        <div class="banner"><span>Install and offline are off on this address: orch has no secure name yet.</span><span class="btn ghost" style="margin-left:auto">How to turn it on</span><span class="dim">&#10005;</span></div>
+        <div style="padding:10px" class="dim">"How to turn it on" opens home Settings &gt; Address</div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Rule</th><th>Value</th></tr>
+    <tr><td>Shown when</td><td>The page's address is not the secure name, on home and every project page. Not shown in the installed app, not in <code>/demo/</code>, not on the secure name.</td></tr>
+    <tr><td>Not shown when</td><td>No secure name exists and the page is already a secure context (e.g. <code>http://localhost</code>), where install and offline work.</td></tr>
+    <tr><td>Open secure name</td><td>Goes to the same path and route on the secure name (<code>/p/orch/#/r/1.0.0</code> stays <code>/p/orch/#/r/1.0.0</code>).</td></tr>
+    <tr><td>Close (the cross)</td><td>Hides it for 7 days in this browser for this address.</td></tr>
+    <tr><td>Phone</td><td>Two lines; the button under the text, full width.</td></tr>
+  </table>
+
+  <h2>The Install button</h2>
+  <div class="mocks">
+    <div>
+      <div class="state-label">Home sidebar, bottom</div>
+      <div class="m side" style="width:200px;height:230px;position:relative">
+        <b>orch</b><div class="dim" style="margin:8px 0">Projects<br>Main agent<br>Settings</div>
+        <div style="position:absolute;bottom:12px;left:10px;right:10px"><span class="btn" style="display:block;text-align:center">&#8595; Install orch</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">Safari on iPhone: the steps sheet</div>
+      <div class="phone m" style="padding:12px">
+        <b style="font-size:13px">Add orch to your Home Screen</b>
+        <div class="msg">1. Tap Share (the square with an arrow) in the toolbar.</div>
+        <div class="msg">2. Tap <b>Add to Home Screen</b>.</div>
+        <div class="msg">3. Tap <b>Add</b>. orch opens from its icon, full screen, and works offline.</div>
+        <span class="btn ghost">Close</span>
+      </div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Browser and place</th><th>The button</th><th>On click</th></tr>
+    <tr><td>Chrome or Edge (desktop or Android), on the secure name, the browser offers install</td><td>Shown: "Install orch"</td><td>The browser's own install dialog. Accepted: the button disappears. Cancelled: it stays.</td></tr>
+    <tr><td>Safari on iPhone or iPad, on the secure name</td><td>Shown</td><td>The steps sheet above (Share, Add to Home Screen, Add).</td></tr>
+    <tr><td>Safari on the Mac, on the secure name</td><td>Shown</td><td>A sheet: "In the menu bar choose File, then Add to Dock."</td></tr>
+    <tr><td>Any browser on a non-secure address, a secure name exists</td><td>Shown</td><td>Goes to the secure name's home with the Install button highlighted for 3 s.</td></tr>
+    <tr><td>Running as the installed app</td><td>Hidden</td><td>-</td></tr>
+    <tr><td>A browser that cannot install (e.g. Firefox on the desktop), or no secure name and not a secure context</td><td>Hidden</td><td>-</td></tr>
+  </table>
+
+  <h2>The installed app</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Name, short name</td><td><code>orch</code>, <code>orch</code></td></tr>
+    <tr><td>Opens on</td><td>Home (<code>/</code>), standalone window, no browser bar.</td></tr>
+    <tr><td>Covers</td><td>Home and every project (<code>/p/&lt;id&gt;/</code>) in the one app; a project link opens inside it.</td></tr>
+    <tr><td>Icons</td><td>192 and 512 px, and a maskable icon, drawn from orch's logo (no new artwork).</td></tr>
+  </table>
+
+  <h2>Expectations</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Kind</th></tr>
+    <tr><td>IN1</td><td>The page payload of every scope carries the secure name (or none); none when <code>tailscaleCert</code> is not set or its certificate has expired.</td><td>Test with the setting unset, set, and set with an expired stand-in certificate.</td><td>Gate</td></tr>
+    <tr><td>IN2</td><td>The banner of the table above: shown and hidden exactly as listed; the button keeps the path and route; closing hides it 7 days.</td><td>Scratch engine with the stand-in secure name <code>localhost</code>; open it on <code>127.0.0.1</code>: banner; on <code>localhost</code>: none. Chromium and WebKit, desktop and phone.</td><td>Gate</td></tr>
+    <tr><td>IN3</td><td>The Install button in each row of the browser table, with its click result.</td><td>Chromium (install dialog accepted and cancelled), WebKit phone size (the steps sheet), installed window (hidden). Screenshots.</td><td>Gate</td></tr>
+    <tr><td>IN4</td><td>The installed app opens on home in its own window and reaches every project inside it.</td><td>Chromium installed app on the scratch engine: open, go to 2 projects.</td><td>Gate</td></tr>
+    <tr><td>IN5</td><td><code>jo url</code> prints the secure name first when it exists, then the other addresses; <code>jo project open</code> opens the secure name.</td><td>Run both against the scratch engine with and without the setting.</td><td>Gate</td></tr>
+    <tr><td>IN6</td><td>The owner learns whether their Mac's secure name works: the release operation's one-line result, and if it does not work, the steps.</td><td>The deploy report and the owner's message.</td><td>Gate (deploy)</td></tr>
+  </table>
+
+  <h2>Edge cases</h2>
+  <table>
+    <tr><th>Case</th><th>What happens</th></tr>
+    <tr><td>The certificate expires while the page is open</td><td>The next payload has no secure name; the banner switches to its "no secure name" text on non-secure addresses. The doctor renews it as today.</td></tr>
+    <tr><td>Opened on <code>http://&lt;IP&gt;:4790</code> (plain http)</td><td>Same banner as the bare IP on https.</td></tr>
+    <tr><td>The secure name's machine is off the tailnet</td><td>The button still goes there; the browser shows its own error. The banner does not test the name.</td></tr>
+    <tr><td>Install already done, opened in a browser tab</td><td>The browser decides; Chrome no longer offers install, so the button is hidden.</td></tr>
+  </table>
+
+  <h2>Where</h2>
+  <p><code>web/app.js</code>, <code>web/app.css</code>, <code>web/manifest.webmanifest</code>, the engine's page payload, <code>bin/jo.mjs</code> (<code>url</code>, <code>project open</code>).
+  Docs: <code>docs/offline.html</code>, <code>docs/cli.html</code>, <code>docs/config.html</code> (<code>tailscaleCert</code>).</p>
+</main>
+</body>
+</html>

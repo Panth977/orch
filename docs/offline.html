@@ -29,34 +29,131 @@
   <main><div class="page">
 
 <h1>Offline and PWA</h1>
-<p class="lead">The orch page installs as an app, opens with no engine (the page and the last state it saw), and keeps
-the messages you write meanwhile on the device until the engine is back.</p>
+<p class="lead">The orch page installs as an app and opens with no engine: home and every project, their releases,
+threads, Product Knowledge and documents as last saved, and the videos and pictures you opened. Messages and form
+answers you send meanwhile wait on the device until the engine is back.</p>
 
 <p>Three files do it: <code>web/manifest.webmanifest</code> (install), <code>web/sw.js</code> (the service worker: the
-cache) and <code>web/outbox.js</code> (the outbox: messages that wait). The engine side is <code>once()</code> in
-<code>lib/server.mjs</code>.</p>
+offline store) and <code>web/outbox.js</code> (the outbox: what waits to be sent). The engine side is <code>once()</code>
+in <code>lib/server.mjs</code>.</p>
 
-<h2 id="install">Install</h2>
+<h2 id="install">Install and the secure address</h2>
 <p>The manifest names the app "orch", starts at <code>/</code>, runs standalone, with the dark theme colour
-<code>#0a0b10</code> and 192, 512 and SVG icons. Install it from the browser's menu (Add to Home Screen on a phone, Install
-on desktop). The page registers the service worker only on a secure page and never in the demo.</p>
+<code>#0a0b10</code> and 192, 512 and SVG icons, plus maskable icons (<code>web/icon-maskable.svg</code>,
+<code>icon-maskable-192.png</code>, <code>icon-maskable-512.png</code>: the same logo on a full-bleed square, so a phone
+can crop it to its own shape). The page registers the service worker only on a secure page and never
+in the demo.</p>
+<p>Install and offline need a page the browser trusts. orch's <b>secure name</b> is
+<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code> (for example <code>https://mac.tailnet.ts.net:4791/</code>),
+served with the real Tailscale certificate. It exists while the <code>tailscaleCert</code> setting is set and its
+certificate has not expired; every page payload carries it as <code>orch.secure</code> (or <code>null</code>), and
+<code>jo url</code> and <code>jo project open</code> send you there first. See <a href="#secure">Secure context</a> for
+getting the certificate.</p>
+<ul>
+  <li><b>The banner</b> (<code>web/install.js</code>), on home and every project page whose address is not the secure
+  name (the bare Tailscale IP, plain http). When a secure name exists it reads "You are on
+  <b>&lt;Tailscale IP&gt;:4791</b>. Install and offline work on orch's secure name." with one button, <b>Open secure
+  name</b>, that goes to the same path and route on the secure name (<code>/p/orch/#/r/1.0.0</code> stays
+  <code>/p/orch/#/r/1.0.0</code>). With no secure name it reads "Install and offline are off on this address: orch has
+  no secure name yet." and its button, <b>How to turn it on</b>, opens home Settings &gt; Address. It is not shown on
+  the secure name, in the installed app, in <code>/demo/</code>, or when no secure name exists and the page is already a
+  secure context (<code>http://localhost</code>). The cross hides it for 7 days in this browser for this address. On a
+  phone it takes two lines, the button under the text, full width.</li>
+  <li><b>The Install orch button</b> (<code>web/install.js</code>), at the bottom of the home sidebar:
+  <div class="tbl"><table>
+  <tr><th>Browser and place</th><th>The button</th><th>On click</th></tr>
+  <tr><td>Chrome or Edge (desktop or Android), on the secure name, the browser offers install</td><td>Shown: "Install orch"</td><td>The browser's own install dialog. Accepted: the button disappears. Cancelled: it stays.</td></tr>
+  <tr><td>Safari on iPhone or iPad, on the secure name</td><td>Shown</td><td>The steps sheet "Add orch to your Home Screen": tap Share, tap Add to Home Screen, tap Add.</td></tr>
+  <tr><td>Safari on the Mac, on the secure name</td><td>Shown</td><td>A sheet: "In the menu bar choose File, then Add to Dock."</td></tr>
+  <tr><td>Any browser on a non-secure address, a secure name exists</td><td>Shown</td><td>Goes to the secure name's home with the Install button highlighted for 3 s.</td></tr>
+  <tr><td>Running as the installed app</td><td>Hidden</td><td>-</td></tr>
+  <tr><td>A browser that cannot install (e.g. Firefox on the desktop), or no secure name and not a secure context</td><td>Hidden</td><td>-</td></tr>
+  </table></div></li>
+  <li><b>Each address is its own store</b> (the browser's rule): what the secure name saved is not seen on another
+  address.</li>
+</ul>
 
-<h2 id="cache">What the service worker caches</h2>
+<h2 id="saved">What is saved</h2>
+<p>One service worker saves for every scope: home and every project that is not archived. Never an archived project,
+never the demo, never agent run logs (<code>/api/log</code>).</p>
 <div class="tbl"><table>
-<tr><th>Request</th><th>Strategy</th></tr>
-<tr><td>The page itself (any navigation: <code>/</code>, <code>/p/&lt;id&gt;/</code>)</td><td>Network first; offline, the cached page.</td></tr>
-<tr><td>Its files: <code>app.js</code>, <code>app.css</code>, <code>say.js</code>, <code>outbox.js</code>, the manifest, the icons, the persona avatars</td><td>Precached on install. Network first, so a new version shows at once; offline, the cache. One copy for every scope: <code>/p/&lt;id&gt;/app.js</code> is cached as <code>/app.js</code>.</td></tr>
-<tr><td><code>GET /api/state</code></td><td>Network first; offline, the last copy of <i>that</i> scope (home and each project are kept apart).</td></tr>
-<tr><td>Everything else: <code>/api/stream</code>, <code>/api/cmd</code>, uploads, <code>/media/</code>, <code>/doc/</code>, <code>/file/</code>, read-aloud, the drawing editor</td><td>Network only.</td></tr>
+<tr><th>Kind</th><th>What</th><th>When it is saved</th><th>Removed by the cap?</th></tr>
+<tr><td>App shell</td><td>The page and its files (<code>app.js</code>, <code>app.css</code>, <code>outbox.js</code>, the
+icons, the persona avatars ...), one copy for home and every <code>/p/&lt;id&gt;/</code></td><td>On every online load
+(network first, so a new version shows at once)</td><td>Never</td></tr>
+<tr><td>The open scope's payload</td><td><code>/api/state</code>: threads, rooms, releases, tasks, QAQC, roadmap, R&amp;D
+threads</td><td>Within 5 s of each live update (the page posts <code>orch:keep</code>)</td><td>Never</td></tr>
+<tr><td>Every other scope's payload</td><td>Home's and every project's <code>/api/state</code></td><td>When a page opens, at once
+when the engine is back, then every 10 min while online</td><td>Never</td></tr>
+<tr><td>Documents</td><td>Every page of the Product Knowledge, of every release document and every QAQC document, with
+their css; the folder lists (<code>/api/docs</code>); persona memory and starter context (<code>/api/persona</code>)</td>
+<td>With that scope's payload; a page is written again only when it changed</td><td>Never</td></tr>
+<tr><td>Small pictures</td><td>Project logos (<code>/logo/</code>), persona avatars</td><td>With the text</td><td>Never</td></tr>
+<tr><td>Media</td><td>TSVG videos (chat and question videos <code>/media/</code>, a document's <code>assets/</code>),
+pictures and voice notes (<code>/file/</code>)</td><td>When you open one online (a document's videos and pictures when
+you open the page that shows them)</td><td>Yes: opened longest ago goes first</td></tr>
 </table></div>
-<p>The cache is named <code>orch-v1</code>; activating a new service worker deletes any other cache.</p>
+<p>Offline, every request is answered from what was saved. A request waits at most 4 s for the engine before the saved
+copy answers (a phone off the tailnet can hang). What was never saved shows in its place:</p>
+<ul>
+  <li>a document page: "Not saved offline yet. It opens when orch is back.";</li>
+  <li>a video: "This video was not saved offline. It opens when orch is back." (a picture: "This picture ...", a file:
+  "This file ...").</li>
+</ul>
+<p>The engine serves a document sandboxed, and the browser sends what such a page loads itself (its css, the video in
+its <code>assets/</code>) past the service worker. So a saved document page is served offline with its css, videos and
+pictures put inside it.</p>
+<h3>Where it is kept</h3>
+<ul>
+  <li><b>Cache Storage <code>orch-v1</code></b>: all text (the shell, payloads, documents, lists, memory pages, logos). The
+  same name and keys the first service worker used, so nothing saved before is lost.</li>
+  <li><b>Cache Storage <code>orch-media</code></b>: the media.</li>
+  <li><b>IndexedDB <code>orch-store</code></b>: each media item's size and when it was last opened, each text entry's size
+  and checksum (to write a document again only when it changed), the time of the last full save.</li>
+</ul>
+<p>A new service worker takes over at once (<code>skipWaiting</code>, <code>clients.claim</code>) and deletes only orch
+caches other than these two. A project that is archived or removed loses its saved text at the next full save.</p>
+
+<h2 id="cap">The 500 MB cap</h2>
+<ul>
+  <li>It counts everything orch saves in the browser for this address: shell, text, documents, pictures, media, the
+  outbox. The number is the browser's own (<code>navigator.storage.estimate()</code>); text is that total minus the
+  media.</li>
+  <li>Over 500 MB, media opened longest ago is removed until the total is at most 450 MB. Opening a saved item again
+  (online or offline) makes it recent.</li>
+  <li>Text is never removed. If text alone is over 500 MB (not expected: a few MB per project), every media item is
+  removed and Settings &gt; Offline says "Text alone is over 500 MB".</li>
+</ul>
+
+<h2 id="settings">Settings &gt; Offline</h2>
+<p>On home: "Saved on this device: 212 MB of 500 MB", then text and documents, media (with the number of items) and the
+time of the last full save. <b>Save everything now</b> saves the text of every scope at once ("Saving 7 of 19 projects"
+while it runs; disabled offline). <b>Clear saved media</b> removes every media item; text stays. On an address with no
+service worker the section says "Offline is off on this address." and links to Settings &gt; Address.</p>
+<p>The page talks to the service worker with messages <code>{ type, id }</code>. With a <code>MessageChannel</code> port the
+answers come on the port, else back to the page; each carries the same <code>type</code> and <code>id</code>:</p>
+<div class="tbl"><table>
+<tr><th>Message</th><th>Answer</th></tr>
+<tr><td><code>orch:usage</code></td><td><code>{ textBytes, mediaBytes, mediaItems, lastFullSave, cap, textOver }</code></td></tr>
+<tr><td><code>orch:save-all</code></td><td><code>{ done, of, saving: true }</code> as each project is saved (<code>of</code> counts
+projects, not home), then <code>{ done, of, lastFullSave, saving: false }</code></td></tr>
+<tr><td><code>orch:clear-media</code></td><td>The usage after every media item is removed</td></tr>
+<tr><td><code>orch:keep { base, payload }</code></td><td>None: the payload of that scope is saved within 5 s</td></tr>
+<tr><td><code>orch:tick { why }</code></td><td>None: a full save when one is due (<code>open</code>: not twice in 30 s;
+<code>online</code>: at once; <code>shown</code>, <code>interval</code>: when the last full save is 10 min old).
+<code>outbox.js</code> sends it from every page, since a service worker keeps no timer.</td></tr>
+</table></div>
 
 <h2 id="outbox">The outbox</h2>
-<p>Every message you send from the main room (<code>chat.send</code>) or from a thread with R&amp;D or the Main agent
-(<code>rnd.send</code>) goes into the outbox first, then out to the engine.</p>
+<p>Every message you send from the main room (<code>chat.send</code>), from a thread with R&amp;D or the Main agent
+(<code>rnd.send</code>), and every form answer (<code>question.answer</code>) goes into the outbox first, then out to the
+engine. A form answered offline keeps its picks and note, locked, with "Answer waiting to send".</p>
 <ul>
   <li><b>Kept in IndexedDB</b> (database <code>orch-outbox</code>, store <code>items</code>) until the engine has it.
-  Each item: <code>{ cid, seq, base, name, args, files, at, tries, error }</code>.</li>
+  Each entry: <code>{ id, base, kind, args, status, reason, files, at }</code>, <code>status</code> one of
+  <code>waiting</code>, <code>sending</code>, <code>not-delivered</code>. It also keeps the first outbox's names
+  (<code>cid</code> = <code>id</code>, <code>name</code> = <code>kind</code>, <code>error</code> = <code>reason</code>), and an
+  entry saved by the first outbox is read as waiting and sent.</li>
   <li><b>A client id</b> (<code>cid</code>, like <code>c-lq3k9x-4f8a2b1c</code>) is made once per message and sent with it:
   <code>POST /api/cmd { name, args, cid }</code>.</li>
   <li><b>The engine applies a cid once.</b> <code>once(state, cid, run)</code> keeps the last 500 cids in
@@ -66,9 +163,17 @@ on desktop). The page registers the service worker only on a secure page and nev
   uploaded first (<code>/api/upload</code>), its path is saved in the item (a retry does not upload it again), then the
   command goes out with the paths.</li>
   <li><b>Order is kept.</b> Items go oldest first. When one item of a scope must wait, the rest of that scope waits too.</li>
-  <li><b>"Try later" or "no".</b> No answer, 408, 429 or 5xx means try later. Any other error marks the item failed: the
-  page shows "Not sent" with <b>Try again</b> and <b>Discard</b>.</li>
+  <li><b>"Try later" or "no".</b> No answer, 408, 429 or 5xx means try later: the entry stays waiting. Any other answer
+  is a refusal: the entry turns <code>not-delivered</code> with the engine's reason (for a form: "this question was
+  already settled with the recommended answers at 18:03."), the page shows "Not delivered: &lt;reason&gt;" and
+  <b>Discard</b>. A refused entry is never sent again by itself; <code>retry(id)</code> sends it when you ask.</li>
+  <li><b>It tells the page only on a real change</b>: an entry added, sent, refused, retried or discarded. A queued
+  message reports twice (waiting, then sent). A try that changes nothing (an empty outbox every 10 s, the engine still
+  away, the page shown again) tells nothing, so the page never redraws for it. (Before 1.0.0 every 10 s flush told the
+  page "changed", and the whole view was rebuilt and every video in it reloaded.)</li>
 </ul>
+<p>The page uses <code>OrchOutbox.put({ base, kind, args, files })</code>, <code>list()</code>,
+<code>discard(id)</code>, <code>retry(id)</code>, <code>flush()</code> and <code>on(fn)</code>.</p>
 <h3>When it sends</h3>
 <ul>
   <li>at once, when you press Send;</li>
@@ -94,8 +199,8 @@ on desktop). The page registers the service worker only on a secure page and nev
   <g stroke="#2c3249" stroke-width="1.5" stroke-dasharray="3 4"><path d="M110,50 V466"/><path d="M340,50 V466"/><path d="M560,50 V466"/><path d="M770,50 V466"/></g>
   <g font-size="12" fill="#d9dce7">
     <path d="M110,82 H336" stroke="#a5abbf" stroke-width="1.4" marker-end="url(#a4)"/>
-    <text x="118" y="76">Send: put({ base, name, args, files })</text>
-    <text x="350" y="104" fill="#a5abbf">new cid, saved to IndexedDB</text>
+    <text x="118" y="76">Send: put({ base, kind, args, files })</text>
+    <text x="350" y="104" fill="#a5abbf">new client id, saved: waiting</text>
     <path d="M340,130 H700" stroke="#ff6b6b" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#a5)"/>
     <text x="350" y="124" fill="#ff6b6b">POST /api/upload, /api/cmd: no answer (offline)</text>
     <text x="710" y="135" fill="#ff6b6b" font-size="15" font-weight="700">x</text>
@@ -124,29 +229,28 @@ on desktop). The page registers the service worker only on a secure page and nev
 
 <h2 id="not-offline">What does not work offline</h2>
 <ul>
-  <li><b>Answering a form.</b> <code>question.answer</code> goes straight to the engine, not through the outbox: the Send
-  fails with an error. Answer when the engine is back (a form with recommended answers goes on with them meanwhile).</li>
-  <li><b>Starting or pausing the engine</b>, and every other command (remarks, project changes, thread rename, star,
-  folders): only messages go through the outbox.</li>
+  <li><b>Starting or pausing the engine</b>, settings, project create or edit, star, order, room close, withdraw, new
+  thread, an upload outside a message: disabled with the hint "Needs orch to be running". Only messages and form
+  answers go through the outbox; nothing typed is lost.</li>
   <li><b>Voice transcripts.</b> A voice note is written out by the engine when it is uploaded. Recorded offline, it goes up
   later from the outbox as a file, but its words are not added to the message text.</li>
-  <li><b>Live updates</b>, documents, question and story videos, attachments and the Kokoro voice: they all come from
-  the engine. The browser read-aloud voice still works.</li>
+  <li><b>Live updates</b>, agent run logs, media never opened online, and the Kokoro voice: they come from the engine.
+  The browser read-aloud voice still works.</li>
 </ul>
 
 <h2 id="secure">Secure context: https or localhost</h2>
 <p>Browsers run service workers only on a secure page: <code>https://</code>, or <code>http://localhost</code> /
 <code>127.0.0.1</code>. The same rule gives the microphone (voice notes) only to a secure page.</p>
 <div class="tbl"><table>
-<tr><th>How you open orch</th><th>Service worker (offline page, Background Sync)</th><th>Outbox</th></tr>
+<tr><th>How you open orch</th><th>Service worker (offline store, Background Sync)</th><th>Outbox</th></tr>
 <tr><td><code>http://localhost:4790/</code> on the engine's machine</td><td>yes</td><td>yes</td></tr>
 <tr><td><code>http://&lt;LAN or tailnet address&gt;:4790/</code></td><td>no: not a secure page</td><td>yes, while the page stays open</td></tr>
 <tr><td><code>https://&lt;address&gt;:4791/</code> with orch's own certificate, after clicking through the warning</td><td>no: browsers refuse a service worker over a certificate error</td><td>yes, while the page stays open</td></tr>
 <tr><td><code>https://&lt;name&gt;:4791/</code> with a certificate the device trusts</td><td>yes</td><td>yes</td></tr>
 </table></div>
 <p>On plain http the outbox still works: <code>outbox.js</code> runs in the page, IndexedDB needs no secure page, and the
-page retries every 10 seconds and when it is online again. What you lose is the page opening with no engine and sending
-with no page open.</p>
+page retries every 10 seconds and when it is online again. What you lose is the offline store (the app opening with no
+engine) and sending with no page open.</p>
 
 <h3>Get a certificate the device trusts</h3>
 <p>The engine serves https on <code>httpsPort</code> (4791). Without settings it makes its own self-signed certificate
@@ -162,8 +266,9 @@ warning, not for the service worker on other devices. Two ways to fix it:</p>
   "tlsCert": "/abs/path/&lt;host&gt;.&lt;tailnet&gt;.ts.net.crt",
   "tlsKey": "/abs/path/&lt;host&gt;.&lt;tailnet&gt;.ts.net.key"
 }</code></pre>
-  Then open <code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net:4791/</code> by that name. Such certificates expire; renew
-  them with the same command.</li>
+  Then open <code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net:4791/</code> by that name. Set
+  <code>tailscaleCert</code> to that name and <code>jo doctor --fix</code> fetches and renews the files for you; it is
+  also what makes it orch's secure name (see <a href="#install">Install</a>).</li>
   <li><b>Trust orch's own certificate</b> on each device: install <code>ORCH_HOME/tls/cert.pem</code> as trusted (the page
   also offers it at <code>/tls/cert.pem</code>). It is made again when the machine gets a new address, and then must be
   trusted again.</li>

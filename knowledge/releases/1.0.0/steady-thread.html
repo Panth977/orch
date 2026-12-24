@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steady thread</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="steady-thread.html" class="on">Steady thread</a><a href="project-switcher.html">Project switcher</a><a href="install-and-secure-address.html">Install and secure address</a><a href="offline.html">Offline</a><a href="orch-wide-settings.html">Orch-wide settings</a><a href="how-agents-answer.html">How agents answer</a></nav>
+<main class="doc">
+  <h1>Steady thread</h1>
+  <p class="sub">1.0.0 · Item 1 (bug) · the thread blinks and videos reload every 10 s</p>
+
+  <iframe class="video" title="Video: Steady thread" src="assets/steady-thread.html" allowfullscreen></iframe>
+  <p class="caption">The blink, why it happens, what "fixed" means and how it is checked.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Today</th><th>After 1.0.0</th></tr>
+    <tr><td>Every 10 s the whole right side (<code>#main</code>) is rebuilt; every video iframe reloads and restarts.</td><td>A view changes only where something changed. A video keeps playing.</td></tr>
+    <tr><td>Seen on <code>#/rnd/R1</code>: <code>#main</code> replaced exactly every 10 s, with nothing new.</td><td>0 replacements in 120 s on an idle view.</td></tr>
+  </table>
+
+  <h2>The bug, as the owner reported it</h2>
+  <p>The outbox (<code>web/outbox.js</code>) tries to send waiting messages every 10 s and always tells the page "the
+  outbox changed", even when it is empty and nothing was sent. The page then forgets what it last drew and rebuilds the
+  whole view. Every iframe in it (a TSVG video, a document) reloads.</p>
+  <pre><code>every 10 s: outbox flush() -&gt; tell({}) -&gt; page outboxLoad() -&gt; last drawn view cleared -&gt; #main rebuilt -&gt; every iframe reloads</code></pre>
+
+  <h2>What the owner sees after the fix</h2>
+  <div class="mocks">
+    <div>
+      <div class="state-label">Idle thread, video playing (0:45 and counting)</div>
+      <div class="m" style="width:300px;padding:10px">
+        <div class="msg"><b>A12 developer</b><div class="dim">T3 done: switcher list built</div></div>
+        <div class="msg"><b>R1</b> answer with a video<div class="vid">TSVG video &middot; 0:45 / 1:30 &middot; playing</div></div>
+        <div class="msg dim">Draft: "and the phone siz|"</div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">A new message arrives: only one row is added</div>
+      <div class="m" style="width:300px;padding:10px">
+        <div class="msg"><b>A12 developer</b><div class="dim">T3 done: switcher list built</div></div>
+        <div class="msg"><b>R1</b> answer with a video<div class="vid">TSVG video &middot; 0:46 / 1:30 &middot; still playing</div></div>
+        <div class="msg" style="outline:1px solid #e8730c"><b>A14 qaqc</b><div class="dim">new row, nothing else redrawn</div></div>
+        <div class="msg dim">Draft kept: "and the phone siz|"</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Expectations</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Kind</th></tr>
+    <tr><td>ST1</td><td>With the engine up, the outbox empty and nothing new arriving, the element <code>#main</code> is not replaced and none of its iframes reload for 120 s. Views: <code>#/rnd/&lt;thread&gt;</code> (home and project), <code>#/chat</code>, <code>#/r/&lt;v&gt;/thread</code>, <code>#/r/&lt;v&gt;/doc</code>.</td><td>A MutationObserver on <code>#main</code>'s parent counts replacements; a <code>load</code> listener on every iframe counts reloads. Both 0 after 120 s on each view, desktop and phone size.</td><td>Gate</td></tr>
+    <tr><td>ST2</td><td>A TSVG video in a thread, started by the owner, plays 60 s without restarting.</td><td>Start a video in <code>#/rnd/&lt;thread&gt;</code> and in <code>#/chat</code>; after 60 s its time is 60 s further on (plus or minus 2 s) and its iframe fired no <code>load</code>. Short TSVG video of the screen as proof.</td><td>Gate</td></tr>
+    <tr><td>ST3</td><td>When something really changes (3 new messages from agents, a todo tick, a stage change), only the changed parts are redrawn: a video already on screen keeps playing, the scroll position stays (when the owner has scrolled up, the view does not jump), and the draft being typed and its cursor stay.</td><td>While a video plays, post 3 thread notes with <code>jo thread post</code> 10 s apart; scroll up first, type a draft. After: video time grew, 0 iframe reloads, scroll offset unchanged, draft and cursor unchanged.</td><td>Gate</td></tr>
+    <tr><td>ST4</td><td>The outbox redraws only when its list really changed: a message queued offline appears once as "Waiting to send", turns into a sent message once when the engine takes it; an empty flush every 10 s draws nothing.</td><td>Stop the scratch engine, send a message, start the engine. The message row changes twice (waiting, sent); ST1's counters stay 0 for the rest of the view.</td><td>Gate</td></tr>
+    <tr><td>ST5</td><td>A new view rule for this release: every view built in 1.0.0 (switcher, banner, Install, offline strip, Settings) follows ST1 and ST3.</td><td>ST1's counters on home <code>#/settings</code> and on a project with the switcher open for 60 s: 0.</td><td>Gate</td></tr>
+    <tr><td>ST6</td><td>A real change shows on the page within 2 s of the engine writing it.</td><td>Time from <code>jo thread post</code> returning to the row on screen, 10 samples.</td><td>Target</td></tr>
+  </table>
+
+  <h2>Edge cases</h2>
+  <table>
+    <tr><th>Case</th><th>What happens</th></tr>
+    <tr><td>The stream reconnects (engine restarted)</td><td>The page loads the new state once; views redraw only what differs. A video keeps playing if its message still exists.</td></tr>
+    <tr><td>The owner navigates to another route and back</td><td>That is a new view: it is drawn fresh (a video starts from the beginning only if the owner plays it again).</td></tr>
+    <tr><td>A message that holds a video is edited or removed</td><td>Only that message's row changes; its iframe reloads only if the video's address changed.</td></tr>
+    <tr><td>Page hidden (another tab), then shown</td><td>The outbox flush on show does not rebuild the view (ST1 holds).</td></tr>
+  </table>
+
+  <h2>Where</h2>
+  <p><code>web/outbox.js</code> (the flush and what it reports), <code>web/app.js</code> (how a view is redrawn). A test in
+  <code>test/</code> for the outbox reporting only real changes. Docs: <code>docs/offline.html</code> if the outbox's
+  behaviour text changes.</p>
+</main>
+</body>
+</html>

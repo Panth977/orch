@@ -164,6 +164,52 @@ function md(src, r = null) {
 /** A block of Markdown an agent wrote. */
 const mdx = (text, r = null) => `<div class="md">${md(text, r)}</div>`;
 
+// ── stable render: a view updates in place ─────────────────────────────────
+// The page draws HTML strings; put() makes an element's children match a string while touching only what differs.
+// Rows with an id or a data-key keep their element (and an iframe in them never reloads: moving or re-setting an
+// iframe reloads it, so neither happens unless its src really changed). A typed field keeps its text and cursor:
+// a textarea's children and an input's value are never rewritten. An element marked data-own is filled by its own
+// code (the rooms' logs, the composer) and left alone here. The 10 s blink of 0.x was #main rebuilt every outbox
+// flush, every iframe reloading with it.
+const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') || n.id || null : null);
+const sameKind = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeName !== 'INPUT' || a.type === b.type);
+function patch(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !(name === 'open' && a.nodeName === 'DETAILS')) a.setAttribute(name, value);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(name === 'open' && a.nodeName === 'DETAILS')) a.removeAttribute(name);
+  if (a.nodeName === 'TEXTAREA' || a.hasAttribute('data-own')) return;
+  kids(a, b);
+}
+function kids(from, to) {
+  const keyed = new Map();
+  for (const n of from.childNodes) { const k = keyOf(n); if (k && !keyed.has(k)) keyed.set(k, n); }
+  let at = from.firstChild;
+  for (const n of [...to.childNodes]) {
+    const k = keyOf(n);
+    let m = null;
+    if (k) { m = keyed.get(k) ?? null; if (m && !sameKind(m, n)) m = null; if (m) keyed.delete(k); }
+    else if (at && !keyOf(at) && sameKind(at, n)) m = at;
+    if (!m) { from.insertBefore(n, at); continue; }
+    if (m === at) at = at.nextSibling;
+    else from.insertBefore(m, at);
+    patch(m, n);
+  }
+  while (at) { const nx = at.nextSibling; at.remove(); at = nx; }
+}
+/** Makes el's children match html, touching only what changed. False when nothing changed at all. */
+function put(el, html) {
+  if (!el || el.__m === html) return false;
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  kids(el, t.content);
+  el.__m = html;
+  return true;
+}
+/** A room's log: one row per [key, html]; a row keeps its element (and its video) while its key stays. */
+const rows = (items) => items.map(([k, h]) => `<div class="ri" data-key="${esc(k)}">${h}</div>`).join('');
+/** A fresh draw: a new view (another route) starts from nothing. */
+function drawFresh(el, html) { el.innerHTML = html; el.__m = html; }
+
 function toast(text) {
   const t = document.createElement('div');
   t.className = 'toast';
@@ -182,25 +228,55 @@ async function cmd(name, args) {
   return body.result;
 }
 
-// ── the outbox (web/outbox.js): a message goes in here first and waits on this device until the engine has it ──
+// ── the outbox (web/outbox.js): a message or a form answer goes in here first and waits on this device until the
+// engine has it. Entries are { id, base, kind, args, status: waiting | sending | not-delivered, reason }; the outbox
+// of 0.x had { cid, name, error } instead, and the page reads both. The page redraws only when the list it shows
+// really changed (ST4): the outbox of 0.x told the page after every 10 s flush, even an empty one.
 const OB = window.OrchOutbox;
 ui.outbox = [];
-async function outboxLoad() { if (!OB) return; ui.outbox = (await OB.list()).filter((x) => x.base === BASE); ui.last.main = ''; schedule(); }
+ui.obSig = '[]'; // the signature of what the page shows: nothing yet
+ui.sentAns = {}; // question id -> the answer the outbox delivered, shown locked until the state says answered
+ui.dropped = new Set(); // ids the owner discarded (so their leaving the list is not read as "sent")
+const obId = (x) => x.id ?? x.cid;
+const obKind = (x) => x.kind ?? x.name;
+const obReason = (x) => x.reason ?? x.error ?? '';
+const obBad = (x) => x.status === 'not-delivered' || !!x.error;
+async function outboxLoad() {
+  if (!OB) return;
+  const l = (await OB.list().catch(() => [])).filter((x) => x.base === BASE);
+  // waiting and sending look the same on the page (one change to "sent", not two), so they share a signature
+  const sig = JSON.stringify(l.map((x) => [obId(x), obBad(x) ? obReason(x) : 0, x.files?.some((f) => !f.path) ? 1 : 0]));
+  const gone = ui.outbox.filter((x) => !l.some((y) => obId(y) === obId(x)));
+  ui.outbox = l;
+  for (const x of gone) if (obKind(x) === 'question.answer' && !obBad(x) && !ui.dropped.has(obId(x))) ui.sentAns[x.args?.question] = x;
+  if (sig === ui.obSig) return;
+  ui.obSig = sig;
+  strip();
+  schedule();
+}
 OB?.on((e) => {
-  if (e.sent?.name === 'rnd.send' && !e.sent.args.session && ui.route[0] === 'rnd' && ui.route[1] === 'new' && e.result?.session) location.hash = `#/rnd/${e.result.session}`;
+  if (obKind(e?.sent ?? {}) === 'rnd.send' && !e.sent.args.session && ui.route[0] === 'rnd' && ui.route[1] === 'new' && e.result?.session) location.hash = `#/rnd/${e.result.session}`;
   outboxLoad();
 });
-/** Sends a message through the outbox. True when it is on its way (sent, or kept to send later). */
+/** Sends a message (or a form answer) through the outbox. True when it is on its way (sent, or kept to send later). */
 async function post(name, args, files = []) {
   if (DEMO) { toast('This is the demo: nothing changes here.'); return false; }
   if (!OB) return !!(await cmd(name, args));
-  await OB.put({ base: BASE, name, args, files });
+  await OB.put({ base: BASE, kind: name, name, args, files });
   OB.wake?.();
   return true;
 }
+async function obDiscard(id) {
+  ui.dropped.add(id);
+  await (OB?.discard ?? OB?.drop)?.call(OB, id);
+  outboxLoad();
+}
 const waiting = (pred) => (ui.outbox ?? []).filter((x) => pred(x));
+const obState = (x) => (obBad(x)
+  ? `<span class="obbad">Not delivered: ${esc(obReason(x))}</span> <button class="idl" data-obdrop="${esc(obId(x))}">Discard</button>`
+  : '<span class="obwait"><span class="clockic">◷</span> Waiting to send</span>');
 /** A message of the owner's that has not reached the engine yet. */
-const pendingBubble = (x) => `<div class="bub me pend${x.error ? ' bad' : ''}"><div class="bb"><div class="bt">${esc(x.args.text ?? '')}</div>${x.files?.length ? `<div class="fchips">${x.files.map((f) => `<span class="fchip">${esc(f.name)}</span>`).join('')}</div>` : ''}<div class="bm">${x.error ? `<span class="hot">Not sent: ${esc(x.error)}</span> <button class="idl" data-obretry="${esc(x.cid)}">Try again</button> <button class="idl" data-obdrop="${esc(x.cid)}">Discard</button>` : `<span class="clockic">◷</span> ${ui.offline ? 'Waits on this device: sends when the engine is back' : 'Sending'}`} · ${clock(x.at)}</div></div></div>`;
+const pendingBubble = (x) => `<div class="bub me pend${obBad(x) ? ' bad' : ''}"><div class="bb"><div class="bt">${esc(x.args?.text ?? '')}</div>${x.files?.length ? `<div class="fchips">${x.files.map((f) => `<span class="fchip">${esc(f.name)}</span>`).join('')}</div>` : ''}<div class="bm">${obState(x)}${x.at ? ` · ${clock(x.at)}` : ''}</div></div></div>`;
 
 // ── read-aloud (web/say.js): the voice picked on the TTS page; the demo keeps it in this browser ──
 const TTS_DEFAULT = { provider: 'browser', voice: null, rate: 1 };
@@ -213,7 +289,7 @@ function ttsSettings() {
   if (DEMO) { try { return { ...TTS_DEFAULT, ...JSON.parse(localStorage.getItem('jo.tts') ?? '{}') }; } catch { return TTS_DEFAULT; } }
   return { ...TTS_DEFAULT, ...(data?.state.tts ?? {}) };
 }
-const reader = createReader({ base: BASE, settings: ttsSettings, toast, onState: (x) => { if (x.loading) { ui.ttsLoading = x.loading; ui.ttsVoca ??= 'loading'; } if (x.voca) ui.ttsVoca = x.voca; if (ui.route[0] === 'tts') schedule(); } });
+const reader = createReader({ base: BASE, settings: ttsSettings, toast, onState: (x) => { if (x.loading) { ui.ttsLoading = x.loading; ui.ttsVoca ??= 'loading'; } if (x.voca) ui.ttsVoca = x.voca; if (['tts', 'settings'].includes(ui.route[0])) schedule(); } });
 
 // ── data ───────────────────────────────────────────────────────────────────
 const S = () => data.state;
@@ -291,7 +367,7 @@ async function loadPages(dir) {
   ui.pages[dir] = null;
   const j = await fetch(`${BASE}/api/docs?dir=${encodeURIComponent(dir)}`).then((r) => r.json()).catch(() => ({ pages: [] }));
   ui.pages[dir] = j.pages ?? [];
-  ui.last.side = '';
+  $('#side').__m = '';
   schedule();
 }
 const pagesFor = (r) => { if (!r.doc) return []; const d = dirOf(r.doc); if (ui.pages[d] === undefined) loadPages(d); return ui.pages[d] ?? []; };
@@ -310,23 +386,92 @@ function engineState() {
 }
 
 // ── connection ─────────────────────────────────────────────────────────────
+// Online: the stream. Offline is "the stream is lost and the engine does not answer a request": a HEAD request,
+// which the service worker never answers from its cache (it serves GETs only), so a saved copy cannot pass for
+// the engine. The strip says so within 5 s, with the time of the data the page shows.
+let es = null;
+let probing = false;
 function connect() {
-  const es = new EventSource(`${BASE}/api/stream`);
-  es.onopen = () => { ui.offline = false; OB?.flush(); };
-  es.onmessage = (e) => {
-    if (ui.offline) { ui.offline = false; ui.last.head = ''; OB?.flush(); }
-    take(JSON.parse(e.data));
-  };
+  es?.close();
+  es = new EventSource(`${BASE}/api/stream`);
+  es.onopen = () => online();
+  es.onmessage = (e) => { online(); take(JSON.parse(e.data)); };
   es.onerror = () => {
-    ui.offline = true;
-    ui.last.head = '';
-    // No engine: the last state this device saw (the service worker keeps it), so the page still opens.
-    if (!data) fetch(`${BASE}/api/state`).then((r) => r.json()).then((j) => { if (!data && j?.state) take({ ...j, stale: true }); }).catch(() => {});
-    else schedule();
+    lost();
+    if (es.readyState === EventSource.CLOSED) setTimeout(connect, 3000); // a refused stream is not retried by the browser
   };
 }
+async function lost() {
+  if (ui.offline || probing) return;
+  probing = true;
+  const answers = await reachable();
+  probing = false;
+  if (es?.readyState === EventSource.OPEN) return;
+  if (answers) { setTimeout(() => { if (es?.readyState !== EventSource.OPEN) lost(); }, 3000); return; } // the stream comes back by itself
+  goOffline();
+}
+async function reachable() {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 3000);
+  try { await fetch(`${BASE}/api/state`, { method: 'HEAD', cache: 'no-store', signal: c.signal }); return true; } catch { return false; } finally { clearTimeout(t); }
+}
+function goOffline() {
+  if (ui.offline) return;
+  ui.offline = true;
+  ui.back = null;
+  // The data on screen was current until now (a live page), or is the copy saved at payload.now (a cold start).
+  ui.savedAt = data && !data.stale ? Date.now() : data ? Date.parse(data.now) : null;
+  ui.media = new Map(); // what is saved offline is asked again for this offline spell
+  // No engine and nothing on screen yet: the last state this device saved (the service worker keeps it).
+  if (!data) {
+    fetch(`${BASE}/api/state`).then((r) => r.json()).then((j) => { if (!data && j?.state) take({ ...j, stale: true }); else if (!data) noCopy(); }).catch(() => { if (!data) noCopy(); });
+  }
+  strip();
+  schedule();
+}
+const noCopy = () => { $('#main').innerHTML = '<div class="empty">Not saved offline yet. It opens when orch is back.</div>'; ui.savedAt = null; strip(); };
+function online() {
+  if (!ui.offline) return;
+  ui.offline = false;
+  ui.back = { at: Date.now(), n: ui.outbox.filter((x) => !obBad(x)).length };
+  // what failed to load while away loads again
+  ui.pages = {};
+  for (const k of ui.filesFailed ?? []) delete ui.files[k];
+  ui.filesFailed = new Set();
+  if (!HOME) loadKnowledge();
+  if (ui.swOpen) loadHome();
+  OB?.flush?.();
+  strip();
+  schedule();
+}
+// The strip at the top of every view: offline with the data's time, then "Back online", gone 3 s after the
+// last waiting item was sent.
+function strip() {
+  let el = $('#strip');
+  if (!el) { el = document.createElement('div'); el.id = 'strip'; document.querySelector('.mainwrap')?.prepend(el); }
+  let html = '';
+  if (ui.offline) {
+    const at = ui.savedAt;
+    const min = at ? Math.max(0, Math.floor((Date.now() - at) / 60000)) : null;
+    html = `<div class="ostrip" role="status"><span class="dot bad"></span><span>Offline · ${at ? `showing what was saved at ${clock(at)} (${min} min ago)` : 'nothing saved on this device yet'}</span></div>`;
+  } else if (ui.back) {
+    const left = ui.outbox.filter((x) => !obBad(x)).length;
+    if (left) ui.back.done = null;
+    else ui.back.done ??= Date.now();
+    if (ui.back.done && Date.now() - ui.back.done >= 3000) ui.back = null;
+    else {
+      html = `<div class="ostrip back" role="status"><span class="dot ok"></span><span>Back online${left ? ` · sending ${left} waiting` : ''}</span></div>`;
+      clearTimeout(ui.backT);
+      ui.backT = setTimeout(strip, ui.back.done ? 3000 - (Date.now() - ui.back.done) + 20 : 1000);
+    }
+  }
+  put(el, html);
+  document.body.classList.toggle('offline', !!ui.offline);
+}
+setInterval(() => { if (ui.offline) strip(); }, 20_000); // the minutes count up
+
+/** A copy of the state kept by the page for 0.x service workers (1.0.0's web/sw.js saves every scope itself). */
 let keptAt = 0;
-/** The last state, kept for the service worker: the page opens with it when the engine is away. */
 function keep(payload) {
   if (DEMO || payload.stale || !self.caches || Date.now() - keptAt < 20_000) return;
   keptAt = Date.now();
@@ -337,8 +482,10 @@ function take(payload) {
     data = payload;
     keep(payload);
     if (!HOME) data.state.rnd ??= { sessions: [], folders: [] };
+    if (HOME) ui.home = { payload, at: Date.now() }; // home's own state is the switcher's list too
     // An agent that stands by in the main room (`jo room wait`) is running for the engine and waiting for the owner.
     for (const t of data.state.talks ?? []) if (t.status === 'open' && t.asks_at) { const a = agent(t.agent); if (a?.status === 'running') Object.assign(a, { status: 'waiting', talk: t.id }); }
+    for (const q of Object.keys(ui.sentAns)) if (S().questions?.find((x) => x.id === q)?.status !== 'open') delete ui.sentAns[q];
     skew = Date.parse(data.now) - Date.now();
     bell();
     if (!ui.started) {
@@ -348,7 +495,9 @@ function take(payload) {
       readHash();
       resumeRec();
       outboxLoad();
+      if (!HOME && !DEMO) setTimeout(loadHome, 1500); // the switcher's list, ready before it is opened
     }
+    if (payload.stale) { if (!ui.offline) goOffline(); else ui.savedAt ??= Date.parse(payload.now); }
     schedule();
   }
 }
@@ -395,53 +544,42 @@ if (localStorage.getItem('orch.side') === 'closed') document.body.classList.add(
 function render() {
   if (!data) return;
   const s = S();
-  // the sidebar head: brand, live or demo, the engine, Start
+  // the sidebar head: brand (a project: the switcher's button), live or demo, the engine, Start
   const es = engineState();
-  const head = headHtml(s, es);
-  if (head !== ui.last.head) { $('#sidehead').innerHTML = head; ui.last.head = head; }
-  // tree + view, only when they changed (keeps iframes and scroll still)
-  const side = tree();
-  if (side !== ui.last.side && !ui.dragging) { const st = $('#side').scrollTop; $('#side').innerHTML = side; $('#side').scrollTop = st; ui.last.side = side; }
+  put($('#sidehead'), headHtml(s, es));
+  // tree + view: put() changes only what differs, so iframes, scroll and typed text stay
+  if (!ui.dragging) put($('#side'), tree());
   ui.crumb = []; ui.actions = ''; ui.immersive = false;
   const main = view();
   const cb = ui.crumb.map(([t, to], i) => (to && i < ui.crumb.length - 1 ? `<a href="${to}">${t}</a>` : `<span>${t}</span>`)).join('<span class="sl">/</span>');
-  if (cb !== ui.last.crumb) { $('#crumbs').innerHTML = cb; ui.last.crumb = cb; }
-  if (ui.actions !== ui.last.actions) { $('#actions').innerHTML = ui.actions; ui.last.actions = ui.actions; }
+  put($('#crumbs'), cb);
+  put($('#actions'), ui.actions);
   $('#main').classList.toggle('immersive', ui.immersive);
-  if (main !== ui.last.main) {
-    const m = $('#main');
+  const m = $('#main');
+  const room = ui.route.join('/');
+  const newView = ui.room !== room; // another route: drawn fresh; the same route: updated in place
+  if (newView || main !== ui.last.main) {
     const log = $('#chatlog');
     // A chat opens at its newest message and follows it; scrolled up, it stays where the owner reads.
-    const room = ui.route.join('/');
-    const atBottom = !log || ui.room !== room || !ui.hold && log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const atBottom = !log || newView || !ui.hold && log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const logTop = log?.scrollTop ?? 0;
-    const sameRoom = ui.room === room; // a draft stays in its own room
     ui.room = room;
     ui.hold = false;
     const st = m.scrollTop;
-    const typing = document.activeElement?.id && m.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName) ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
-    const keep = [...m.querySelectorAll('textarea[id],input[id]:not([type=file])')].map((x) => [x.id, x.value]);
-    // The composer is drawn after the view (syncRoom, syncRnd): carry its text, cursor and focus over by hand.
-    const ct = $('#chatText');
-    const chat = ct && { v: ct.value, on: document.activeElement === ct, a: ct.selectionStart, b: ct.selectionEnd, h: ct.style.height };
-    m.innerHTML = main;
-    for (const [id, v] of keep) { const x = document.getElementById(id); if (x && v) x.value = v; }
-    if (typing) { const x = document.getElementById(typing[0]); x?.focus({ preventScroll: true }); try { x?.setSelectionRange(typing[1], typing[2]); } catch {} }
-    m.scrollTop = st;
+    if (newView) drawFresh(m, main);
+    else put(m, main);
+    if (!newView) m.scrollTop = st;
     ui.last.main = main;
     const nl = $('#chatlog');
     syncRoom();
     syncRnd();
-    const nt = $('#chatText');
-    if (chat && sameRoom && nt && nt !== ct) {
-      if (!nt.value) { nt.value = chat.v; nt.style.height = chat.h; }
-      if (chat.on) { nt.focus({ preventScroll: true }); try { nt.setSelectionRange(chat.a, chat.b); } catch {} }
-    }
-    if (nl) nl.scrollTop = atBottom ? nl.scrollHeight : logTop;
+    if (nl && (newView || atBottom)) nl.scrollTop = atBottom ? nl.scrollHeight : logTop;
     syncJump();
     syncForms();
   } else { syncRoom(); syncRnd(); }
+  mounts();
   drawer();
+  if (ui.swOpen) renderSwitcher();
   after();
 }
 
@@ -521,11 +659,134 @@ function headHtml(s, es) {
       <div class="row gap8">${off || `<span class="pill" id="engine"><span class="dot ok"></span>${(data.projects ?? []).filter((p) => p.live && !p.paused).length} running</span>`}<span class="grow"></span><a class="pill lnk" href="/docs/" target="_blank" rel="noopener">Docs</a><a class="pill lnk" href="/demo/">Demo</a></div>`;
   }
   const p = data.project;
-  return `<a class="backall" href="/#/projects">‹ All projects</a>
-    <a class="brand" href="#/chat">${plogo(p)}<span class="ell">${esc(p?.name ?? 'Project')}</span></a>
+  // A project's logo and name are the switcher's button (not in the demo: it has no other projects).
+  const brand = DEMO ? `<a class="brand" href="#/chat">${plogo(p)}<span class="ell">${esc(p?.name ?? 'Project')}</span></a>`
+    : `<button class="brand swbtn" id="swBtn" type="button" aria-haspopup="true" aria-expanded="${ui.swOpen ? 'true' : 'false'}" aria-controls="switcher" title="Switch project">${plogo(p)}<span class="ell">${esc(p?.name ?? 'Project')}</span><svg class="swchev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  return `${brand}
     <div class="row gap8">${off || `<span class="pill" id="engine" title="${DEMO ? 'Made-up data; nothing here changes' : ''}"><span class="dot ${es.cls}"></span>${esc(es.text)}</span>`}</div>
-    ${DEMO ? '' : `<button class="btn ${s.engine.paused ? 'primary' : ''} wide" id="startBtn" title="${s.engine.paused ? 'Agents begin working on what is in the chat' : 'No new work starts; running agents finish'}">${s.engine.paused ? 'Start engine' : 'Pause engine'}</button>`}`;
+    ${DEMO ? '' : `<button class="btn ${s.engine.paused ? 'primary' : ''} wide" id="startBtn"${ui.offline ? ' disabled' : ''} title="${ui.offline ? NEEDS : s.engine.paused ? 'Agents begin working on what is in the chat' : 'No new work starts; running agents finish'}">${s.engine.paused ? 'Start engine' : 'Pause engine'}</button>${ui.offline ? `<span class="needs">${NEEDS}</span>` : ''}`}`;
 }
+const NEEDS = 'Needs orch to be running';
+// What waits for the engine instead of waiting on this device: everything but messages and form answers.
+const ONLINE_ONLY = '#startBtn,[data-endtalk],[data-psave],[data-parchive],[data-pdelete],[data-pstar],[data-rndpin],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-foldname],[data-folddel],[data-rndstop],[data-rnddel],[data-rndname],[data-ttsprov],[data-ttsvoice],[data-ttsrate]';
+
+// ── the project switcher: every project, one click away (a project page only) ──
+// The list is home's: the same order as home #/projects, archived ones never listed. It comes from home's
+// /api/state (saved offline like any scope), and while the list is open home's stream keeps its rows live; a row
+// whose status did not change is not redrawn.
+ui.home = null; // { payload, at } home's state, once read
+ui.swOpen = false;
+ui.swFilter = '';
+let homeEs = null;
+async function loadHome() {
+  if (HOME || DEMO) return;
+  ui.homeErr = false;
+  try {
+    const r = await fetch('/api/state');
+    const j = await r.json();
+    if (!j?.state) throw new Error('no state');
+    ui.home = { payload: j, at: Date.now() };
+  } catch { if (!ui.home) ui.homeErr = true; }
+  if (ui.swOpen) renderSwitcher();
+}
+function homeStream(on) {
+  if (!on) { homeEs?.close(); homeEs = null; return; }
+  if (homeEs || HOME || DEMO) return;
+  homeEs = new EventSource('/api/stream');
+  homeEs.onmessage = (e) => { try { ui.home = { payload: JSON.parse(e.data), at: Date.now() }; ui.homeErr = false; } catch { return; } if (ui.swOpen) renderSwitcher(); };
+}
+/** A project's line in the switcher, from home's summary of it. */
+function projectLine(p) {
+  if (p.enabled === false) return 'Off';
+  if (p.setup) return 'Setting up';
+  if (p.paused) return 'Paused';
+  const r = p.release;
+  if (r && ['achieved', 'patched'].includes(r.stage)) return `Last: ${r.id} achieved`;
+  if (r) return `${r.id} · ${r.stage}`;
+  return 'No release yet';
+}
+const swList = () => (ui.home?.payload?.projects ?? []).filter((p) => !p.archived);
+function swRows() {
+  const all = swList();
+  const cur = all.find((p) => p.id === PROJ) ?? { ...(data.project ?? {}), id: PROJ };
+  const f = ui.swFilter.trim().toLowerCase();
+  const list = !ui.home ? [cur] : f ? all.filter((p) => String(p.name ?? p.id).toLowerCase().includes(f)) : all;
+  const row = (p) => {
+    const on = p.id === PROJ;
+    const to = `/p/${encodeURIComponent(p.id)}/#/${p.setup ? 'setup' : 'chat'}`;
+    return `<a class="swrow${on ? ' on' : ''}" data-key="sw:${esc(p.id)}" href="${to}"${on ? ' aria-current="page"' : ''}>${plogo(p, 'sm')}<span class="swt"><b class="ell">${esc(p.name ?? p.id)}</b><span class="ell">${esc(projectLine(p))}</span></span>${p.asks ? `<span class="swbadge">${p.asks} waiting</span>` : ''}${on ? '<svg class="swok" viewBox="0 0 16 16" aria-label="Current project"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</a>`;
+  };
+  let out = '';
+  if (ui.home && all.length > 8) out += `<div class="swf" data-key="swf"><input id="swFilter" type="search" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false"></div>`;
+  out += `<div class="swlist" data-key="swlist">${list.map(row).join('')}${ui.home && f && !list.length ? '<div class="swnone">No project matches.</div>' : ''}${!ui.home ? (ui.homeErr ? '<div class="swnone">Could not load the projects. <button class="idl" data-swretry="1">Retry</button></div>' : '<div class="swnone">Loading projects</div>') : ''}</div>`;
+  out += `<div class="swextra" data-key="swextra"><a class="swrow x" href="/#/projects">${ic('grid')}<span class="swt"><b>All projects</b></span></a><a class="swrow x" href="/#/projects/new"><span class="ic">${PLUS}</span><span class="swt"><b>New project</b></span></a></div>`;
+  if (ui.offline && ui.home) out += `<div class="swfoot" data-key="swfoot">Status as of ${clock(ui.home.payload?.now ?? ui.home.at)}</div>`;
+  return out;
+}
+function renderSwitcher() {
+  let el = $('#switcher');
+  if (!el) { el = document.createElement('div'); el.id = 'switcher'; el.className = 'switcher'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Switch project'); document.body.append(el); }
+  el.hidden = !ui.swOpen;
+  if (!ui.swOpen) return;
+  const b = $('#swBtn')?.getBoundingClientRect();
+  if (b && !SHEET.matches) { el.style.left = `${Math.max(8, b.left)}px`; el.style.top = `${b.bottom + 6}px`; }
+  else { el.style.left = ''; el.style.top = ''; }
+  put(el, swRows());
+}
+const SHEET = matchMedia('(max-width: 699px)'); // the switcher is a sheet from the top below this
+function openSwitcher() {
+  if (DEMO || HOME) return;
+  ui.swOpen = true;
+  ui.swFilter = '';
+  document.body.classList.add('sw-open');
+  homeStream(true);
+  if (!ui.home || ui.offline) loadHome();
+  render();
+  renderSwitcher();
+  const f = $('#swFilter');
+  if (f) { f.value = ''; f.focus(); } else $('#switcher .swrow')?.focus();
+}
+function closeSwitcher(back = true) {
+  if (!ui.swOpen) return;
+  ui.swOpen = false;
+  document.body.classList.remove('sw-open');
+  homeStream(false);
+  renderSwitcher();
+  render();
+  if (back) $('#swBtn')?.focus();
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'swFilter') return;
+  ui.swFilter = e.target.value;
+  renderSwitcher();
+});
+document.addEventListener('keydown', (e) => {
+  if (!ui.swOpen) return;
+  const el = $('#switcher');
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeSwitcher(); }
+  if (e.key === 'Enter' && e.target.id === 'swFilter') {
+    e.preventDefault();
+    const first = el.querySelector('.swlist .swrow');
+    if (first) { closeSwitcher(false); location.href = first.href; }
+    return;
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const l = [...el.querySelectorAll('#swFilter, .swrow')];
+    const i = l.indexOf(document.activeElement);
+    const n = e.key === 'ArrowDown' ? Math.min(l.length - 1, i + 1) : Math.max(0, i - 1);
+    e.preventDefault();
+    l[n]?.focus();
+  }
+}, true);
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#swBtn')) { e.preventDefault(); return ui.swOpen ? closeSwitcher() : openSwitcher(); }
+  if (e.target.closest('[data-swretry]')) { ui.homeErr = false; renderSwitcher(); return loadHome(); }
+  if (!ui.swOpen) return;
+  const row = e.target.closest('#switcher .swrow');
+  if (row) { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) closeSwitcher(false); return; } // the link itself navigates
+  if (!e.target.closest('#switcher')) { const a = document.activeElement; closeSwitcher(!a || a === document.body || !!a.closest?.('#switcher')); }
+}, true);
+addEventListener('resize', () => { if (ui.swOpen) renderSwitcher(); });
 
 // ── the agents' threads, in the tree: starred on top (drag to order), then folders, then the rest ──
 ui.foldShut = new Set(JSON.parse(localStorage.getItem('orch.folds') ?? '[]'));
@@ -581,6 +842,7 @@ function homeTree() {
     if (st.length && rest.length) out += '<div class="psep"></div>';
     out += `<div class="pgroup">${rest.map(row).join('')}</div>`;
   }
+  out += node({ to: '#/settings', icon: ic('gear'), label: 'Settings', on: ui.route[0] === 'settings', tip: 'Model, team size, voice, voice notes, bell, offline, address: for every project' });
   out += '<div class="sep"></div>';
   out += threadTree();
   return out + '</div>';
@@ -621,8 +883,11 @@ function projectTree() {
   if (ui.open.has('sec:engine')) {
     out += node({ to: '#/activity', icon: ic('pulse'), label: 'Activity', on: sel('activity') });
     const tt = ttsSettings();
-    out += node({ to: '#/tts', icon: ic('spk'), label: 'TTS', sub: esc(TTS_NAME[tt.provider] ?? tt.provider), on: sel('tts') });
-    if (!DEMO) out += node({ to: '#/settings', icon: ic('gear'), label: 'Project settings', on: sel('settings') });
+    if (DEMO) out += node({ to: '#/tts', icon: ic('spk'), label: 'TTS', sub: esc(TTS_NAME[tt.provider] ?? tt.provider), on: sel('tts') });
+    else {
+      out += node({ to: '#/settings', icon: ic('gear'), label: 'Project settings', on: sel('settings') });
+      out += node({ to: '/#/settings', icon: ic('spk'), label: 'orch Settings', sub: 'model, voice, bell', tip: 'Set for all projects' });
+    }
   }
   return out + '</div>';
 }
@@ -647,13 +912,15 @@ function view() {
   const [a, b, c, d] = ui.route;
   if (HOME) {
     // A link from before projects (#/r/5.0.3, #/knowledge): it belongs to the default project, when one is set.
-    if (a && !['rnd', 'projects', 'tts'].includes(a) && data.defaultProject) { location.replace(`/p/${encodeURIComponent(data.defaultProject)}/${location.hash}`); return ''; }
+    if (a && !['rnd', 'projects', 'tts', 'settings'].includes(a) && data.defaultProject) { location.replace(`/p/${encodeURIComponent(data.defaultProject)}/${location.hash}`); return ''; }
+    if (a === 'settings') return settingsView();
+    if (a === 'tts') { history.replaceState(null, '', '#/settings/voice'); ui.route = ['settings', 'voice']; return settingsView(); } // the old TTS page is the Voice section now
     if (a === 'rnd') return rndView();
     if (a === 'projects' && b === 'new') return projectForm(null);
     if (a === 'projects' && b && c === 'edit') return projectForm((data.projects ?? []).find((p) => p.id === b) ?? null, b);
-    if (a === 'tts') return ttsView();
     return projectsView();
   }
+  if (a === 'tts' && !DEMO) { location.replace('/#/settings/voice'); return ''; } // voice is set for every project on home
   if (a === 'settings' && !DEMO) return projectForm(data.project, data.project?.id, true);
   if (!a) return chatView(); // readHash sends '#/' to the main room
   if (a === 'chat') return chatView();
@@ -782,7 +1049,7 @@ function releaseView(r) {
       <a class="tile" href="${href('r', r.id, 'deploy')}">${ic('deploy')}<b>DEPLOY</b><span>${deployLine(r)}</span></a>
     </div>${agentsOf(r).some(isActive) ? `<section><h3 class="h">On it now</h3><div class="agents">${agentsOf(r).filter(isActive).map(agentCard).join('')}</div></section>` : ''}`;
   if (r.failures?.length) out += `<section class="card"><h3 class="h">This patch fixes</h3>${failureList(r.failures)}</section>`;
-  if (r.story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went <span class="faint">by the task manager · ${ago(r.story.at)}</span></h3><p>${esc(r.story.text)}</p><div class="qvideo"><iframe class="video" title="The story of ${esc(r.id)}" src="${mediaUrl(r.story.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div></section>`;
+  if (r.story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went <span class="faint">by the task manager · ${ago(r.story.at)}</span></h3><p>${esc(r.story.text)}</p><div class="qvideo">${mediaFrame(mediaUrl(r.story.video), `The story of ${esc(r.id)}`)}</div></section>`;
   else if (['achieved', 'patched'].includes(r.stage) && !r.no_story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went</h3><p class="faint">The task manager is making the release story video.</p></section>`;
   if (r.notes) out += `<section class="card ok"><h3 class="h">Release notes</h3><p>${esc(r.notes)}</p></section>`;
   const found = r.qaqc.flatMap((q) => q.failures ?? []);
@@ -818,6 +1085,8 @@ function gitCard(r) {
 // Documents fill the whole view: the crumb bar above, the document below, nothing else.
 function frame(src, title) {
   ui.immersive = true;
+  const st = savedOffline(src);
+  if (st !== 'yes') return empty(st === 'no' ? 'Not saved offline yet. It opens when orch is back.' : 'Looking for the saved copy');
   ui.actions = `<a class="btn small" href="${src}" target="_blank" rel="noopener">Open in a tab</a>`;
   return `<iframe class="docframe" title="${esc(title)}" src="${src}" allow="fullscreen *; autoplay *" allowfullscreen></iframe>`;
 }
@@ -1064,12 +1333,14 @@ function bubble(m, mini = false) {
   let extra = '';
   let text = m.text;
   if (q && !mini) {
-    if (q.status === 'open') extra = qForm(q);
+    const ob = obAnswer(q.id);
+    const refused = ob && obBad(ob) && q.status !== 'open' ? `<div class="qlock bad">${obState(ob)}</div>` : '';
+    if (q.status === 'open') extra = qForm(q, 'Send answers', ob);
     else if (q.status === 'answered' && q.defaulted && !q.changed) { // went on with the recommended answers; still theirs to change
       ui.sel[q.id] ??= { ...q.answers };
-      extra = `<div class="qdef">${warn('No answer')}No answer in 20 min: work went on with the recommended answers (picked below). Change any and send; the agent is told.</div>${qForm(q, 'Change answers')}`;
-    } else if (q.status === 'answered') extra = qAnswered(q);
-    else { extra = '<div class="faint small">Withdrawn: asked again below as one video and one form.</div>'; text = q.text.length > 110 ? `${q.text.slice(0, 110)}...` : q.text; }
+      extra = `${refused}<div class="qdef">${warn('No answer')}No answer in 20 min: work went on with the recommended answers (picked below). Change any and send; the agent is told.</div>${qForm(q, 'Change answers', ob && !obBad(ob) ? ob : null)}`;
+    } else if (q.status === 'answered') extra = refused + qAnswered(q);
+    else { extra = `${refused}<div class="faint small">Withdrawn: asked again below as one video and one form.</div>`; text = q.text.length > 110 ? `${q.text.slice(0, 110)}...` : q.text; }
   }
   const tag = m.kind === 'feature' || m.kind === 'bug'
     ? `<span class="tag" data-k="${m.kind}">${m.kind}</span>${m.status ? `<span class="tag st" data-s="${esc(m.status)}">${esc({ new: 'sent', working: 'being worked on', done: 'handled' }[m.status] ?? m.status)}</span>` : ''}`
@@ -1078,7 +1349,7 @@ function bubble(m, mini = false) {
   const by = m.from === 'agent' ? m.role : me ? 'panth' : q && q.agent ? q.from : 'lead';
   const to = me && m.to?.length ? ` to ${m.to.map((id) => esc(short(agent(id)?.role, id))).join(', ')}` : '';
   return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${(q?.form && q.status !== 'withdrawn') || m.video ? ' wide' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
-    ${tag ? `<div class="tags">${tag}</div>` : ''}<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>${m.video ? `<div class="qvideo"><iframe class="video" title="Video: ${esc(text)}" src="${mediaUrl(m.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}${fileChips(m.attachments)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
+    ${tag ? `<div class="tags">${tag}</div>` : ''}<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video: ${esc(text)}`)}</div>` : ''}${fileChips(m.attachments)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
     <div class="bm">${me ? '' : sayBtn(`c-${esc(m.id)}`)}${me ? `You${to}` : esc(by === 'lead' ? 'Lead' : short(by, m.agent ?? q?.agent))} · ${clock(m.at)}</div></div></div>`;
 }
 
@@ -1087,16 +1358,55 @@ function bubble(m, mini = false) {
 // so the page can re-render without reloading the video.
 const formOf = (q) => q.form ?? [{ id: 'answer', q: q.text, options: q.options ?? [], recommended: null, why: '' }];
 const mediaUrl = (v) => `${BASE}/media/${encodeURIComponent(v)}`;
-function qForm(q, send = 'Send answers') {
+// Offline, only what this device saved opens: a video, picture or file never opened online shows what it is
+// instead of a browser error. Asked once per offline spell (the service worker's cache, else a request it answers).
+ui.media = new Map();
+function savedOffline(url) {
+  if (!ui.offline || DEMO) return 'yes';
+  const v = ui.media.get(url);
+  if (v) return v;
+  ui.media.set(url, 'checking');
+  (async () => {
+    let ok = false;
+    try { ok = !!(await caches?.match(url, { ignoreSearch: true })); } catch {}
+    // web/sw.js answers what it never saved with its own placeholder, marked x-orch-offline: not-saved
+    if (!ok) { try { const r = await fetch(url); ok = r.ok && r.headers.get('x-orch-offline') !== 'not-saved'; r.body?.cancel?.().catch?.(() => {}); } catch {} }
+    ui.media.set(url, ok ? 'yes' : 'no');
+    schedule();
+  })();
+  return 'checking';
+}
+const notSaved = (what) => `<div class="mph">This ${what} was not saved offline. It opens when orch is back.</div>`;
+const looking = '<div class="mph faint">Looking for the saved copy</div>';
+function mediaFrame(url, title) {
+  const st = savedOffline(url);
+  if (st !== 'yes') return st === 'no' ? notSaved('video') : looking;
+  return `<iframe class="video" title="${title}" src="${url}" allow="autoplay *; fullscreen *" allowfullscreen></iframe>`;
+}
+/** A form answer in the outbox (or just delivered and not yet in the state): the form shows it, locked. */
+const obAnswer = (qid) => waiting((x) => obKind(x) === 'question.answer' && x.args?.question === qid).at(-1) ?? ui.sentAns[qid] ?? null;
+function qForm(q, send = 'Send answers', lock = null) {
   const form = formOf(q);
+  if (lock) return qLocked(q, form, lock);
   return `<div class="qform" data-q="${esc(q.id)}">
-    ${q.video ? `<div class="qvideo"><iframe class="video" title="Video: ${esc(q.text)}" src="${mediaUrl(q.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}
+    ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
     <ol class="qlist">${form.map((x, i) => `<li class="qitem" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
       ${x.why ? `<div class="qwhy">${esc(x.why)}</div>` : ''}
       <div class="qopts" role="radiogroup">${x.options.map((o, k) => `<button type="button" class="qopt" role="radio" data-pick="${esc(q.id)}" data-id="${esc(x.id)}" data-text="${esc(o)}">${esc(o)}${x.recommended === k ? '<em>recommended</em>' : ''}</button>`).join('')}</div>
       <input class="qother" id="oth-${esc(q.id)}-${esc(x.id)}" data-other="${esc(q.id)}" placeholder="Or your own answer" ${DEMO ? 'disabled' : ''}></li>`).join('')}</ol>
     <textarea class="qnote" id="note-${esc(q.id)}" rows="2" placeholder="Anything else? (optional note, sent with your answers)" ${DEMO ? 'disabled' : ''}></textarea>
     <div class="qsend"><span class="qcount" id="cnt-${esc(q.id)}"></span><button class="btn primary" data-submit="${esc(q.id)}" disabled>${send}</button></div></div>`;
+}
+/** The owner's answer, waiting to be sent (or refused): the picks and the note stay on the form, locked. */
+function qLocked(q, form, ob) {
+  const ans = ob.args?.answers ?? {};
+  return `<div class="qform locked" data-q="${esc(q.id)}" data-locked="1">
+    ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
+    <ol class="qlist">${form.map((x, i) => `<li class="qitem decided" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
+      <div class="qopts" role="radiogroup">${x.options.map((o) => `<button type="button" class="qopt${ans[x.id] === o ? ' on' : ''}" role="radio" aria-checked="${ans[x.id] === o}" disabled>${esc(o)}</button>`).join('')}</div>
+      ${ans[x.id] && !x.options.includes(ans[x.id]) ? `<div class="qother lockedv">${esc(ans[x.id])}</div>` : ''}</li>`).join('')}</ol>
+    ${ob.args?.note ? `<div class="qnote lockedv">${esc(ob.args.note)}</div>` : ''}
+    <div class="qsend qlock${obBad(ob) ? ' bad' : ''}">${obBad(ob) ? obState(ob) : '<span class="obwait"><span class="clockic">◷</span> Answer waiting to send</span>'}</div></div>`;
 }
 function qAnswered(q) {
   const form = formOf(q);
@@ -1110,7 +1420,7 @@ function qValue(qid, id) {
 }
 /** Puts ui.sel back on the buttons and counts what is decided (after every render and every click). */
 function syncForms() {
-  for (const f of document.querySelectorAll('.qform')) {
+  for (const f of document.querySelectorAll('.qform:not([data-locked])')) {
     const qid = f.dataset.q;
     const items = [...f.querySelectorAll('.qitem')];
     let n = 0;
@@ -1120,16 +1430,17 @@ function syncForms() {
       for (const b of it.querySelectorAll('.qopt')) {
         const on = !other && ui.sel[qid]?.[id] === b.dataset.text;
         b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (b.getAttribute('aria-checked') !== String(on)) b.setAttribute('aria-checked', String(on));
       }
       const done = !!qValue(qid, id);
       it.classList.toggle('decided', done);
       if (done) n += 1;
     }
     const c = f.querySelector('.qcount');
-    if (c) c.textContent = n === items.length ? `All ${n} decided. Nothing is sent until you press Send.` : `${n} of ${items.length} decided`;
+    const ct = n === items.length ? `All ${n} decided. Nothing is sent until you press Send.` : `${n} of ${items.length} decided`;
+    if (c && c.textContent !== ct) c.textContent = ct; // written only when it changes: no mutation on an idle form
     const b = f.querySelector('[data-submit]');
-    if (b) b.disabled = DEMO || n !== items.length;
+    if (b && b.disabled !== (DEMO || n !== items.length)) b.disabled = DEMO || n !== items.length;
   }
 }
 
@@ -1154,7 +1465,8 @@ const fileChips = (l) => {
   const sounds = DEMO ? [] : (l ?? []).filter(isSound);
   const rest = (l ?? []).filter((f) => !pics.includes(f) && !sounds.includes(f));
   const url = (f) => `${BASE}/file/${encodeURIComponent(String(f).split('/').pop())}`;
-  return `${sounds.length ? `<div class="audios">${sounds.map((f) => `<audio controls preload="none" src="${url(f)}" title="${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}"></audio>`).join('')}</div>` : ''}${pics.length ? `<div class="pics">${pics.map((f) => `<a href="${url(f)}" target="_blank" rel="noopener"><img src="${url(f)}" alt="${esc(String(f).split('/').pop())}"></a>`).join('')}</div>` : ''}${rest.length ? `<div class="atts">${rest.map((f) => `<span class="att">${ic('file')}${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}</span>`).join('')}</div>` : ''}`;
+  const off = (f, what) => { const st = savedOffline(url(f)); return st === 'yes' ? '' : st === 'no' ? notSaved(what) : looking; };
+  return `${sounds.length ? `<div class="audios">${sounds.map((f) => off(f, 'file') || `<audio controls preload="none" src="${url(f)}" title="${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}"></audio>`).join('')}</div>` : ''}${pics.length ? `<div class="pics">${pics.map((f) => off(f, 'picture') || `<a href="${url(f)}" target="_blank" rel="noopener"><img src="${url(f)}" alt="${esc(String(f).split('/').pop())}"></a>`).join('')}</div>` : ''}${rest.length ? `<div class="atts">${rest.map((f) => `<span class="att">${ic('file')}${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}</span>`).join('')}</div>` : ''}`;
 };
 function agentBubble(m) {
   const a = agent(m.agent);
@@ -1162,7 +1474,7 @@ function agentBubble(m) {
   const last = t && t.id === m.talk && !S().chat.some((x) => x.at > m.at && (x.talk === m.talk || x.to?.includes(m.agent)));
   return `<div class="bub ag${t?.asks_at && last ? ' ask' : ''}${m.video ? ' wide' : ''}" style="--c:var(${PCOL[m.role] ?? '--text3'})">${avatar(m.role)}<div class="bb">
     <div class="rname">${esc(ONE[m.role] ?? pname(m.role))}<a class="mono" href="${href('a', m.agent)}" title="Open its session">${esc(m.agent)}${a?.task ? ` · ${esc(a.task)}` : ''}</a></div>
-    <div class="bt" data-say="c-${esc(m.id)}">${mdx(m.text, a?.release && rel(a.release))}</div>${m.video ? `<div class="qvideo"><iframe class="video" title="Video" src="${mediaUrl(m.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}${fileChips(m.attachments)}
+    <div class="bt" data-say="c-${esc(m.id)}">${mdx(m.text, a?.release && rel(a.release))}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}${fileChips(m.attachments)}
     ${last && m.options?.length ? `<div class="replies">${m.options.map((o) => `<button class="rep" data-reply="${esc(m.agent)}" data-text="${esc(o)}" title="Puts it in the box; you press Send">${esc(o)}</button>`).join('')}</div>` : ''}
     <div class="bm">${sayBtn(`c-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`;
 }
@@ -1419,9 +1731,9 @@ function chatView() {
   crumbs(['Lead Agent']);
   ui.immersive = true;
   return `<div class="chatwrap room main">
-    <div class="roomhead" id="roomhead"></div>
-    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="chatcol"></div><div class="chatcol tys" id="tys"></div></div>${JUMP}</div>
-    <div class="composer" id="composer"></div></div>`;
+    <div class="roomhead" id="roomhead" data-own></div>
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="chatcol" data-own></div><div class="chatcol tys" id="tys" data-own></div></div>${JUMP}</div>
+    <div class="composer" id="composer" data-own></div></div>`;
 }
 // ── R&D: the owner's own agent, in sessions (lib/rnd.mjs) ────────────────────
 // A fresh project (no release, no roadmap, setup not done) shows the Setup Agent instead of the lead.
@@ -1440,9 +1752,9 @@ function rndView() {
   crumbs([agentName()]);
   ui.immersive = true;
   return `<div class="chatwrap room main rnd">
-    <div class="roomhead" id="rndhead"></div>
-    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="rndcol"></div><div class="chatcol tys" id="rndtys"></div></div>${JUMP}</div>
-    <div class="composer" id="composer"></div></div>`;
+    <div class="roomhead" id="rndhead" data-own></div>
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="rndcol" data-own></div><div class="chatcol tys" id="rndtys" data-own></div></div>${JUMP}</div>
+    <div class="composer" id="composer" data-own></div></div>`;
 }
 const AGV = () => (HOME ? 'main' : 'rnd'); // the avatar of this scope's own agent
 function rndItems(s) {
@@ -1450,7 +1762,7 @@ function rndItems(s) {
   if (!s) return mine;
   return [...s.messages.map((m) => [m.id, m.from === 'sys' ? `<div class="sys">${esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`
     : m.from === 'panth' ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(m.attachments)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`
-      : `<div class="bub ag wide" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${m.video ? `<div class="qvideo"><iframe class="video" title="Video" src="${mediaUrl(m.video)}" allow="autoplay *; fullscreen *" allowfullscreen></iframe></div>` : ''}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`]), ...mine];
+      : `<div class="bub ag wide" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`]), ...mine];
 }
 // R&D threads on the right, like chat threads: bookmarked ones on top in the owner's order (drag to reorder), then the
 // rest by last activity. Each one can be renamed, bookmarked or deleted from its row.
@@ -1462,6 +1774,7 @@ const GRIP = '<svg viewBox="0 0 16 16"><g fill="currentColor"><circle cx="6" cy=
 document.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('[data-grip]');
   if (!g || DEMO) return;
+  if (ui.offline) return toast(NEEDS); // the order is kept by the engine
   e.preventDefault();
   const row = g.closest('.trow');
   const box = row.parentElement;
@@ -1481,13 +1794,13 @@ document.addEventListener('pointerdown', (e) => {
       const ids = [...document.querySelectorAll('.pgroup > .trow')].map((x) => x.dataset.pid);
       const ps = data.projects ?? [];
       if (ids.join() !== ps.filter((p) => !p.archived).map((p) => p.id).join()) { ids.forEach((id, i) => { const p = ps.find((x) => x.id === id); if (p) p.order = i; }); ps.sort((a, b) => a.order - b.order); await homeCall('project.order', { ids }); }
-      ui.last.side = '';
+      $('#side').__m = '';
       return render();
     }
     const ids = [...box.children].map((x) => x.dataset.tid);
     const was = S().rnd.sessions.filter((x) => x.pinned != null).sort((a, b) => a.pinned - b.pinned).map((x) => x.id);
     if (ids.join() !== was.join()) { S().rnd.sessions.forEach((x) => { const k = ids.indexOf(x.id); if (k >= 0) x.pinned = k + 1; }); await cmd('rnd.order', { ids }); }
-    ui.last.side = '';
+    $('#side').__m = '';
     render();
   };
   document.addEventListener('pointermove', move);
@@ -1514,40 +1827,19 @@ function syncRnd() {
   const col = $('#rndcol');
   if (!col) return;
   const log = $('#chatlog');
-  const stick = !col.childElementCount || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const stick = !col.querySelector('.ri') || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   const s = rndCur();
   const all = rndSessions();
   put($('#rndhead'), `${avatar(AGV(), true)}<div class="grow rtitle"><b class="ell">${esc(SETUP() ? 'Setup Agent' : s?.title ?? 'New thread')}</b><span class="faint">${s ? `${esc(s.id)}${s.folder ? ` · ${esc(s.folder)}` : ''} · ${usd(s.cost_usd ?? 0)}${s.status === 'running' ? ' · working' : ''}` : HOME ? 'Your own agent, outside every project' : SETUP() ? (S().setup?.done ? 'Setup done: the Lead Agent room is open' : 'Sets the project up before the first release') : 'Your own agent, outside the release team'}</span></div>
     ${s?.status === 'running' ? `<button class="idl" data-rndstop="${esc(s.id)}">Stop</button>` : ''}`);
   void all;
   const items = rndItems(s);
-  if (!items.length) put(col, rndEmpty());
-  else {
-    if (col.__h) { col.innerHTML = ''; col.__h = null; }
-    const have = new Map([...col.children].map((e) => [e.dataset.key, e]));
-    let at = col.firstElementChild;
-    for (const [key, html] of items) {
-      let el = have.get(key);
-      have.delete(key);
-      if (!el || el.__h !== html) {
-        const n = document.createElement('div');
-        n.className = 'ri';
-        n.dataset.key = key;
-        n.innerHTML = html;
-        n.__h = html;
-        if (el) { if (at === el) at = el.nextElementSibling; el.remove(); }
-        col.insertBefore(n, at);
-        el = n;
-      } else if (el === at) at = at.nextElementSibling;
-      else col.insertBefore(el, at);
-    }
-    for (const e of have.values()) e.remove();
-  }
+  put(col, items.length ? rows(items) : rndEmpty());
   put($('#rndtys'), s?.status === 'running' ? `<div class="tyl">${avatar(AGV(), true)}<i class="typing in"><i></i><i></i><i></i></i><b>${agentName()}</b>${todoNow(s) ? `<span class="tdn">${todoNow(s).d}/${todoNow(s).n}</span>` : ''}<span class="ell">${esc(s.activity ?? 'thinking')}</span></div>${s.todo?.length ? `<div class="card rtodo">${todoList(s.todo)}</div>` : ''}` : '');
   const box = $('#composer');
   const who = HOME ? 'the Main agent' : SETUP() ? 'the Setup Agent' : 'R&D';
   const html = `<div class="chatcol">${composeBox(DEMO ? 'The demo is read only' : s ? `Ask ${who}` : `Ask ${who}: a new thread starts with this message`)}</div>`;
-  if (box.__h !== html) {
+  if (box.__m !== html) {
     const t = $('#chatText');
     const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, h: t.style.height };
     put(box, html);
@@ -1562,38 +1854,17 @@ function syncRoom() {
   const col = $('#chatcol');
   if (!col) return;
   const log = $('#chatlog');
-  const stick = !col.childElementCount || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const stick = !col.querySelector('.ri') || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   const l = openTalks();
   const inside = [...new Set(['lead', ...l.map((t) => t.role)])];
   put($('#roomhead'), `<div class="stackav">${inside.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>Lead agent room</b><span class="faint">${l.length ? `You, the lead, ${l.map((t) => esc(short(t.role, t.agent))).join(', ')}` : 'You and the lead. An agent that needs you comes in here by itself.'}</span></div>`);
   const items = chatItems();
-  if (!items.length) put(col, chatEmpty());
-  else {
-    if (col.__h) { col.innerHTML = ''; col.__h = null; }
-    const have = new Map([...col.children].map((e) => [e.dataset.key, e]));
-    let at = col.firstElementChild;
-    for (const [key, html] of items) {
-      let el = have.get(key);
-      have.delete(key);
-      if (!el || el.__h !== html) {
-        const n = document.createElement('div');
-        n.className = 'ri';
-        n.dataset.key = key;
-        n.innerHTML = html;
-        n.__h = html;
-        if (el) { if (at === el) at = el.nextElementSibling; el.remove(); }
-        col.insertBefore(n, at);
-        el = n;
-      } else if (el === at) at = at.nextElementSibling;
-      else col.insertBefore(el, at);
-    }
-    for (const e of have.values()) e.remove();
-  }
+  put(col, items.length ? rows(items) : chatEmpty());
   put($('#tys'), atWork());
   // the composer: the text, the cursor and the focus stay
   const box = $('#composer');
   const html = composer();
-  if (box.__h !== html) {
+  if (box.__m !== html) {
     const t = $('#chatText');
     const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, h: t.style.height };
     put(box, html);
@@ -1606,7 +1877,6 @@ function syncRoom() {
   syncJump();
   syncForms();
 }
-function put(el, html) { if (el.__h !== html) { el.innerHTML = html; el.__h = html; } }
 const chatEmpty = () => `<div class="chatempty">${avatar('lead')}<h2>The lead agent room</h2>
   <p class="muted">The lead is a script, not an AI. It passes what you write to the team. An agent that needs you comes in here and talks to you directly.</p>
   <ol class="steps"><li><b>Send the zip</b><span>The repository and the verdicts, as a feature. The product owner reads it and asks you what it needs.</span></li>
@@ -1654,14 +1924,13 @@ function projectsView() {
     ${arch.length ? `<h2 class="sub2">Archived</h2><div class="pgrid">${arch.map(card).join('')}</div>` : ''}
   </div>`;
 }
+// A project keeps only these; model, team size, voice and bell are orch-wide (home Settings).
 const SETTINGS = [
-  ['major', 'Major version', 'number', 'N1 of every release: N1.0.0, N1.1.0, ... (fixed)'],
-  ['model', 'Model', 'text', 'The agents\' model (opus, sonnet, a full model id); empty = the default'],
-  ['maxDevs', 'Developers at once', 'number', 'How many build tasks run side by side'],
-  ['maxAgents', 'Agents at once', 'number', 'Every persona together'],
-  ['knowledge', 'Product Knowledge folder', 'text', 'In the repository; default knowledge'],
+  ['major', 'Major version', 'number', 'N1 of every release: N1.0.0, N1.1.0, ... (fixed once a release exists)'],
   ['ship', 'Ship command', 'text', 'Runs after an achieved release is tagged (JO_VERSION, JO_TAG, JO_SHA); "false" = tag only'],
+  ['knowledge', 'Product Knowledge folder', 'text', 'In the repository; default knowledge'],
 ];
+const ORCH_LINE = 'Model, team size, voice and bell are set for all projects in orch Settings.';
 function projectForm(p, id = null, inProject = false) {
   if (id && !p) return empty(`No project ${esc(id)}.`);
   crumbs(...(inProject ? [['Project settings']] : [['Projects', '#/projects'], [p ? esc(p.name) : 'New project']]));
@@ -1670,32 +1939,35 @@ function projectForm(p, id = null, inProject = false) {
   const f = ui.pform;
   const st = p?.settings ?? {};
   const v = (x) => esc(x ?? '');
+  const hasRelease = inProject ? S().releases.length > 0 : (p?.releases ?? 0) > 0;
   const logoNow = f.logoPreview ? `<img class="plogo lg" src="${f.logoPreview}" alt="">` : f.logo === '' ? plogo({ ...p, name: p?.name ?? '?', logo: null }, 'lg') : plogo(p ?? { name: '?', color: '#ff9f43' }, 'lg');
   return `<div class="page pform">
-    <div class="rhead"><h1 class="tight">${p ? `${esc(p.name)}: settings` : 'New project'}</h1><span class="muted">${p ? 'Changes apply on the engine\'s next tick.' : 'Its agents work in the folder you name. The engine starts paused: press Start on its page.'}</span></div>
+    <div class="rhead"><h1 class="tight">${p ? `${esc(p.name)} · Settings` : 'New project'}</h1><span class="muted">${p ? 'Changes apply on the engine\'s next tick.' : 'Its agents work in the folder you name. The engine starts paused: press Start on its page.'}</span></div>
     <div class="card form">
-      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60"></label>
+${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60"></label>
       <label class="fl"><span>Repository folder</span><input id="pf-repo" class="mono" value="${v(p?.repo)}" placeholder="/Users/you/Dev/my-product" spellcheck="false"><small class="faint">An absolute path on this machine. Agents read and build here; the lead commits each release here.</small></label>
       <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two">${v(p?.desc)}</textarea></label>
       <div class="fl"><span>Logo</span><div class="row gap12">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><label class="btn sm">Upload picture<input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(p?.color ?? '#ff9f43')}"></label></div></div>
-      <details class="fl"${p ? ' open' : ''}><summary>Engine settings</summary>
-        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => `<label class="fl"><span>${label}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"><small class="faint">${esc(tip)}</small></label>`).join('')}
-        <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>The lead commits each release (only its own paths)</span></label>
-        ${p ? `<label class="fl chk"><input type="checkbox" id="pf-enabled"${p.enabled ? ' checked' : ''}><span>Enabled (off: no agent starts; running ones finish)</span></label>` : ''}</div>
+`}      <details class="fl"${p ? ' open' : ''}><summary>Release settings</summary>
+        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
+        <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>Commit: the lead commits each release (only its own paths)</span></label>
+        <p class="orchline faint small">${ORCH_LINE} <a href="/#/settings">Open orch Settings</a></p>
+        ${p && !inProject ? `<label class="fl chk"><input type="checkbox" id="pf-enabled"${p.enabled ? ' checked' : ''}><span>Enabled (off: no agent starts; running ones finish)</span></label>` : ''}</div>
       </details>
-      <div class="row gap8 factions"><button class="btn primary" data-psave="${v(p?.id ?? '')}">${p ? 'Save' : 'Create project'}</button>${p ? `<button class="btn" data-parchive="${v(p.id)}">${p.archived ? 'Bring back' : 'Archive'}</button>${p.archived ? `<button class="btn danger" data-pdelete="${v(p.id)}">Delete</button>` : ''}` : ''}<span class="grow"></span>${p && !p.archived && !inProject ? `<a class="btn" href="/p/${encodeURIComponent(p.id)}/">Open</a>` : ''}</div>
+      <div class="row gap8 factions"><button class="btn primary" data-psave="${v(p?.id ?? '')}"${ui.offline ? ` disabled title="${NEEDS}"` : ''}>${p ? 'Save' : 'Create project'}</button>${ui.offline ? `<span class="needs">${NEEDS}</span>` : ''}${p ? `<button class="btn" data-parchive="${v(p.id)}">${p.archived ? 'Bring back' : 'Archive'}</button>${p.archived ? `<button class="btn danger" data-pdelete="${v(p.id)}">Delete</button>` : ''}` : ''}<span class="grow"></span>${p && !p.archived && !inProject ? `<a class="btn" href="/p/${encodeURIComponent(p.id)}/">Open</a>` : ''}</div>
     </div></div>`;
 }
 async function saveProject(btn) {
   const val = (id) => document.getElementById(id)?.value.trim() ?? '';
   const settings = {};
-  for (const [k] of SETTINGS) { const x = val(`pf-s-${k}`); settings[k] = x; }
+  for (const [k] of SETTINGS) { const el = document.getElementById(`pf-s-${k}`); if (el && !el.disabled) settings[k] = el.value.trim(); }
   settings.commit = !!document.getElementById('pf-s-commit')?.checked;
   const f = ui.pform ?? {};
   const typed = val('pf-logotext');
   const logo = f.logo && f.logoPreview ? f.logo : f.logo === '' && !typed ? '' : typed || undefined;
-  const args = { name: val('pf-name'), repo: val('pf-repo'), desc: val('pf-desc'), color: val('pf-color'), settings, ...(logo !== undefined ? { logo } : {}) };
-  if (!args.name || !args.repo) return toast('A name and a repository folder, first.');
+  const inProject = !document.getElementById('pf-name'); // a project's own Settings page: the release settings only
+  const args = inProject ? { settings } : { name: val('pf-name'), repo: val('pf-repo'), desc: val('pf-desc'), color: val('pf-color'), settings, ...(logo !== undefined ? { logo } : {}) };
+  if (!inProject && (!args.name || !args.repo)) return toast('A name and a repository folder, first.');
   const id = btn.dataset.psave;
   if (id) { const en = document.getElementById('pf-enabled'); if (en) args.enabled = en.checked; }
   btn.disabled = true;
@@ -1709,6 +1981,7 @@ async function saveProject(btn) {
 }
 document.addEventListener('change', async (e) => {
   if (e.target.id !== 'pf-logofile' || !e.target.files?.[0]) return;
+  if (ui.offline) { e.target.value = ''; return toast(NEEDS); }
   const file = e.target.files[0];
   const r = await fetch(`/api/upload?name=${encodeURIComponent(file.name.replace(/[^A-Za-z0-9._-]/g, '_'))}`, { method: 'POST', body: file }).catch(() => null);
   const j = await r?.json().catch(() => ({}));
@@ -1725,6 +1998,7 @@ document.addEventListener('drop', async (e) => {
   const f = e.target.closest?.('[data-folder]');
   const id = e.dataTransfer?.getData('text/orch-thread');
   if (!f || !id) return;
+  if (ui.offline) return toast(NEEDS);
   e.preventDefault();
   f.classList.remove('dropin');
   await cmd('rnd.move', { session: id, folder: f.dataset.folder });
@@ -1781,16 +2055,18 @@ function sections(text) {
 async function fetchFile(key, url, pick = (j) => j.text ?? '') {
   if (key in ui.files) return;
   ui.files[key] = undefined;
-  const j = await fetch(url).then((r) => r.json()).catch(() => ({}));
-  ui.files[key] = pick(j);
+  const j = await fetch(url).then((r) => r.json()).catch(() => null);
+  if (!j) (ui.filesFailed ??= new Set()).add(key); // asked again when orch is back
+  ui.files[key] = pick(j ?? {});
   ui.last.main = '';
   schedule();
 }
 async function loadKnowledge() {
-  const j = await fetch(`${BASE}/api/docs`).then((r) => r.json()).catch(() => ({ pages: [] }));
+  const j = await fetch(`${BASE}/api/docs`).then((r) => r.json()).catch(() => null);
+  if (!j) return; // offline: the list on screen stays
   ui.knowledge = j.pages ?? [];
   ui.pages = {}; // release documents grow too
-  ui.last.side = '';
+  $('#side').__m = '';
   if (data) render();
 }
 
@@ -1809,7 +2085,6 @@ function openDrawer(id) {
   if (ui.drawer?.id === id) return;
   if (!ui.drawer) drawerBack = document.activeElement;
   ui.drawer = { id, total: 0 };
-  ui.last.drawer = '';
   $('#dlog').innerHTML = ''; // never the last agent's lines under this one's name
   drawerLog();
   if (!data) return;
@@ -1837,7 +2112,7 @@ function drawer() {
     ${why ? `<div class="why">${warn(why)}<span class="grow">${esc(why)}</span>${onYou(a) ? '<a class="btn primary small" href="#/chat">Answer</a>' : ''}</div>` : ''}
     ${a.todo?.length ? `<div class="dtodo"><div class="row between"><b>Task list</b><span class="faint">${todoNow(a).d} of ${todoNow(a).n}${a.todo_at ? ` · ${ago(a.todo_at)}` : ''}</span></div>${todoList(a.todo)}</div>` : isActive(a) ? '<div class="dtodo faint small">No task list yet.</div>' : ''}
     ${a.summary && a.status !== 'running' ? `<div class="dsum">${clamp(`sum:${a.id}`, mdx(a.summary, a.release && rel(a.release)), a.summary.length > 260)}</div>` : ''}`;
-  if (head !== ui.last.drawer) { $('#dtop').innerHTML = head; ui.last.drawer = head; }
+  put($('#dtop'), head);
 }
 const logLine = (l) => {
   const t = l.at ? `<time>${clock(l.at)}</time>` : '';
@@ -1929,13 +2204,17 @@ async function ttsSet(next) {
   const cfg = { ...ttsSettings(), ...next };
   if (next.provider && !('voice' in next)) cfg.voice = null;
   reader.stop();
-  if (DEMO) { localStorage.setItem('jo.tts', JSON.stringify(cfg)); ui.last.side = ''; return render(); }
+  if (DEMO) { localStorage.setItem('jo.tts', JSON.stringify(cfg)); $('#side').__m = ''; return render(); }
   ui.ttsPending = cfg;
   render();
   if (!(await cmd('tts.set', cfg))) ui.ttsPending = null; // refused: back to what the engine has
 }
 function ttsView() {
   crumbs(['Engine', '#/activity'], ['TTS']);
+  return `<div class="page tts">${ttsBody()}</div>`;
+}
+/** The read-aloud controls of 0.x: the demo's TTS page, and the Voice section of home Settings (ctx.voiceSection). */
+function ttsBody() {
   const t = ttsLoad();
   const cfg = ttsSettings();
   const engine = ui.ttsVoca;
@@ -1962,7 +2241,7 @@ function ttsView() {
     const order = Object.keys(groups).sort((a, b) => (b.startsWith('American') - a.startsWith('American')) || (b.startsWith('British') - a.startsWith('British')) || a.localeCompare(b));
     voices = order.map((g) => `<div class="vgroup"><div class="vg">${esc(g)}</div><div class="vlist">${groups[g].map((v) => `<button class="vopt${(cfg.voice ?? 'af_heart') === v ? ' on' : ''}" data-ttsvoice="${esc(v)}">${esc(kokoroLabel(v).split(' · ')[0])}<span>${esc(kokoroLabel(v).split(' · ')[1].split(' ').pop())}</span></button>`).join('')}</div></div>`).join('');
   }
-  return `<div class="page tts"><h2 class="tight">Read aloud</h2>
+  return `<div class="tts"><h2 class="tight">Read aloud</h2>
     <p class="muted">Every message has a speaker button. It reads the message with the voice you pick here and lights up each word as it is said. Tap a word to jump there; the button pauses and plays. Picking a voice plays it.${DEMO ? ' In the demo your pick stays in this browser.' : ' Your pick holds on every device you open this page on.'}</p>
     <div class="provs" role="radiogroup" aria-label="Voice engine">${cards.map(([id, name, what, st]) => `<button role="radio" aria-checked="${cfg.provider === id}" class="prov${cfg.provider === id ? ' on' : ''}" data-ttsprov="${id}"><b>${name}</b><span class="pw">${what}</span><span class="ps">${st}</span></button>`).join('')}</div>
     <h3>Try it</h3>
@@ -1970,6 +2249,46 @@ function ttsView() {
     <div class="row gap8 ttsbar"><h3 class="grow">Voice</h3><span class="faint small">Speed</span><div class="seg small">${[0.8, 1, 1.2, 1.5].map((r) => `<button class="${cfg.rate === r ? 'on' : ''}" data-ttsrate="${r}">${r}x</button>`).join('')}</div></div>
     ${voices}
   </div>`;
+}
+
+// ── home Settings (web/settings.js) and Install (web/install.js): drawn by their own files ──
+// window.orchSettings = { view(ctx), bind(root, ctx) } and window.orchInstall = { banner(ctx), button(ctx), bind(root, ctx) }.
+// A missing file shows nothing and breaks nothing; without settings.js the Voice controls still show here.
+function settingsView() {
+  crumbs(['Settings']);
+  const S7 = window.orchSettings;
+  if (S7?.view) { try { return S7.view(ctx()); } catch (e) { console.error(e); } }
+  return `<div class="page tts">${ttsBody()}</div>`;
+}
+/** Asks the service worker (web/sw.js): usage, save everything, clear media. onProgress gets { type: 'progress', done, of }. */
+function swAsk(type, onProgress) {
+  return new Promise((ok, no) => {
+    const c = navigator.serviceWorker?.controller;
+    if (!c) return no(new Error('Offline is off on this address.'));
+    const ch = new MessageChannel();
+    const t = setTimeout(() => no(new Error('The offline store did not answer.')), type === 'orch:save-all' ? 900_000 : 15_000);
+    ch.port1.onmessage = (e) => { const d = e.data ?? {}; if (d.type === 'progress') return onProgress?.(d); clearTimeout(t); ok(d); };
+    c.postMessage({ type }, [ch.port2]);
+  });
+}
+function ctx() {
+  return { data, cmd, homeCall, offline: !!ui.offline, voiceSection: ttsBody, sw: swAsk, put, schedule, route: ui.route };
+}
+/** After every render: the settings page binds to what it drew; the banner and the Install button go in their places. */
+function mounts() {
+  const c = ctx();
+  if (HOME && ui.route[0] === 'settings' && window.orchSettings?.bind) { try { window.orchSettings.bind($('#main'), c); } catch (e) { console.error(e); } }
+  const I = window.orchInstall;
+  let ban = $('#banner');
+  if (!ban) { ban = document.createElement('div'); ban.id = 'banner'; document.querySelector('.mainwrap')?.prepend(ban); }
+  let foot = $('#sidefoot');
+  if (!foot) { foot = document.createElement('div'); foot.id = 'sidefoot'; $('#sidebar')?.append(foot); }
+  if (DEMO || !I) return;
+  try {
+    put(ban, I.banner?.(c) ?? '');
+    put(foot, HOME ? I.button?.(c) ?? '' : '');
+    I.bind?.(document.body, c);
+  } catch (e) { console.error(e); }
 }
 
 function activityView() {
@@ -2004,12 +2323,14 @@ function after() {
 // ── input ─────────────────────────────────────────────────────────────────
 document.addEventListener('click', async (e) => {
   if (ui.attachMenu && !e.target.closest('.attwrap')) { ui.attachMenu = false; render(); }
+  if (ui.offline && e.target.closest('a[href="#/rnd/new"]')) { e.preventDefault(); return toast(NEEDS); }
   const link = e.target.closest('a[href^="#/a/"]');
   if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); return openDrawer(decodeURIComponent(link.getAttribute('href').slice(4))); }
   const line = e.target.closest('.lt');
   if (line && !String(getSelection())) return line.classList.toggle('open');
-  const t = e.target.closest('[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obretry],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,#startBtn,#menuBtn,#scrim');
+  const t = e.target.closest('[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,#startBtn,#menuBtn,#scrim');
   if (!t) return;
+  if (ui.offline && t.matches(ONLINE_ONLY)) { e.preventDefault(); return toast(NEEDS); } // offline: only messages and form answers wait
   if (t.hasAttribute('data-close') || t.id === 'dscrim') return closeDrawer();
   if (t.id === 'jump') { const l = $('#chatlog'); return l.scrollTo({ top: l.scrollHeight }); }
   if (t.dataset.expand) { const k = t.dataset.expand; ui.expanded.has(k) ? ui.expanded.delete(k) : ui.expanded.add(k); ui.last.drawer = ''; ui.hold = true; return render(); }
@@ -2052,8 +2373,8 @@ document.addEventListener('click', async (e) => {
     return render();
   }
   if (t.dataset.thread) { ui.threadsOpen = false; location.hash = `#/rnd/${t.dataset.thread}`; return; }
-  if (ui.moveMenu && !t.dataset.rndmove && t.dataset.rndmoveto == null && !t.dataset.rndmovenew) { ui.moveMenu = null; ui.last.side = ''; render(); }
-  if (t.dataset.rndmove) { if (DEMO) return cmd(); ui.moveMenu = ui.moveMenu === t.dataset.rndmove ? null : t.dataset.rndmove; ui.last.side = ''; return render(); }
+  if (ui.moveMenu && !t.dataset.rndmove && t.dataset.rndmoveto == null && !t.dataset.rndmovenew) { ui.moveMenu = null; $('#side').__m = ''; render(); }
+  if (t.dataset.rndmove) { if (DEMO) return cmd(); ui.moveMenu = ui.moveMenu === t.dataset.rndmove ? null : t.dataset.rndmove; $('#side').__m = ''; return render(); }
   if (t.dataset.rndmoveto != null) { ui.moveMenu = null; await cmd('rnd.move', { session: t.dataset.sid, folder: t.dataset.rndmoveto }); return; }
   if (t.dataset.rndmovenew) {
     ui.moveMenu = null;
@@ -2070,8 +2391,7 @@ document.addEventListener('click', async (e) => {
   }
   if (t.dataset.foldname) { const to = prompt('Rename the folder', t.dataset.foldname); if (to?.trim() && to.trim() !== t.dataset.foldname) await cmd('rnd.folder.rename', { from: t.dataset.foldname, to: to.trim() }); return; }
   if (t.dataset.folddel) { if (confirm(`Delete the folder "${t.dataset.folddel}"? Its threads stay, outside any folder.`)) await cmd('rnd.folder.delete', { name: t.dataset.folddel }); return; }
-  if (t.dataset.obretry) { await OB?.retry(t.dataset.obretry); return; }
-  if (t.dataset.obdrop) { if (confirm('Discard this message? It was never sent.')) await OB?.drop(t.dataset.obdrop); return; }
+  if (t.dataset.obdrop) { if (confirm('Discard it? It was never delivered.')) await obDiscard(t.dataset.obdrop); return; }
   if (t.dataset.psave != null) return saveProject(t);
   if (t.dataset.parchive) {
     const p = (data.projects ?? []).find((x) => x.id === t.dataset.parchive) ?? data.project;
@@ -2087,7 +2407,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (t.dataset.pclearlogo) { ui.pform = { ...(ui.pform ?? {}), logo: '', logoPreview: null }; ui.last.main = ''; return render(); }
-  if (t.dataset.pstar) { e.preventDefault(); const p = (data.projects ?? []).find((x) => x.id === t.dataset.pstar); if (!p) return; p.starred = !p.starred; ui.last.side = ''; render(); await homeCall('project.update', { id: p.id, starred: p.starred }); return; }
+  if (t.dataset.pstar) { e.preventDefault(); const p = (data.projects ?? []).find((x) => x.id === t.dataset.pstar); if (!p) return; p.starred = !p.starred; $('#side').__m = ''; render(); await homeCall('project.update', { id: p.id, starred: p.starred }); return; }
   if (t.dataset.rndpin) { const x = S().rnd.sessions.find((y) => y.id === t.dataset.rndpin); await cmd('rnd.pin', { session: x.id, pinned: x.pinned == null }); return; }
   if (t.dataset.pick) { // select only: no request
     const qid = t.dataset.pick;
@@ -2105,9 +2425,11 @@ document.addEventListener('click', async (e) => {
     const note = document.getElementById(`note-${qid}`)?.value.trim() ?? '';
     if (!confirm(`Send your ${Object.keys(answers).length} answer${Object.keys(answers).length > 1 ? 's' : ''} to ${pname(q.from).toLowerCase()}?`)) return;
     t.disabled = true;
-    if (await cmd('question.answer', { question: qid, answers, note })) { delete ui.sel[qid]; toast('Answers sent; the agent carries on.'); }
-    else t.disabled = false;
-    return;
+    // Through the outbox, like a message: offline it waits on this device, locked on the form, and goes once.
+    if (!(await post('question.answer', { question: qid, answers, note }))) { t.disabled = false; return; }
+    toast(ui.offline ? 'Saved on this device: it goes when orch is back.' : 'Answers sent; the agent carries on.');
+    await outboxLoad();
+    return render();
   }
   if (t.dataset.ttsprov) {
     if (t.dataset.ttsprov === 'voca' && ui.ttsVoca !== 'ready') { ui.ttsVoca = 'loading'; reader.loadVoca().catch((err) => { ui.ttsVoca = null; toast(err.message); schedule(); }); }
@@ -2120,7 +2442,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.rndname) {
     if (DEMO) return cmd();
     ui.renamingThread = t.dataset.rndname;
-    ui.last.side = '';
+    $('#side').__m = '';
     render();
     const n = $('#threadName');
     if (n) { n.focus(); n.select(); }
@@ -2139,6 +2461,7 @@ document.addEventListener('click', async (e) => {
     if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) return toast('Wait, an attachment is still uploading.');
     if (ui.rec) return toast('Stop the recording first.');
     const cur = rndCur();
+    if (ui.offline && !cur && !SETUP()) return toast(NEEDS); // a new thread needs the engine; the text stays in the box
     t.disabled = true;
     // Through the outbox: it waits on this device if the engine is away. A new thread opens when the engine has it.
     const ok = await post('rnd.send', { session: cur?.id, ...(SETUP() && !cur ? { setup: true } : {}), text: withTranscripts(v), attachments: ui.attach.filter((a) => a.path).map((a) => a.path) }, ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })));

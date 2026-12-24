@@ -86,6 +86,14 @@ and the doctor sees it. A command (<code>onCommand</code>) wakes the loop at onc
 (<code>createHandler</code>) and its running agents adopted. Home's <code>project.*</code> commands call
 <code>refresh()</code>, so a project made, changed or archived is picked up at once; new settings apply on the next tick.
 Home's page payload includes every project's live summary, and any project's change pushes a new home payload.</p>
+<p><b>Orch-wide settings.</b> Before the projects open, <code>dropMoved()</code> (<code>lib/settings.mjs</code>) removes
+from each <code>project.json</code> the settings that are orch-wide now, one <code>engine.log</code> line per project. Every
+tick starts by checking <code>config.json</code> (its time and size); when it changed, its orch-wide keys (and
+<code>tailscaleCert</code>, <code>tlsCert</code>, <code>tlsKey</code>) are copied in place into home's and every
+project's settings object, which the handlers, the runner, the bell and voice notes all hold: the next job, bell,
+read-aloud and voice note use them, a running job keeps the arguments it started with. <code>settings.set</code> writes
+the file and reloads at once. Every scope's payload carries <code>orch</code> (<code>orchPayload()</code>: the settings, the
+secure name while its certificate is valid, the ports).</p>
 
 <h3>Agents</h3>
 <p><code>lib/runner.mjs</code> starts each job as <code>claude -p &lt;job prompt&gt; --output-format stream-json
@@ -124,7 +132,8 @@ save (the page's live stream).</p>
 <tr><td><code>server.mjs</code></td><td>One scope's page and API (<code>createHandler</code>); who may write; <code>once()</code> for client ids; readable agent logs.</td></tr>
 <tr><td><code>home.mjs</code></td><td>The home scope: its state and the <code>project.*</code> commands.</td></tr>
 <tr><td><code>projects.mjs</code></td><td>Project folders: create, update, order, archive, delete, import, logo.</td></tr>
-<tr><td><code>config.mjs</code></td><td>Defaults, <code>ORCH_HOME</code>, <code>PROJECT_KEYS</code>, project and home settings, placeholder <code>fill()</code>.</td></tr>
+<tr><td><code>config.mjs</code></td><td>Defaults, <code>ORCH_HOME</code>, <code>PROJECT_KEYS</code> (major, commit, ship, knowledge), project and home settings, placeholder <code>fill()</code>.</td></tr>
+<tr><td><code>settings.mjs</code></td><td>Orch-wide settings: <code>ORCH_KEYS</code>, each field's rule, <code>saveSetting()</code> into <code>config.json</code> (other keys kept), <code>dropMoved()</code> of old project values, <code>secureName()</code> and the payload's <code>orch</code>.</td></tr>
 <tr><td><code>flow.mjs</code></td><td>The lifecycle: <code>decide</code>, <code>claim</code>, <code>finish</code>; default answers, remark batching, escalations, the video check.</td></tr>
 <tr><td><code>commands.mjs</code></td><td>Every change agents and the owner can make, with who may make it.</td></tr>
 <tr><td><code>lead.mjs</code></td><td>The lead script: posts, opens releases and patches, says achieved, stops.</td></tr>
@@ -149,6 +158,7 @@ save (the page's live stream).</p>
 <tr><td><code>rnd-guard.mjs</code></td><td>The R&amp;D PreToolUse hook: refuses edits in the repository (exit 2), allows its clone and its memory.</td></tr>
 <tr><td><code>emu.sh</code></td><td>Boots an Android emulator from its snapshot and waits until it is ready.</td></tr>
 <tr><td><code>tts-kokoro.py</code></td><td>The Kokoro worker: one JSON job per stdin line, one WAV per job.</td></tr>
+<tr><td><code>answer-rules.mjs</code></td><td>The deploy step of 1.0.0 that appends the answer rules R1-R5 to existing Persona Memory (<code>ORCH_HOME</code> set explicitly; <code>--dry-run</code> prints what would change).</td></tr>
 </table></div>
 
 <h3><code>web/</code> (the page: no framework, no build)</h3>
@@ -157,11 +167,14 @@ save (the page's live stream).</p>
 <tr><td><code>app.js</code></td><td>The whole UI for home, projects and the demo: live stream, routes, chat, forms, threads, documents.</td></tr>
 <tr><td><code>app.css</code></td><td>The look: ink dark, one warm accent, a colour per stage and persona.</td></tr>
 <tr><td><code>say.js</code></td><td>Read-aloud: browser voice, tiny-voca or Kokoro, word by word.</td></tr>
+<tr><td><code>settings.js</code></td><td>The home Settings page: every orch-wide setting, one section per area.</td></tr>
+<tr><td><code>install.js</code></td><td>The Install orch button and the secure-address banner.</td></tr>
 <tr><td><code>outbox.js</code></td><td>Messages that wait on the device until the engine has them.</td></tr>
 <tr><td><code>sw.js</code></td><td>The service worker: page cache, last state, Background Sync.</td></tr>
 <tr><td><code>manifest.webmanifest</code></td><td>Install as an app.</td></tr>
 <tr><td><code>draw.html</code></td><td>The drawing and mark-up editor for attachments (Excalidraw, vendored in <code>vendor/excalidraw</code>).</td></tr>
 <tr><td><code>icon.svg</code>, <code>icon-192.png</code>, <code>icon-512.png</code></td><td>App icons.</td></tr>
+<tr><td><code>icon-maskable.svg</code>, <code>icon-maskable-192.png</code>, <code>icon-maskable-512.png</code></td><td>Maskable app icons: the logo on a full-bleed square, cropped by the phone.</td></tr>
 <tr><td><code>avatars/</code></td><td>One picture per persona.</td></tr>
 </table></div>
 
@@ -194,6 +207,7 @@ save (the page's live stream).</p>
 <tr><td><code>git.test.mjs</code></td><td>The build commit takes only the release's paths; ship failures; commit off.</td></tr>
 <tr><td><code>bell.test.mjs</code></td><td>The bell's timing; session logs.</td></tr>
 <tr><td><code>speed.test.mjs</code></td><td><code>jo wait</code>; shared build caches.</td></tr>
+<tr><td><code>settings.test.mjs</code></td><td>Orch-wide settings: every rule and its refusal text, <code>config.json</code> kept, old project values dropped, the secure name (unset, valid, expired), form answers from the outbox once or refused; a scratch engine with 4 projects and the fake claude (a change reaches each next job, a running job keeps its model, <code>jo settings</code>, <code>jo url</code>, <code>jo project open</code>, agents refused).</td></tr>
 <tr><td><code>tts.test.mjs</code></td><td>Voice settings, Kokoro worker, clip cache.</td></tr>
 <tr><td><code>mdfy.test.mjs</code></td><td>HTML to Markdown; document checks.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>

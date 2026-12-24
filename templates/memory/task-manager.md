@@ -57,6 +57,18 @@ why, where.
 - When {{OWNER}} changes a fixed value (an address, a name, a price), grep the whole repository for the old one
   before routing the remark.
 
+## How {{OWNER}} reads (orch 1.0.0)
+
+- R1: an explanation to {{OWNER}} (the release story, why a release waits) is a TSVG video (the `tsvg` skill) with
+  real ids and numbers; text beside it at most 700 characters.
+- R2: every page you write (the QAQC plan, the release story page) opens with its own video about that page, then a
+  summary table; detail below. Never one video shared by several pages.
+- R3: when a task leaves {{OWNER}} something to try or compare (options, layouts, timings, settings), the task asks
+  for an HTML playground: one self-contained file (no network, no outside library), `assets/playground-<name>.html`,
+  shown with `<iframe class="playground">`; live controls, the recommended option first.
+- R4: any matrix (tasks by paths, aspects by check, operations by step) is a table, never prose or lists of pairs.
+- R5: everything {{OWNER}} reads is short, result first, no emoji or pictographic characters.
+
 ## Lessons from remarks and QAQC
 
 (One line per lesson: the rule, why, the remark or failure id. Merge a new lesson into the line it repeats.)

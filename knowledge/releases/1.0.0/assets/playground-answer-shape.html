@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground: which shape does an answer take</title>
+<style>
+  body { margin: 0; font: 14px/1.5 -apple-system, system-ui, sans-serif; color: #1b1f2a; background: #fff; padding: 18px; }
+  h1 { font-size: 17px; margin: 0 0 10px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  button { border: 1px solid #e5e7ee; background: #f6f7fa; border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  button.on { background: #1b1f2a; color: #fff; border-color: #1b1f2a; }
+  .out { border-left: 3px solid #e8730c; background: #fff4e8; padding: 12px 14px; border-radius: 0 10px 10px 0; }
+  .out b { display: block; font-size: 16px; margin-bottom: 4px; }
+  .dim { color: #545c70; }
+</style>
+</head>
+<body>
+<h1>What is the agent telling the owner? Pick one.</h1>
+<div class="opts" id="opts"></div>
+<div class="out" id="out"></div>
+<p class="dim">This page is itself a playground: one self-contained file, no network, works offline inside the document.</p>
+<script>
+  // Each case and the shape its answer must take (rules R1 to R5 of "How agents answer").
+  const cases = [
+    ['A report: what was done', 'TSVG video', 'One chapter per point, real names and numbers. Text beside it at most 700 characters.'],
+    ['How something works', 'TSVG video', 'Draw it: the parts, the flow, the numbers.'],
+    ['A new document page', 'Its own video, then a summary table', 'The video explains that page only; the table sums it up; detail below.'],
+    ['Three colours or layouts to pick from', 'HTML playground', 'Live controls switch between the options; the recommended one shows first.'],
+    ['Options by cost, time and risk', 'Table', 'Rows are the options, columns the properties. Never prose.'],
+    ['A yes or no', 'One short line', 'With the reason in a few words; no video needed.']
+  ];
+  const opts = document.getElementById('opts'), out = document.getElementById('out');
+  function show(i) {
+    [...opts.children].forEach((b, j) => b.classList.toggle('on', i === j));
+    out.innerHTML = '<b>' + cases[i][1] + '</b><span>' + cases[i][2] + '</span>';
+  }
+  cases.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c[0]; b.onclick = () => show(i); opts.appendChild(b); });
+  show(0);
+</script>
+</body>
+</html>

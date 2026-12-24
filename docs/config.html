@@ -30,20 +30,52 @@
 
 <h1>Configuration</h1>
 <p class="lead">Settings come from <code>DEFAULTS</code> in <code>lib/config.mjs</code>, then
-<code>ORCH_HOME/config.json</code>, then environment variables. A project's own settings (<code>PROJECT_KEYS</code>) win
-over the global ones for that project. Restart the engine (<code>jo down &amp;&amp; jo up</code>) after editing
-<code>config.json</code>; project settings apply on the next tick.</p>
+<code>ORCH_HOME/config.json</code>, then environment variables. The <span class="pill">orch-wide</span> settings
+(model, team size, voice, bell, ...) have one value for every project: set them on home Settings
+(<code>/#/settings</code>) or with <code>jo settings set</code>. A project keeps only its own <code>major</code>,
+<code>commit</code>, <code>ship</code> and <code>knowledge</code> (<code>PROJECT_KEYS</code>). The engine reads
+<code>config.json</code> again when it changes: an orch-wide setting applies from the next job, tick, bell, read-aloud
+and voice note, without a restart (a running job keeps what it started with). The other keys (host, ports, owner,
+claudeBin, bellCmd, tickMs, ...) need a restart (<code>jo down &amp;&amp; jo up</code>).</p>
 
 <pre><code>{
   "owner": "Sam",
   "host": "127.0.0.1",
   "maxDevs": 2,
+  "tailscaleCert": "mac.tailnet.ts.net",
   "tlsCert": "/abs/path/host.crt",
   "tlsKey": "/abs/path/host.key"
 }</code></pre>
 
 <h2 id="settings">Settings</h2>
-<p><span class="pill">project</span> marks a key a project may also set for itself.</p>
+<p><span class="pill">orch-wide</span> marks a key set once for every project (home Settings, <code>jo settings set</code>,
+the rules below); <span class="pill">project</span> a key each project sets for itself (<code>jo project update
+--major|--commit|--ship|--knowledge</code>).</p>
+
+<h3 id="orch-wide">Orch-wide settings: the rules</h3>
+<p>Saved with <code>settings.set</code> (home, the owner only) into <code>ORCH_HOME/config.json</code>, every other key
+in it kept. A value outside its rule is refused with the rule as the text (for example <code>Between 1 and 16. Not
+saved.</code>) and nothing changes. An agent gets <code>Only the owner changes orch-wide settings.</code></p>
+<div class="tbl"><table>
+<tr><th>Key</th><th>Allowed</th><th>Default</th></tr>
+<tr><td><code>model</code></td><td>not empty, at most 80 characters</td><td><code>opus</code></td></tr>
+<tr><td><code>rndModel</code></td><td>at most 80 characters; empty = the same as <code>model</code></td><td>(<code>model</code>)</td></tr>
+<tr><td><code>permissionMode</code></td><td>one of <code>acceptEdits</code>, <code>auto</code>, <code>bypassPermissions</code>, <code>default</code>, <code>dontAsk</code>, <code>plan</code></td><td><code>bypassPermissions</code></td></tr>
+<tr><td><code>maxAgents</code></td><td>1 to 16 (lowering it under <code>maxDevs</code> lowers <code>maxDevs</code> with it)</td><td><code>8</code></td></tr>
+<tr><td><code>maxDevs</code></td><td>1 to <code>maxAgents</code></td><td><code>4</code></td></tr>
+<tr><td><code>runTimeoutMin</code></td><td>10 to 600</td><td><code>120</code></td></tr>
+<tr><td><code>defaultAnswerMin</code></td><td>1 to 1440</td><td><code>20</code></td></tr>
+<tr><td><code>remarkBatchMin</code></td><td>0 to 240</td><td><code>30</code></td></tr>
+<tr><td><code>buildCache</code>, <code>bell</code></td><td>on or off</td><td>on</td></tr>
+<tr><td><code>rndClones</code></td><td><code>&lt;repo&gt;</code> at the start, once, followed by a name ending of 1 to 64 characters, each a letter, digit, <code>-</code>, <code>_</code> or <code>.</code>; the ending is not <code>.</code> or <code>..</code> alone and holds no <code>/</code>. The clones folder is the repository's path with the ending added (<code>/a/b/orch</code> and <code>&lt;repo&gt;-rnd</code>: <code>/a/b/orch-rnd</code>), beside the repository at every depth. Anything else is refused and not saved: <code>rndClones must be &lt;repo&gt; followed by a name ending (letters, digits, - _ .), for example &lt;repo&gt;-rnd.</code> A stored value that does not fit (written by hand into <code>config.json</code>) is not used: the engine uses <code>&lt;repo&gt;-rnd</code>, logs <code>rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd.</code> once at start (and once more when a hand edit stores another such value while it runs), and Settings shows the stored value with the refusal under the field.</td><td><code>&lt;repo&gt;-rnd</code></td></tr>
+<tr><td><code>tts</code></td><td>the read-aloud voice <code>{ provider: browser|voca|kokoro, voice, rate }</code>, rate 0.5 to 2, a value outside is set to the nearest end (0 or not a number: 1); a part given keeps the rest</td><td>browser, rate 1</td></tr>
+<tr><td><code>tsvgPlayer</code>, <code>whisperBin</code>, <code>whisperModel</code>, <code>ffmpegBin</code></td><td>a full path, starting with <code>/</code></td><td>as below</td></tr>
+<tr><td><code>bellEveryMin</code> <span class="pill">orch-wide</span></td><td>5 to 1440</td><td><code>60</code></td></tr>
+</table></div>
+<p><b>Old values.</b> Before 1.0.0 a project could set <code>model</code>, <code>maxDevs</code>, <code>bell</code>, ... for
+itself. At engine start those keys are removed from each <code>project.json</code>, with one line per project in
+<code>engine.log</code> (<code>projA: dropped model, bell (now orch-wide)</code>); the orch-wide value applies. The
+read-aloud voice was each scope's own: home's becomes the orch-wide <code>tts</code> at the first start.</p>
 
 <h3>Server</h3>
 <div class="tbl"><table>
@@ -53,7 +85,7 @@ over the global ones for that project. Restart the engine (<code>jo down &amp;&a
 <tr><td><code>httpsPort</code></td><td><code>4791</code></td><td>The same pages on https (the microphone and the service worker need a secure page). <code>false</code> turns it off.</td></tr>
 <tr><td><code>tlsCert</code>, <code>tlsKey</code></td><td><code>null</code></td><td>Paths to a real certificate and key for https (for example from <code>tailscale cert</code>). Without them orch makes its own in <code>ORCH_HOME/tls/</code>.</td></tr>
 <tr><td><code>defaultProject</code></td><td><code>null</code></td><td>A project id. A home link with a project route (for example <code>/#/r/5.0.3</code> from before the engine had projects) opens in that project.</td></tr>
-<tr><td><code>tailscaleCert</code></td><td><code>null</code></td><td>This machine's Tailscale name (<code>host.tailnet.ts.net</code>). With <code>tlsCert</code>/<code>tlsKey</code> set, <code>jo doctor --fix</code> fetches the certificate with <code>tailscale cert</code> and renews it 30 days before it ends. The https port answers that name with it (trusted) and every other address with orch's own certificate.</td></tr>
+<tr><td><code>tailscaleCert</code></td><td><code>null</code></td><td>This machine's Tailscale name (<code>host.tailnet.ts.net</code>). With <code>tlsCert</code>/<code>tlsKey</code> set, <code>jo doctor --fix</code> fetches the certificate with <code>tailscale cert</code> and renews it 30 days before it ends. The https port answers that name with it (trusted) and every other address with orch's own certificate. While that certificate is valid, <code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;</code> is orch's secure name: every page's payload carries it (<code>orch.secure</code>), <code>jo url</code> prints it first, <code>jo project open</code> opens it, and the page offers Install there. Unset or expired: none. Read again when <code>config.json</code> changes.</td></tr>
 <tr><td><code>tickMs</code></td><td><code>5000</code></td><td>How often the loop runs (a command also runs it at once).</td></tr>
 <tr><td><code>demo</code></td><td>(on)</td><td><code>false</code> turns off <code>/demo/</code>.</td></tr>
 </table></div>
@@ -63,21 +95,21 @@ over the global ones for that project. Restart the engine (<code>jo down &amp;&a
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>owner</code></td><td>your OS user name</td><td>The person the agents work for; fills <code>{{OWNER}}</code> in every brief.</td></tr>
 <tr><td><code>claudeBin</code></td><td><code>~/.local/bin/claude</code></td><td>The Claude Code CLI.</td></tr>
-<tr><td><code>model</code> <span class="pill">project</span></td><td><code>opus</code></td><td>Model for every agent (<code>--model</code>).</td></tr>
-<tr><td><code>rndModel</code> <span class="pill">project</span></td><td>(<code>model</code>)</td><td>Model for R&amp;D and Main agent threads.</td></tr>
-<tr><td><code>permissionMode</code> <span class="pill">project</span></td><td><code>bypassPermissions</code></td><td>Claude Code permission mode for agents. They run commands and edit files without asking.</td></tr>
-<tr><td><code>maxAgents</code> <span class="pill">project</span></td><td><code>8</code></td><td>Agents running at once, per project.</td></tr>
-<tr><td><code>maxDevs</code> <span class="pill">project</span></td><td><code>4</code></td><td>Developers running at once, per project.</td></tr>
-<tr><td><code>runTimeoutMin</code> <span class="pill">project</span></td><td><code>120</code></td><td>One agent run; then it is stopped and resumed. Also the limit of R&amp;D runs and a main orch wake.</td></tr>
+<tr><td><code>model</code> <span class="pill">orch-wide</span></td><td><code>opus</code></td><td>Model for every agent (<code>--model</code>).</td></tr>
+<tr><td><code>rndModel</code> <span class="pill">orch-wide</span></td><td>(<code>model</code>)</td><td>Model for R&amp;D and Main agent threads.</td></tr>
+<tr><td><code>permissionMode</code> <span class="pill">orch-wide</span></td><td><code>bypassPermissions</code></td><td>Claude Code permission mode for agents. They run commands and edit files without asking.</td></tr>
+<tr><td><code>maxAgents</code> <span class="pill">orch-wide</span></td><td><code>8</code></td><td>Agents running at once, in each project.</td></tr>
+<tr><td><code>maxDevs</code> <span class="pill">orch-wide</span></td><td><code>4</code></td><td>Developers running at once, in each project.</td></tr>
+<tr><td><code>runTimeoutMin</code> <span class="pill">orch-wide</span></td><td><code>120</code></td><td>One agent run; then it is stopped and resumed. Also the limit of R&amp;D runs and a main orch wake.</td></tr>
 <tr><td><code>maxResumes</code></td><td><code>4</code></td><td>Timeouts, crashes or send-backs in a row before the main orch is woken.</td></tr>
 <tr><td><code>workingQuietMin</code></td><td><code>15</code></td><td>A run that wrote within this many minutes of its limit is working, not hung.</td></tr>
 <tr><td><code>maxWorkedTimeouts</code></td><td><code>6</code></td><td>How many such working runs are resumed without counting as failures.</td></tr>
 <tr><td><code>stallHours</code></td><td><code>6</code></td><td>A release with no event for this long, and no agent on it, wakes the main orch.</td></tr>
 <tr><td><code>rateLimitWaitMin</code></td><td><code>15</code></td><td>After a usage limit (or a refused account) nothing starts for this long.</td></tr>
-<tr><td><code>defaultAnswerMin</code> <span class="pill">project</span></td><td><code>20</code></td><td>A form with recommended answers goes on with them after this long, unless <code>--must-answer</code>.</td></tr>
-<tr><td><code>remarkBatchMin</code> <span class="pill">project</span></td><td><code>30</code></td><td>While a release builds, remarks wait up to this long to be settled together.</td></tr>
-<tr><td><code>buildCache</code> <span class="pill">project</span></td><td><code>true</code></td><td>Shared build caches for agents: sccache when installed, gradle's build cache.</td></tr>
-<tr><td><code>rndClones</code> <span class="pill">project</span></td><td><code>&lt;repo&gt;-rnd</code></td><td>Where R&amp;D threads clone the repository (one folder per thread).</td></tr>
+<tr><td><code>defaultAnswerMin</code> <span class="pill">orch-wide</span></td><td><code>20</code></td><td>A form with recommended answers goes on with them after this long, unless <code>--must-answer</code>.</td></tr>
+<tr><td><code>remarkBatchMin</code> <span class="pill">orch-wide</span></td><td><code>30</code></td><td>While a release builds, remarks wait up to this long to be settled together.</td></tr>
+<tr><td><code>buildCache</code> <span class="pill">orch-wide</span></td><td><code>true</code></td><td>Shared build caches for agents: sccache when installed, gradle's build cache.</td></tr>
+<tr><td><code>rndClones</code> <span class="pill">orch-wide</span></td><td><code>&lt;repo&gt;-rnd</code></td><td>Where R&amp;D threads clone the repository (one folder per thread).</td></tr>
 <tr><td><code>homeCwd</code></td><td>your home folder</td><td>Where the Main agent's sessions run.</td></tr>
 </table></div>
 
@@ -93,13 +125,14 @@ over the global ones for that project. Restart the engine (<code>jo down &amp;&a
 <h3>The owner's attention: bell, voice</h3>
 <div class="tbl"><table>
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>bell</code> <span class="pill">project</span></td><td><code>true</code></td><td>Ring on this machine when a form or an agent in the main room waits for the owner.</td></tr>
-<tr><td><code>bellEveryMin</code></td><td><code>60</code></td><td>Ring again this often until they answer.</td></tr>
+<tr><td><code>bell</code> <span class="pill">orch-wide</span></td><td><code>true</code></td><td>Ring on this machine when a form or an agent in the main room waits for the owner.</td></tr>
+<tr><td><code>bellEveryMin</code> <span class="pill">orch-wide</span></td><td><code>60</code></td><td>Ring again this often until they answer.</td></tr>
 <tr><td><code>bellCmd</code></td><td>macOS: play a sound twice and show a notification; elsewhere empty</td><td>A shell command. <code>$BELL_TEXT</code> holds what waits (as data, never as script).</td></tr>
-<tr><td><code>whisperBin</code></td><td><code>/opt/homebrew/bin/whisper-cli</code></td><td>whisper.cpp, to write out voice notes.</td></tr>
-<tr><td><code>whisperModel</code></td><td>a <code>ggml-small.en.bin</code> under <code>~/.cache</code></td><td>The whisper model file.</td></tr>
-<tr><td><code>ffmpegBin</code></td><td><code>/opt/homebrew/bin/ffmpeg</code></td><td>Turns any recording into 16 kHz mono WAV first.</td></tr>
-<tr><td><code>tsvgPlayer</code></td><td>a local <code>tsvg-player.js</code> path</td><td>The TSVG player whose tiny-voca voice reads messages aloud in the browser.</td></tr>
+<tr><td><code>whisperBin</code> <span class="pill">orch-wide</span></td><td><code>/opt/homebrew/bin/whisper-cli</code></td><td>whisper.cpp, to write out voice notes.</td></tr>
+<tr><td><code>whisperModel</code> <span class="pill">orch-wide</span></td><td>a <code>ggml-small.en.bin</code> under <code>~/.cache</code></td><td>The whisper model file.</td></tr>
+<tr><td><code>ffmpegBin</code> <span class="pill">orch-wide</span></td><td><code>/opt/homebrew/bin/ffmpeg</code></td><td>Turns any recording into 16 kHz mono WAV first.</td></tr>
+<tr><td><code>tsvgPlayer</code> <span class="pill">orch-wide</span></td><td>a local <code>tsvg-player.js</code> path</td><td>The TSVG player whose tiny-voca voice reads messages aloud in the browser.</td></tr>
+<tr><td><code>tts</code> <span class="pill">orch-wide</span></td><td>browser, rate 1</td><td>The read-aloud voice for home and every project (what home Settings &gt; Voice sets; <code>/api/tts</code> in every scope reads it).</td></tr>
 <tr><td><code>tsvgCache</code></td><td><code>~/.cache/tsvg/cdn</code></td><td>tiny-voca's files when already on this machine.</td></tr>
 </table></div>
 <p>Voice notes are written out only when <code>whisperBin</code>, <code>whisperModel</code> and <code>ffmpegBin</code> all

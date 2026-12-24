@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 Steady, installable, offline orch</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="steady-thread.html">Steady thread</a><a href="project-switcher.html">Project switcher</a><a href="install-and-secure-address.html">Install and secure address</a><a href="offline.html">Offline</a><a href="orch-wide-settings.html">Orch-wide settings</a><a href="how-agents-answer.html">How agents answer</a><a href="what-happened.html">What happened</a></nav>
+<main class="doc">
+  <h1>1.0.0 Steady, installable, offline orch</h1>
+  <p class="sub">Release document · orch's first release · version <code>1.0.0</code> in <code>package.json</code></p>
+
+  <iframe class="video" title="Video: 1.0.0 overview" src="assets/index.html" allowfullscreen></iframe>
+  <p class="caption">The six changes, what the owner sees, how each is proved.</p>
+
+  <h2>What this release delivers</h2>
+  <p>The six items the owner asked for (chat C1, 2026-12-24), in their order, with the seven answers they gave (Q1).
+  Each is a whole, usable change on the owner's page, on desktop and on phone.</p>
+  <table>
+    <tr><th>#</th><th>Item</th><th>What the owner gets</th><th>Page</th></tr>
+    <tr><td>1</td><td>Steady thread (bug)</td><td>The thread no longer blinks every 10 s; a video keeps playing while the page updates.</td><td><a href="steady-thread.html">Steady thread</a></td></tr>
+    <tr><td>2</td><td>Project switcher</td><td>The project name and logo at the top of a project's sidebar open a list of every project: switch in one click.</td><td><a href="project-switcher.html">Project switcher</a></td></tr>
+    <tr><td>3</td><td>Install and secure address</td><td>An <b>Install orch</b> button on home; the trusted Tailscale name is the address orch sends the owner to; a banner on any other address.</td><td><a href="install-and-secure-address.html">Install and secure address</a></td></tr>
+    <tr><td>4</td><td>Fully offline</td><td>With the engine away the whole app opens: all text of every project, media once opened, 500 MB cap; messages and form answers wait in the outbox; a clear offline strip with the time of the data.</td><td><a href="offline.html">Offline</a></td></tr>
+    <tr><td>5</td><td>Orch-wide settings</td><td>One <b>Settings</b> page on home for model, team size, voice, voice notes, bell; a project keeps only major, ship, commit, knowledge.</td><td><a href="orch-wide-settings.html">Orch-wide settings</a></td></tr>
+    <tr><td>6</td><td>How agents answer</td><td>Every agent in every project answers with a video, opens each document page with its own video and a summary table, gives playgrounds to try or compare, and tables for any matrix.</td><td><a href="how-agents-answer.html">How agents answer</a></td></tr>
+  </table>
+
+  <h2>Gates and targets</h2>
+  <p><b>Gate</b>: a failure fails QAQC and opens a patch. Gates are only what a person feels: a blink, a restart, a hang,
+  a blank page, lost input, a wrong setting applied. <b>Target</b>: measured and reported in the QAQC document; a miss goes
+  to <code>jo later</code>, never a patch.</p>
+  <table>
+    <tr><th>ID</th><th>Expectation (detail on the area page)</th><th>How to check</th><th>Kind</th></tr>
+    <tr><td>ST1</td><td>An idle view is never rebuilt: <code>#main</code> stays the same element for 120 s.</td><td>MutationObserver on <code>#main</code>'s parent, 4 views, 120 s each: 0 replacements.</td><td>Gate</td></tr>
+    <tr><td>ST2</td><td>A video in a thread plays 60 s without restarting.</td><td>Play a TSVG video in <code>#/rnd/&lt;thread&gt;</code> and <code>#/chat</code>; its iframe fires no <code>load</code> event and its time only grows.</td><td>Gate</td></tr>
+    <tr><td>ST3</td><td>New messages and outbox sends update only what changed; videos on screen keep playing, scroll and draft stay.</td><td>Post 3 messages while a video plays; queue one offline and reconnect.</td><td>Gate</td></tr>
+    <tr><td>ST4-ST6</td><td>The outbox redraws only on a real change; every new 1.0.0 view follows ST1 and ST3; a change shows within 2 s.</td><td>Queue a message offline and reconnect; counters on the new views.</td><td>Gate (ST6: target)</td></tr>
+    <tr><td>PS1-PS8</td><td>The project header opens a list of every project; one click switches; filter, keyboard, phone sheet, offline.</td><td>19 projects on a scratch engine; desktop and phone size.</td><td>Gate (PS3 open time, PS8: target)</td></tr>
+    <tr><td>IN1-IN6</td><td>Install button with its 6 states; banner on any address that is not the secure name; <code>jo url</code> prints the secure name first.</td><td>Chromium and WebKit, scratch engine with a stand-in secure name.</td><td>Gate</td></tr>
+    <tr><td>OF1</td><td>Engine down: the app opens home, every project, release, thread, Knowledge page and document as last saved.</td><td>Scratch engine stopped; reload and cold start; visit 20 routes across 3 projects.</td><td>Gate</td></tr>
+    <tr><td>OF2-OF4</td><td>All text saved; media once opened; 500 MB cap, media evicted oldest-opened first, text never.</td><td>Cache contents and usage numbers after a scripted visit; a fill past 500 MB.</td><td>Gate (sizes and save times: target)</td></tr>
+    <tr><td>OF5-OF10</td><td>Offline strip with the data's time; placeholders for what is not saved; form answers queue; other actions disabled; Settings &gt; Offline.</td><td>Scripted offline session, desktop and phone size.</td><td>Gate (OF10 sizes: target)</td></tr>
+    <tr><td>SE1-SE8</td><td>One home Settings page; changes apply to every project without a restart; projects keep 4 keys; old overrides dropped; <code>jo settings</code>.</td><td>Scratch engine with 3 projects that had their own model and bell.</td><td>Gate</td></tr>
+    <tr><td>AR1-AR6</td><td>The answer rules in <code>roles/_common.md</code>, <code>roles/setup.md</code>, every <code>templates/memory/*.md</code>; copied into every project's memory at deploy.</td><td>grep and a test on the built prompt of every persona; the deploy report.</td><td>Gate</td></tr>
+    <tr><td>V1</td><td><code>package.json</code> <code>"version"</code> is <code>1.0.0</code>; <code>npm test</code> passes with new tests for every behaviour above.</td><td><code>npm test</code> on the build commit.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>How every item is proved</h2>
+  <ul>
+    <li><b>Two sizes</b>: desktop 1440 x 900 and phone 390 x 844 (touch, mobile user agent) in a browser. The team has no phone
+    of its own (Q1): screenshots and short TSVG videos at both sizes are the proof; the owner tries their own phone after the
+    release is achieved.</li>
+    <li><b>A scratch engine</b>, never the live one: its own <code>ORCH_HOME</code>, <code>JO_PORT</code>,
+    <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code> in a temp folder, with 19 projects (matching the owner's count) made
+    with <code>jo project create</code> on scratch repositories. Browsers treat <code>http://localhost</code> as secure, so
+    install and offline are proved there; the "secure name" in tests is <code>localhost</code> set as the stand-in for
+    <code>tailscaleCert</code>, and the banner is proved by opening the same engine on <code>127.0.0.1</code>.</li>
+    <li><b>Browsers</b>: Chromium (install prompt, service worker, offline) and WebKit (the Safari install steps and the banner).</li>
+    <li><b>Tests</b>: every behaviour change adds a test in <code>test/</code> with the stand-ins; <code>npm test</code> passes.</li>
+  </ul>
+
+  <h2>Inner interfaces</h2>
+  <p>What one part of the release hands another. The task that builds the left column writes it first; the others read it.</p>
+  <table>
+    <tr><th>Interface</th><th>Written by</th><th>Read by</th><th>Must hold</th></tr>
+    <tr><td><b>Stable render</b>: a view updates in place; an element whose content did not change is not replaced; an iframe whose <code>src</code> did not change is never reloaded.</td><td>Item 1 (steady thread)</td><td>Every view, including the new ones in items 2, 3, 4, 5</td><td>ST1-ST3 hold on every new view too.</td></tr>
+    <tr><td><b>Secure address</b>: the page payload of every scope carries the trusted address (<code>https://&lt;tailscaleCert name&gt;:&lt;httpsPort&gt;</code>) or none.</td><td>Item 3</td><td>Banner, Install button, Settings &gt; Address, <code>jo url</code>, <code>jo project open</code></td><td>None when <code>tailscaleCert</code> is not set or its certificate has expired.</td></tr>
+    <tr><td><b>Project list</b> for the switcher: the same list and order as home <code>#/projects</code>, with each project's status.</td><td>Item 2 (from home's state)</td><td>The switcher on every project page; the offline copy</td><td>Archived projects never listed.</td></tr>
+    <tr><td><b>Outbox entries</b>: kinds <code>chat.send</code>, <code>rnd.send</code>, <code>question.answer</code>; each with a client id and a status waiting, sending, not delivered.</td><td>Item 4</td><td>The threads, the forms, the offline strip, item 1's render</td><td>An entry is applied once by the engine (<code>once()</code>); a refusal keeps the engine's reason text.</td></tr>
+    <tr><td><b>Offline store</b>: one service worker saves text and media for every scope and reports what it holds (bytes of text, bytes of media, time of the last full save).</td><td>Item 4</td><td>Settings &gt; Offline (item 5's page), the offline strip</td><td>500 MB cap; text never evicted.</td></tr>
+    <tr><td><b>Orch-wide settings</b>: in <code>ORCH_HOME/config.json</code>, changed only by the home command <code>settings.set</code> (owner only).</td><td>Item 5</td><td>Every project's jobs, the bell, read-aloud, voice notes, the home and project Settings pages, <code>jo settings</code></td><td>A project's <code>project.json</code> holds only major, ship, commit, knowledge.</td></tr>
+  </table>
+
+  <h2>Release operations (after QAQC passes)</h2>
+  <p>Production here is the owner's machine: the live engine and <code>~/.orch</code>. Nothing there changes while the release builds.</p>
+  <table>
+    <tr><th>Operation</th><th>What</th><th>How it is checked</th></tr>
+    <tr><td>Secure name check</td><td>Read only: request the Mac's Tailscale name on the https port and report whether its certificate is trusted (Q1: "the team checks and tells me"). If not, the report gives the exact steps (turn on HTTPS in the Tailscale admin, set <code>tailscaleCert</code>, the owner runs <code>jo doctor --fix</code>).</td><td>The result, one line, in the thread and to the owner.</td></tr>
+    <tr><td>Answer rules into every project's memory</td><td>Append the section of <a href="how-agents-answer.html">How agents answer</a> to each Persona Memory file of every project in <code>~/.orch/projects/*/memory/</code>, once (AR5). No video backfill (Q1).</td><td>Count of files changed; a second run changes 0.</td></tr>
+    <tr><td>Restart due</td><td>Tell the owner the engine needs a restart to load the new <code>lib/</code> and why. The owner restarts; the team never does.</td><td>The message to the owner.</td></tr>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <p>Details inside what the owner decided, settled here so nobody has to ask:</p>
+  <ul>
+    <li>A video already on screen keeps playing when new messages arrive, not only when the page is idle (ST3): "plays for 60 s" holds in a busy thread.</li>
+    <li>The switcher has a filter field when more than 8 projects exist, and an <b>All projects</b> and a <b>New project</b> row.</li>
+    <li>The banner can be closed for 7 days in that browser; <b>Install orch</b> on a non-secure address sends the owner to the secure name.</li>
+    <li>Over the 500 MB cap, media that was opened longest ago goes first, down to 450 MB.</li>
+    <li>A form answered offline that the engine refuses (already settled with the recommended answers, or withdrawn) shows the engine's reason and a Discard button.</li>
+    <li>Every setting that moved home applies from the next job, without a restart; a job already running keeps its values.</li>
+    <li>A playground is one self-contained HTML file that works offline inside the document.</li>
+  </ul>
+
+  <h2>Out of this release</h2>
+  <ul>
+    <li>Videos for other projects' existing Knowledge pages (Q1: their next release adds them).</li>
+    <li>Start, Pause, settings, project edits and every command other than messages and form answers while offline.</li>
+    <li>Agent run logs offline; push notifications; a login; Linux or Windows install.</li>
+    <li><code>jo doc check</code> enforcing a summary table (the rule lives in the briefs).</li>
+    <li>Showing the version in the page; splitting <code>web/app.js</code>.</li>
+    <li>Fetching videos ahead of being opened.</li>
+    <li>A public or Cloudflare name (for example <code>orch.example.com</code>): the owner chose the free Tailscale name only (chat C9, Q2, C16). No DNS record, tunnel or Cloudflare change at deploy.</li>
+  </ul>
+</main>
+</body>
+</html>

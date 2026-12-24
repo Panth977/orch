@@ -37,10 +37,16 @@ test('a project: made with its starter memory, changed, archived, then deleted (
   assert.ok(fs.existsSync(repo), 'the repository stays');
 });
 
-test('a project\'s settings: its own over the global ones; versions start at its major', () => {
-  const p = createProject(home, { name: 'Five', repo, settings: { major: 5, maxDevs: 2 } });
-  const cfg = projectCfg({ ...loadConfig({ owner: 'Sam' }), home }, p);
-  assert.equal(cfg.maxDevs, 2);
+test('a project\'s settings: only major, commit, ship, knowledge; the rest is orch-wide; versions start at its major', () => {
+  assert.throws(() => createProject(home, { name: 'Five', repo, settings: { major: 5, maxDevs: 2 } }), { message: 'maxDevs is an orch-wide setting: set it in orch Settings (jo settings set maxDevs 2)' });
+  const p = createProject(home, { name: 'Five', repo, settings: { major: 5, knowledge: 'docs/k' } });
+  assert.throws(() => updateProject(home, p.id, { settings: { model: 'sonnet' } }), { message: 'model is an orch-wide setting: set it in orch Settings (jo settings set model sonnet)' });
+  // an old project.json that still holds a moved key: ignored by projectCfg, the orch-wide value counts
+  const old = { ...p, settings: { ...p.settings, maxDevs: 2, model: 'haiku' } };
+  const cfg = projectCfg({ ...loadConfig({ owner: 'Sam', maxDevs: 3, model: 'opus' }), home }, old);
+  assert.equal(cfg.maxDevs, 3);
+  assert.equal(cfg.model, 'opus');
+  assert.equal(cfg.knowledge, 'docs/k');
   assert.equal(cfg.stateDir, path.join(home, 'projects', p.id, 'state'));
   assert.equal(fill('{{OWNER}} builds {{PROJECT}} in {{REPO}} {{UNKNOWN}}', cfg), `Sam builds Five in ${repo} {{UNKNOWN}}`);
   const s = newState({ major: cfg.major });

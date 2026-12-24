@@ -28,13 +28,17 @@ No dependencies: plain Node.js, its own UI, no build step.
   sets up projects and answers across them. Threads can be starred, foldered, renamed and deleted.
 - **Setup Agent.** A fresh project opens on a Setup Agent instead of the lead: it agrees the branches, finds the
   current version and writes the first Product Knowledge, asking before every decision.
-- **Your sidebar.** Star and drag projects to order them; logos are picked up from the repository.
+- **Your sidebar.** Star and drag projects to order them; logos are picked up from the repository. In a project, its
+  name at the top of the sidebar switches to any other project in one click.
+- **One Settings page.** Model, team size, voice, voice notes and the bell are set once on home Settings, for every
+  project; a project keeps only its major version, commit, ship command and Knowledge folder.
 - **Persona Memory and Product Knowledge.** Every persona learns lessons per project; the product is documented as HTML
   in the repository, and agents read it as compact Markdown.
 - **Self-healing.** Time limits, crashes, usage limits and engine restarts resume the same session. A doctor checks
   everything every 2 minutes and wakes a repair agent for what the engine cannot fix.
-- **Installable and offline-friendly.** The page is a PWA: it opens without the engine, and messages you write
-  meanwhile wait on the device and are applied exactly once when the engine is back.
+- **Installable and offline-friendly.** The page is a PWA: it opens without the engine, with a strip that says how old
+  the data is, and messages and form answers you write meanwhile wait on the device and are applied exactly once when
+  the engine is back.
 - **Voice.** Voice notes are transcribed locally (whisper.cpp), and every message can be read aloud (browser voice,
   tiny-voca or Kokoro).
 

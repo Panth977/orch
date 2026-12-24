@@ -39,10 +39,21 @@
 // Projects (the main scope; the owner and the Main agent):
 //   jo project list                          every project: running, paused, what waits for you
 //   jo project create --name "X" --repo /abs/path [--logo pic.png|emoji] [--color #hex] [--desc "..."] [--major 1]
-//                     [--model opus] [--max-devs 4] [--ship "cmd" | --ship false] [--brief-file rules.md]
+//                     [--ship "cmd" | --ship false] [--commit false] [--knowledge dir] [--brief-file rules.md]
+//                     (a project sets only major, ship, commit, knowledge; --model, --max-devs, --bell, ... are refused:
+//                     orch-wide now, `jo settings set`)
 //   jo project update <id> [same flags] [--enabled false]  |  jo project archive|unarchive|delete <id>
+//                     (--major is fixed once the project has a release)
 //   jo project import --from <old orch folder> --name X [--repo /path] [--major 5]   an engine that ran on its own
-//   jo project open <id>                     its page
+//   jo project open <id>                     its page (on the secure name when there is one)
+//
+// Orch-wide settings (one value for every project; from each project's next job on, no restart):
+//   jo settings                              every orch-wide setting: model, rndModel, permissionMode, maxAgents,
+//                                            maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache,
+//                                            rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin,
+//                                            whisperModel, ffmpegBin, bell, bellEveryMin
+//   jo settings set <key> <value>            the owner only; a value outside the rule is refused and nothing changes
+//                                            (jo settings set maxDevs 3 | jo settings set tts '{"provider":"kokoro"}')
 //   Any project command takes --project <id> (or JO_PROJECT), or runs inside the project's repository.
 //
 // The owner and the main orch:
@@ -50,7 +61,8 @@
 //   jo say A28 "text" [--file x.png]          write to an agent in the main room  |  jo room close A28 ends the talk
 //   jo answer Q1 "text" | --json '{"id":"choice"}' [--note]   answer a question's form (what the page's Send does)
 //   jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]   withdraw questions; the asking agent resumes
-//   jo up | down | status | url              run the engine (detached) / stop it / how it is
+//   jo up | down | status | url              run the engine (detached) / stop it / how it is; url: the secure name
+//                                            (https://<tailscaleCert>:<httpsPort>/) first when there is one
 //   jo start | pause                         let the engine start work / stop starting new work
 //   jo logs [A12]                            the engine log, or what an agent did
 //   jo doctor [--fix]                        is everything alive? --fix restarts and wakes the main orch
@@ -64,6 +76,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { homeUrl, loadConfig, ROOT } from '../lib/config.mjs';
+import { movedText } from '../lib/projects.mjs';
+import { MOVED_KEYS } from '../lib/settings.mjs';
 
 const cfg = loadConfig();
 const [, , ...argv] = process.argv;
@@ -121,11 +135,33 @@ const homeCmd = async (name, args) => {
   const r = await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name, args }) }, HOME);
   return r.result;
 };
+// A project keeps only major, ship, commit, knowledge; the rest is orch-wide (jo settings set): a moved flag is refused.
+const camel = (k) => k.replace(/-(\w)/g, (_, c) => c.toUpperCase());
 const settingsOf = () => {
+  for (const [k, v] of Object.entries(flags)) if (MOVED_KEYS.includes(camel(k))) die(movedText(camel(k), v));
   const out = {};
-  for (const k of ['model', 'major', 'max-agents', 'max-devs', 'ship', 'commit', 'knowledge']) if (flags[k] != null) out[k.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = flags[k];
+  for (const k of ['major', 'ship', 'commit', 'knowledge']) if (flags[k] != null) out[k] = flags[k];
   return Object.keys(out).length ? out : undefined;
 };
+/** The engine's orch-wide part of the payload (settings, secure name, ports), or null when it does not answer. */
+async function orchInfo() {
+  try { const r = await fetch(`${HOME}/api/state`, { signal: AbortSignal.timeout(5000) }); return r.ok ? (await r.json()).orch ?? null : null; } catch { return null; }
+}
+async function settings(sub) {
+  if (sub === 'set') {
+    const k = pos[2] ?? die('jo settings set <key> <value>   (jo settings: every key)');
+    if (pos[3] === undefined && flags.value === undefined) die(`jo settings set ${k} <value>`);
+    const v = flags.value ?? pos.slice(3).join(' ');
+    let value = v;
+    if (k === 'tts' && /^\s*\{/.test(v)) { try { value = JSON.parse(v); } catch { die('The voice: { provider, voice, rate }. Not saved.'); } }
+    const r = await homeCmd('settings.set', { key: k, value });
+    const show = (x) => (typeof x === 'object' && x !== null ? JSON.stringify(x) : String(x));
+    return console.log(`Saved: ${r.key} = ${show(r.value)}${r.also ? `; ${Object.entries(r.also).map(([a, b]) => `${a} = ${show(b)}`).join(', ')} too` : ''}. From the next job on, in every project.`);
+  }
+  if (sub && sub !== 'list') die('jo settings | jo settings set <key> <value>');
+  const all = await homeCmd('settings.show', {});
+  for (const [k, v] of Object.entries(all)) console.log(`${k.padEnd(18)} ${v === null ? '(not set)' : typeof v === 'object' ? JSON.stringify(v) : v}`);
+}
 async function project(sub, id) {
   const show = (p) => console.log(`${p.id.padEnd(16)} ${p.archived ? 'archived' : p.enabled ? (p.paused ? 'paused' : p.live ? 'running' : 'off') : 'disabled'}  ${p.name}  ${p.repo}${p.release ? `  ${p.release.id} ${p.release.stage}` : ''}${p.asks ? `  ${p.asks} waiting for you` : ''}`);
   const fields = () => ({ name: flags.name, repo: flags.repo, desc: flags.desc, logo: flags.logo != null ? (flags.logo === true ? '' : path.isAbsolute(String(flags.logo)) || !fs.existsSync(String(flags.logo)) ? flags.logo : path.resolve(String(flags.logo))) : undefined, color: flags.color, brief: flags['brief-file'] ? fs.readFileSync(path.resolve(flags['brief-file']), 'utf8') : undefined, settings: settingsOf() });
@@ -138,7 +174,11 @@ async function project(sub, id) {
     case 'unarchive': return console.log(JSON.stringify(await homeCmd('project.archive', { id, archived: false }), null, 2));
     case 'delete': return console.log(JSON.stringify(await homeCmd('project.delete', { id }), null, 2));
     case 'import': return console.log(JSON.stringify(await homeCmd('project.import', { from: flags.from ?? die('jo project import --from <old orch folder> --name X [--repo /path] [--major 5]'), name: flags.name, repo: flags.repo, major: flags.major, logo: flags.logo, color: flags.color }), null, 2));
-    case 'open': return console.log(`${HOME}/p/${encodeURIComponent(id ?? die('jo project open <id>'))}/`);
+    case 'open': { // the secure name when there is one: the browser trusts it, so install and offline work there
+      const p = `/p/${encodeURIComponent(id ?? die('jo project open <id>'))}/`;
+      const sec = (await orchInfo())?.secure;
+      return console.log(`${sec ? sec.url : HOME}${p}`);
+    }
     default: die('jo project list | show <id> | create --name --repo [--logo f|emoji] [--color #hex] [--desc] [--major N] | update <id> ... | archive <id> | unarchive <id> | delete <id> | import --from <dir> | open <id>');
   }
 }
@@ -206,7 +246,12 @@ async function main() {
     case 'pause': return cmd('engine.pause', {});
     case 'show': return show(pos[1], !!flags.all);
     case 'status': return BASE ? status() : project('list');
-    case 'url': return console.log(`${HOME}/   demo: ${HOME}/demo/${BASE ? `   this project: ${BASE}/` : ''}`);
+    case 'url': { // the secure name first (trusted certificate: install and offline work there), then as before
+      const sec = (await orchInfo())?.secure;
+      if (sec) console.log(`${sec.url}/   secure name (certificate until ${sec.until.slice(0, 10)})${BASE?.startsWith(`${HOME}/p/`) ? `   this project: ${sec.url}${BASE.slice(HOME.length)}/` : ''}`);
+      return console.log(`${HOME}/   demo: ${HOME}/demo/${BASE ? `   this project: ${BASE}/` : ''}`);
+    }
+    case 'settings': return settings(pos[1]);
     case 'up': return up();
     case 'down': return down();
     case 'logs': return logs(pos[1]);

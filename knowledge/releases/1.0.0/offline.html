@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="steady-thread.html">Steady thread</a><a href="project-switcher.html">Project switcher</a><a href="install-and-secure-address.html">Install and secure address</a><a href="offline.html" class="on">Offline</a><a href="orch-wide-settings.html">Orch-wide settings</a><a href="how-agents-answer.html">How agents answer</a></nav>
+<main class="doc">
+  <h1>Offline</h1>
+  <p class="sub">1.0.0 · Item 4 · the whole app opens with the engine away</p>
+
+  <iframe class="video" title="Video: Offline" src="assets/offline.html" allowfullscreen></iframe>
+  <p class="caption">What is saved, the 500 MB cap, the offline strip, the outbox with form answers, what is disabled.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Today</th><th>After 1.0.0 (Q1 answers)</th></tr>
+    <tr><td>Saved for offline</td><td>The app shell and the last state of the open scope, every 20 s.</td><td>All text of home and every project; media once opened.</td></tr>
+    <tr><td>Cap</td><td>None</td><td>500 MB for everything saved; text is never removed.</td></tr>
+    <tr><td>Offline actions</td><td>Messages wait in the outbox.</td><td>Messages and form answers wait in the outbox.</td></tr>
+    <tr><td>Telling the owner</td><td>Nothing clear.</td><td>An offline strip with the time of the data.</td></tr>
+    <tr><td>Where it works</td><td colspan="2">Only on a secure page: the secure name, or the installed app (see <a href="install-and-secure-address.html">Install and secure address</a>).</td></tr>
+  </table>
+
+  <h2>What is saved</h2>
+  <table>
+    <tr><th>Kind</th><th>What</th><th>When it is saved</th><th>Removed by the cap?</th></tr>
+    <tr><td>App shell</td><td>The page itself and its files (<code>web/</code>), for home and every <code>/p/&lt;id&gt;/</code>.</td><td>On every online load (network first, as today).</td><td>Never</td></tr>
+    <tr><td>Text of the open scope</td><td>The page payload (threads, rooms, releases, tasks, QAQC, roadmap, R&amp;D threads, memory views).</td><td>Within 5 s of each live update (replaces the 20 s save).</td><td>Never</td></tr>
+    <tr><td>Text of every other scope</td><td>Home and every non-archived project's payload.</td><td>On page open, at once on reconnect, then every 10 min while online.</td><td>Never</td></tr>
+    <tr><td>Documents</td><td>Every page of the Product Knowledge, every release and QAQC document of every non-archived project, with their css; persona memory and starter context pages.</td><td>With that scope's text, only pages that changed since the last save.</td><td>Never</td></tr>
+    <tr><td>Small pictures</td><td>Project logos, persona avatars.</td><td>With the text.</td><td>Never</td></tr>
+    <tr><td>Media</td><td>TSVG videos (a document's <code>assets/*.html</code>, chat videos), pictures, attachments, voice notes.</td><td>When the owner opens one online.</td><td>Yes: opened longest ago goes first</td></tr>
+    <tr><td>Not saved</td><td>Agent run logs (<code>/api/log</code>), the demo, archived projects.</td><td>-</td><td>-</td></tr>
+  </table>
+
+  <h2>The 500 MB cap</h2>
+  <ul>
+    <li>Counts everything orch saves in the browser for this address: shell, text, documents, pictures, media.</li>
+    <li>Over 500 MB: media opened longest ago is removed until the total is at most 450 MB.</li>
+    <li>Text alone over 500 MB (not expected: text is a few MB per project): every media item is removed, the text stays, and
+    Settings &gt; Offline shows "Text alone is over 500 MB" in the warning colour.</li>
+    <li>Each address is its own store (the browser's rule): what the secure name saved is not seen on another address.</li>
+  </ul>
+
+  <h2>Screens</h2>
+  <div class="mocks">
+    <div>
+      <div class="state-label">Offline strip, thread with a saved and an unsaved video</div>
+      <div class="m" style="width:330px">
+        <div class="strip">Offline &middot; showing what was saved at 17:42 (12 min ago)</div>
+        <div style="padding:8px">
+          <div class="msg"><b>R1</b><div class="vid">TSVG video (saved) &middot; plays</div></div>
+          <div class="msg"><b>A9 qaqc</b><div class="vid" style="text-align:center;padding:6px">This video was not saved offline.<br>It opens when orch is back.</div></div>
+          <div class="msg" style="opacity:.8">Me: "ship it tonight" <span class="dim">&#9719; Waiting to send</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">A form answered offline</div>
+      <div class="m" style="width:300px;padding:8px">
+        <div class="strip" style="border-radius:6px">Offline &middot; saved at 17:42</div>
+        <div class="msg"><b>3 decisions before 1.1.0</b>
+          <div class="dim">Banner text: <b style="color:#e8eaf2">Short</b></div>
+          <div class="dim">Cap: <b style="color:#e8eaf2">500 MB</b></div>
+          <div class="dim">Phone: <b style="color:#e8eaf2">Sheet</b></div>
+          <div style="margin-top:6px"><span class="btn off">Answer waiting to send</span></div>
+        </div>
+        <div class="msg"><span class="btn off">Start engine</span> <span class="dim">Needs orch to be running</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">Back online</div>
+      <div class="m" style="width:300px">
+        <div class="strip ok">Back online &middot; sending 2 waiting</div>
+        <div style="padding:8px" class="dim">The strip hides 3 s after the last waiting item is sent.</div>
+      </div>
+      <div class="state-label" style="margin-top:12px">Refused by the engine</div>
+      <div class="m" style="width:300px;padding:8px">
+        <div class="msg"><span class="err">Not delivered: this question was already settled with the recommended answers at 18:03.</span><br><span class="btn ghost" style="margin-top:4px">Discard</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Behaviour</h2>
+  <table>
+    <tr><th>Moment</th><th>What the owner sees</th></tr>
+    <tr><td>The engine stops answering (stream lost and the state request fails)</td><td>Within 5 s: the strip "Offline &middot; showing what was saved at HH:MM (N min ago)", warning colour, at the top of every view. The minutes count up each minute.</td></tr>
+    <tr><td>App opened cold while offline</td><td>The saved app with the strip; the last route opens.</td></tr>
+    <tr><td>A route opened offline</td><td>Its saved copy. A document page never saved: "Not saved offline yet. It opens when orch is back."</td></tr>
+    <tr><td>A video, picture or attachment never opened online</td><td>In its place: "This video was not saved offline. It opens when orch is back." (picture: "This picture ...", file: "This file ...").</td></tr>
+    <tr><td>Sending a message (main room, R&amp;D, Main agent)</td><td>As today: it appears with "Waiting to send".</td></tr>
+    <tr><td>Answering a form</td><td>The picks and note stay on the form, locked, with "Answer waiting to send". It goes when orch is back.</td></tr>
+    <tr><td>Any other action (Start, Pause, settings, project create or edit, star, order, room close, withdraw, new thread, upload outside a message)</td><td>Disabled, with the hint "Needs orch to be running". Nothing typed is lost.</td></tr>
+    <tr><td>Engine back</td><td>Strip turns "Back online &middot; sending N waiting"; items are sent in the order they were made, each applied once; then the strip hides 3 s later. If nothing waits: "Back online", hides after 3 s.</td></tr>
+    <tr><td>A waiting item the engine refuses (question already settled or withdrawn, thread deleted)</td><td>The item shows "Not delivered: &lt;the engine's reason&gt;" and a <b>Discard</b> button. It is never sent again by itself.</td></tr>
+  </table>
+
+  <h2>Settings &gt; Offline (on home)</h2>
+  <div class="m" style="width:520px;padding:12px;margin:10px 0">
+    <b>Offline</b>
+    <div style="margin:6px 0">Saved on this device: <b>212 MB of 500 MB</b></div>
+    <div class="dim">Text and documents 18 MB &middot; media 194 MB (231 items) &middot; last full save 17:40</div>
+    <div style="margin-top:8px"><span class="btn ghost">Save everything now</span> <span class="btn ghost">Clear saved media</span></div>
+  </div>
+  <table>
+    <tr><th>Control</th><th>Does</th></tr>
+    <tr><td>Save everything now</td><td>Saves the text of every scope at once; the line shows "Saving 7 of 19 projects" while it runs, then the new time. Disabled offline.</td></tr>
+    <tr><td>Clear saved media</td><td>Removes every saved media item (text stays); the numbers update at once.</td></tr>
+    <tr><td>Not available (not a secure page, or no service worker)</td><td>The section says "Offline is off on this address." and links to Settings &gt; Address.</td></tr>
+  </table>
+
+  <h2>Expectations</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Kind</th></tr>
+    <tr><td>OF1</td><td>Engine stopped: reload and cold start show home, every project, its releases, threads, Product Knowledge pages and documents as last saved. No blank page, no browser error page; the app is usable within 3 s.</td><td>Scratch engine with 19 projects; visit home once online, wait for the full save; stop the engine; reload; open 20 routes across 3 projects never opened in this session. Desktop and phone size.</td><td>Gate</td></tr>
+    <tr><td>OF2</td><td>The text of every non-archived project and its documents is saved without the owner opening them.</td><td>After one online visit to home only, the offline store holds every project's payload and every Knowledge and release document page.</td><td>Gate</td></tr>
+    <tr><td>OF3</td><td>Media is saved once opened online, and plays offline; never-opened media shows its placeholder.</td><td>Open 2 videos and 1 picture online; offline both play, the picture shows, a third video shows the placeholder.</td><td>Gate</td></tr>
+    <tr><td>OF4</td><td>The 500 MB cap: over it, oldest-opened media goes first down to 450 MB; text is never removed.</td><td>Fill with stand-in media past 500 MB; check the total and that the most recently opened items stay.</td><td>Gate</td></tr>
+    <tr><td>OF5</td><td>The offline strip appears within 5 s of losing the engine, with the save time; "Back online" with the waiting count; hides 3 s after.</td><td>Stop and start the scratch engine; timed screenshots.</td><td>Gate</td></tr>
+    <tr><td>OF6</td><td>Form answers wait in the outbox and are applied once when the engine is back; a refused one shows the reason and Discard.</td><td>Answer a form offline, start the engine: answered once. Answer another offline, let it default (<code>defaultAnswerMin</code> 1 on scratch), reconnect: "Not delivered" with the reason.</td><td>Gate</td></tr>
+    <tr><td>OF7</td><td>Every other action is disabled offline with "Needs orch to be running"; nothing typed is lost.</td><td>Offline, try Start, Pause, a setting, a project edit; type in a field and go back online.</td><td>Gate</td></tr>
+    <tr><td>OF8</td><td>Settings &gt; Offline shows the numbers and both buttons work.</td><td>Compare with the browser's own storage numbers (within 5 percent); press both.</td><td>Gate</td></tr>
+    <tr><td>OF9</td><td>Saving never makes the page stall: typing and scrolling stay smooth during a full save.</td><td>Type in the main room during "Save everything now": no input waits over 1 s.</td><td>Gate</td></tr>
+    <tr><td>OF10</td><td>Size of the full text save for 19 projects, and its time on the local network.</td><td>Reported in the QAQC document.</td><td>Target: under 50 MB, under 60 s</td></tr>
+  </table>
+
+  <h2>Where</h2>
+  <p><code>web/sw.js</code>, <code>web/outbox.js</code>, <code>web/app.js</code>, <code>web/app.css</code>; the engine answers a form
+  answer's client id once like a message. Tests for the outbox with form answers and the refusal. Docs:
+  <code>docs/offline.html</code>; the Product Knowledge's "Voice and offline" and "Known gaps" (the gap "Only messages work offline") change at the knowledge stage.</p>
+</main>
+</body>
+</html>

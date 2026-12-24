@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project switcher</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="steady-thread.html">Steady thread</a><a href="project-switcher.html" class="on">Project switcher</a><a href="install-and-secure-address.html">Install and secure address</a><a href="offline.html">Offline</a><a href="orch-wide-settings.html">Orch-wide settings</a><a href="how-agents-answer.html">How agents answer</a></nav>
+<main class="doc">
+  <h1>Project switcher</h1>
+  <p class="sub">1.0.0 · Item 2 · switch project in one click</p>
+
+  <iframe class="video" title="Video: Project switcher" src="assets/project-switcher.html" allowfullscreen></iframe>
+  <p class="caption">Where the switcher sits, each row, its states, desktop and phone.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Where</td><td>The project's logo and name at the top of a project's sidebar (every <code>/p/&lt;id&gt;/</code> page) become a button with a chevron.</td></tr>
+    <tr><td>Opens</td><td>A list of every project that is not archived, in the same order as home <code>#/projects</code>.</td></tr>
+    <tr><td>Each row</td><td>Logo (20 px), name, status line, a badge when something waits for the owner.</td></tr>
+    <tr><td>One click</td><td>Opens that project on its main room (<code>#/chat</code>, or <code>#/setup</code> while it is fresh).</td></tr>
+    <tr><td>Extra rows</td><td><b>All projects</b> (home <code>#/projects</code>) and <b>New project</b> (home <code>#/projects/new</code>).</td></tr>
+  </table>
+
+  <h2>Mockups</h2>
+  <div class="mocks">
+    <div>
+      <div class="state-label">Closed: the header is a button</div>
+      <div class="m side" style="width:200px;height:200px">
+        <div class="row" style="border:1px solid #343a4d"><span class="logo" style="background:#e8730c">O</span><b>Orch</b><span style="margin-left:auto">&#9662;</span></div>
+        <div class="dim" style="margin:10px 8px">Main room<br>1.0.0 &middot; build<br>R&amp;D<br>Knowledge</div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">Open (desktop): 19 projects, filter shown</div>
+      <div class="m" style="width:300px;padding:8px;position:relative">
+        <div class="pop">
+          <div class="field" style="width:100%;margin-bottom:6px">Filter projects</div>
+          <div class="row on"><span class="logo" style="background:#e8730c">O</span><div><b>Orch</b><div class="dim">1.0.0 &middot; build</div></div><span style="margin-left:auto">&#10003;</span></div>
+          <div class="row"><span class="logo" style="background:#2b6cb0">pA</span><div><b>projA</b><div class="dim">Paused</div></div></div>
+          <div class="row"><span class="logo" style="background:#6b46c1">J</span><div><b>projC</b><div class="dim">5.1.0 &middot; qaqc</div></div><span class="badge">2 waiting</span></div>
+          <div class="row"><span class="logo" style="background:#2f855a">pB</span><div><b>projB</b><div class="dim">No release yet</div></div></div>
+          <div class="dim" style="padding:2px 8px">... 15 more, the list scrolls</div>
+          <div style="border-top:1px solid #343a4d;margin-top:4px;padding-top:4px">
+            <div class="row">All projects</div><div class="row">New project</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">Phone: a sheet from the top</div>
+      <div class="phone m" style="padding:10px">
+        <div class="pop">
+          <div class="field" style="width:100%;margin-bottom:6px">Filter projects</div>
+          <div class="row on" style="padding:11px 8px"><span class="logo" style="background:#e8730c">O</span><b>Orch</b><span style="margin-left:auto">&#10003;</span></div>
+          <div class="row" style="padding:11px 8px"><span class="logo" style="background:#2b6cb0">pA</span><b>projA</b></div>
+          <div class="row" style="padding:11px 8px"><span class="logo" style="background:#6b46c1">J</span><b>projC</b><span class="badge">2</span></div>
+          <div class="row" style="padding:11px 8px">All projects</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>States</h2>
+  <table>
+    <tr><th>State</th><th>What shows</th></tr>
+    <tr><td>Closed</td><td>Logo, name, chevron pointing down.</td></tr>
+    <tr><td>Open, list known</td><td>The rows at once (the list comes from home's state, already on the page or saved offline).</td></tr>
+    <tr><td>Open, list not loaded yet</td><td>The current project's row, then a line "Loading projects". At most 2 s on the local network.</td></tr>
+    <tr><td>Could not load</td><td>"Could not load the projects." and a <b>Retry</b> link. The current project's row still shows.</td></tr>
+    <tr><td>Offline</td><td>The saved list with the saved statuses; a footer line "Status as of 17:42".</td></tr>
+    <tr><td>Filter with no match</td><td>"No project matches." The extra rows still show.</td></tr>
+    <tr><td>Only one project</td><td>That row, then All projects and New project. No filter field.</td></tr>
+  </table>
+
+  <h2>The status line of a row</h2>
+  <table>
+    <tr><th>Project is</th><th>Status line</th></tr>
+    <tr><td>Running, a release in flight</td><td><code>&lt;version&gt; &middot; &lt;stage&gt;</code>, e.g. "1.0.0 &middot; build"</td></tr>
+    <tr><td>Running, no release in flight</td><td>"Last: &lt;version&gt; achieved" or "No release yet"</td></tr>
+    <tr><td>Paused</td><td>"Paused"</td></tr>
+    <tr><td>Turned off (enabled false)</td><td>"Off"</td></tr>
+    <tr><td>Fresh (Setup Agent)</td><td>"Setting up"</td></tr>
+    <tr><td>Something waits for the owner (a form or an agent in the main room)</td><td>Badge "N waiting" on the right, as on home.</td></tr>
+  </table>
+
+  <h2>Expectations</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Kind</th></tr>
+    <tr><td>PS1</td><td>On every project page the header (logo + name) is a button; a click or tap opens the list; it lists every non-archived project, same order as home <code>#/projects</code>; the current one has a check mark and the accent.</td><td>Scratch engine, 19 projects, 2 archived, 3 starred: compare the list with home's order; archived absent.</td><td>Gate</td></tr>
+    <tr><td>PS2</td><td>Each row shows logo, name, the status line of the table above, and the waiting badge.</td><td>One project in each status of the table; screenshot of the open list.</td><td>Gate</td></tr>
+    <tr><td>PS3</td><td>Clicking a row opens that project on <code>#/chat</code> (fresh: <code>#/setup</code>) in the same tab. Rows are real links: Cmd or Ctrl click and middle click open a new tab.</td><td>Click 3 rows; Cmd-click 1. Time from click to the new project's main room drawn.</td><td>Gate; time at most 1 s is a target</td></tr>
+    <tr><td>PS4</td><td>With more than 8 projects a filter field is first and focused on open; typing filters by name, any case, any part; Enter opens the first match; "No project matches." when none.</td><td>Type "projb", "XYZ", Enter.</td><td>Gate</td></tr>
+    <tr><td>PS5</td><td>Closes on Escape, on a click or tap outside, and after a pick. Up and Down move between rows, Enter opens. Focus returns to the header button.</td><td>Keyboard-only run, desktop.</td><td>Gate</td></tr>
+    <tr><td>PS6</td><td>Phone (width under 700 px): opens as a sheet from the top, full width, rows at least 44 px tall; the list scrolls inside the sheet.</td><td>390 x 844 screenshots: closed, open, filtered.</td><td>Gate</td></tr>
+    <tr><td>PS7</td><td>Offline: the list opens from the saved copy with "Status as of &lt;time&gt;"; picking a project opens its saved copy (see <a href="offline.html">Offline</a>).</td><td>Stop the scratch engine; open the switcher; pick 2 projects.</td><td>Gate</td></tr>
+    <tr><td>PS8</td><td>The list updates live (a project paused on home shows "Paused" within 2 s) without closing or redrawing the open list's other rows.</td><td>Pause a project with <code>jo pause --project</code> while the list is open.</td><td>Target</td></tr>
+  </table>
+
+  <h2>Not in this item</h2>
+  <ul><li>Reordering or starring projects from the switcher (home does that).</li><li>A switcher on home (home's sidebar already lists every project).</li></ul>
+
+  <h2>Where</h2>
+  <p><code>web/app.js</code> and <code>web/app.css</code> (the sidebar header and the list). The list comes from home's
+  state. Docs: <code>docs/</code> page that describes the project page (and <code>README.md</code> if it shows the sidebar).</p>
+</main>
+</body>
+</html>

@@ -51,6 +51,19 @@ bug QAQC missed (the check that would have caught it) or a failure of yours was 
 
 (One line per check that found a real hole: what to try, where, the failure id.)
 
+## How {{OWNER}} reads (orch 1.0.0)
+
+- R1: a QAQC report or a bug explained to {{OWNER}} is a TSVG video (the `tsvg` skill) with the real ids,
+  measurements and screenshots; text beside it at most 700 characters.
+- R2: the QAQC document follows R2: every page opens with its own video about that page, then a summary table
+  (aspect, verdict, failures); the proof goes below. Never one video shared by several pages.
+- R3: when a failure is a look or a timing {{OWNER}} should judge, give an HTML playground: one self-contained file (no
+  network, no outside library) in the document's `assets/` as `playground-<name>.html`, shown with
+  `<iframe class="playground">`: expected beside found, live controls, the recommended option first.
+- R4: comparisons are a table, never prose or lists of pairs: expectations by verdict, devices by result, measured
+  against budget.
+- R5: everything {{OWNER}} reads is short, result first, no emoji or pictographic characters.
+
 ## Lessons from {{OWNER}}'s bugs
 
 (One line per bug QAQC missed: the check that catches it next time, the bug id.)

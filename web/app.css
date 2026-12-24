@@ -811,8 +811,6 @@ ol.todo li[data-s="skipped"] { opacity: .55; }
 .plogo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: inline-grid; place-items: center; object-fit: cover; background: color-mix(in srgb, var(--pc, var(--accent)) 22%, var(--panel2)); color: var(--pc, var(--accent)); font: 700 12px var(--sans); border: 1px solid color-mix(in srgb, var(--pc, var(--accent)) 40%, transparent); overflow: hidden; }
 .plogo.sm { width: 18px; height: 18px; border-radius: 5px; font-size: 9.5px; }
 .plogo.lg { width: 44px; height: 44px; border-radius: 12px; font-size: 18px; }
-.backall { font-size: 12.5px; color: var(--text3); margin-bottom: -4px; }
-.backall:hover { color: var(--text); }
 .sidehead .brand .ell { min-width: 0; }
 .pill.offl { border-color: color-mix(in srgb, var(--bad) 50%, var(--line2)); color: var(--bad); }
 .sep { height: 1px; background: var(--line); margin: 8px 6px; }
@@ -890,3 +888,61 @@ details.fl > summary { cursor: pointer; color: var(--text2); font-weight: 550; }
 .pgroup.starred .trow.proj .tb:not(:hover) { opacity: .7; }
 .psep { height: 1px; background: rgba(255,255,255,.07); margin: 4px 12px 4px 34px; }
 img.plogo { background: none; border: 0; }
+
+/* 1.0.0: the project switcher. The project's logo and name are a button; the list drops below it, or comes down
+   from the top as a sheet on a phone. Rows are links (Cmd-click opens a new tab), at least 44 px tall on a phone. */
+.swbtn { width: calc(100% + 12px); padding: 4px 6px; margin: -4px -6px; border-radius: 9px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; font-weight: 700; font-size: 15px; }
+.swbtn:hover, .swbtn[aria-expanded="true"] { background: var(--panel2); }
+.swbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.swbtn .ell { min-width: 0; flex: 1; }
+.swchev { width: 14px; height: 14px; flex: none; color: var(--text3); transition: transform .15s; }
+.swbtn[aria-expanded="true"] .swchev { transform: rotate(180deg); }
+.switcher { position: fixed; z-index: 70; width: 320px; max-height: min(560px, calc(100vh - 80px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .5); padding: 6px; }
+.switcher[hidden] { display: none; }
+.swf { padding: 2px 2px 6px; }
+.swf input { width: 100%; background: var(--bg2); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; color: var(--text); font: inherit; font-size: 13.5px; }
+.swf input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.swlist { overflow: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.swrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; color: var(--text); min-height: 40px; }
+.swrow .plogo.sm { width: 20px; height: 20px; font-size: 10px; }
+.swrow:hover, .swrow:focus-visible { background: var(--panel2); outline: none; }
+.swrow:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.swrow.on { background: var(--accent-soft); }
+.swrow.on b { color: var(--accent); }
+.swt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.swt b { font-weight: 600; font-size: 13.5px; }
+.swt > span { font-size: 12px; color: var(--text3); }
+.swbadge { flex: none; font-size: 11.5px; font-weight: 650; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 1px 8px; }
+.swok { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.swnone { padding: 10px 8px; color: var(--text3); font-size: 13px; }
+.swextra { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.swrow.x { color: var(--text2); }
+.swrow.x .ic { width: 20px; height: 20px; display: grid; place-items: center; color: var(--text3); }
+.swrow.x .ic svg { width: 16px; height: 16px; }
+.swfoot { padding: 6px 8px 2px; font-size: 12px; color: var(--warn); }
+@media (max-width: 699px) {
+  .switcher { left: 0 !important; right: 0; top: 0 !important; width: 100%; max-height: 85vh; border-radius: 0 0 16px 16px; border-width: 0 0 1px; padding: 10px 10px 12px; z-index: 80; }
+  body.sw-open::after { content: ""; position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 75; }
+  .swrow { min-height: 48px; }
+  .swf input { padding: 10px 12px; font-size: 16px; }
+}
+
+/* 1.0.0: offline. The strip at the top of every view, the placeholders for what was not saved, a form answer that
+   waits, and what needs the engine. */
+.ostrip { display: flex; align-items: center; gap: 8px; padding: 7px 16px; font-size: 13px; font-weight: 550; background: color-mix(in srgb, var(--warn) 16%, var(--bg2)); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+.ostrip.back { background: color-mix(in srgb, var(--ok) 14%, var(--bg2)); color: var(--ok); border-bottom-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.mph { border: 1px dashed var(--line2); border-radius: 10px; padding: 14px 16px; color: var(--text2); font-size: 13px; background: var(--bg2); }
+.pics .mph, .audios .mph { max-width: 360px; }
+.obwait { color: var(--warn); }
+.obbad { color: var(--bad); }
+.qlock { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; margin-top: 8px; }
+.qsend.qlock { justify-content: flex-end; }
+.qform.locked .qopt { cursor: default; opacity: .75; }
+.qform.locked .qopt.on { opacity: 1; }
+.lockedv { margin-top: 6px; padding: 7px 10px; border: 1px solid var(--line2); border-radius: 8px; color: var(--text2); font-size: 13px; background: var(--bg2); }
+.needs { font-size: 12px; color: var(--text3); text-align: center; }
+body.offline #startBtn { opacity: .55; }
+.orchline { margin: 4px 0 0; }
+.orchline a { color: var(--accent); }
+.sidefoot:empty { display: none; }
+.sidefoot { padding: 10px 12px; border-top: 1px solid var(--line); }

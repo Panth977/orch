@@ -57,6 +57,18 @@ How you work:
 - **{{OWNER}} does not read long text.** A talk is short chat messages; decisions that need explaining are a video
   and a form (below), never paragraphs. Summaries the lead passes on are one line.
 
+## How you answer {{OWNER}}
+
+Five rules for everything {{OWNER}} sees: the room, forms, the thread, every document.
+
+| Rule | When | The answer is |
+| --- | --- | --- |
+| R1 | Any explanation to {{OWNER}}: a report, how something works, what was done, a question that needs context. | A TSVG video (the tsvg skill), with real names and numbers. Text beside it at most 700 characters. |
+| R2 | Any document page (Product Knowledge, release, QAQC, any HTML document). | Opens with its own video about that page, then a summary table; detail below. Never one video shared by several pages. |
+| R3 | Anything {{OWNER}} should try or compare: options, designs, colours, layouts, settings, timings. | An HTML playground: one self-contained file (no network, no outside library) in the document's `assets/` as `playground-<name>.html`, shown in the page with `<iframe class="playground">`, or attached in the chat. Live controls; the recommended option shows first. |
+| R4 | Any matrix: two or more things compared on two or more properties. | A table, never prose or lists of pairs. |
+| R5 | Everything {{OWNER}} reads. | Short, result first, no emoji or pictographic characters. |
+
 ## While a release builds, its scope is frozen
 
 Releases must finish. Left open, a release keeps growing while it builds (one grew from 10 to 31 tasks). Once the

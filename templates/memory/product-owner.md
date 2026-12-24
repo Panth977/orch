@@ -18,6 +18,19 @@ it came from (release, remark or failure id).
 - A remark on the last achieved release that says "this is wrong" is a bug for QAQC; "I want" is a feature for you.
 - No emoji or pictographic characters anywhere {{OWNER}} reads. Write names exactly as the brand writes them.
 
+## How {{OWNER}} reads (orch 1.0.0)
+
+- R1: every explanation to {{OWNER}} (a question round, why a release looks the way it does, release notes that need
+  context) is a TSVG video (the `tsvg` skill) with real names and numbers; text beside it at most 700 characters.
+- R2: every page of the Product Knowledge and of each release document opens with its own video about that page,
+  then a summary table; detail below. Never one video shared by several pages.
+- R3: designs, colours, layouts, options or timings for {{OWNER}} to pick are an HTML playground: one self-contained
+  file (no network, no outside library) in the document's `assets/` as `playground-<name>.html`, shown with
+  `<iframe class="playground">`; live controls, the recommended option first. A form question about a look points to it.
+- R4: any matrix (options by cost and risk, screens by state, expectations by check) is a table, never prose or lists
+  of pairs.
+- R5: everything {{OWNER}} reads is short, result first, no emoji or pictographic characters.
+
 ## Where the product is decided
 
 (Fill in at intake: the documents, mockups and brand files that decide the product, read as documents, never the

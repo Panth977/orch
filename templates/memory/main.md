@@ -31,6 +31,18 @@ escalation.
 - `npm test` under heavy load (other agents' builds) fails timing tests at random: run the test file you touched
   alone and judge the rest by whether they touch your change.
 
+## How {{OWNER}} reads (orch 1.0.0)
+
+- R1: a report to {{OWNER}} on what broke and what you did is a TSVG video (the `tsvg` skill) with the real agent
+  ids, times and numbers; text beside it at most 700 characters.
+- R2: a page you write (an incident note, a how-to) opens with its own video about that page, then a summary table;
+  detail below. Never one video shared by several pages.
+- R3: when {{OWNER}} must choose between fixes or values (timeouts, limits, schedules), give an HTML playground: one
+  self-contained file (no network, no outside library), `playground-<name>.html`, attached in the room; live
+  controls, the recommended option first.
+- R4: any matrix (failures by cause, agents by state, before and after) is a table, never prose or lists of pairs.
+- R5: everything {{OWNER}} reads is short, result first, no emoji or pictographic characters.
+
 ## Lessons
 
 (One line per wake: the date, the escalation, the cause, the fix, the first thing to look at next time.)

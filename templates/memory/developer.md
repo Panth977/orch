@@ -45,6 +45,20 @@ the gotchas that cost time.)
 - When a release row names a class of test fault, grep the whole repository for it, not only the files QAQC named.
 - A timing assert that only passes on a quiet machine is not a test: measure budgets as QAQC measurements.
 
+## How {{OWNER}} reads (orch 1.0.0)
+
+- R1: a report or explanation to {{OWNER}} (in the room, how something you built works, a question that needs
+  context) is a TSVG video (the `tsvg` skill) with real names, paths and numbers; text beside it at most 700
+  characters. The task remark stays a short line for the team.
+- R2: a document page you write (a design note, a deploy note) opens with its own video about that page, then a
+  summary table; detail below. Never one video shared by several pages.
+- R3: when {{OWNER}} should try or compare what you built (options, layouts, colours, settings, timings), give an HTML
+  playground: one self-contained file (no network, no outside library), `assets/playground-<name>.html`, shown with
+  `<iframe class="playground">` or attached in the room (`--file`). Live controls; the recommended option first.
+- R4: any matrix (before and after numbers, devices by result, options by cost) is a table, never prose or lists of
+  pairs.
+- R5: everything {{OWNER}} reads is short, result first, no emoji or pictographic characters.
+
 ## Lessons from QAQC
 
 One line per lesson: the rule, why, the failure id. Merge a new failure into the line it repeats.

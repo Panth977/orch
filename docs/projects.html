@@ -39,8 +39,8 @@
   <li><b>The CLI</b>:
 <pre><code>jo project create --name "My app" --repo /abs/path/to/my-app \
   [--desc "what it is, for whom"] [--logo logo.png | --logo "MA"] [--color #4dabf7] \
-  [--major 1] [--model opus] [--max-agents 8] [--max-devs 4] [--ship "cmd" | --ship false] \
-  [--commit false] [--knowledge docs/knowledge] [--brief-file rules.md]</code></pre></li>
+  [--major 1] [--ship "cmd" | --ship false] [--commit false] [--knowledge docs/knowledge] \
+  [--brief-file rules.md]</code></pre></li>
   <li><b>The Main agent</b>: ask in a home thread. It checks the path (exists, is a git repository, is not already a
   project), reads the repository's <code>CLAUDE.md</code> and README to write the description, proposes a logo and
   colour, and asks before anything destructive such as <code>git init</code>.</li>
@@ -66,30 +66,50 @@ then start.</p>
 </table></div>
 
 <h2 id="settings">Per-project settings</h2>
-<p>A project may set these keys for itself (<code>PROJECT_KEYS</code> in <code>lib/config.mjs</code>); every other
-setting is global. A project's value wins over the global one; an empty value falls back to it. Changes take effect on
-the next tick. Unknown keys are refused.</p>
+<p>Since 1.0.0 a project keeps only four settings of its own (<code>PROJECT_KEYS</code> in <code>lib/config.mjs</code>).
+Model, team size, voice, voice notes and the bell are set once for every project on home Settings
+(<code>/#/settings</code>, see <a href="config.html">Configuration</a>); a project's old values of those keys are
+dropped at the engine's first 1.0.0 start, and <code>jo project create|update</code> refuses their flags. Changes take
+effect on the next tick. Unknown keys are refused.</p>
 <div class="tbl"><table>
 <tr><th>Key</th><th>Type</th><th>What</th></tr>
-<tr><td><code>model</code></td><td>text</td><td>Claude model for the team (<code>opus</code>).</td></tr>
-<tr><td><code>rndModel</code></td><td>text</td><td>Model for R&amp;D threads (falls back to <code>model</code>).</td></tr>
-<tr><td><code>permissionMode</code></td><td>text</td><td>Claude Code permission mode (<code>bypassPermissions</code>).</td></tr>
-<tr><td><code>maxAgents</code></td><td>number</td><td>Agents at once (8).</td></tr>
-<tr><td><code>maxDevs</code></td><td>number</td><td>Developers at once (4).</td></tr>
-<tr><td><code>runTimeoutMin</code></td><td>number</td><td>Minutes per agent run (120).</td></tr>
-<tr><td><code>major</code></td><td>number</td><td>N1 of the versions (1).</td></tr>
+<tr><td><code>major</code></td><td>number</td><td>N1 of the versions (1). Fixed once the project has a release.</td></tr>
 <tr><td><code>commit</code></td><td>boolean</td><td>The lead commits each release (true).</td></tr>
 <tr><td><code>ship</code></td><td>text or false</td><td>Command run on an achieved release after the tag; false = tag only.</td></tr>
 <tr><td><code>knowledge</code></td><td>text</td><td>The Product Knowledge folder in the repository (<code>knowledge</code>).</td></tr>
-<tr><td><code>buildCache</code></td><td>boolean</td><td>Shared sccache and gradle cache for agents (true).</td></tr>
-<tr><td><code>defaultAnswerMin</code></td><td>number</td><td>Minutes before a form goes on with its recommended answers (20).</td></tr>
-<tr><td><code>remarkBatchMin</code></td><td>number</td><td>How long remarks wait to be settled together while building (30).</td></tr>
-<tr><td><code>rndClones</code></td><td>text</td><td>Folder of R&amp;D clones (<code>&lt;repo&gt;-rnd</code>).</td></tr>
-<tr><td><code>bell</code></td><td>boolean</td><td>Ring on this machine when the owner is needed (true).</td></tr>
 </table></div>
-<p>The CLI sets <code>model</code>, <code>major</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>ship</code>,
-<code>commit</code> and <code>knowledge</code> with flags; the rest through the page or the API
-(<code>project.update</code> with <code>settings: {...}</code>). All defaults are on <a href="config.html">Configuration</a>.</p>
+<p>The page shows them in two places: a project's own <b>Settings</b> (<code>/p/&lt;id&gt;/#/settings</code>: only
+these four, and the line "Model, team size, voice and bell are set for all projects in orch Settings." with a link to
+home Settings), and the project form on home (these four plus the project's own fields: name, repository, description,
+logo, colour, enabled). The CLI sets them with <code>--major</code>, <code>--ship</code>, <code>--commit</code> and
+<code>--knowledge</code>; the API with <code>project.update</code> and <code>settings: {...}</code>.</p>
+
+<h2 id="page">The project page</h2>
+<p>Every project has its page at <code>/p/&lt;id&gt;/</code> (<code>web/app.js</code>): the sidebar with the project's
+tree, and the selected view on the right.</p>
+<ul>
+  <li><b>The switcher.</b> The project's logo and name at the top of the sidebar are a button with a chevron. It opens
+  every project that is not archived, in the same order as home's Projects page; each row shows the logo, the name, a
+  status line and a "N waiting" badge when a form or an agent in the main room waits for the owner. The current
+  project has a check mark. A row is a link to that project's main room (<code>#/chat</code>, or <code>#/setup</code>
+  while it is fresh): Cmd or Ctrl click opens it in a new tab. Two more rows: <b>All projects</b> and
+  <b>New project</b>. Above 8 projects a filter field comes first, focused on open: it matches any part of a name, any
+  case; Enter opens the first match; "No project matches." when none. Escape, a click outside or a pick close it; Up and
+  Down move between rows; focus returns to the button. Under 700 px wide it is a sheet from the top. The list is read
+  from home's <code>/api/state</code> and, while open, kept live from home's stream (a row whose status did not change
+  is not redrawn); offline it is the saved copy with "Status as of &lt;time&gt;".</li>
+  <li><b>Status lines.</b> Off (turned off), Setting up (fresh, the Setup Agent), Paused, "&lt;version&gt; ·
+  &lt;stage&gt;" for a release in flight, "Last: &lt;version&gt; achieved", or "No release yet".</li>
+  <li><b>Steady views.</b> A view changes only where something changed: a new message adds its row, a video that
+  plays keeps playing, the scroll position and a draft with its cursor stay. A view is drawn fresh only when the owner
+  opens another route.</li>
+  <li><b>Offline.</b> With the engine away, a strip at the top of every view says "Offline · showing what was saved
+  at HH:MM (N min ago)"; messages and form answers wait on the device ("Waiting to send", "Answer waiting to send");
+  everything else (Start, Pause, settings, project edits, star, order, new thread) says "Needs orch to be running".
+  See <a href="offline.html">Offline</a>.</li>
+  <li><b>Voice.</b> The read-aloud voice is set for every project in home Settings; a project's old
+  <code>#/tts</code> link opens home <code>#/settings/voice</code>.</li>
+</ul>
 
 <h2 id="setup">The Setup Agent</h2>
 <p>A project that has had no release, no roadmap and no finished setup is <b>fresh</b>. Its page opens on the

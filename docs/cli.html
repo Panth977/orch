@@ -49,12 +49,19 @@ file's header comment.</p>
 <tr><th>Command</th><th>What</th></tr>
 <tr><td><code>jo project list</code> (<code>jo projects</code>)</td><td>Every project: running, paused, off, disabled or archived; its release and what waits for you.</td></tr>
 <tr><td><code>jo project show &lt;id&gt;</code></td><td>One project as JSON, with its live summary.</td></tr>
-<tr class="wrap"><td class="wrap"><code>jo project create --name "X" --repo /abs/path [--logo pic.png|emoji] [--color #hex] [--desc "..."] [--major 1] [--model opus] [--max-agents 8] [--max-devs 4] [--ship "cmd" | --ship false] [--commit false] [--knowledge dir] [--brief-file rules.md]</code></td><td>Make a project. It starts paused.</td></tr>
-<tr><td><code>jo project update &lt;id&gt; [same flags] [--enabled false]</code></td><td>Change it.</td></tr>
+<tr class="wrap"><td class="wrap"><code>jo project create --name "X" --repo /abs/path [--logo pic.png|emoji] [--color #hex] [--desc "..."] [--major 1] [--ship "cmd" | --ship false] [--commit false] [--knowledge dir] [--brief-file rules.md]</code></td><td>Make a project. It starts paused. A project sets only <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code>; a flag of an orch-wide setting (<code>--model</code>, <code>--max-devs</code>, <code>--bell</code>, ...) is refused with <code>model is an orch-wide setting: set it in orch Settings (jo settings set model sonnet)</code>.</td></tr>
+<tr><td><code>jo project update &lt;id&gt; [same flags] [--enabled false]</code></td><td>Change it. <code>--major</code> is refused once the project has a release.</td></tr>
 <tr><td><code>jo project archive|unarchive &lt;id&gt;</code></td><td>Stop and keep it / bring it back.</td></tr>
 <tr><td><code>jo project delete &lt;id&gt;</code></td><td>Remove an archived project's folder (never the repository). The owner only.</td></tr>
 <tr><td class="wrap"><code>jo project import --from &lt;old orch folder&gt; --name X [--repo /path] [--major 5]</code></td><td>Bring in an engine that ran on its own. The owner only.</td></tr>
-<tr><td><code>jo project open &lt;id&gt;</code></td><td>Print its page address.</td></tr>
+<tr><td><code>jo project open &lt;id&gt;</code></td><td>Print its page address: on the secure name (<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/p/&lt;id&gt;/</code>) when there is one, else the local http address.</td></tr>
+</table></div>
+
+<h2 id="settings">Orch-wide settings (home: the owner)</h2>
+<div class="tbl"><table>
+<tr><th>Command</th><th>What</th></tr>
+<tr><td><code>jo settings</code></td><td>Every orch-wide setting and its value: model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin.</td></tr>
+<tr class="wrap"><td class="wrap"><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only (an agent gets <code>Only the owner changes orch-wide settings.</code>). The same rules as home Settings (<a href="config.html#orch-wide">Configuration</a>); a refused value prints the rule (<code>Between 1 and Agents at once (8). Not saved.</code>) and nothing changes. Applies to every project from its next job, no restart. The voice: <code>jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'</code>.</td></tr>
 </table></div>
 
 <h2 id="owner">The owner and the main orch</h2>
@@ -141,7 +148,7 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <tr><td><code>jo up</code></td><td>Start the engine detached (through launchd when installed); prints the address.</td></tr>
 <tr><td><code>jo down</code></td><td>Stop it. Running agents keep going and are adopted on the next <code>up</code>. The doctor leaves it down.</td></tr>
 <tr><td><code>jo status</code></td><td>With a project: its engine. Without: the project list.</td></tr>
-<tr><td><code>jo url</code></td><td>The home, demo and current project addresses.</td></tr>
+<tr><td><code>jo url</code></td><td>The secure name first when there is one (<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, the address the browser trusts: install and offline work there), then the home, demo and current project addresses.</td></tr>
 <tr><td><code>jo logs</code> | <code>jo logs A12</code></td><td>The last 60 lines of the engine log, or what an agent did in all its runs.</td></tr>
 <tr><td><code>jo doctor [--fix]</code></td><td>Is everything alive? <code>--fix</code> restarts the engine and wakes the main orch.</td></tr>
 <tr><td><code>jo install</code> | <code>jo uninstall</code></td><td>macOS launchd: the engine and the doctor survive reboots.</td></tr>

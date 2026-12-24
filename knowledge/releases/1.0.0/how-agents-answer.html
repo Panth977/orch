@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How agents answer</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="steady-thread.html">Steady thread</a><a href="project-switcher.html">Project switcher</a><a href="install-and-secure-address.html">Install and secure address</a><a href="offline.html">Offline</a><a href="orch-wide-settings.html">Orch-wide settings</a><a href="how-agents-answer.html" class="on">How agents answer</a></nav>
+<main class="doc">
+  <h1>How agents answer</h1>
+  <p class="sub">1.0.0 · Item 6 · videos, tables and playgrounds, in every project</p>
+
+  <iframe class="video" title="Video: How agents answer" src="assets/how-agents-answer.html" allowfullscreen></iframe>
+  <p class="caption">The five rules, where they are written, and how every existing project gets them.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>The rules</td><td>R1 to R5 below, taken from the lessons of the owner's other projects (projC's product owner memory) and the owner's words in chat C1.</td></tr>
+    <tr><td>Written into</td><td><code>roles/_common.md</code> (every agent of every project), <code>roles/setup.md</code> (the Setup Agent), every <code>templates/memory/*.md</code> (8 files: each new project starts with them).</td></tr>
+    <tr><td>Existing projects</td><td>The deploy appends them to every Persona Memory file of every project, once.</td></tr>
+    <tr><td>Not done</td><td>No videos made for other projects' existing Knowledge pages (Q1): projA (14 pages) and projB (12) get theirs in their next release.</td></tr>
+  </table>
+
+  <h2>The rules</h2>
+  <table>
+    <tr><th>Rule</th><th>When</th><th>The answer is</th></tr>
+    <tr><td>R1</td><td>Any explanation to the owner: a report, how something works, what was done, a question that needs context.</td><td>A TSVG video (the <code>tsvg</code> skill), with real names and numbers. Text beside it at most 700 characters.</td></tr>
+    <tr><td>R2</td><td>Any document page (Product Knowledge, release, QAQC, any HTML document).</td><td>Opens with its own video about that page, then a summary table; detail below. Never one video shared by several pages.</td></tr>
+    <tr><td>R3</td><td>Anything the owner should try or compare: options, designs, colours, layouts, settings, timings.</td><td>An HTML playground: one self-contained file (no network, no outside library) in the document's <code>assets/</code> as <code>playground-&lt;name&gt;.html</code>, shown in the page with <code>&lt;iframe class="playground"&gt;</code>, or attached in the chat. Live controls; the recommended option shows first.</td></tr>
+    <tr><td>R4</td><td>Any matrix: two or more things compared on two or more properties.</td><td>A table, never prose or lists of pairs.</td></tr>
+    <tr><td>R5</td><td>Everything the owner reads.</td><td>Short, result first, no emoji or pictographic characters.</td></tr>
+  </table>
+
+  <h2>A playground, for example</h2>
+  <p>This one picks the shape of an answer. It is the size and kind of file R3 asks for.</p>
+  <iframe class="playground" title="Playground: which shape does an answer take" src="assets/playground-answer-shape.html"></iframe>
+
+  <h2>Where each rule is written</h2>
+  <table>
+    <tr><th>File</th><th>What it gets</th></tr>
+    <tr><td><code>roles/_common.md</code></td><td>A section "How you answer {{OWNER}}" with R1 to R5, word for word as the table above.</td></tr>
+    <tr><td><code>roles/setup.md</code></td><td>The same rules for the Setup Agent's own answers, and: the first Product Knowledge it writes follows R2.</td></tr>
+    <tr><td><code>templates/memory/*.md</code> (developer, home, main, product-owner, qaqc, rnd, setup, task-manager)</td><td>Under the heading on how {{OWNER}} works: R1 to R5, worded for that persona (QAQC: the QAQC document follows R2, comparisons are tables; developer: reports are videos; ...).</td></tr>
+    <tr><td><code>templates/doc/</code></td><td>The document style gets the <code>.playground</code> frame so R3's iframe looks right in every new document.</td></tr>
+  </table>
+
+  <h2>The deploy step for existing projects</h2>
+  <pre><code>for every folder ORCH_HOME/projects/&lt;id&gt;/memory/ (every project, archived too)
+  for every &lt;persona&gt;.md in it
+    if it has no section "How {{OWNER}} reads (orch 1.0.0)": append that section (R1 to R5, the owner's name filled in)
+report: files changed, files already had it</code></pre>
+  <ul>
+    <li>Runs only at deploy, after QAQC passed (live data).</li>
+    <li>Appends only; nothing in the files is removed or reworded.</li>
+    <li>A second run changes 0 files.</li>
+    <li>The home's Main agent memory (<code>ORCH_HOME/home/</code>) gets the same section.</li>
+  </ul>
+
+  <h2>Expectations</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Kind</th></tr>
+    <tr><td>AR1</td><td><code>roles/_common.md</code> has R1 to R5.</td><td>Read the file; a test that the prompt built for every persona (<code>lib/prompts.mjs</code>) contains the five rules.</td><td>Gate</td></tr>
+    <tr><td>AR2</td><td><code>roles/setup.md</code> has the rules and the R2 line for the first Knowledge.</td><td>Read the file.</td><td>Gate</td></tr>
+    <tr><td>AR3</td><td>All 8 <code>templates/memory/*.md</code> have R1 to R5 worded for their persona; a new project's memory starts with them.</td><td>A test creating a project on a scratch engine and reading each memory file.</td><td>Gate</td></tr>
+    <tr><td>AR4</td><td>The document style has the <code>.playground</code> frame; a new document from <code>jo doc new</code> shows a playground iframe at full width, 520 px tall.</td><td><code>jo doc new</code> in a temp folder; screenshot with this page's example.</td><td>Gate</td></tr>
+    <tr><td>AR5</td><td>The deploy appended the section to every project's memory files once; a second run changed 0.</td><td>The deploy report with both counts.</td><td>Gate (deploy)</td></tr>
+    <tr><td>AR6</td><td>No real name in the repository files: <code>{{OWNER}}</code> in roles and templates.</td><td>grep the changed files.</td><td>Gate</td></tr>
+  </table>
+</main>
+</body>
+</html>

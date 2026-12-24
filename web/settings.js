@@ -1,0 +1,410 @@
+// Home Settings: one page of orch-wide settings, the same for every project (release 1.0.0, "Orch-wide settings").
+//
+//   window.orchSettings = { view(ctx) -> html, bind(root, ctx) }      mounted by web/app.js on home #/settings
+//
+//   view   a skeleton that never changes, so the page's put() never replaces it (stable render, ST5)
+//   bind   called after every render; fills each part in place and touches only what changed: a field's value is
+//          set only when the stored value changed and the field is not being typed in
+//
+// Sections, in order, each with its anchor: Agents, Voice, Voice notes, Bell, Offline, Address (#/settings/<id>).
+// A field saves on blur, on Enter, and at once for a switch or a choice, through the home command settings.set;
+// "Saved" shows for 2 s; a refusal shows the engine's rule in red ("Between 1 and 16. Not saved.") and the stored
+// value stays. Offline (the engine away) every field is read only with "Needs orch to be running".
+// Settings > Offline asks the service worker (web/sw.js) what it holds: orch:usage, orch:save-all, orch:clear-media.
+// A payload without `orch` (an engine before 1.0.0) shows only what works without it: Voice and Offline.
+(() => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  // Claude Code's permission modes (`claude --permission-mode`); the engine checks the same list (lib/settings.mjs).
+  const MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'default', 'dontAsk', 'plan'];
+
+  // [key, label, control, default, hint]. Controls: text, number, choice, switch, path. Defaults as the release
+  // document's "Every field" table; a path's default is the engine's own (shown from the payload).
+  const SECTIONS = [
+    ['agents', 'Agents', 'How every project\'s team runs. A change applies from each project\'s next job; a running job keeps its values.', [
+      ['model', 'Model', 'text', 'opus', 'Not empty, at most 80 characters.'],
+      ['rndModel', 'R&D model', 'text', '', 'Empty: the same as Model.'],
+      ['permissionMode', 'Permission mode', 'choice', 'bypassPermissions', 'How Claude Code asks before it acts.'],
+      ['maxAgents', 'Agents at once', 'number', 8, '1 to 16, per project.'],
+      ['maxDevs', 'Developers at once', 'number', 4, '1 to Agents at once.'],
+      ['runTimeoutMin', 'Run limit, minutes', 'number', 120, '10 to 600. Then the run is stopped and resumed.'],
+      ['defaultAnswerMin', 'Forms go on after, minutes', 'number', 20, '1 to 1440. Then a form goes on with its recommended answers.'],
+      ['remarkBatchMin', 'Remark batch, minutes', 'number', 30, '0 to 240. Remarks wait this long to be settled together.'],
+      ['buildCache', 'Shared build caches', 'switch', true, 'Compiler and package caches shared by every agent.'],
+      ['rndClones', 'R&D clones', 'text', '<repo>-rnd', '<repo> stands for each project\'s repository.'],
+    ]],
+    ['voice', 'Voice', 'Read-aloud, one voice for home and every project.', [
+      ['tsvgPlayer', 'TSVG player', 'path', '', 'Plays the TSVG videos and voices tiny-voca.'],
+    ]],
+    ['voice-notes', 'Voice notes', 'A voice note in a chat is written out on this Mac.', [
+      ['whisperBin', 'whisper', 'path', '', 'whisper.cpp\'s whisper-cli.'],
+      ['whisperModel', 'whisper model', 'path', '', 'A ggml model file.'],
+      ['ffmpegBin', 'ffmpeg', 'path', '', 'Converts the recording for whisper.'],
+    ]],
+    ['bell', 'Bell', 'This Mac rings when a form or an agent in the main room waits for you.', [
+      ['bell', 'Ring when the owner is needed', 'switch', true, ''],
+      ['bellEveryMin', 'Ring again every, minutes', 'number', 60, '5 to 1440.'],
+    ]],
+    ['offline', 'Offline', 'What this device keeps so orch opens with the engine away.', []],
+    ['address', 'Address', 'Where orch is reached. Set in config.json; shown here.', []],
+  ];
+  const FIELDS = SECTIONS.flatMap(([, , , f]) => f);
+  const NEEDS_ORCH = new Set(['agents', 'voice-notes', 'bell', 'address']);
+  const SAVED_MS = 2000;
+
+  // ── the look: injected once, so web/app.css needs nothing ──
+  const CSS = `
+.oset { max-width: 860px; }
+.oset .onav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
+.oset .onav a { color: var(--text2); text-decoration: none; font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg2); }
+.oset .onav a:hover, .oset .onav a.on { color: var(--text); border-color: var(--line2); background: var(--panel3); }
+.oset .osec { scroll-margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.oset .osec[hidden] { display: none; }
+.oset .osec h3 { margin: 6px 0 0; font-size: 16px; }
+.oset .osec > p { margin: -6px 0 0; }
+.oset .ofl { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.oset .ofl:first-child { border-top: 0; padding-top: 0; }
+.oset .ofl > label { color: var(--text2); font-weight: 550; font-size: 13.5px; }
+.oset .ofl .oin { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.oset .ofl input[type=text], .oset .ofl input[type=number], .oset .ofl select { font: inherit; font-size: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.oset .ofl input[type=number] { width: 8em; }
+.oset .ofl input[type=text] { flex: 1 1 220px; }
+.oset .ofl input.path { font-family: var(--mono); font-size: 12.5px; flex: 1 1 320px; }
+.oset .ofl input:focus, .oset .ofl select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.oset .ofl input:disabled, .oset .ofl select:disabled, .oset .osw:disabled { opacity: .55; cursor: not-allowed; }
+.oset .ofl input.bad { border-color: var(--bad); }
+.oset .ofl small { grid-column: 2; color: var(--text3); font-size: 12px; }
+.oset .ost { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.oset .ost.ok { color: var(--ok); }
+.oset .ost.bad { color: var(--bad); white-space: normal; }
+.oset .ofound { font-size: 12px; font-weight: 600; }
+.oset .ofound.y { color: var(--ok); } .oset .ofound.n { color: var(--warn); }
+.oset .osw { position: relative; width: 44px; height: 26px; border-radius: 999px; border: 1px solid var(--line2); background: var(--bg2); cursor: pointer; padding: 0; flex: none; }
+.oset .osw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text3); transition: transform .15s, background .15s; }
+.oset .osw[aria-checked=true] { background: var(--accent-soft); border-color: var(--accent); }
+.oset .osw[aria-checked=true]::after { transform: translateX(18px); background: var(--accent); }
+.oset .ooff { color: var(--warn); font-size: 13px; }
+.oset .ouse b { font-size: 15px; }
+.oset .ouse .warn { color: var(--warn); }
+.oset .obtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.oset [data-osoffline] { display: flex; flex-direction: column; gap: 14px; }
+.oset [data-osaddress] { display: flex; flex-direction: column; gap: 10px; }
+.oset [data-osaddress] h4 { margin: 6px 0 0; font-size: 14px; }
+.oset .oaddr { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 8px 16px; font-size: 13.5px; }
+.oset .oaddr > span:nth-child(odd) { color: var(--text2); font-weight: 550; }
+.oset .oaddr code { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+.oset ol.osteps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.oset ol.osteps code { font-family: var(--mono); font-size: 12.5px; }
+@media (max-width: 700px) {
+  .oset .ofl { grid-template-columns: minmax(0, 1fr); }
+  .oset .ofl small { grid-column: 1; }
+  .oset .ofl input[type=text], .oset .ofl input.path { flex-basis: 100%; }
+  .oset .oaddr { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .oset .oaddr > span:nth-child(even) { margin-bottom: 8px; }
+}`;
+  function style() {
+    if (typeof document === 'undefined' || document.getElementById('orch-settings-css')) return;
+    const s = document.createElement('style');
+    s.id = 'orch-settings-css';
+    s.textContent = CSS;
+    document.head.append(s);
+  }
+
+  // ── pure parts (tested in test/home-settings.test.mjs) ──
+  /** The stored value of a field, or its default when the payload has none. */
+  function valueOf(orch, key) {
+    const v = orch?.settings?.[key];
+    if (v !== undefined && v !== null) return v;
+    return FIELDS.find((f) => f[0] === key)?.[3] ?? '';
+  }
+  /** What the field's control sends to settings.set. */
+  function parse(control, raw) {
+    if (control === 'switch') return !!raw;
+    if (control === 'number') return String(raw ?? '').trim();
+    return String(raw ?? '');
+  }
+  // Megabytes the way the cap is counted: a cap of 500 * 1024 * 1024 is shown as 500 MB, and so is 500 000 000.
+  const unit = (cap) => (cap && cap % 1e6 === 0 ? 1e6 : 1048576);
+  const mb = (bytes, cap) => {
+    const n = (bytes ?? 0) / unit(cap);
+    return n >= 10 || n === 0 ? `${Math.round(n)} MB` : `${n.toFixed(1)} MB`;
+  };
+  const hhmm = (t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  /** The usage lines of Settings > Offline, from the service worker's orch:usage answer. */
+  function usageHtml(u, busy) {
+    if (!u) return '<p class="faint">Asking this device what it keeps...</p>';
+    const cap = u.cap || 500 * 1048576;
+    const total = (u.textBytes ?? 0) + (u.mediaBytes ?? 0);
+    const last = u.lastFullSave ? hhmm(u.lastFullSave) : '';
+    const items = Number(u.mediaItems) || 0;
+    return `<div class="ouse"><div>Saved on this device: <b>${mb(total, cap)} of ${mb(cap, cap)}</b></div>`
+      + `<div class="faint small">Text and documents ${mb(u.textBytes, cap)} · media ${mb(u.mediaBytes, cap)} (${items} item${items === 1 ? '' : 's'}) · ${busy ? esc(busy) : `last full save ${last || 'not yet'}`}</div>`
+      + `${(u.textBytes ?? 0) > cap ? '<div class="warn small">Text alone is over 500 MB. Media is not kept until it is under.</div>' : ''}</div>`;
+  }
+  /** The Address section, read only, from payload orch. */
+  function addressHtml(orch, here) {
+    const s = orch?.secure;
+    const day = (t) => { const d = new Date(t); return Number.isNaN(+d) ? esc(t) : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); };
+    return `<div class="card oaddr">
+      <span>Secure name</span><span>${s ? `<code>${esc(s.url)}/</code>` : 'None'}</span>
+      <span>Certificate ends</span><span>${s?.until ? day(s.until) : '-'}</span>
+      <span>http port</span><span><code>${esc(orch?.httpPort ?? '-')}</code></span>
+      <span>https port</span><span><code>${orch?.httpsPort ? esc(orch.httpsPort) : 'off'}</code></span>
+      <span>This page</span><span><code>${esc(here ?? '')}</code></span>
+    </div>
+    <h4 class="tight">${s ? 'How the secure name is set up' : 'How to set up a secure name'}</h4>
+    <ol class="osteps">
+      <li>Turn on HTTPS certificates for your tailnet in the Tailscale admin (DNS page, HTTPS Certificates).</li>
+      <li>Set <code>tailscaleCert</code> in orch's <code>config.json</code> to this Mac's Tailscale name, for example <code>mac.tailnet.ts.net</code>.</li>
+      <li>Run <code>jo doctor --fix</code>: it fetches the certificate (and renews it later). Install and offline then work on <code>https://&lt;name&gt;:${esc(orch?.httpsPort || 4791)}/</code>.</li>
+    </ol>`;
+  }
+  const control = ([key, label, type, , hint], value, ro) => {
+    const id = `os-${key}`;
+    const dis = ro ? ' disabled' : '';
+    let input;
+    if (type === 'switch') input = `<button type="button" class="osw" role="switch" id="${id}" data-oskey="${key}" aria-checked="${!!value}" aria-label="${esc(label)}"${dis}></button>`;
+    else if (type === 'choice') input = `<select id="${id}" data-oskey="${key}"${dis}>${MODES.map((m) => `<option${m === value ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
+    else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis}>`;
+    else input = `<input type="text" id="${id}" data-oskey="${key}" value="${esc(value)}" spellcheck="false" autocomplete="off"${type === 'path' ? ' class="path"' : ''}${key === 'model' || key === 'rndModel' ? ` list="os-models" maxlength="80"${key === 'rndModel' ? ' placeholder="(same as Model)"' : ''}` : ''}${dis}>`;
+    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`;
+  };
+
+  /** The page's skeleton: constant, so a re-render never replaces it. bind() fills it. */
+  function view() {
+    style();
+    const nav = SECTIONS.map(([id, title]) => `<a href="#/settings/${id}" data-osnav="${id}">${title}</a>`).join('');
+    const sec = ([id, title, what, fields]) => `<section class="osec" id="settings-${id}" data-ossec="${id}"><h3>${title}</h3><p class="muted">${esc(what)}</p>`
+      + (id === 'voice' ? '<div data-osvoice></div>' : '')
+      + (fields.length ? `<div class="card" data-osfields="${id}">${fields.map((f) => control(f, f[3], true)).join('')}</div>` : '')
+      + (id === 'offline' ? '<div class="card" data-osoffline></div>' : '')
+      + (id === 'address' ? '<div data-osaddress></div>' : '')
+      + '</section>';
+    return `<div class="page oset"><h2 class="tight"><b>Settings</b> <span class="muted">for every project</span></h2>
+      <nav class="onav" aria-label="Sections">${nav}</nav>
+      <p class="ooff" data-osoff hidden>Needs orch to be running: the fields are read only until the engine is back.</p>
+      <datalist id="os-models"><option value="opus"><option value="sonnet"><option value="haiku"><option value="fable"></datalist>
+      ${SECTIONS.map(sec).join('')}</div>`;
+  }
+
+  // ── the live part ──
+  // status: a field's "Saved" or refusal; shown: a value saved and not yet in the payload; saving: the key's request in
+  // flight; next: the last value asked for while one was in flight (sent after it, if it still differs).
+  const st = { status: {}, timers: {}, shown: {}, saving: new Set(), next: {}, usage: null, busy: '', swOk: null, swErr: '', lastRoute: '' };
+  /** The value the page last knew as stored: a save not yet in the payload, else the payload's. */
+  const known = (ctx, key) => (key in st.shown ? st.shown[key] : key === 'rndModel' ? (ctx.data?.orch?.settings?.rndModel ?? '') : current(ctx, key));
+  const same = (a, b) => String(a ?? '') === String(b ?? '');
+
+  function setStatus(root, key, kind, text) {
+    st.status[key] = kind ? { kind, text } : null;
+    const el = root.querySelector(`[data-osst="${key}"]`);
+    if (el) { el.className = `ost${kind ? ` ${kind}` : ''}`; el.textContent = text ?? ''; }
+    root.querySelector(`[data-oskey="${key}"]`)?.classList.toggle('bad', kind === 'bad');
+    clearTimeout(st.timers[key]);
+    if (kind === 'ok') st.timers[key] = setTimeout(() => setStatus(root, key, null), SAVED_MS);
+  }
+
+  /** settings.set on home. Its own fetch, so the refusal's text shows beside the field (not as a toast). */
+  async function save(root, ctx, key, value) {
+    if (ctx.offline) return setStatus(root, key, 'bad', 'Needs orch to be running. Not saved.');
+    if (st.saving.has(key)) { st.next[key] = value; return; } // Enter then blur, or a second click: after this one
+    st.saving.add(key);
+    let r; let body = {};
+    try {
+      r = await fetch('/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'settings.set', args: { key, value } }) });
+      body = await r.json().catch(() => ({}));
+    } catch { r = null; }
+    st.saving.delete(key);
+    const c = root.__osCtx ?? ctx;
+    const isSwitch = FIELDS.find((f) => f[0] === key)?.[2] === 'switch';
+    if (!r || !r.ok) {
+      setStatus(root, key, 'bad', r ? body.error ?? 'Not saved.' : 'Needs orch to be running. Not saved.');
+      // A switch shows what is stored (the rule says why); a text field keeps what was typed, to be fixed.
+      if (isSwitch) syncField(root, key, known(c, key), c.offline, true);
+    } else {
+      // Saved: keep the value as the stored one until the payload brings it, so a re-render does not flip it back.
+      st.shown[key] = body.result?.value !== undefined ? (body.result.value ?? '') : value;
+      for (const [k, v] of Object.entries(body.result?.also ?? {})) { st.shown[k] = v; syncField(root, k, v, c.offline, true); }
+      setStatus(root, key, 'ok', 'Saved');
+    }
+    if (key in st.next) {
+      const v = st.next[key];
+      delete st.next[key];
+      if (!same(v, known(c, key)) || st.status[key]?.kind === 'bad') save(root, c, key, v);
+    }
+  }
+
+  function current(ctx, key) { return valueOf(ctx.data?.orch, key); }
+
+  /** Puts a field's value in place: only when it changed, never while it is being typed in. */
+  function syncField(root, key, value, ro, force = false) {
+    const el = root.querySelector(`[data-oskey="${key}"]`);
+    if (!el) return;
+    if (el.disabled !== !!ro) {
+      // The engine went away with an edit not saved: it stays in the field, marked, to be saved when orch is back.
+      if (ro && !el.classList.contains('osw') && el.__osv !== undefined && el.value !== el.__osv && st.status[key]?.kind !== 'bad') setStatus(root, key, 'bad', 'Needs orch to be running. Not saved.');
+      el.disabled = !!ro;
+    }
+    if (!force && typeof document !== 'undefined' && document.activeElement === el) return;
+    if (el.classList.contains('osw')) { const v = String(!!value); if (el.getAttribute('aria-checked') !== v) el.setAttribute('aria-checked', v); return; }
+    const v = value == null ? '' : String(value);
+    if (el.__osv === v && !force) return;
+    if (st.status[key]?.kind === 'bad' && !force) return; // the refused text stays to be fixed
+    el.__osv = v;
+    if (el.value !== v) el.value = v;
+  }
+
+  /** Is a message from the service worker a progress note (not the final answer)? web/sw.js marks them saving: true. */
+  const isProgress = (m) => m.saving === true || m.type === 'progress' || m.type === 'orch:progress';
+  // The service worker (web/sw.js): a request on its own channel; progress notes before the final answer.
+  // Its own messenger, not ctx.sw, so the progress notes are read the one way this page needs.
+  async function ask(ctx, type, onProgress) {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !globalThis.isSecureContext) throw new Error('off');
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('off')), 4000))]);
+    const to = navigator.serviceWorker.controller ?? reg.active;
+    if (!to) throw new Error('off');
+    return new Promise((ok, no) => {
+      const ch = new MessageChannel();
+      // A full save of every project can take a minute; anything else answers at once.
+      let timer;
+      const arm = () => { clearTimeout(timer); timer = setTimeout(() => { ch.port1.close(); no(new Error('no answer')); }, type === 'orch:save-all' ? 120000 : 8000); };
+      ch.port1.onmessage = (e) => {
+        const m = e.data ?? {};
+        if (isProgress(m)) { arm(); onProgress?.(m); return; }
+        clearTimeout(timer); ch.port1.close();
+        if (m.error) no(new Error(m.error)); else ok(m);
+      };
+      arm();
+      to.postMessage({ type }, [ch.port2]);
+    });
+  }
+  const swAvailable = () => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !!globalThis.isSecureContext;
+
+  function drawOffline(root, ctx) {
+    const box = root.querySelector('[data-osoffline]');
+    if (!box) return;
+    let html;
+    if (st.swOk === false) html = '<p>Offline is off on this address. <a href="#/settings/address">Settings &gt; Address</a> says where it works.</p>';
+    else {
+      const dis = ctx.offline || st.busy ? ' disabled' : '';
+      html = `${st.swErr && !st.usage ? `<p class="faint">${esc(st.swErr)}</p>` : usageHtml(st.usage, st.busy)}<div class="obtns"><button class="btn" data-osact="save-all"${dis}${ctx.offline ? ' title="Needs orch to be running"' : ''}>Save everything now</button><button class="btn" data-osact="clear-media"${st.busy ? ' disabled' : ''}>Clear saved media</button></div>${ctx.offline ? '<p class="faint small">Save everything now needs orch to be running.</p>' : ''}`;
+    }
+    ctx.put(box, html);
+  }
+
+  async function refreshUsage(root, ctx) {
+    // Not a secure page, or no service worker: nothing is kept offline here, whatever the page offers.
+    if (!swAvailable()) { st.swOk = false; return drawOffline(root, ctx); }
+    if (st.asking) return drawOffline(root, ctx);
+    st.asking = true;
+    try { st.usage = { ...(st.usage ?? {}), ...(await ask(ctx, 'orch:usage')) }; st.swOk = true; st.swErr = ''; }
+    catch (e) { if (e.message === 'off') st.swOk = false; else st.swErr = 'The offline store did not answer. Press a button to ask again.'; }
+    st.asking = false;
+    drawOffline(root, ctx);
+  }
+
+  async function act(root, ctx, what) {
+    if (what === 'save-all') {
+      if (ctx.offline || st.busy) return;
+      st.busy = 'Saving...';
+      drawOffline(root, ctx);
+      try {
+        const r = await ask(ctx, 'orch:save-all', (p) => { st.busy = `Saving ${p.done} of ${p.of} projects`; drawOffline(root, ctx); });
+        st.usage = { ...(st.usage ?? {}), ...r };
+      } catch (e) { st.busy = ''; st.swErr = `Not saved: ${e.message === 'off' ? 'no offline store here' : e.message}`; drawOffline(root, ctx); return; }
+      st.busy = '';
+      st.swErr = '';
+      return refreshUsage(root, ctx);
+    }
+    if (what === 'clear-media') {
+      try { st.usage = { ...(st.usage ?? {}), ...(await ask(ctx, 'orch:clear-media')) }; } catch { /* the numbers stay */ }
+      drawOffline(root, ctx);
+    }
+  }
+
+  /** Scrolls to the section the route names, when the route changed (#/settings/<id>). */
+  function follow(root) {
+    const h = typeof location === 'undefined' ? '' : location.hash;
+    if (h === st.lastRoute) return false;
+    const entered = !/^#\/settings/.test(st.lastRoute);
+    st.lastRoute = h;
+    const id = (h.match(/^#\/settings\/([\w-]+)/) ?? [])[1];
+    root.querySelectorAll('[data-osnav]').forEach((a) => { const on = a.dataset.osnav === id; if (a.classList.contains('on') !== on) a.classList.toggle('on', on); });
+    const sec = id && root.querySelector(`[data-ossec="${id}"]`);
+    if (sec && !sec.hidden) requestAnimationFrame(() => sec.scrollIntoView({ block: 'start' }));
+    return entered;
+  }
+
+  function bind(root, ctx) {
+    const box = root?.querySelector?.('.oset');
+    if (!box) return;
+    if (!box.__osBound) {
+      // A new page: what an earlier one showed (a refusal, a save not yet in the payload) does not carry over.
+      for (const k of Object.keys(st.timers)) clearTimeout(st.timers[k]);
+      st.status = {}; st.timers = {}; st.shown = {}; st.next = {};
+    }
+    box.__osCtx = ctx;
+    const orch = ctx.data?.orch;
+    const ro = !!ctx.offline;
+    // Sections that need the 1.0.0 engine are hidden on an older one.
+    for (const sec of box.querySelectorAll('[data-ossec]')) { const hide = !orch && NEEDS_ORCH.has(sec.dataset.ossec); if (sec.hidden !== hide) sec.hidden = hide; }
+    box.querySelectorAll('[data-osnav]').forEach((a) => { const hide = !orch && NEEDS_ORCH.has(a.dataset.osnav); if (a.hidden !== hide) a.hidden = hide; });
+    const off = box.querySelector('[data-osoff]');
+    if (off && off.hidden !== !ro) off.hidden = !ro;
+    // The Voice section is the page's own read-aloud controls (web/app.js).
+    const voice = box.querySelector('[data-osvoice]');
+    if (voice && typeof ctx.voiceSection === 'function') ctx.put(voice, ctx.voiceSection());
+    // tsvgPlayer stays in the Voice section even on an old engine: hide its field there (it needs settings.set).
+    const voiceFields = box.querySelector('[data-osfields="voice"]');
+    if (voiceFields && voiceFields.hidden !== !orch) voiceFields.hidden = !orch;
+    if (orch) {
+      for (const f of FIELDS) {
+        const key = f[0];
+        const stored = current(ctx, key);
+        // A value just saved shows until the payload has it.
+        if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], ro);
+        else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, ro); }
+        if (key in (orch.found ?? {})) {
+          const el = box.querySelector(`[data-osfound="${key}"]`);
+          const t = orch.found[key] ? 'Found' : 'Not found';
+          if (el && el.textContent !== t) { el.textContent = t; el.className = `ofound ${orch.found[key] ? 'y' : 'n'}`; }
+        }
+      }
+      const addr = box.querySelector('[data-osaddress]');
+      if (addr) ctx.put(addr, addressHtml(orch, typeof location === 'undefined' ? '' : location.origin));
+    }
+    const entered = follow(box) || !box.__osBound;
+    if (!box.__osBound) {
+      box.__osBound = true;
+      box.__osCtx = ctx;
+      const send = (el) => {
+        const key = el.dataset.oskey;
+        const f = FIELDS.find((x) => x[0] === key);
+        if (!f || el.disabled) return;
+        const value = parse(f[2], el.classList.contains('osw') ? el.getAttribute('aria-checked') === 'true' : el.value);
+        const c = box.__osCtx;
+        // Nothing changed and nothing to fix: no command (a save in flight takes the newest value after it).
+        if (!st.saving.has(key) && same(value, known(c, key)) && st.status[key]?.kind !== 'bad') return;
+        save(box, c, key, value);
+      };
+      box.addEventListener('change', (e) => { if (e.target.matches?.('select[data-oskey]')) send(e.target); });
+      box.addEventListener('focusout', (e) => { if (e.target.matches?.('input[data-oskey]')) send(e.target); });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('input[data-oskey]')) { e.preventDefault(); send(e.target); } });
+      box.addEventListener('input', (e) => { const k = e.target.dataset?.oskey; if (k && st.status[k]?.kind === 'bad') setStatus(box, k, null); });
+      box.addEventListener('click', (e) => {
+        const sw = e.target.closest?.('.osw');
+        if (sw && !sw.disabled) { sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true')); send(sw); return; }
+        const a = e.target.closest?.('[data-osact]');
+        if (a && !a.disabled) act(box, box.__osCtx, a.dataset.osact);
+      });
+    }
+    box.__osCtx = ctx;
+    // Asked once when the page is entered; after that only the buttons ask again.
+    if (entered) refreshUsage(box, ctx);
+    else drawOffline(box, ctx);
+  }
+
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, usageHtml, addressHtml, control } };
+  if (typeof window !== 'undefined') window.orchSettings = api;
+  else globalThis.orchSettings = api;
+})();

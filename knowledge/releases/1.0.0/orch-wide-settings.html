@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orch-wide settings</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="steady-thread.html">Steady thread</a><a href="project-switcher.html">Project switcher</a><a href="install-and-secure-address.html">Install and secure address</a><a href="offline.html">Offline</a><a href="orch-wide-settings.html" class="on">Orch-wide settings</a><a href="how-agents-answer.html">How agents answer</a></nav>
+<main class="doc">
+  <h1>Orch-wide settings</h1>
+  <p class="sub">1.0.0 · Item 5 · set once on home, for every project</p>
+
+  <iframe class="video" title="Video: Orch-wide settings" src="assets/orch-wide-settings.html" allowfullscreen></iframe>
+  <p class="caption">Which settings move home, the Settings page and its sections, what a project keeps, what happens to old values.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Where</th><th>Settings</th></tr>
+    <tr><td><b>Home &gt; Settings</b> (<code>/#/settings</code>), one value for every project</td><td>Agents: <code>model</code>, <code>rndModel</code>, <code>permissionMode</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>runTimeoutMin</code>, <code>defaultAnswerMin</code>, <code>remarkBatchMin</code>, <code>buildCache</code>, <code>rndClones</code>. Read-aloud voice (TTS) and <code>tsvgPlayer</code>. Voice notes: <code>whisperBin</code>, <code>whisperModel</code>, <code>ffmpegBin</code>. Bell: <code>bell</code>, <code>bellEveryMin</code>. Offline. Address (read only).</td></tr>
+    <tr><td><b>A project &gt; Settings</b> (<code>/p/&lt;id&gt;/#/settings</code>)</td><td>Only <code>major</code>, <code>ship</code>, <code>commit</code>, <code>knowledge</code>.</td></tr>
+    <tr><td>Old per-project values of moved settings</td><td>Dropped (Q1): the one home value applies to all.</td></tr>
+    <tr><td>Applies</td><td>From the next job or tick, without a restart. A job already running keeps its values.</td></tr>
+  </table>
+
+  <h2>The home Settings page</h2>
+  <p>The home sidebar's "Settings: TTS" entry becomes <b>Settings</b>. One page, sections in this order, each with its own anchor
+  (<code>#/settings/agents</code>, <code>/voice</code>, <code>/voice-notes</code>, <code>/bell</code>, <code>/offline</code>, <code>/address</code>).</p>
+  <div class="mocks">
+    <div>
+      <div class="state-label">Desktop: Settings, Agents section, one field just saved, one refused</div>
+      <div class="m" style="width:600px;display:flex">
+        <div class="side" style="width:130px"><b>orch</b><div class="dim" style="margin-top:8px">Projects<br>Main agent</div><div class="row on" style="margin-top:6px">Settings</div></div>
+        <div style="padding:12px;flex:1">
+          <b style="font-size:14px">Settings</b> <span class="dim">for every project</span>
+          <div style="margin:8px 0 4px"><b>Agents</b></div>
+          <div class="row">Model <span class="field" style="margin-left:auto">opus</span> <span class="okt">Saved</span></div>
+          <div class="row">R&amp;D model <span class="field" style="margin-left:auto">(same as model)</span></div>
+          <div class="row">Developers at once <span class="field" style="margin-left:auto">0</span></div>
+          <div class="row" style="padding-top:0"><span class="err" style="margin-left:auto">Between 1 and Agents at once (8). Not saved.</span></div>
+          <div class="row">Agents at once <span class="field" style="margin-left:auto">8</span></div>
+          <div class="dim" style="padding:0 8px">Voice &middot; Voice notes &middot; Bell &middot; Offline &middot; Address below</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="state-label">A project's Settings</div>
+      <div class="m" style="width:280px;padding:12px">
+        <b>Orch &middot; Settings</b>
+        <div class="row">Major <span class="field" style="margin-left:auto">1</span> <span class="dim">fixed</span></div>
+        <div class="row">Commit <span class="field" style="margin-left:auto">on</span></div>
+        <div class="row">Ship <span class="field" style="margin-left:auto">git push ...</span></div>
+        <div class="row">Knowledge <span class="field" style="margin-left:auto">knowledge</span></div>
+        <div class="dim" style="margin-top:8px">Model, team size, voice and bell are set for all projects in <span style="color:#ffb86b">orch Settings</span>.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Every field</h2>
+  <table>
+    <tr><th>Section</th><th>Field (setting)</th><th>Control</th><th>Allowed</th><th>Default</th></tr>
+    <tr><td rowspan="10">Agents</td><td>Model (<code>model</code>)</td><td>text with suggestions opus, sonnet, haiku, fable</td><td>not empty, at most 80 characters</td><td>opus</td></tr>
+    <tr><td>R&amp;D model (<code>rndModel</code>)</td><td>same; empty = same as Model</td><td>at most 80 characters</td><td>(model)</td></tr>
+    <tr><td>Permission mode (<code>permissionMode</code>)</td><td>choice</td><td>the Claude Code modes</td><td>bypassPermissions</td></tr>
+    <tr><td>Agents at once (<code>maxAgents</code>)</td><td>number</td><td>1 to 16</td><td>8</td></tr>
+    <tr><td>Developers at once (<code>maxDevs</code>)</td><td>number</td><td>1 to Agents at once</td><td>4</td></tr>
+    <tr><td>Run limit, minutes (<code>runTimeoutMin</code>)</td><td>number</td><td>10 to 600</td><td>120</td></tr>
+    <tr><td>Forms go on after, minutes (<code>defaultAnswerMin</code>)</td><td>number</td><td>1 to 1440</td><td>20</td></tr>
+    <tr><td>Remark batch, minutes (<code>remarkBatchMin</code>)</td><td>number</td><td>0 to 240</td><td>30</td></tr>
+    <tr><td>Shared build caches (<code>buildCache</code>)</td><td>on / off</td><td>-</td><td>on</td></tr>
+    <tr><td>R&amp;D clones (<code>rndClones</code>)</td><td>text; <code>&lt;repo&gt;</code> stands for each project's repository</td><td>not empty</td><td><code>&lt;repo&gt;-rnd</code></td></tr>
+    <tr><td rowspan="2">Voice</td><td>Read-aloud voice (what <code>#/tts</code> sets today, one for home and every project)</td><td>the same controls as today</td><td>as today</td><td>as today</td></tr>
+    <tr><td>TSVG player (<code>tsvgPlayer</code>)</td><td>path, Found / Not found</td><td>a path</td><td>as today</td></tr>
+    <tr><td rowspan="3">Voice notes</td><td>whisper (<code>whisperBin</code>)</td><td>path, with "Found" or "Not found" beside it</td><td>a path</td><td>as today</td></tr>
+    <tr><td>whisper model (<code>whisperModel</code>)</td><td>path, Found / Not found</td><td>a path</td><td>as today</td></tr>
+    <tr><td>ffmpeg (<code>ffmpegBin</code>)</td><td>path, Found / Not found</td><td>a path</td><td>as today</td></tr>
+    <tr><td rowspan="2">Bell</td><td>Ring when the owner is needed (<code>bell</code>)</td><td>on / off</td><td>-</td><td>on</td></tr>
+    <tr><td>Ring again every, minutes (<code>bellEveryMin</code>)</td><td>number</td><td>5 to 1440</td><td>60</td></tr>
+    <tr><td>Offline</td><td colspan="4">See <a href="offline.html">Offline</a>: usage, Save everything now, Clear saved media.</td></tr>
+    <tr><td>Address</td><td colspan="4">Read only: the secure name (or "None"), its certificate's end date, the http and https ports, and how to set up a secure name (turn on HTTPS in Tailscale, set <code>tailscaleCert</code>, run <code>jo doctor --fix</code>). Other settings (<code>host</code>, ports, <code>owner</code>, <code>claudeBin</code>, <code>bellCmd</code>, <code>tickMs</code>, ...) stay in <code>config.json</code> only.</td></tr>
+  </table>
+
+  <h2>Saving</h2>
+  <table>
+    <tr><th>Case</th><th>What happens</th></tr>
+    <tr><td>A valid change</td><td>Saved when the field loses focus, on Enter, or at once for a switch or a choice. "Saved" shows beside it for 2 s.</td></tr>
+    <tr><td>Not allowed</td><td>The field shows the rule in red ("Between 1 and 16. Not saved."), the stored value does not change.</td></tr>
+    <tr><td>Applies</td><td>From the next job each project starts, the next bell, the next read-aloud and voice note; no restart. A running job keeps its values.</td></tr>
+    <tr><td>Stored in</td><td><code>ORCH_HOME/config.json</code>, other keys in it kept as they are.</td></tr>
+    <tr><td>Who</td><td>Only the owner, through the home command <code>settings.set</code>. An agent gets "Only the owner changes orch-wide settings."</td></tr>
+    <tr><td>Offline</td><td>Fields are read only, with "Needs orch to be running".</td></tr>
+  </table>
+
+  <h2>jo</h2>
+  <pre><code>jo settings                      # every orch-wide setting and its value
+jo settings set maxDevs 3        # the owner only; the same rules as the page
+jo project update orch --model sonnet
+  -&gt; model is an orch-wide setting: set it in orch Settings (jo settings set model sonnet)</code></pre>
+  <p><code>jo project create</code> and <code>jo project update</code> keep only <code>--major</code>, <code>--ship</code>, <code>--commit</code>,
+  <code>--knowledge</code> (and the project's own fields: name, repo, logo, colour, description, brief); a moved setting's flag is refused
+  with the line above. The project form on home shows only those.</p>
+
+  <h2>Old values</h2>
+  <ul>
+    <li>From the first start of 1.0.0, a project's stored value of a moved setting is ignored.</li>
+    <li>At that start the engine removes them from each <code>project.json</code> and writes one log line per project naming the keys it dropped, e.g. <code>projA: dropped model, bell (now orch-wide)</code>.</li>
+    <li>A project's old <code>#/tts</code> link opens home <code>#/settings/voice</code>.</li>
+  </ul>
+
+  <h2>Expectations</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Kind</th></tr>
+    <tr><td>SE1</td><td>Home has <b>Settings</b> with the six sections and every field of the table, desktop and phone size.</td><td>Screenshots of each section at both sizes.</td><td>Gate</td></tr>
+    <tr><td>SE2</td><td>Valid values save with "Saved"; values outside the allowed range are refused with the rule and nothing changes.</td><td>Set maxDevs 3 (saved), 0 and 99 (refused), model empty (refused); read <code>config.json</code>.</td><td>Gate</td></tr>
+    <tr><td>SE3</td><td>A change applies to every project from its next job, without a restart.</td><td>Scratch engine, 3 projects: set model to a stand-in name; the next job in each project starts with it (fake claude records its arguments).</td><td>Gate</td></tr>
+    <tr><td>SE4</td><td>A project's Settings shows only major (fixed once a release exists), commit, ship, knowledge, and the line linking to orch Settings.</td><td>Screenshot; try to change major after a release: refused.</td><td>Gate</td></tr>
+    <tr><td>SE5</td><td>Old per-project values are ignored, removed at engine start with one log line per project.</td><td>3 projects with their own model, bell, maxDevs in <code>project.json</code>; start: values gone, log lines present, the home value used.</td><td>Gate</td></tr>
+    <tr><td>SE6</td><td><code>jo settings</code> and <code>jo settings set</code> work for the owner; an agent is refused; moved flags on <code>jo project create|update</code> are refused with the line above.</td><td>Run each; tests in <code>test/</code>.</td><td>Gate</td></tr>
+    <tr><td>SE7</td><td>Read-aloud and voice notes use the one home setting in every project; a project's <code>#/tts</code> opens home's Voice section.</td><td>Change the voice on home; read a message aloud in 2 projects.</td><td>Gate</td></tr>
+    <tr><td>SE8</td><td>Docs list the moved settings as orch-wide and the new command: <code>docs/config.html</code>, <code>docs/cli.html</code>, <code>docs/api.html</code>, the <code>jo</code> header.</td><td>Read the pages.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Where</h2>
+  <p><code>lib/config.mjs</code> (which keys a project may set), <code>lib/home.mjs</code> (the new command), <code>lib/projects.mjs</code>,
+  <code>web/app.js</code>, <code>bin/jo.mjs</code>, docs above.</p>
+</main>
+</body>
+</html>
