@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.2 QAQC: UI/UX of Home Settings</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.2 QAQC: UI/UX of Home Settings</h1>
+  <p class="sub">Build commit <code>fd7bb7fc0</code> · checked 2026-12-25 · two scratch engines with their own ORCH_HOME and ports (checked free with lsof first), agent env vars unset, never the live engine · projects projA, projB (Alpha, Beta), owner "Owner", repositories and tool paths under a temp folder (R4)</p>
+
+  <iframe class="video" title="Video: 1.0.2 UI/UX of Home Settings" src="assets/uiux.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What was checked on the rndClones field, the one minor bug, the verdict.</p>
+
+  <h2>Result: pass, 1 minor failure</h2>
+  <p>R5b (stored value that does not fit: shown with the refusal text under the field) and R5a (refused save: the new text beside the field) hold on phone and desktop. On the old engine payload the stored-value rule shows too. One minor polish bug: after a fitting value saves with Enter, the red rule stays under the field until the field loses focus.</p>
+
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R5b stored <code>&lt;repo&gt;/..&lt;repo&gt;</code>, new engine, desktop 1440x900</td><td>Field shows the stored value; refusal text under it</td><td>Field value <code>&lt;repo&gt;/..&lt;repo&gt;</code>; <code>small.orule</code> text equals lib RND_RULE word for word, color rgb(255,107,107) = <code>--bad</code>; top 910 px, 26 px below the input bottom (884), under the hint (888-906)</td><td>Yes</td></tr>
+    <tr><td>R5b same, new engine, phone 390x844</td><td>Same</td><td>Same value and text; rule box x 33 w 324, under the hint; page width 390 = scrollWidth (no overflow)</td><td>Yes</td></tr>
+    <tr><td>R5b same, old engine payload (1.0.1 lib + new web/), desktop and phone</td><td>Same (web/ is live before the restart)</td><td>Desktop: same value and text. Phone: same after the engine reloaded config.json (old-phone-3 shot; the first read came 1.5 s after the hand edit, before the 1.0.1 engine reloaded it)</td><td>Yes</td></tr>
+    <tr><td>R5b engine.log</td><td>One line at start</td><td><code>rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd.</code> once at start (new engine)</td><td>Yes</td></tr>
+    <tr><td>R5a refused save <code>&lt;repo&gt;/../shared</code>, new engine, desktop and phone</td><td>The R5a text beside the field; not saved</td><td><code>.ost.bad</code>: "rndClones must be &lt;repo&gt; followed by a name ending (letters, digits, - _ .), for example &lt;repo&gt;-rnd. Not saved." in red; field border red (<code>input.bad</code>); typed text kept; still shown after 3 s of re-renders; config.json unchanged</td><td>Yes</td></tr>
+    <tr><td>R5a refused save, old engine</td><td>The old engine answers with its own text until the restart (O3)</td><td>Beside: the 1.0.1 text "rndClones must be an absolute folder beside the repository, not inside or above it. Not saved."; under: the R5a rule. The old engine also saves <code>&lt;repo&gt;/..&lt;repo&gt;</code> (F39), and the page then shows the R5a rule under it. Cured by the restart; see notes</td><td>Note</td></tr>
+    <tr><td>Saving a fitting value <code>&lt;repo&gt;-rnd</code></td><td>Saved; no refusal under the field (the stored value fits)</td><td>"Saved" beside, config.json <code>&lt;repo&gt;-rnd</code>, payload has it at once; but the rule stays under the field while focus stays in it (10 s and 30 s measured), clears 0.5 s after blur; reload: empty</td><td>Minor fail</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>U1 (minor): the refusal stays under the field after a fitting value is saved</h3>
+  <table>
+    <tr><th>Where</th><td>Home Settings &gt; Agents &gt; R&amp;D clones &gt; red text under the field. <code>web/settings.js:400</code> updates the rule only inside <code>bind()</code>, which <code>web/app.js:559</code> (<code>schedule()</code>) does not run while an INPUT has focus; Enter keeps focus in the field.</td></tr>
+    <tr><th>Steps</th><td>Stored <code>&lt;repo&gt;/..&lt;repo&gt;</code>; open #/settings/agents; type <code>&lt;repo&gt;-rnd</code> in R&amp;D clones, press Enter, do not click elsewhere.</td></tr>
+    <tr><th>Proof</th><td>Playwright, both engines, desktop and phone: 0.6 s after Enter: status "Saved", rule text = RND_RULE; 10 s: rule still shown, focus on the field; 30 s probe: shown every second while the SSE payload already had <code>rndClones: "&lt;repo&gt;-rnd"</code> (6 messages captured); <code>blur()</code>: rule empty 0.5 s later.</td></tr>
+    <tr><th>Expected</th><td>R5b: the refusal text shows under the field for a stored value that does not fit; a fitting stored value has none.</td></tr>
+    <tr><th>Actual</th><td>"Saved" beside the field and "rndClones must be ..." in red under it at the same time, until focus leaves the field.</td></tr>
+  </table>
+  <p><img src="shots/uiux/new-desktop-6-saved-rule-stays.png" alt="Desktop: Saved beside the field and the red rule under it"></p>
+  <p><img src="shots/uiux/new-phone-6-saved-rule-stays.png" alt="Phone: Saved and the red rule at once"></p>
+  <p><img src="shots/uiux/new-desktop-7-after-blur.png" alt="Desktop after blur: rule gone"></p>
+
+  <h2>Screens</h2>
+  <table>
+    <tr><th>Screen</th><th>Shot</th></tr>
+    <tr><td>New engine, desktop, stored value (whole page)</td><td><img src="shots/uiux/new-desktop-1-stored-full.png" alt="Desktop Settings with stored rndClones and rule"></td></tr>
+    <tr><td>New engine, phone, stored value</td><td><img src="shots/uiux/new-phone-1-stored.png" alt="Phone stored value and rule"></td></tr>
+    <tr><td>New engine, desktop, refused save</td><td><img src="shots/uiux/new-desktop-2-refused.png" alt="Desktop refused save"></td></tr>
+    <tr><td>New engine, phone, refused save</td><td><img src="shots/uiux/new-phone-2-refused.png" alt="Phone refused save"></td></tr>
+    <tr><td>Old engine, desktop, stored value</td><td><img src="shots/uiux/old-desktop-1-stored.png" alt="Old engine desktop stored value"></td></tr>
+    <tr><td>Old engine, phone, stored value</td><td><img src="shots/uiux/old-phone-3-f39value.png" alt="Old engine phone stored value"></td></tr>
+    <tr><td>Old engine, desktop, refused save (old text beside)</td><td><img src="shots/uiux/old-desktop-2-refused.png" alt="Old engine desktop refused save"></td></tr>
+    <tr><td>Old engine, phone, refused save</td><td><img src="shots/uiux/old-phone-2-refused.png" alt="Old engine phone refused save"></td></tr>
+  </table>
+
+  <h2>Notes for the product owner (not failures)</h2>
+  <ul>
+    <li>A refused save of a bad value over a bad stored value shows two red texts that say almost the same (beside: R5a text with "Not saved."; under: the rule). Not against the release document.</li>
+    <li>Until the owner restarts the live engine (O3), its refusal text is the 1.0.1 one and it still saves F39 values; the page then marks them with the R5a rule. The restart cures both.</li>
+  </ul>
+
+  <h2>How</h2>
+  <p><code>git archive fd7bb7fc0</code> (new engine) and <code>git archive c49ee10</code> with <code>web/</code> from fd7bb7fc0 (old engine payload, as the live engine serves it before the restart), each with config.json <code>rndClones: "&lt;repo&gt;/..&lt;repo&gt;"</code>. Headless Chromium (playwright-core) at 1440x900 and 390x844, scale 2; element boxes with getBoundingClientRect, colors with getComputedStyle; an EventSource wrapper logged each payload's rndClones. Every shot viewed and OCR'd: no real name, login, home path or address.</p>
+</main>
+</body>
+</html>

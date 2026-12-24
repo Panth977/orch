@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.2 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.2 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>fd7bb7fc0</code> · checked 2026-12-25 from <code>git archive fd7bb7fc0</code> in /tmp, on a scratch engine with its own ORCH_HOME and ports (47957/47958, checked free with lsof first), agent env vars unset, never the live engine</p>
+
+  <iframe class="video" title="Video: 1.0.2 product expectation" src="assets/expect.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How it was checked, the numbers, the verdict.</p>
+
+  <h2>Result: pass</h2>
+  <p>Every gate row of this aspect (R1a, R1b, R1c, R5a, R5b, R5c, R4, V1) met its budget. 0 failures. R2 and R3 (names in text and images) belong to the security and review aspects.</p>
+
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1a settings.show for every actor</td><td>Every token: 200 with the settings on both URLs; 0 "unknown command"</td><td>9 actors (owner without token, Main agent, home agent, product owner, task manager, developer, QAQC, main orch, R&amp;D session of projA with its real engine-issued token) x 2 URLs (root, /p/proja) = 18 curl calls: 18 x 200, result equal to the owner's 17 keys; 18 x <code>jo settings</code>: exit 0, 17 lines, <code>maxDevs 3</code>. Main by <code>x-jo-actor: main</code>: 200 on both. Unknown token: 401.</td><td>Yes</td></tr>
+    <tr><td>R1b settings.set refused</td><td>All refused with "Only the owner changes orch-wide settings."; config.json unchanged</td><td>8 tokens x 2 URLs by curl: 16 x 400 with that exact text; 16 x <code>jo settings set maxDevs 2</code>: exit 1, <code>error: Only the owner changes orch-wide settings.</code>; Main by header: same text. config.json sha256 equal before and after.</td><td>Yes</td></tr>
+    <tr><td>R1c routing test with real tokens</td><td>Test in the commit, passes</td><td><code>git ls-tree fd7bb7fc0 test/settings-routing.test.mjs</code>: present. It spawns lib/engine.mjs as e2e does, uses agent tokens, the Main agent token and the token the engine gives a real R&amp;D run, on the root and /p/proja, and checks settings.set refused. ok 133 and ok 134 in npm test. The lead has no HTTP actor; its refusal is the unit test in the same file.</td><td>Yes</td></tr>
+    <tr><td>R5a rndClones rule</td><td>13 refused with the exact text, 3 saved, 9 of 9 folders beside</td><td>FIELDS.rndClones on the archive: all 13 listed values refused with <code>rndClones must be &lt;repo&gt; followed by a name ending (letters, digits, - _ .), for example &lt;repo&gt;-rnd. Not saved.</code>; also <code>&lt;repo&gt;.</code> and <code>" &lt;repo&gt;-rnd/"</code>. 64-character ending saved (the edge). <code>&lt;repo&gt;-rnd</code>, <code>&lt;repo&gt;.rnd</code>, <code>&lt;repo&gt;_clones</code> saved; clonesDir for /r, /u/r, /a/b/c/r: 9 of 9 in the repository's parent (/r-rnd, /u/r.rnd, /a/b/c/r_clones ...).</td><td>Yes</td></tr>
+    <tr><td>R5b hand-written bad value</td><td>Clone beside; 1 log line; refusal under the field</td><td>config.json <code>rndClones: "&lt;repo&gt;/..&lt;repo&gt;"</code>, engine started, <code>rnd.send</code> on projA: the R&amp;D run got <code>RND_CLONE=/tmp/a57/repos/projA-rnd/R1</code>. engine.log: 1 line <code>rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd.</code> Home Settings &gt; R&amp;D clones: field shows <code>&lt;repo&gt;/..&lt;repo&gt;</code>, rule text below in red (rgb 255,107,107), visible at 1440x900 and 390x844.</td><td>Yes</td></tr>
+    <tr><td>R5c docs quote the rule</td><td>Same text</td><td>docs/config.html rndClones row quotes the rule and the refusal word for word as lib/settings.mjs RND_RULE, plus the log line text.</td><td>Yes</td></tr>
+    <tr><td>R4 shooting rule</td><td>The rule is there</td><td>skills/qaqc.md "Screenshots show no real name": scratch engine, projA/projB shown as Alpha/Beta, owner "Owner", repos under a temp folder, tool paths in a temp folder, look and OCR before saving.</td><td>Yes</td></tr>
+    <tr><td>V1 version and tests</td><td>1.0.2; 0 failures; at least 145 tests</td><td>package.json <code>"version": "1.0.2"</code>. <code>npm test</code> in the clean archive (agent env unset): tests 147, pass 147, fail 0, 15.9 s. <code>git status</code> after the build: no untracked file outside this QAQC folder.</td><td>Yes</td></tr>
+  </table>
+
+  <h2>R5b on screen</h2>
+  <p>Scratch engine, project Alpha, owner "Owner", config.json holding the hand-written value.</p>
+  <img src="shots/expect-R5b-settings-desktop.png" alt="Home Settings at 1440x900: R&amp;D clones field shows the stored value with the rule in red under it">
+  <img src="shots/expect-R5b-rndclones-phone.png" alt="R&amp;D clones field at 390x844 with the rule under it">
+
+  <h2>How</h2>
+  <ul>
+    <li>Scratch ORCH_HOME /tmp/a57/home: project proja (Alpha), repository /tmp/a57/repos/projA, 5 project agents and 1 home agent with tokens, home Main agent thread, stand-in brain as JO_CLAUDE_BIN.</li>
+    <li>The engine listener's cwd checked to be the archive; <code>/api/state</code> listed only proja before any write. Stopped by its own pid after.</li>
+    <li>Screenshots viewed and OCR'd: no real name, login, home path, IP or email.</li>
+  </ul>
+</main>
+</body>
+</html>

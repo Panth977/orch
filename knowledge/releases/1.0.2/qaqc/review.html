@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.2 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.2 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>fd7bb7fc0</code> · checked 2026-12-25 on <code>git archive fd7bb7fc0</code> in a temp folder and a scratch engine (own ORCH_HOME, ports 49610/49611), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.2 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The settings routing fix, the rndClones rule, the numbers, the verdict.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Row</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1a</td><td>settings.show answers the owner, Main agent, every project agent and R&amp;D by token, on the root and on <code>/p/&lt;id&gt;/api/cmd</code>; 0 "unknown command"</td><td>Owner, main-orch header and 6 engine-made tokens (product owner A1, task manager A3, developer A5, QAQC A10, project R&amp;D R1, home Main agent R1) x 2 URLs: 200, 17 keys, equal to the owner's answer. <code>jo settings</code> with each token on both URLs: 17 lines, exit 0.</td><td>Yes</td></tr>
+    <tr><td>R1b</td><td>settings.set refused for every agent with "Only the owner changes orch-wide settings."; config.json unchanged</td><td>14 of 14 HTTP calls: 400 with that text; 12 of 12 <code>jo settings set maxDevs 3</code>: exit 1 with that text; config.json shasum same before and after.</td><td>Yes</td></tr>
+    <tr><td>R1c</td><td>New test test/settings-routing.test.mjs through the engine with real tokens, in the commit, passes</td><td>In the commit (117 lines). Starts an engine, 5 persona tokens, a real R&amp;D token, the Main agent token, no token; root and <code>/p/proja</code>; settings.set refused; unknown token 401. Passes.</td><td>Yes</td></tr>
+    <tr><td>R5a</td><td>rndClones: <code>&lt;repo&gt;</code> plus a 1-64 character ending; 13 refused with the exact text, 3 saved, 9 of 9 beside</td><td><code>lib/settings.mjs</code> rndEnding: <code>/^&lt;repo&gt;([A-Za-z0-9._-]{1,64})$/</code>, not <code>.</code> or <code>..</code>. <code>lib/rnd.mjs</code> clonesDir = repo path + ending. test/settings.test.mjs lists the 13 refused and 3 saved values, asserts the exact text and 9 beside. Passes.</td><td>Yes</td></tr>
+    <tr><td>R5b</td><td>A stored bad value is not used: clone in <code>&lt;repo&gt;-rnd</code>, 1 engine.log line; Settings shows the stored value with the rule</td><td>Stored <code>&lt;repo&gt;/..&lt;repo&gt;</code>: 1 log line at start; R&amp;D thread got <code>/tmp/a59/repos/projA-rnd/R2</code>; settings.show keeps the stored value; web/settings.js shows RND_RULE under the field (storedRule, tested in vm). Hand edits while running: 1 more line per new bad value, none for a good one.</td><td>Yes</td></tr>
+    <tr><td>R5c</td><td>docs/config.html quotes the rule and the refusal word for word</td><td>Rule sentence equals R5a's; refusal equals <code>RND_RULE</code> in lib/settings.mjs and web/settings.js (the test asserts both are equal).</td><td>Yes</td></tr>
+    <tr><td>Docs</td><td>docs/api.html lists who may run settings.show / settings.set on both URLs; jo header current</td><td>docs/api.html rows updated (R&amp;D, both URLs, the lead refused); bin/jo.mjs header says "the owner and every agent".</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>version 1.0.2; npm test passes on a clean copy; every added or deleted file is in the commit</td><td>package.json 1.0.2. npm test on <code>git archive fd7bb7fc0</code>: 147 of 147 pass (budget at least 145). <code>git status --porcelain</code> after the commit: 0 lines. 69 deletions under 1.0.0/qaqc/shots in the commit, 81 shots left. <code>node --check</code> on 9 changed .mjs/.js files: 0 errors.</td><td>Yes</td></tr>
+    <tr><td>Style</td><td>Comment style and CLAUDE.md rules</td><td>Plain short comments naming the case (1.0.1 F36, F38, F39); lib/flow.mjs untouched; no new dependency; state written only by the engine; each command keeps its actor check.</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Check</th><th>Method</th></tr>
+    <tr><td>Diff review</td><td><code>git show fd7bb7fc0 -- lib bin docs web test package.json</code>, read line by line against the release document rows.</td></tr>
+    <tr><td>Routing</td><td>Scratch engine from the archive; tokens read from its state.json; curl-style fetch on <code>/api/cmd</code> and <code>/p/proja/api/cmd</code>; <code>jo settings</code> with JO_URL on both.</td></tr>
+    <tr><td>Start check</td><td>Engine stopped, config.json edited, started again; engine.log lines counted; config.json edited while running.</td></tr>
+    <tr><td>Tests</td><td><code>env -u JO_STATE_DIR -u JO_MEMORY_DIR npm test</code> in the archive folder.</td></tr>
+  </table>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>What happens</th></tr>
+    <tr><td>The owner's settings.set on a project URL</td><td>lib/commands.mjs:499</td><td>Answers "orch-wide settings are set on home"; on the root it saves. As in 1.0.1; the release does not ask for more.</td></tr>
+    <tr><td>Commit author email holds the machine's host name</td><td><code>git log --format=%ae</code>, every commit since before 1.0.0</td><td>Not a file in the tree, so outside R2; sent to <code>jo later</code>.</td></tr>
+  </table>
+</main>
+</body>
+</html>

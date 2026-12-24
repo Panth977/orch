@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.3 Patch of 1.0.2: no real name left in any video</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<main class="doc">
+  <h1>1.0.3 Patch of 1.0.2: no real name left in any video</h1>
+  <p class="sub">Patch release · version <code>1.0.3</code> in <code>package.json</code> · fixes the 3 QAQC findings on 1.0.2 (build commit fd7bb7fc0): F41, F42, F43</p>
+
+  <iframe class="video" title="Video: 1.0.3 patch, what must be true after the fix" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The 3 video fixes, how QAQC proves each, and the history rewrite that now covers 5 local commits.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.0.2 as it was meant to be: nothing new. The 1.0.0, 1.0.1 and 1.0.2 release documents stay the reference for
+  everything not named here; where a row here says something different, this page wins. All three findings are the
+  same gap: 1.0.2 cleaned files and pictures, but a video page carries its own copies of text, voice and pictures
+  inside its packed data (the <code>tsvg-pkg</code> base64), and those were not all cleaned.</p>
+  <table>
+    <thead><tr><th>#</th><th>Fix</th><th>What the owner gets</th><th>Finding</th><th>1.0.2 row</th></tr></thead>
+    <tbody>
+      <tr><td>V-A</td><td>The project-switcher video is clean</td><td>The 1.0.0 project-switcher video shows and says only placeholder names: on screen, in the captions and in the spoken voice.</td><td>F41</td><td>R2</td></tr>
+      <tr><td>V-B</td><td>No private picture inside a QAQC video</td><td>The 6 screenshots packed inside 5 QAQC video pages are replaced by a plain card; no picture in any video shows a real name, the owner's login or home folder.</td><td>F42</td><td>R3b</td></tr>
+      <tr><td>V-C</td><td>The demo videos use a placeholder product</td><td>The demo's story video and its 5.1.0 walkthrough video name the product "Alpha" (id <code>proja</code>), on screen, in captions and in the voice.</td><td>F43</td><td>R2</td></tr>
+      <tr><td>O4</td><td>None of it reaches GitHub</td><td>The history rewrite before the first push now covers 5 local commits, and the video pages fixed here are swapped in every one of them.</td><td>F41, F42</td><td>O4</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Placeholders and the names list</h2>
+  <p>The same placeholders as 1.0.2: project display names <strong>Alpha</strong>, <strong>Beta</strong>; ids
+  <code>proja</code>, <code>projb</code> (written <code>projA</code>, <code>projB</code> where a page shows them that way);
+  owner <strong>Owner</strong>; home folder <code>/Users/owner</code>. Each real name is swapped for the placeholder in the same
+  place it held (the first real project name becomes Alpha, the second Beta, a third Gamma / <code>projc</code>).</p>
+  <p>The real names are never written in this document, a task, the thread or a commit. QAQC's names file
+  (<code>/tmp/a58/names.txt</code>, outside the repository) and its decoder (<code>/tmp/a58/s/decode.mjs</code>, extracts every
+  video page's pack to a folder) are what the developers check their own files with before they finish. If those
+  files are gone, the developer asks QAQC for them with <code>jo remark --to qaqc</code>; QAQC answers with the path of a new copy
+  outside the repository, never the names.</p>
+  <table>
+    <thead><tr><th>What a video page holds</th><th>Where it lives in the pack</th><th>How it is cleaned</th></tr></thead>
+    <tbody>
+      <tr><td>Text on screen</td><td>main.tsvg, source.tsvg</td><td>Swap the name for its placeholder.</td></tr>
+      <tr><td>Spoken text</td><td><code>&lt;say&gt;</code> lines in main.tsvg and source.tsvg</td><td>Swap the name, then bake the voice again (the old audio still says the real name).</td></tr>
+      <tr><td>Captions</td><td>captions/*.vtt</td><td>Made again by the bake; check the new file.</td></tr>
+      <tr><td>Voice audio</td><td>the baked audio files</td><td>Replaced by the bake. A text swap alone fails this row.</td></tr>
+      <tr><td>Pictures</td><td>every .png, .jpg, .webp, .gif in the pack</td><td>Replaced (V-B). Pictures cannot be found by grep: each is looked at.</td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div><strong>1.0.2, inside a QAQC video pack (se7.webp)</strong>
+        <pre>+--------------------------------+
+| Sidebar       | Settings       |
+|  Orch         |                |
+|  [real name]  |                |
+|  [real name]  |                |
+|  [real name]  |                |
++--------------------------------+</pre></div>
+      <div><strong>1.0.3, the same file name, same size</strong>
+        <pre>+--------------------------------+
+|                                |
+|  Screenshot removed: it showed |
+|  a real project name.          |
+|                                |
+|                                |
++--------------------------------+</pre></div>
+    </div>
+    <figcaption>V-B1: the card that replaces each of the 6 packed pictures. The video still finds the file by its name.</figcaption>
+  </figure>
+  <p>Bake one video at a time (parallel voice bakes crawl), run each bake in the background with a log and a time limit.</p>
+
+  <h2>Gates</h2>
+  <p>All rows are gates: each is a rule of the public repository, or a video the owner watches. Checked on
+  <code>git archive</code> of the build commit, as QAQC checked 1.0.2: every video page in the tree decoded, every text file
+  grepped with the names file, every picture (files and the ones inside packs) looked at, OCR as a cross-check.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>V-A1</td><td><code>knowledge/releases/1.0.0/assets/project-switcher.html</code>: its decoded pack (main.tsvg, source.tsvg, every <code>&lt;say&gt;</code> line, captions/*.vtt) holds none of the real names; the third real name (in <code>&lt;say id="b2.8"&gt;</code> and 11 other lines) is swapped for Gamma / <code>projc</code>, the two swapped in 1.0.2 stay Alpha and Beta.</td><td>Decode the pack; <code>grep -niE -f names.txt</code> over every file in it.</td><td>0 hits</td></tr>
+      <tr><td>V-A2</td><td>The voice of that video is baked again after the swap: the spoken words match the new <code>&lt;say&gt;</code> lines, so the narration says Gamma, not the real name. The video plays to its end in the page, voice and captions in step.</td><td>Play the video in the 1.0.0 release page; listen to the beat of b2.8; compare captions/en.vtt to the <code>&lt;say&gt;</code> lines.</td><td>Says the placeholder; plays to the end</td></tr>
+      <tr><td>V-B1</td><td>The 6 pictures F42 lists are replaced inside their packs by a plain card of the same size, dark text on a light background, reading "Screenshot removed: it showed a real project name." The pages: <code>knowledge/releases/1.0.0/qaqc/assets/expect.html</code> (se7.webp), <code>knowledge/releases/1.0.0/qaqc/assets/uiux.html</code> (sw.webp, set.webp), <code>knowledge/releases/1.0.0/qaqc/assets/a11y.html</code> (open.webp), <code>knowledge/releases/1.0.0/qaqc/assets/install.html</code> (certerr.png), <code>knowledge/releases/1.0.1/qaqc/assets/uiux.html</code> (voice.webp). Each keeps its file name, so the video still finds it; no voice bake is needed (the narration holds no name).</td><td>Decode each pack; look at the 6 files; OCR them.</td><td>6 of 6 show the card; 0 hits</td></tr>
+      <tr><td>V-B2</td><td>Every other picture in the build commit, in a folder or inside any video pack, shows no real project name, owner login or first name, home folder path, host name, LAN IP, email or domain (162 were clean at fd7bb7fc0; any picture added since is looked at too).</td><td>Look at every picture; OCR as a cross-check.</td><td>0 pictures with a hit</td></tr>
+      <tr><td>V-B3</td><td>Each of the 5 QAQC video pages still plays to its end; the scene that held a replaced picture shows the card.</td><td>Open each page in a browser, play it through.</td><td>5 of 5 play</td></tr>
+      <tr><td>V-C1</td><td><code>demo/docs/media/story-500.html</code> and <code>demo/docs/knowledge/releases/5.1.0/assets/walkthrough.html</code>: the live project id used as the demo's product name and file name is swapped for "Alpha" (display) and <code>proja</code> (id or file name), in main.tsvg, source.tsvg, every <code>&lt;say&gt;</code> line and captions/*.vtt; the voice is baked again for each video that speaks it.</td><td>Decode both packs; grep with the names file; play both in the demo page and listen.</td><td>0 hits; voice says Alpha; both play to the end</td></tr>
+      <tr><td>V-D</td><td>Whole tree: no text file in the build commit holds a real project name, the owner's domain, host name, LAN IP, email, login or home folder path, every video pack decoded (text, captions, narration). What is NOT a hit, as in 1.0.2: the public repository name Panth977/orch, the TSVG player's own github and jsr links, LICENSE, the 'panth' actor kind.</td><td><code>git archive &lt;build commit&gt;</code>; decode every video page; <code>grep -rniE -f names.txt</code> over all.</td><td>0 hits</td></tr>
+      <tr><td>V1</td><td>package.json "version" is 1.0.3. npm test passes on a clean copy of the build commit (<code>git archive</code> into a temp folder). Every test that asserts the version (test/answer-rules.test.mjs) passes with 1.0.3.</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; <code>npm test</code> there.</td><td>0 failures; at least 145 tests</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Owned paths: read this before splitting the tasks</h2>
+  <p>The live lead still commits only the paths a task owns by exact name (the owner has not restarted it). Every
+  file below is owned by exact path. The three video fixes touch different files and run side by side; only the voice
+  bakes take turns.</p>
+  <table>
+    <thead><tr><th>Fix</th><th>Exact paths the task owns</th></tr></thead>
+    <tbody>
+      <tr><td>V-A</td><td>knowledge/releases/1.0.0/assets/project-switcher.html</td></tr>
+      <tr><td>V-B</td><td>knowledge/releases/1.0.0/qaqc/assets/expect.html, knowledge/releases/1.0.0/qaqc/assets/uiux.html, knowledge/releases/1.0.0/qaqc/assets/a11y.html, knowledge/releases/1.0.0/qaqc/assets/install.html, knowledge/releases/1.0.1/qaqc/assets/uiux.html</td></tr>
+      <tr><td>V-C</td><td>demo/docs/media/story-500.html, demo/docs/knowledge/releases/5.1.0/assets/walkthrough.html</td></tr>
+      <tr><td>V1</td><td>package.json, test/answer-rules.test.mjs (only if it asserts the version)</td></tr>
+    </tbody>
+  </table>
+  <p>Any other file a V-D or V-B2 scan finds with a hit is a blocker task (<code>jo task add --blocker</code>) that owns that file by exact path.</p>
+
+  <h2>Release operations (after QAQC passes)</h2>
+  <p>O1, O2 and O3 are as written in the 1.0.2 release document and run once each (the copies carried in the list
+  are the same rows). O4 changes as below.</p>
+  <table>
+    <thead><tr><th>Operation</th><th>What</th><th>How it is checked</th></tr></thead>
+    <tbody>
+      <tr><td>O1 Secure name check</td><td>As 1.0.2 O1. Read only; say "the secure name", never the host name.</td><td>One line in the thread and to the owner.</td></tr>
+      <tr><td>O2 Answer rules into every project's memory</td><td>As 1.0.2 O2: dry run first, then the run, explicit ORCH_HOME, timeout 120, append only.</td><td>Count of files changed; a second run changes 0.</td></tr>
+      <tr><td>O3 Restart due</td><td>As 1.0.2 O3, now for lib/ of 1.0.0 to 1.0.2 (1.0.3 changes no lib/ file).</td><td>The message to the owner.</td></tr>
+      <tr><td>O4 Keep the private data off GitHub</td><td>As 1.0.2 O4 (decided by the owner, Q3), with these changes. Commits to rewrite: origin/main..main, now 5: dc2acd6, 9415b80, c49ee10, fd7bb7f and the 1.0.3 build commit. Backup ref: <code>refs/orch-backup/pre-1.0.3</code>. The dry run decodes every video page's pack before it greps (text, captions, narration). Besides the files the grep lists, the dry run always lists these 8 pages in every commit that holds them, because their hits are pictures and voice that grep cannot see: the V-A, V-B and V-C paths above. In the rewrite, each listed file gets its blob from the 1.0.3 build commit's tree. Untouched: origin/main, the v0.1.0 tag, the working tree; never a force push.</td><td>For every commit in origin/main..main: none of the 69 paths, 0 grep hits with packs decoded, and each of the 8 pages has the same blob as in the 1.0.3 build commit; <code>git diff &lt;old build commit&gt; main</code> is empty; npm test on a clean copy of the new main passes; the count (5) in the thread.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <ul>
+    <li>F43: the demo videos are swapped now, voice included. GitHub history since f35badb keeps the old name: rewriting pushed history needs a force push, which orch never does. Swapping now stops every new copy of the tree from holding it.</li>
+    <li>The 6 packed pictures are replaced by a card, not retaken or blurred, as 1.0.2 did with the 69 files: the QAQC pages' measured text stays the proof.</li>
+    <li>The third name in the project-switcher video becomes Gamma / <code>projc</code>, next to the Alpha and Beta 1.0.2 put there.</li>
+  </ul>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>Anything new. Other findings that come up while building go to <code>jo later</code>.</li>
+    <li>Rewriting what is already on GitHub (origin/main and earlier); retaking the replaced screenshots; changing any video other than the 8 pages named here unless V-D or V-B2 finds a hit in it.</li>
+  </ul>
+</main>
+</body>
+</html>

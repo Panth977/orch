@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.0.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.0.2</h1>
+  <p class="sub">1.0.2 "Patch of 1.0.1" · ended patched · 1.0.3 fixes it</p>
+
+  <iframe class="video" title="Video: what happened in 1.0.2" src="assets/what-happened.html" allowfullscreen></iframe>
+  <p class="caption">The release in five minutes: settings and the folder rule fixed, why real names keep hiding, and how each wrong thing is fixed.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 2 added while building (T4, T5), 5 done, each on its first attempt, 0 reworked, 0 rejected</td></tr>
+    <tr><td>Time</td><td>0.8 h (48 min): planning 0.4, tasking 0.1, build 0.2, QAQC 0.2</td></tr>
+    <tr><td>Cost</td><td>$35.43: QAQC $16.17 (4 runs), build $13.54 (5 runs), planning $1.93, tasking $1.59, remarks $2.20</td></tr>
+    <tr><td>QAQC</td><td>4 aspects: 3 pass (product expectation, code review, UI and UX), 1 fail (security); 4 findings, 3 major, 1 minor</td></tr>
+    <tr><td>1.0.1 failures</td><td>F35-F39 fixed on the build commit fd7bb7fc0; npm test 147 of 147 on a clean copy</td></tr>
+    <tr><td>Thread</td><td>32 items: 4 developer decisions (all accepted), 7 lessons to the product owner, 4 later items</td></tr>
+    <tr><td>Questions to the owner</td><td>1 question (one form, one talk): rewrite the local commits before the first push</td></tr>
+    <tr><td>Persona Memory</td><td>product-owner +22 lines, qaqc +6, developer +3, task-manager +3, rnd +1</td></tr>
+    <tr><td>Outcome</td><td>Patched: 1.0.3 opened with 3 failures to fix; release operations O1-O4 not run yet</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.0.2 set out to fix the 5 failures QAQC found on 1.0.1: agents could not read the orch-wide settings, the
+  rndClones rule let some values land outside the repository's folder, and real names sat in the commit and in 69
+  screenshots. The settings and the rule are fixed and the 69 screenshots are gone. Security failed again: real names
+  are still inside video pages, so 1.0.3 was opened.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Every agent reads the settings: <code>settings.show</code> 18 of 18 (9 kinds of caller on the root and <code>/p/proja</code>), <code>settings.set</code> refused 16 of 16 with the exact text.</li>
+    <li>The rndClones rule held under 1.69 million fuzzed values with 0 escapes.</li>
+    <li>0 of the 69 private screenshots left; npm test 147 of 147 on <code>git archive</code>.</li>
+    <li>5 tasks, each on its first attempt; build 10 minutes, the whole release 48 minutes.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Why</th></tr>
+    <tr><td>Real names hide in a new place every release</td><td>3 major (F41-F43), a third patch for the same rule</td><td>1.0.0 scanned text, 1.0.1 found screenshots, 1.0.2 found video pack text mid-build. Still left: a name in a video's narration (a text swap does not change the voice), 6 screenshots inside QAQC video packs, 2 demo videos under <code>demo/</code>. Each scan checked where the last failure was; nobody listed every hiding place up front.</td></tr>
+    <tr><td>Files no task owned</td><td>2 of 5 tasks added while building</td><td>3 committed 1.0.0 video pages held names (T4), and a test pinned the old version 1.0.1 (T5). Cheap this time, but the plan should have had them.</td></tr>
+    <tr><td>Smaller</td><td>2 requests, 1 minor, 4 decisions</td><td>A QAQC helper sent 2 requests to the live engine (both refused, nothing changed); a rule hint stays under the field until blur (F40); developers decided 4 open choices (all accepted).</td></tr>
+  </table>
+
+  <h2>QAQC in one picture</h2>
+  <figure>
+    <div class="mock" style="display:flex;flex-wrap:wrap;gap:8px">
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Product expectation: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Code review: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">UI and UX: pass (1 minor)</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#9b2c2c;color:#fff">Security: fail (real names inside video pages)</span>
+    </div>
+    <figcaption>4 aspects on the build commit fd7bb7fc0: 3 pass, 1 fails with 3 major failures of one kind.</figcaption>
+  </figure>
+
+  <h2>How each is fixed for next time</h2>
+  <table>
+    <tr><th>Wrong</th><th>Persona Memory line</th></tr>
+    <tr><td>Names keep hiding</td><td>Product owner: a privacy row names text, images, video data and git history, with the placeholders (Alpha, Beta, projA, Owner) and what is not a hit up front. Task manager: one scan at tasking of every hiding place, the narration and <code>demo/</code> too. Developer: decode video packs before grepping.</td></tr>
+    <tr><td>Files no task owned</td><td>Task manager: grep for the old version and own every hit by full name; own every file a privacy scan can hit. Developer: grep <code>test/</code> for the old version before starting. Product owner: name the version test's owner in the row.</td></tr>
+    <tr><td>Commands tested with fake actors</td><td>Developer and product owner: test commands with real tokens through HTTP; write the refusal text for every non-owner kind.</td></tr>
+    <tr><td>Live engine reached</td><td>QAQC: give every <code>jo</code> call <code>JO_PORT</code> and <code>JO_HOME_URL</code>; it defaults to the live 4790.</td></tr>
+  </table>
+  <p>Still not fixed: the developer memory does not yet say that a name in the narration needs a voice rebake; the
+  owner's actor kind in code is a first name (later L2); commits carry the machine's host name as author email
+  (later L3, L4).</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: written once at planning (0.4 h), unchanged during the build.</li>
+    <li>Product Knowledge: the area pages changed by 1.0.0 and 1.0.1 went into the commit clean (T2). The 1.0.2 update waits for 1.0.3, since the release was patched.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>1.0.3 removes the last names: the project-switcher narration, 6 screenshots inside QAQC video packs, 2 demo videos.</li>
+    <li>Then the deploy stage: the one-time rewrite of the local commits (O4, the owner's choice) and the engine restart to load 1.0.0 to 1.0.2.</li>
+  </ul>
+</main>
+</body>
+</html>

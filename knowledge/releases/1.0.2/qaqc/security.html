@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.2 QAQC: Security and privacy of the public repository</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.2 QAQC: Security and privacy of the public repository</h1>
+  <p class="sub">Build commit <code>fd7bb7fc0</code> · checked 2026-12-25 on <code>git archive fd7bb7fc0</code> in a temp folder and a scratch engine (own ORCH_HOME, ports 48581/48582), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.2 security and privacy check" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the 3 leaks left, the verdict.</p>
+
+  <h2>Result: fail, 3 major</h2>
+  <table>
+    <tr><th>Row</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1b</td><td>settings.set refused for every agent, R&amp;D and Main token on both URLs with "Only the owner changes orch-wide settings."; config.json unchanged</td><td>10 real tokens (5 project personas, engine-made product owner, project R&amp;D, home agent, 2 home threads) x root and <code>/p/proja</code> x curl and jo x 2 values: 80 of 80 refused with the exact text. Unknown token 401. config.json sha256 identical before and after (cmp). Owner saves.</td><td>Yes</td></tr>
+    <tr><td>R1b</td><td>settings.show leaks no secret</td><td>17 keys, exactly ORCH_KEYS; no tlsCert, tlsKey, tailscaleCert, owner, token; grep for PEM text, key paths, the tailscale name and 10 tokens: 0 hits. Agent answer equals the owner's.</td><td>Yes</td></tr>
+    <tr><td>R2</td><td>0 hits of a real project name, domain, host name, LAN IP, email, login or home path in any text file, base64 video data decoded</td><td>264 text files and 41 decoded video packs (main.tsvg, source.tsvg, captions) grepped with 31 patterns. The two F35 lines are fixed. Left: 1 real project name in <code>knowledge/releases/1.0.0/assets/project-switcher.html</code> (12 places, narration included) and in 2 demo video pages.</td><td>No (F1, F3)</td></tr>
+    <tr><td>R3a</td><td>None of the 69 paths in <code>git ls-tree</code>; removal line in the 1.0.0 QAQC pages; no broken image</td><td>0 of 69 left (150 shots at c49ee1059, 81 at fd7bb7fc0). 33 removal lines for 34 old image references (one line held 2 images). 0 broken image references in 10 pages; <code>jo doc check</code> clean.</td><td>Yes</td></tr>
+    <tr><td>R3b</td><td>Every image left in the commit, viewed with OCR cross-check: 0 with a hit</td><td>168 images: 144 PNG files in the tree, 4 icons, 14 screenshots embedded in QAQC video packs, 6 in vendored code. 162 clean. 6 embedded in QAQC video pages show real project names, the owner's login or home path.</td><td>No (F2)</td></tr>
+    <tr><td>R5a</td><td>No rndClones value lands on, inside or above a repository at any depth</td><td>1,691,689 templates fuzzed (1 M random, 691,626 exhaustive short, 63 hand-picked), 318,062 saved; 21 repository paths, depth 1 to 8, /r and /u/r: 0 violations, 0 grammar mismatches, refusal text exact. R5b: 20 bad stored values all fall back to &lt;repo&gt;-rnd.</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Check</th><th>Method</th></tr>
+    <tr><td>Text</td><td><code>git archive fd7bb7fc0 | tar -x</code>; a script decodes every base64 script body and data: URI (47 blobs, 41 zips) and unzips them; <code>grep -rniIE -f names.txt</code> over the tree and the decoded files. The names file holds the real project names (the F24/F37 list plus the live project ids), the owner's login and first name, the Mac's host and tailnet names, the LAN IP prefix, the email and the domain. It is not written here.</td></tr>
+    <tr><td>Not counted</td><td>The placeholder <code>mac.tailnet.ts.net</code>, the example IP <code>192.168.1.20</code> in tests, the public addresses of the repository and the TSVG player, LICENSE, the <code>panth</code> actor kind in code (already a later item), random base64 substrings.</td></tr>
+    <tr><td>Images</td><td>Every image viewed one by one by 3 subagents (56 each), and <code>tesseract</code> on all 168. The 8 OCR hits on tree PNGs are all <code>mac.tailnet.ts.net</code>. View and OCR agree on the 6 embedded hits.</td></tr>
+    <tr><td>Tokens</td><td>Scratch engine from the archive with test/brain.mjs; tokens read from the scratch state.json files.</td></tr>
+    <tr><td>Fuzz</td><td>The build's own validator and clonesDir from lib/settings.mjs and lib/rnd.mjs, resolved for every saved value against every repository path.</td></tr>
+  </table>
+
+  <h2>F1 (major) R2: the project-switcher video still holds a real project name</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>knowledge/releases/1.0.0/assets/project-switcher.html</code>, the tsvg-pkg base64: main.tsvg (6 places, including <code>&lt;say id="b2.8"&gt;</code>), source.tsvg (5), captions/en.vtt (1)</td></tr>
+    <tr><td>Proof</td><td>Decode the tsvg-pkg of the file at fd7bb7fc0, unzip, <code>grep -ciE -f names.txt</code>: main.tsvg 12 lines, source.tsvg 11, en.vtt 1 at c49ee1059; at fd7bb7fc0 the two other names are gone but one name is left in 12 places. It is in the narration (<code>say</code> text and caption), so a text swap alone does not remove it from the voice.</td></tr>
+    <tr><td>Expected</td><td>R2: no text file in the build commit holds a real project name, base64 video data included.</td></tr>
+    <tr><td>Actual</td><td>T4 replaced 2 of the 3 names; the third is still on screen, in the narration and in the caption.</td></tr>
+  </table>
+
+  <h2>F2 (major) R3b: 6 screenshots embedded in QAQC video pages show real names, the login or the home path</h2>
+  <table>
+    <tr><th>Image inside the video pack</th><th>What it shows</th></tr>
+    <tr><td><code>knowledge/releases/1.0.0/qaqc/assets/expect.html</code> se7.webp</td><td>3 real project names, sidebar rows 2 to 4</td></tr>
+    <tr><td><code>knowledge/releases/1.0.0/qaqc/assets/uiux.html</code> sw.webp</td><td>3 real project names, switcher rows 2 to 4</td></tr>
+    <tr><td><code>knowledge/releases/1.0.0/qaqc/assets/uiux.html</code> set.webp</td><td>3 real project names in the sidebar</td></tr>
+    <tr><td><code>knowledge/releases/1.0.0/qaqc/assets/a11y.html</code> open.webp</td><td>3 real project names, switcher rows 2 to 4</td></tr>
+    <tr><td><code>knowledge/releases/1.0.0/qaqc/assets/install.html</code> certerr.png</td><td>The owner's login as the header label</td></tr>
+    <tr><td><code>knowledge/releases/1.0.1/qaqc/assets/uiux.html</code> voice.webp</td><td>Settings &gt; Voice &gt; TSVG player field: a path under the owner's home folder</td></tr>
+  </table>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Proof</td><td><code>node decode.mjs</code> over the archive writes each pack to a folder; viewing the 6 files shows the names (OCR reads them too). The screenshots are not copied into this page because they hold the names.</td></tr>
+    <tr><td>Expected</td><td>R3b: every image in the build commit, under any folder, shows no real project name, login, home path.</td></tr>
+    <tr><td>Actual</td><td>The 69 PNG files are gone, but the QAQC video pages still carry the same kind of screenshots inside their base64 packs.</td></tr>
+  </table>
+
+  <h2>F3 (major) R2: two demo video pages name a real project</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>demo/docs/media/story-500.html</code> (main.tsvg 3, source.tsvg 2, en.vtt 1, in the narration) and <code>demo/docs/knowledge/releases/5.1.0/assets/walkthrough.html</code> (main.tsvg 2, source.tsvg 2), decoded tsvg-pkg</td></tr>
+    <tr><td>Proof</td><td>Same decode and grep: one real project name (a live project id) as a product name and a file name. In the tree since f35badb, so already on origin/main.</td></tr>
+    <tr><td>Expected</td><td>R2: no text file in the build commit holds a real project name.</td></tr>
+    <tr><td>Actual</td><td>2 demo video pages hold it; it is already public, so O4 alone does not remove it from GitHub history.</td></tr>
+  </table>
+
+  <h2>Notes</h2>
+  <ul>
+    <li>Every commit's author email is the owner's login at the Mac's local host name, pushed commits included. Not an R2 row (it is git metadata, not a file); raised with <code>jo later</code>.</li>
+    <li>One check step of this run sent a settings.set without JO_PORT; jo's home default reached the live engine twice, which refused both (unknown command in the main scope). Nothing changed; ~/.orch was not read or written.</li>
+    <li>R5 side notes (not failures): a repository at <code>/</code> has no sibling folder; leading and trailing spaces are trimmed before the check.</li>
+  </ul>
+</main>
+</body>
+</html>
