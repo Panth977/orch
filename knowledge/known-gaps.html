@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Known gaps</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html" class="on">Known gaps</a></nav>
+<main class="doc">
+  <h1>Known gaps</h1>
+  <p class="sub">Orch · Known gaps</p>
+
+<h2>Known gaps today</h2>
+  <table>
+    <tr><th>Gap</th><th>Where</th></tr>
+    <tr><td>The owner's actor kind is the literal <code>'panth'</code> (and chat messages say <code>from: 'panth'</code>), against the rule that code never names the owner.</td><td><code>lib/commands.mjs</code> (lines 6, 22, 25, 83, 107-112, 300, 365), <code>lib/rnd.mjs:176</code>, the page and the state files</td></tr>
+    <tr><td>Machine-specific defaults: <code>tsvgPlayer</code> points to <code>~/Dev/PROJECTS/TSVG/web/tsvg-player.js</code>; whisper and ffmpeg default to <code>/opt/homebrew/bin</code>; the whisper model to a hyperframes cache folder.</td><td><code>lib/config.mjs</code> DEFAULTS</td></tr>
+    <tr><td>macOS first: launchd install, the bell (<code>afplay</code>, <code>osascript</code>) have no Linux or Windows equivalent.</td><td><code>lib/doctor.mjs</code>, <code>lib/config.mjs</code> <code>bellCmd</code></td></tr>
+    <tr><td>Read access is open to anyone who reaches the port (writes are limited); there is no login.</td><td><code>lib/engine.mjs</code></td></tr>
+    <tr><td>The version (<code>0.1.0</code>) is not shown anywhere in the page or <code>jo</code>; there is no CHANGELOG and no tag.</td><td><code>package.json</code></td></tr>
+    <tr><td>Only messages work offline; answering a form, start or pause need the engine.</td><td><code>web/outbox.js</code></td></tr>
+    <tr><td>No lint or type check; only <code>node --check</code> and the tests. No CI.</td><td>repository</td></tr>
+    <tr><td><code>web/app.js</code> is one 2,250-line file for every view.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>A change to <code>lib/</code> reaches the live engine only after a restart, and nothing tells the owner a restart is due.</td><td><code>lib/engine.mjs</code></td></tr>
+  </table>
+</main>
+</body>
+</html>

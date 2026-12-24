@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release team and flow</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html" class="on">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>Release team and flow</h1>
+  <p class="sub">Orch · Release team and flow</p>
+
+<h2>The team</h2>
+  <table>
+    <tr><th>Persona</th><th>Is</th><th>Does</th><th>Brief</th></tr>
+    <tr><td>Lead</td><td>a script</td><td>routes the owner's messages, opens releases and patches, commits, tags, ships, says "achieved"</td><td><code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code></td></tr>
+    <tr><td>Product owner</td><td>agent</td><td>intake, roadmap, release document, Product Knowledge after each release; never reads code</td><td><code>roles/product-owner.md</code></td></tr>
+    <tr><td>Task manager</td><td>agent</td><td>tasks with disjoint paths, the QAQC plan, the release operations, the release story</td><td><code>roles/task-manager.md</code></td></tr>
+    <tr><td>Developers</td><td>up to <code>maxDevs</code> agents</td><td>one task each; decisions, rejections, deploy operations, lessons</td><td><code>roles/developer.md</code></td></tr>
+    <tr><td>QAQC</td><td>one agent per aspect</td><td>a QAQC document and a verdict; every failure needs where and proof; reproduces bugs</td><td><code>roles/qaqc.md</code></td></tr>
+    <tr><td>Main orch</td><td>agent, woken by the doctor</td><td>repairs the engine or a stuck job</td><td><code>roles/main.md</code></td></tr>
+    <tr><td>R&amp;D / Main agent / Setup Agent</td><td>chat threads</td><td>the owner's own agents beside the team</td><td><code>roles/rnd.md</code>, <code>home.md</code>, <code>setup.md</code></td></tr>
+  </table>
+  <p>Every agent's system prompt is <code>roles/_common.md</code> + its role + <code>skills/&lt;persona&gt;.md</code> + the
+  project's <code>brief.md</code> + its Persona Memory + the Product Knowledge index (<code>lib/prompts.mjs</code>), with
+  placeholders <code>{{OWNER}}</code>, <code>{{PROJECT}}</code>, <code>{{REPO}}</code>, ... filled per project.</p>
+
+  <h2>Stages</h2>
+  <p>queued → planning → tasking → build → qaqc → deploy → knowledge → achieved (or patched). <code>STAGES</code> in
+  <code>lib/store.mjs</code>; <code>decide</code>, <code>claim</code>, <code>finish</code> in <code>lib/flow.mjs</code>.
+  Only one release is in flight; queued patches go before queued releases.</p>
+  <table>
+    <tr><th>Stage</th><th>Who</th><th>Must produce</th></tr>
+    <tr><td>intake</td><td>product owner</td><td>a roadmap (<code>jo roadmap set</code>) and the first release (<code>jo release start</code>)</td></tr>
+    <tr><td>planning</td><td>product owner</td><td>the release document in <code>knowledge/releases/&lt;v&gt;/</code>, a video per page</td></tr>
+    <tr><td>tasking</td><td>task manager</td><td>tasks, the QAQC plan, the operations (or <code>--none "why"</code>)</td></tr>
+    <tr><td>build</td><td>developers</td><td>every task done; then the lead's build commit</td></tr>
+    <tr><td>qaqc</td><td>QAQC</td><td>one verdict per aspect on the build commit</td></tr>
+    <tr><td>deploy</td><td>one developer</td><td>each operation done (skipped when there are none)</td></tr>
+    <tr><td>knowledge</td><td>product owner</td><td>the Product Knowledge updated, a video per page</td></tr>
+    <tr><td>achieved</td><td>lead</td><td>commit, tag <code>v&lt;version&gt;</code>, run <code>ship</code></td></tr>
+  </table>
+
+  <h2>Versions</h2>
+  <p><code>N1.N2.N3</code> (<code>nextMajor</code>, <code>nextPatch</code> in <code>lib/store.mjs</code>). N1 is the
+  project's <code>major</code> setting and never changes; the first release is <code>N1.0.0</code>; each release raises
+  N2; a patch raises N3. A patch opens on a QAQC failure (any critical or major failure, or a failed aspect) or a
+  confirmed owner bug, and runs the whole cycle again.</p>
+
+  <h2>Rules the engine enforces</h2>
+  <ul>
+    <li><b>Scope freeze</b>: once building, a new task needs <code>--blocker</code> (at most 3); the rest is <code>jo later add</code>.</li>
+    <li><b>No chains</b> (<code>noChain</code>) and <b>no finale task</b> (<code>noFinale</code>) in <code>lib/commands.mjs</code>.</li>
+    <li><b>Remark batching</b> while building (<code>remarksDue</code>, <code>remarkBatchMin</code>).</li>
+    <li><b>Questions go on</b> with recommended answers after <code>defaultAnswerMin</code>, unless <code>--must-answer</code>.</li>
+    <li><b>Video per page</b> for release documents, the Product Knowledge and spawned document jobs (<code>videoGap</code>, <code>lib/flow.mjs</code>).</li>
+    <li><b>Agents never commit</b>; the lead commits only the release's paths (<code>git commit -- &lt;paths&gt;</code>).</li>
+  </ul>
+
+  <h2>Git</h2>
+  <p>Build done: commit "<code>&lt;project&gt; &lt;v&gt;: &lt;title&gt;</code>" with every task's <code>--paths</code> and
+  <code>knowledge/releases/&lt;v&gt;</code>. Achieved: commit the Product Knowledge, annotated tag
+  <code>v&lt;v&gt;</code>, then <code>ship</code> with <code>JO_VERSION</code>, <code>JO_TAG</code>, <code>JO_SHA</code>
+  (default <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>, 10 minute limit). A failure escalates;
+  <code>jo release git &lt;v&gt; build|ship</code> retries.</p>
+</main>
+</body>
+</html>

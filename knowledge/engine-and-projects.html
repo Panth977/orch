@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine and projects</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html" class="on">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>Engine and projects</h1>
+  <p class="sub">Orch · Engine and projects</p>
+
+<h2>One process, three scopes</h2>
+  <p><code>lib/engine.mjs</code> is the process. It routes each request to one handler per scope
+  (<code>createHandler</code> in <code>lib/server.mjs</code>) and runs one tick every <code>tickMs</code> (5 s).</p>
+  <table>
+    <tr><th>Scope</th><th>Address</th><th>State</th><th>Code</th></tr>
+    <tr><td>Home</td><td><code>/</code></td><td><code>ORCH_HOME/home/state.json</code></td><td><code>lib/home.mjs</code>: projects, the Main agent's threads</td></tr>
+    <tr><td>Project</td><td><code>/p/&lt;id&gt;/</code></td><td><code>ORCH_HOME/projects/&lt;id&gt;/state/state.json</code></td><td><code>lib/commands.mjs</code>, <code>lib/flow.mjs</code></td></tr>
+    <tr><td>Demo</td><td><code>/demo/</code></td><td>made up in memory by <code>demo/make.mjs</code></td><td>read only: every write is 403</td></tr>
+    <tr><td>Docs</td><td><code>/docs/</code></td><td>static files in <code>docs/</code></td><td>served in every scope</td></tr>
+  </table>
+
+  <h3>The tick</h3>
+  <p>Home: heartbeat, <code>pollRnd</code>. Then per project that is not archived: heartbeat, clear a passed usage-limit
+  pause, <code>runner.poll</code> (ended runs, read by <code>flow.finish</code>), <code>pollRnd</code>. For an enabled
+  project also: ring the bell (<code>lib/bell.mjs</code>), <code>flow.decide</code> (the jobs to start, none when
+  paused), <code>syncGit</code> (<code>lib/git.mjs</code>), start or resume each job. An error in one project goes to
+  <code>state.engine.error</code> and the log; the other projects go on.</p>
+
+  <h2>State</h2>
+  <p>One <code>state.json</code> per scope (<code>lib/store.mjs</code>), written only by the engine process, atomically
+  (tmp file + rename). Agents and the page change it only through <code>POST /api/cmd</code>. Keys:
+  <code>engine</code>, <code>major</code>, <code>roadmap</code>, <code>chat</code>, <code>releases</code>,
+  <code>agents</code>, <code>questions</code>, <code>talks</code>, <code>rnd</code>, <code>escalations</code>,
+  <code>spawns</code>, <code>tts</code>, <code>cids</code> (last 500 client ids), <code>events</code> (last 1000),
+  <code>seq</code>, <code>setup</code>.</p>
+
+  <h2>Projects</h2>
+  <p>A project is a repository plus a release team (<code>lib/projects.mjs</code>). Created from the home page form,
+  <code>jo project create</code>, or by the Main agent. Fields: id (from the name), name, repo (absolute, unique among
+  active projects), desc, logo (file, emoji or 2 letters; found in the repository when not given), color, starred,
+  enabled, order, settings. A new project is enabled but <b>paused</b>. Archive drops it from the engine; delete (only
+  an archived one, only the owner) removes its folder, never the repository. <code>jo project import</code> brings in an
+  engine that ran on its own (state and memory copied, run logs not).</p>
+  <p>A <b>fresh</b> project (no release, no roadmap, no finished setup) opens on the <b>Setup Agent</b>
+  (<code>roles/setup.md</code>, an R&amp;D thread with role <code>setup</code>) until <code>jo setup done --major N</code>.</p>
+
+  <h3>ORCH_HOME</h3>
+  <pre><code>~/.orch/config.json            global settings (override DEFAULTS in lib/config.mjs)
+~/.orch/engine.pid, engine.log  the running engine
+~/.orch/tls/ , tls-ts/          its own certificate; a tailscale certificate
+~/.orch/home/                   home state, Main agent memory and run logs
+~/.orch/projects/&lt;id&gt;/          project.json, brief.md, logo, memory/&lt;persona&gt;.md, state/</code></pre>
+
+  <h2>Settings</h2>
+  <p>Defaults in <code>DEFAULTS</code>, <code>lib/config.mjs</code>; global overrides in <code>ORCH_HOME/config.json</code>;
+  then environment (<code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>,
+  <code>JO_REPO</code>, <code>JO_MEMORY_DIR</code>, <code>JO_CLAUDE_BIN</code>). A project may set only
+  <code>PROJECT_KEYS</code>: model, rndModel, permissionMode, maxAgents (8), maxDevs (4), runTimeoutMin (120), major (1),
+  commit (true), ship (push branch and tag), knowledge (<code>knowledge</code>), buildCache, defaultAnswerMin (20),
+  remarkBatchMin (30), rndClones, bell. Full list: <code>docs/config.html</code>.</p>
+
+  <h2>Who can reach it</h2>
+  <p>The engine listens on <code>0.0.0.0</code> (setting <code>host</code>). Anyone who reaches the port can read pages and
+  state. Writes come only from agents (their own bearer token), 127.0.0.1 and the Tailscale range 100.64.0.0/10
+  (<code>lib/engine.mjs</code>, <code>lib/server.mjs</code>).</p>
+</main>
+</body>
+</html>

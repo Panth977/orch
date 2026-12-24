@@ -28,6 +28,16 @@ not for the agents orch runs (their briefs are in `roles/`).
 - **Who may do what is checked in the command.** A new command says who may run it (`allow(actor, ...)` or an actor
   check), and the docs list it.
 
+## Versions and the live engine
+
+- **The version is only in `package.json`** (`"version"`). orch releases itself as `1.N2.N3` on `main`; the lead
+  commits, tags `v<version>` and pushes. A release's tasks set `package.json` to the release's version.
+- **The owner's live engine runs from this folder** (launchd `dev.orch.engine`). Never run `jo up`, `jo down`,
+  `jo install`, `jo doctor --fix` or `launchctl`, and never kill an engine or agent process. `lib/` changes reach it
+  only when the owner restarts it; `roles/`, `skills/`, `templates/` and `web/` are read live, so keep them valid at
+  every save.
+- **Product Knowledge** (what orch is today, for the release team) is in `knowledge/`; the user docs stay in `docs/`.
+
 ## Where things are
 
 - `lib/engine.mjs`: the process, routing, the tick. `lib/server.mjs`: one scope's page and API.

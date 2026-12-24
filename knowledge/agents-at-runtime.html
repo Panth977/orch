@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents at runtime</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>Agents at runtime</h1>
+  <p class="sub">Orch · Agents at runtime</p>
+
+<h2>How an agent runs</h2>
+  <p><code>lib/runner.mjs</code> starts each job as <code>claude -p &lt;job&gt; --output-format stream-json --json-schema
+  &lt;outcome&gt; --append-system-prompt-file &lt;brief&gt; --session-id &lt;uuid&gt;</code> in the repository, detached, in
+  its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The outcome is
+  <code>{ status: done|waiting|failed, summary, question_id? }</code>; <code>flow.finish</code> reads it. A resume uses
+  <code>--resume &lt;session&gt;</code>. Model <code>opus</code>, permission mode <code>bypassPermissions</code> by default.</p>
+
+  <h2>When something goes wrong</h2>
+  <table>
+    <tr><th>Case</th><th>What happens</th></tr>
+    <tr><td>Run passes <code>runTimeoutMin</code> (120)</td><td>stopped and resumed ("carry on"); a run still writing in its last <code>workingQuietMin</code> does not count</td></tr>
+    <tr><td>Process dies</td><td>resumed in the same session</td></tr>
+    <tr><td>Usage limit or refused account</td><td>nothing starts for <code>rateLimitWaitMin</code> (15), then resume</td></tr>
+    <tr><td>Engine restarts</td><td>running agents are adopted, dead ones resumed</td></tr>
+    <tr><td>Job ends without its result</td><td>sent back with what is missing; after <code>maxResumes</code> (4) the main orch is woken</td></tr>
+  </table>
+
+  <h2>The main room</h2>
+  <p><code>lib/room.mjs</code>. An agent that needs the owner joins (<code>jo room join</code>, or <code>jo ask</code> with a
+  form and a video). The owner's message reaches it three ways: the held <code>jo room wait</code> returns; a PostToolUse
+  hook (<code>jo room hook</code>, flag file <code>state/room/&lt;agent&gt;.new</code>) shows it after the next tool call;
+  or its ended session is resumed with it. The bell (<code>lib/bell.mjs</code>) rings on this machine while a form or a
+  talk waits, then every <code>bellEveryMin</code> (60).</p>
+
+  <h2>The doctor and the main orch</h2>
+  <p><code>lib/doctor.mjs</code>; launchd runs <code>jo doctor --fix</code> every 2 minutes after <code>jo install</code>
+  (labels <code>dev.orch.engine</code>, <code>dev.orch.doctor</code>). It restarts a dead or silent engine (not after
+  <code>jo down</code>), renews the tailscale certificate, and wakes a project's main orch (<code>roles/main.md</code>)
+  for an engine error, an escalation, a silent or stuck agent, or a release nobody worked on for 30 minutes.</p>
+
+  <h2>R&amp;D, Main agent and Setup Agent threads</h2>
+  <p><code>lib/rnd.mjs</code>: each thread is one Claude Code session. R&amp;D reads the repository and edits only its clone
+  <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code>; <code>bin/rnd-guard.mjs</code> (PreToolUse hook) refuses edits in the
+  repository. The Main agent works in <code>homeCwd</code> and may run project.list|show|create|update|archive|order. The
+  Setup Agent works in the repository itself and may run only <code>setup.done</code> and todo. An answer over 700
+  characters without a video is sent back once to be made a video.</p>
+
+  <h2>Memory and knowledge</h2>
+  <p>Persona Memory: <code>ORCH_HOME/projects/&lt;id&gt;/memory/&lt;persona&gt;.md</code>, started from
+  <code>templates/memory/</code>, snapshotted at each planning (<code>state/memory-snap/&lt;v&gt;</code>). Product Knowledge:
+  <code>knowledge/</code> in the repository, read as compact Markdown with <code>jo read</code> (<code>lib/mdfy.mjs</code>).
+  Documents start from <code>templates/doc/</code> (<code>jo doc new</code>).</p>
+
+  <h2>Shared build caches</h2>
+  <p>With <code>buildCache</code>: one sccache for every agent (<code>~/.cache/orch-sccache</code>, 40 GB) and gradle's cache
+  (<code>cacheEnv</code> in <code>lib/runner.mjs</code>). <code>bin/emu.sh</code> boots an Android emulator from a snapshot.</p>
+</main>
+</body>
+</html>

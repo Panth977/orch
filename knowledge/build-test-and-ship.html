@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build test and ship</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html" class="on">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>Build test and ship</h1>
+  <p class="sub">Orch · Build test and ship</p>
+
+<h2>Run it</h2>
+  <pre><code>node bin/jo.mjs up        # start the engine, detached (data in ~/.orch)
+node bin/jo.mjs status    # is it up
+node bin/jo.mjs down      # stop it (the doctor then leaves it down)
+node bin/jo.mjs install   # macOS: launchd keeps the engine and the doctor running
+node bin/jo.mjs doctor --fix</code></pre>
+  <p>Requirements: Node.js 20+, the Claude Code CLI logged in (<code>~/.local/bin/claude</code> or <code>claudeBin</code>),
+  git. Optional: openssl, launchd, the <code>tsvg</code> CLI, whisper.cpp + ffmpeg, Kokoro, sccache.</p>
+
+  <h2>Build</h2>
+  <p>There is no build step and no dependency: <code>package.json</code> has no dependencies; <code>node_modules/</code> is
+  ignored. Check syntax with <code>node --check &lt;file&gt;</code>.</p>
+
+  <h2>Test</h2>
+  <pre><code>npm test                  # node --test test/*.test.mjs: 71 tests, about 15 s</code></pre>
+  <p>Tests never call the real Claude: <code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>,
+  <code>test/rnd-brain.mjs</code> and <code>test/tts-worker.mjs</code> stand in. <code>test/e2e.test.mjs</code> runs the
+  whole engine as a process on a scratch repository with its own <code>ORCH_HOME</code>, <code>JO_PORT</code> and
+  <code>JO_STATE_DIR</code>: intake, a question, a crash, a QAQC failure, patches, commits, tags and ship. Suites:
+  flow, e2e, runner, room, projects, server, rnd, chat, git, bell, speed, tts, mdfy.</p>
+
+  <h2>Release and deploy</h2>
+  <ul>
+    <li>Branch <code>main</code>, remote <code>origin</code> = GitHub <code>Panth977/orch</code> (public).</li>
+    <li>The version is only in <code>package.json</code> (<code>"version"</code>). There is no CHANGELOG.</li>
+    <li>There is no package registry publish (no npm publish); shipping is pushing the branch and the tag.</li>
+    <li>Deploying to the owner's machine is restarting the live engine (<code>jo down</code> then <code>jo up</code>, or
+    launchd), which loads the new <code>lib/</code>. Files in <code>roles/</code>, <code>skills/</code>,
+    <code>templates/</code> and <code>web/</code> are live without a restart.</li>
+  </ul>
+
+  <h2>Rules for changing it</h2>
+  <p>In <code>CLAUDE.md</code>: no dependencies, <code>node --check</code> and <code>npm test</code> before finishing, never
+  test on the live ports or <code>~/.orch</code>, keep the comment style, docs move with behaviour (<code>docs/</code>,
+  <code>README.md</code>), no secrets or personal data, "the owner" not a name, one writer for state, actor checks on every
+  command.</p>
+</main>
+</body>
+</html>

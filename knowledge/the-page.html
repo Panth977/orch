@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The page</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>The page</h1>
+  <p class="sub">Orch · The page</p>
+
+<h2>One page for everything</h2>
+  <p><code>web/index.html</code> + <code>web/app.js</code> (about 2,250 lines, no framework) draw home, every project and the
+  demo. The state comes live over server-sent events (<code>/api/stream</code>); the left is a sidebar tree, the right the
+  selected view; routes live in the hash. Look: <code>web/app.css</code> (dark ink, one warm accent, a colour per stage
+  and persona); persona pictures in <code>web/avatars/</code>.</p>
+
+  <h2>Home (<code>/</code>)</h2>
+  <table>
+    <tr><th>Route</th><th>View</th></tr>
+    <tr><td><code>#/projects</code></td><td>Every project: logo, state, what waits for the owner. Star and drag to order.</td></tr>
+    <tr><td><code>#/projects/new</code>, <code>#/projects/&lt;id&gt;/edit</code></td><td>The project form (name, repository, logo, colour, settings, brief).</td></tr>
+    <tr><td><code>#/rnd/&lt;thread&gt;</code></td><td>Main agent threads: star, folders, rename, stop, delete.</td></tr>
+    <tr><td><code>#/tts</code></td><td>The read-aloud voice.</td></tr>
+  </table>
+  <p>An old link (<code>#/r/5.0.3</code>) on home goes to the <code>defaultProject</code> setting's project.</p>
+
+  <h2>A project (<code>/p/&lt;id&gt;/</code>)</h2>
+  <table>
+    <tr><th>Route</th><th>View</th></tr>
+    <tr><td><code>#/setup</code></td><td>The Setup Agent's chat; shown instead of the Lead Agent while the project is fresh.</td></tr>
+    <tr><td><code>#/chat</code></td><td>The main room with the Lead Agent: feature or bug messages, attachments (files, pictures, drawings, voice notes), forms, agents that joined.</td></tr>
+    <tr><td><code>#/r/&lt;v&gt;</code></td><td>A release; <code>/doc</code>, <code>/thread</code>, <code>/tasks</code>, <code>/t/&lt;T&gt;</code>, <code>/qaqc</code>, <code>/q/&lt;aspect&gt;</code>, <code>/deploy</code>.</td></tr>
+    <tr><td><code>#/k/&lt;path&gt;</code></td><td>A Product Knowledge page.</td></tr>
+    <tr><td><code>#/m/&lt;persona&gt;</code></td><td>A persona's memory and starter context.</td></tr>
+    <tr><td><code>#/rnd/&lt;thread&gt;</code></td><td>R&amp;D threads.</td></tr>
+    <tr><td><code>#/activity</code>, <code>#/tts</code>, <code>#/settings</code></td><td>Events, the voice, the project's settings.</td></tr>
+    <tr><td><code>#/a/&lt;agent&gt;</code></td><td>A link to an agent: opens the thread it works in.</td></tr>
+  </table>
+  <p>A roadmap bar shows every release as a cell coloured by stage. Agent sessions show their current tool call; a long
+  answer with a <code>VIDEO:</code> line plays the TSVG video in the chat.</p>
+
+  <h2>The drawing editor</h2>
+  <p><code>web/draw.html</code> opens Excalidraw (<code>web/vendor/excalidraw</code>) to draw or mark up an attachment.</p>
+
+  <h2>The demo</h2>
+  <p><code>/demo/</code> is the project page on made-up data (<code>demo/make.mjs</code>, with real document files in
+  <code>demo/docs/</code>). Read only; no service worker.</p>
+</main>
+</body>
+</html>

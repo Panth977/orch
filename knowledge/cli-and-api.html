@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI and API</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>CLI and API</h1>
+  <p class="sub">Orch · CLI and API</p>
+
+<h2>jo</h2>
+  <p><code>bin/jo.mjs</code> (wrapper <code>bin/jo</code>) is the one command for the owner and every agent. Its header
+  comment is the reference that <code>jo help</code> prints. Agents get <code>JO_URL</code>, <code>JO_AGENT</code>,
+  <code>JO_TOKEN</code>, <code>JO_PROJECT</code> and <code>bin/</code> on <code>PATH</code>. Full reference:
+  <code>docs/cli.html</code>.</p>
+  <table>
+    <tr><th>Who</th><th>Commands</th></tr>
+    <tr><td>Every agent</td><td><code>show</code>, <code>todo</code>, <code>thread post</code>, <code>remark</code>, <code>ask</code>, <code>wait</code>, <code>room join|say|wait|leave</code>, <code>read</code>, <code>doc new|check</code>, <code>video</code></td></tr>
+    <tr><td>Product owner</td><td><code>roadmap set</code>, <code>release start|update</code>, <code>engine done</code>, <code>later add</code></td></tr>
+    <tr><td>Task manager</td><td><code>task add|update</code>, <code>qaqc plan</code>, <code>ops plan</code>, <code>story facts</code>, <code>release story</code></td></tr>
+    <tr><td>Developer</td><td><code>task reject|remark</code>, <code>ops done|fail</code></td></tr>
+    <tr><td>QAQC</td><td><code>qaqc verdict</code>, <code>bug confirm</code></td></tr>
+    <tr><td>Setup Agent</td><td><code>setup done --major N --summary</code></td></tr>
+    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>setup reopen</code></td></tr>
+  </table>
+
+  <h2>HTTP API</h2>
+  <p>Per scope (<code>lib/server.mjs</code>); full list in <code>docs/api.html</code>.</p>
+  <table>
+    <tr><th>Route</th><th>What</th></tr>
+    <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE).</td></tr>
+    <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid }</code>: every change. <code>once()</code> applies a cid once.</td></tr>
+    <tr><td><code>/api/log/&lt;agent&gt;</code></td><td>An agent's run log, readable.</td></tr>
+    <tr><td><code>/api/docs</code>, <code>/api/persona</code>, <code>/api/memory</code></td><td>Document pages, a persona's starter context, memory files.</td></tr>
+    <tr><td><code>/api/upload</code>, <code>/api/upload/rename</code></td><td>Attachments.</td></tr>
+    <tr><td><code>/api/room/next</code></td><td>The held request behind <code>jo room wait</code>.</td></tr>
+    <tr><td><code>/api/tts</code>, <code>/api/tts/voices</code></td><td>Read-aloud settings and voices.</td></tr>
+  </table>
+
+  <h2>Commands and who may run them</h2>
+  <p><code>lib/commands.mjs</code> holds every project command; each checks its actor (<code>allow(actor, ...)</code>).
+  Actors: an agent (<code>{ kind: 'agent', id, role }</code>), the owner, the main orch. Home's commands
+  (<code>project.*</code>, threads, todo, tts) are in <code>lib/home.mjs</code>.</p>
+  <p>Project commands: chat.send, engine.start|pause|done, roadmap.set, release.start|update|story|stage|git, todo.set|mark,
+  thread.post, remark.resolve, question.answer|withdraw, room.join|say|leave|close, setup.done|reopen, rnd.* (new, send,
+  rename, pin, order, folder.*, move, stop, delete), tts.set, task.add|update|reject|remark, later.add, qaqc.plan|verdict,
+  ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry.</p>
+</main>
+</body>
+</html>

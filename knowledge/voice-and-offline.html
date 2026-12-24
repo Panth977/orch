@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice and offline</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html" class="on">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>Voice and offline</h1>
+  <p class="sub">Orch · Voice and offline</p>
+
+<h2>Read aloud</h2>
+  <p><code>web/say.js</code> reads any message aloud word by word with one of three voices: the browser's, tiny-voca (from
+  the TSVG player, <code>tsvgPlayer</code> setting), or Kokoro. Kokoro runs on the machine: <code>lib/tts.mjs</code> keeps
+  a Python worker (<code>bin/tts-kokoro.py</code>, one JSON job per line, one WAV per job) and a clip cache in
+  <code>ORCH_HOME/tts/</code>. The voice is a per-scope setting (<code>tts.set</code>, <code>#/tts</code>).</p>
+
+  <h2>Voice notes</h2>
+  <p>A voice note attached in a chat is written out on the machine (<code>lib/stt.mjs</code>) with whisper.cpp
+  (<code>whisperBin</code>, <code>whisperModel</code>) after <code>ffmpeg</code> converts it.</p>
+
+  <h2>Installable, offline</h2>
+  <p><code>web/manifest.webmanifest</code> installs the page as the app "orch". <code>web/sw.js</code> (cache
+  <code>orch-v1</code>) serves the page and its files network first, and the last <code>/api/state</code> per scope when
+  offline; everything else is network only. It registers only on a secure page and never in the demo.</p>
+  <p><code>web/outbox.js</code>: every <code>chat.send</code> and <code>rnd.send</code> goes into IndexedDB
+  (<code>orch-outbox</code>) first with a client id, attachments as blobs, and is sent in order when the engine answers
+  (now, on online, on show, every 10 s, on stream reconnect, by Background Sync). The engine applies a cid once
+  (<code>once()</code>, <code>lib/server.mjs</code>). Answering a form, starting or pausing, and every other command do not
+  work offline. Details: <code>docs/offline.html</code>.</p>
+
+  <h2>https</h2>
+  <p>The microphone and the service worker need a secure page, so the same page is served on <code>httpsPort</code>
+  (4791). With <code>tlsCert</code>/<code>tlsKey</code> (e.g. from <code>tailscale cert</code>, renewed by the doctor when
+  <code>tailscaleCert</code> is set) the real certificate serves its names; for every other address orch makes its own
+  (<code>lib/tls.mjs</code>, with openssl, in <code>ORCH_HOME/tls/</code>).</p>
+</main>
+</body>
+</html>

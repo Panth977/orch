@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orch</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
+<main class="doc">
+  <h1>Orch</h1>
+  <p class="sub">Product Knowledge: what orch is today</p>
+
+<h2>What orch is</h2>
+  <p>orch runs a team of headless Claude Code agents that builds software, release by release. The owner gives it a
+  repository and says what they want. A product owner plans each release, a task manager splits it into parallel tasks,
+  developers build them, QAQC agents check every aspect with real proof, and a scripted lead commits, tags and ships.
+  The owner watches it all on one web page and answers when the team needs them, with one video and one form at a time.</p>
+  <p>It is open source (MIT, <code>LICENSE</code>), on GitHub as <code>Panth977/orch</code>, and it is for one person
+  running it on their own machine (macOS first: launchd, <code>afplay</code>, Tailscale) for their own projects.</p>
+
+  <h2>Today, in one table</h2>
+  <table>
+    <tr><th>What</th><th>Where</th></tr>
+    <tr><td>Version</td><td><code>0.1.0</code> in <code>package.json</code> (the only place that holds it). No git tag yet.</td></tr>
+    <tr><td>Stack</td><td>Node.js 20+ ESM, standard library only, no build step. One vendored library: Excalidraw in <code>web/vendor/excalidraw</code>.</td></tr>
+    <tr><td>Size</td><td>About 3,400 lines in <code>lib/</code>, 540 in <code>bin/jo.mjs</code>, 2,700 in <code>web/*.js</code>; 71 tests in <code>test/</code>.</td></tr>
+    <tr><td>Process</td><td>One engine process (<code>lib/engine.mjs</code>) serves every page on port 4790 (http) and 4791 (https) and ticks every project.</td></tr>
+    <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, never in the code folder.</td></tr>
+    <tr><td>Users</td><td>The owner (on the page, by phone or desktop) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
+    <tr><td>Docs</td><td><code>docs/</code>: a static site served at <code>/docs/</code>, the reference for every command, route and setting.</td></tr>
+    <tr><td>History</td><td>4 commits, 2026-12-21 to 2026-12-22: multi-project engine and PWA, https certificates, imported engines, the Setup Agent.</td></tr>
+  </table>
+
+  <h2>The areas</h2>
+  <div class="cards">
+    <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, settings.</a>
+    <a class="card" href="release-team-and-flow.html"><b>Release team and flow</b>Personas, stages, versions, patches, questions, git.</a>
+    <a class="card" href="the-page.html"><b>The page</b>The web UI: home, a project's page, the demo, every view.</a>
+    <a class="card" href="cli-and-api.html"><b>CLI and API</b><code>jo</code>, the HTTP API, who may run what.</a>
+    <a class="card" href="agents-at-runtime.html"><b>Agents at runtime</b>How claude runs, resumes, the room, the doctor, R&amp;D.</a>
+    <a class="card" href="voice-and-offline.html"><b>Voice and offline</b>Read-aloud, voice notes, the PWA, the outbox, https.</a>
+    <a class="card" href="build-test-and-ship.html"><b>Build test and ship</b>How orch itself is run, tested and released.</a>
+    <a class="card" href="known-gaps.html"><b>Known gaps</b>What is missing or rough today.</a>
+  </div>
+
+  <h2>Who it is for, and what they do</h2>
+  <ul>
+    <li><b>The owner</b> creates a project (a repository), writes a feature in its main room, presses Start engine, answers
+    forms, talks to agents that join the room, reports bugs, tries each achieved release.</li>
+    <li><b>The agents</b> (product owner, task manager, developers, QAQC, main orch, R&amp;D, Main agent, Setup Agent) do the
+    work through <code>jo</code>; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
+  </ul>
+
+  <h2>orch builds orch</h2>
+  <p class="note">This project is orch itself. The live engine (launchd job <code>dev.orch.engine</code>) runs
+  <code>lib/engine.mjs</code> from this repository. Node loads <code>lib/</code> once, so code changes take effect only when
+  the engine restarts; but <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read
+  live, per job or per request, so a change there reaches the running team and the owner's page at once.</p>
+</main>
+</body>
+</html>
