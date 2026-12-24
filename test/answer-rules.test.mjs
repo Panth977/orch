@@ -1,0 +1,222 @@
+// How agents answer (release 1.0.0): the rules R1 to R5 in every brief and every starter memory, the playground
+// frame in the document style, and bin/answer-rules.mjs, the deploy step that gives existing memories the rules.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { ROOT, homeCfg } from '../lib/config.mjs';
+import { openHome } from '../lib/home.mjs';
+import { createProject, updateProject } from '../lib/projects.mjs';
+import { systemPrompt } from '../lib/prompts.mjs';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-answer-rules-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+const OWNER = 'ownerx';
+const PERSONAS = ['developer', 'home', 'main', 'product-owner', 'qaqc', 'rnd', 'setup', 'task-manager'];
+const SCRIPT = path.join(ROOT, 'bin/answer-rules.mjs');
+
+// What each rule must say, wherever it is written.
+const RULES = {
+  R1: [/TSVG video/, /at most 700 characters/],
+  R2: [/its own video about that page/, /summary table/],
+  R3: [/playground/, /self-contained/],
+  R4: [/table, never prose or lists of pairs/i],
+  R5: [/short/i, /result first/, /no emoji or pictographic characters/],
+};
+
+// The rows of the "The rules" table of the release page, word for word ({{OWNER}} for "the owner").
+const ROWS = [
+  '| R1 | Any explanation to ownerx: a report, how something works, what was done, a question that needs context. | A TSVG video (the tsvg skill), with real names and numbers. Text beside it at most 700 characters. |',
+  '| R2 | Any document page (Product Knowledge, release, QAQC, any HTML document). | Opens with its own video about that page, then a summary table; detail below. Never one video shared by several pages. |',
+  '| R3 | Anything ownerx should try or compare: options, designs, colours, layouts, settings, timings. | An HTML playground: one self-contained file (no network, no outside library) in the document\'s `assets/` as `playground-<name>.html`, shown in the page with `<iframe class="playground">`, or attached in the chat. Live controls; the recommended option shows first. |',
+  '| R4 | Any matrix: two or more things compared on two or more properties. | A table, never prose or lists of pairs. |',
+  '| R5 | Everything ownerx reads. | Short, result first, no emoji or pictographic characters. |',
+];
+
+test('AR1: the brief of every persona carries R1 to R5 word for word', () => {
+  const repo = fs.mkdtempSync(path.join(tmp, 'repo-'));
+  const cfg = { repo, name: 'Demo', owner: OWNER, memoryDir: path.join(repo, 'memory'), commit: true, knowledge: 'knowledge' };
+  for (const role of PERSONAS) {
+    const p = systemPrompt(cfg, { id: 'A1', role });
+    assert.match(p, /## How you answer ownerx\n/, role);
+    for (const row of ROWS) assert.ok(p.includes(row), `${role}: ${row.slice(0, 8)}`);
+  }
+});
+
+test('AR2: the Setup Agent answers by the rules, and its first Product Knowledge follows R2', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'roles/setup.md'), 'utf8');
+  assert.match(t, /## How you answer \{\{OWNER\}\}/);
+  for (const row of ROWS) assert.ok(t.includes(row.replaceAll('ownerx', '{{OWNER}}')), row.slice(0, 8));
+  assert.match(t, /The first Product Knowledge you write follows R2: every page .* opens with its own video\s+about that page, then a summary table/);
+});
+
+// The section "How <owner> reads (orch 1.0.0)" of a memory file, R1 to R5 each on its own line.
+function section(text, owner) {
+  const at = text.indexOf(`## How ${owner} reads (orch 1.0.0)\n`);
+  assert.ok(at >= 0, 'no section');
+  const rest = text.slice(at + 3);
+  const end = rest.search(/^#{1,3} /m);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+function checkRules(s, who) {
+  for (const [r, words] of Object.entries(RULES)) {
+    const line = s.split(/\n(?=- )/).find((l) => l.startsWith(`- ${r}:`));
+    assert.ok(line, `${who}: no ${r}`);
+    for (const w of words) assert.match(line.replace(/\s+/g, " "), w, `${who} ${r}`);
+  }
+}
+
+// Words that show the rule was written for that persona, not copied.
+const OWN = {
+  developer: /R1: a report or explanation .* how something you built works/s,
+  home: /R4: projects or options compared/,
+  main: /R1: a report .* on what broke/s,
+  'product-owner': /R2: every page of the Product Knowledge and of each release document/,
+  qaqc: /R2: the QAQC document follows R2/,
+  rnd: /R1: a research answer/,
+  setup: /R2: the first Product Knowledge you write follows R2/,
+  'task-manager': /R2: every page you write \(the QAQC plan/,
+};
+
+test('AR3: a new project and the home start with R1 to R5 worded for each persona', () => {
+  const home = path.join(tmp, 'orch-ar3');
+  const repo = fs.mkdtempSync(path.join(tmp, 'repo-'));
+  const p = createProject(home, { name: 'Rules', repo });
+  const hc = { ...homeCfg({ home, owner: OWNER }) };
+  openHome(hc);
+  const files = {};
+  for (const f of fs.readdirSync(path.join(home, 'projects', p.id, 'memory'))) files[f.slice(0, -3)] = path.join(home, 'projects', p.id, 'memory', f);
+  files.home = path.join(hc.memoryDir, 'home.md');
+  assert.deepEqual(Object.keys(files).sort(), PERSONAS);
+  for (const role of PERSONAS) {
+    const text = fs.readFileSync(files[role], 'utf8').replaceAll('{{OWNER}}', OWNER);
+    const s = section(text, OWNER);
+    checkRules(s, role);
+    assert.match(s, OWN[role], role);
+    assert.doesNotMatch(s, /[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/u, `${role}: pictographic character`);
+  }
+});
+
+test('AR4: the document style frames a playground at full width, 520 px tall', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'templates/doc/assets/doc.css'), 'utf8');
+  const rule = css.match(/iframe\.playground \{([^}]*)\}/);
+  assert.ok(rule, 'no iframe.playground rule');
+  assert.match(rule[1], /width: 100%/);
+  assert.match(rule[1], /height: 520px/);
+  assert.match(rule[1], /display: block/);
+});
+
+test('V1: the version is 1.0.1', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.0.1');
+});
+
+// The deploy step. Memories made before 1.0.0: today's templates without the new section, plus lines of their own.
+const OLD = (role) => {
+  const t = fs.readFileSync(path.join(ROOT, 'templates/memory', `${role}.md`), 'utf8');
+  return t.replace(/^## How \{\{OWNER\}\} reads \(orch 1\.0\.0\)\n[\s\S]*?(?=^#{1,3} |(?![\s\S]))/m, '') + `- a lesson of ${role}, written by an agent\n`;
+};
+const run = (home, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, ...(home ? { ORCH_HOME: home } : {}) } });
+
+function oldHome(name, owner = OWNER) {
+  const home = path.join(tmp, name);
+  const mk = (dir, roles) => { fs.mkdirSync(dir, { recursive: true }); for (const r of roles) fs.writeFileSync(path.join(dir, `${r}.md`), OLD(r)); };
+  const seven = PERSONAS.filter((r) => r !== 'home');
+  for (const [id, archived] of [['alpha', false], ['beta', false], ['gamma', true]]) {
+    fs.mkdirSync(path.join(home, 'projects', id), { recursive: true });
+    fs.writeFileSync(path.join(home, 'projects', id, 'project.json'), JSON.stringify({ id, name: id, repo: '/nowhere', archived }));
+    mk(path.join(home, 'projects', id, 'memory'), seven);
+  }
+  mk(path.join(home, 'home', 'memory'), ['home']);
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner }));
+  return home;
+}
+const snapshot = (home) => Object.fromEntries(execFileSync('find', [home, '-name', '*.md', '-type', 'f'], { encoding: 'utf8' }).trim().split('\n').sort().map((f) => [f, fs.readFileSync(f, 'utf8')]));
+
+test('AR5: the deploy step appends the section once to every memory of every project and the home', () => {
+  const home = oldHome('orch-ar5');
+  const before = snapshot(home);
+  assert.equal(Object.keys(before).length, 22); // 3 projects x 7 personas, plus the Main agent
+  const first = run(home);
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^files changed: 22, files already had it: 0$/m);
+  const after = snapshot(home);
+  for (const [f, was] of Object.entries(before)) {
+    const now = after[f];
+    assert.ok(now.startsWith(was), `${f}: something removed or reworded`);
+    const added = now.slice(was.length);
+    assert.match(added, /^\n## How ownerx reads \(orch 1\.0\.0\)\n/, f);
+    assert.doesNotMatch(added, /\{\{/, `${f}: a placeholder left`);
+    const role = path.basename(f, '.md');
+    checkRules(section(now, OWNER), f);
+    assert.match(added, OWN[role], f);
+  }
+  const second = run(home);
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /^files changed: 0, files already had it: 22$/m);
+  assert.deepEqual(snapshot(home), after);
+});
+
+test('AR5 edges: no ORCH_HOME, a dry run, links, a file with no last newline, a persona with no template, new projects', () => {
+  const none = run(null);
+  assert.equal(none.status, 2);
+  assert.match(none.stderr, /set ORCH_HOME/);
+  assert.equal(run(path.join(tmp, 'missing')).status, 2);
+  assert.equal(run(path.join(tmp, 'missing'), '--force').status, 2);
+
+  const home = oldHome('orch-ar5-edges', 'Owner\nName');
+  const mem = path.join(home, 'projects', 'alpha', 'memory');
+  const outside = path.join(tmp, 'outside.md');
+  fs.writeFileSync(outside, 'not orch memory\n');
+  fs.symlinkSync(outside, path.join(mem, 'linked.md'));
+  fs.writeFileSync(path.join(mem, 'designer.md'), '# Designer memory\n- no last newline');
+  fs.writeFileSync(path.join(mem, 'empty.md'), '');
+  const repo = fs.mkdtempSync(path.join(tmp, 'repo-'));
+  const fresh = createProject(home, { name: 'Fresh', repo }); // made from today's templates: already has it
+  updateProject(home, fresh.id, { archived: true });
+
+  const before = snapshot(home);
+  const dry = run(home, '--dry-run');
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /^files changed: 0, files already had it: 7 \(dry run: 24 would change\)$/m);
+  assert.deepEqual(snapshot(home), before);
+
+  const r = run(home);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^files changed: 24, files already had it: 7$/m);
+  assert.match(r.stdout, /skipped \(not a plain file\): .*linked\.md/);
+  assert.equal(fs.readFileSync(outside, 'utf8'), 'not orch memory\n');
+  const designer = fs.readFileSync(path.join(mem, 'designer.md'), 'utf8');
+  assert.ok(designer.startsWith('# Designer memory\n- no last newline\n\n## How Owner Name reads (orch 1.0.0)\n'));
+  checkRules(section(designer, 'Owner Name'), 'designer');
+  assert.ok(fs.readFileSync(path.join(mem, 'empty.md'), 'utf8').startsWith('## How Owner Name reads (orch 1.0.0)\n'));
+  assert.match(run(home).stdout, /^files changed: 0, files already had it: 31$/m);
+});
+
+test('AR5 safety: a linked memory folder, "$&" in the name, the heading quoted in code, a run already going', () => {
+  const home = oldHome('orch-ar5-safety', 'Jo$&x');
+  const elsewhere = path.join(tmp, 'elsewhere');
+  fs.mkdirSync(elsewhere);
+  fs.writeFileSync(path.join(elsewhere, 'developer.md'), 'not orch memory\n');
+  fs.rmSync(path.join(home, 'home', 'memory'), { recursive: true });
+  fs.symlinkSync(elsewhere, path.join(home, 'home', 'memory'));
+  const quoted = path.join(home, 'projects', 'beta', 'memory', 'qaqc.md');
+  fs.appendFileSync(quoted, '\n```\n## How ownerx reads (orch 1.0.0)\n```\n');
+
+  fs.writeFileSync(path.join(home, 'answer-rules.lock'), '');
+  const busy = run(home);
+  assert.equal(busy.status, 2);
+  assert.match(busy.stderr, /another run holds/);
+  fs.rmSync(path.join(home, 'answer-rules.lock'));
+
+  const r = run(home);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^files changed: 21, files already had it: 0$/m);
+  assert.equal(fs.readFileSync(path.join(elsewhere, 'developer.md'), 'utf8'), 'not orch memory\n');
+  assert.ok(!fs.existsSync(path.join(home, 'answer-rules.lock')));
+  const q = fs.readFileSync(quoted, 'utf8');
+  assert.match(q, /```\n\n## How Jo\$&x reads \(orch 1\.0\.0\)\n/);
+  checkRules(section(q, 'Jo$&x'), 'qaqc');
+});

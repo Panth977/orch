@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Accessibility</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Accessibility</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> (from <code>git archive</code>) · checked 2026-12-25 on a scratch engine (own ORCH_HOME, 19 projects, its own ports, a stand-in secure name <code>localhost</code>), never the live one · Chromium via Playwright</p>
+
+  <iframe class="video" title="Video: 1.0.0 accessibility check" src="assets/a11y.html" allowfullscreen></iframe>
+  <p class="caption">The keyboard run, the phone sizes, the verdict.</p>
+
+  <h2>Result: pass, with 6 minor findings</h2>
+  <table>
+    <tr><th>Area</th><th>Expectation</th><th>Pass</th><th>Findings</th></tr>
+    <tr><td>Switcher keyboard (PS5)</td><td>Escape, click outside, after a pick; Up/Down, Enter; focus back to the header</td><td>Yes</td><td>none</td></tr>
+    <tr><td>Filter focused on open (PS4)</td><td>With more than 8 projects the filter is first and focused</td><td>Yes (1 minor)</td><td>F1: not focused when opened before the list loads</td></tr>
+    <tr><td>Phone switcher (PS6)</td><td>Sheet from the top, full width, rows at least 44 px</td><td>Yes</td><td>F2: the header button itself is 34 px</td></tr>
+    <tr><td>Settings fields</td><td>Every field reachable by keyboard; refusals announced</td><td>Yes (1 minor)</td><td>F5: controls under 44 px on phone</td></tr>
+    <tr><td>Banner and Install sheets</td><td>Closable by keyboard</td><td>Yes (2 minor)</td><td>F3, F4: targets under 44 px; F6: focus lost after the banner closes</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li>Code: <code>git archive 9415b80d2</code> to a temp folder; the engine from it with its own ORCH_HOME, 19 fresh projects, test/brain.mjs as claude; a self-signed certificate for <code>localhost</code> as the stand-in secure name, so the banner shows on <code>127.0.0.1</code>.</li>
+    <li>Desktop 1440 x 900; phone 390 x 844, touch, mobile, scale 3. Service workers blocked so every run reads the engine.</li>
+    <li>Keyboard only: <code>page.keyboard.press</code> (Tab, Enter, Space, Arrow keys, Escape); focus read from <code>document.activeElement</code> after every key.</li>
+    <li>Sizes: <code>getBoundingClientRect()</code> of each control, in CSS px.</li>
+  </ul>
+
+  <h2>Switcher by keyboard (desktop)</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Header is a real button</td><td>Focusable button</td><td><code>BUTTON#swBtn</code>, aria-haspopup true, aria-expanded false/true, 1st Tab stop on a project page</td><td>Yes</td></tr>
+    <tr><td>Enter opens</td><td>Open</td><td>Open; Space opens too</td><td>Yes</td></tr>
+    <tr><td>Filter focused on open (PS4)</td><td>Focus in the filter</td><td><code>#swFilter</code> focused (page open 2.5 s)</td><td>Yes</td></tr>
+    <tr><td>Down x3, Up x1</td><td>Moves between rows</td><td>Orch, projA, projC, then back to projA</td><td>Yes</td></tr>
+    <tr><td>Escape</td><td>Closes, focus to header</td><td>Closed; focus <code>#swBtn</code></td><td>Yes</td></tr>
+    <tr><td>Click outside</td><td>Closes, focus to header</td><td>Closed; focus <code>#swBtn</code></td><td>Yes</td></tr>
+    <tr><td>Type "dai", Enter</td><td>Opens the first match</td><td>One row (projB); opened <code>/p/projb/#/setup</code></td><td>Yes</td></tr>
+    <tr><td>Down x2, Enter on a row</td><td>Opens it, list closed</td><td>Opened <code>/p/proja/#/setup</code>; switcher closed</td><td>Yes</td></tr>
+    <tr><td>Focus ring on a row</td><td>Visible</td><td>inset 2 px accent ring (rgb 255 159 67)</td><td>Yes</td></tr>
+    <tr><td>Dialog named</td><td>Role and name</td><td>role dialog, aria-label "Switch project"</td><td>Yes</td></tr>
+  </table>
+  <p><img src="shots/a11y/desk-open-focus.png" alt="Switcher open, filter focused" width="720"></p>
+
+  <h2>Phone sizes (390 x 844)</h2>
+  <table>
+    <tr><th>Control</th><th>Width x height (px)</th><th>44 px?</th><th>Source</th></tr>
+    <tr><td>Switcher sheet</td><td>390 x 717 at x 0, y 0</td><td>full width, from the top</td><td>PS6</td></tr>
+    <tr><td>Switcher rows (21: 19 projects, All projects, New project)</td><td>370 x 48 every one</td><td>Yes</td><td>PS6</td></tr>
+    <tr><td>Filter field</td><td>366 x 46</td><td>Yes</td><td>PS4</td></tr>
+    <tr><td>Switcher header button <code>#swBtn</code></td><td>317 x 34</td><td>No (F2)</td><td>web/app.css:894</td></tr>
+    <tr><td>Banner close (Close for 7 days)</td><td>30 x 30</td><td>No (F3)</td><td>web/install.js:107</td></tr>
+    <tr><td>Banner Open secure name</td><td>362 x 28.8</td><td>No (F3)</td><td>web/install.js:135</td></tr>
+    <tr><td>Install orch button</td><td>285 x 33.5</td><td>No (F4)</td><td>web/install.js:140</td></tr>
+    <tr><td>Install sheet Close</td><td>340 x 33.5</td><td>No (F4)</td><td>web/install.js:184</td></tr>
+    <tr><td>Settings text inputs</td><td>324 or 112 x 37</td><td>No (F5)</td><td>web/settings.js</td></tr>
+    <tr><td>Settings select (Permission mode)</td><td>166 x 35</td><td>No (F5)</td><td>web/settings.js</td></tr>
+    <tr><td>Settings switches</td><td>44 x 26</td><td>No (F5)</td><td>web/settings.js:84</td></tr>
+    <tr><td>Settings section tabs</td><td>46 to 95 x 31.5</td><td>No (F5)</td><td>web/settings.js</td></tr>
+    <tr><td>Tap outside the sheet (195, 820)</td><td>closes</td><td>Yes</td><td>PS5</td></tr>
+  </table>
+  <p><img src="shots/a11y/phone-open.png" alt="Phone switcher sheet" width="300"> <img src="shots/a11y/phone-settings.png" alt="Phone settings" width="300"></p>
+
+  <h2>Settings, banner and sheets</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Settings fields reachable</td><td>Every field by Tab, with a name</td><td>16 of 16 fields in Agents, Voice notes, Bell reached in order; each has <code>label for</code> or aria-label</td><td>Yes</td></tr>
+    <tr><td>Refusal announced</td><td>The rule shown and read</td><td>maxDevs 99 + Enter: "Between 1 and Agents at once (8). Not saved." in red in <code>span[aria-live=polite]</code>; the span is kept across renders; focus stays in the field</td><td>Yes</td></tr>
+    <tr><td>Saved announced</td><td>"Saved"</td><td>maxDevs 2 + Enter: "Saved" in the same live span</td><td>Yes</td></tr>
+    <tr><td>Banner close by keyboard</td><td>Tab to it, Enter closes 7 days</td><td>30th Tab stop on home; Enter closed it; orch.bannerClosedUntil = now + 604,799,594 ms</td><td>Yes (F6)</td></tr>
+    <tr><td>iPhone steps sheet (https://localhost, iPhone UA)</td><td>Keyboard closes it</td><td>Modal dialog, focus on Close; Escape closes; Enter on Close closes; focus back on Install orch</td><td>Yes</td></tr>
+    <tr><td>Mac Safari sheet (Safari UA)</td><td>Keyboard closes it</td><td>Same as above</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+
+  <h3>F1 (minor): the filter is not focused when the switcher opens before the list loads</h3>
+  <table>
+    <tr><th>Where</th><td><code>web/app.js:747</code> picks focus once at open; when <code>loadHome()</code> (<code>web/app.js:690</code>) brings the list, the filter is drawn but focus stays on the current row</td></tr>
+    <tr><th>Steps</th><td>Open <code>/p/projc/#/chat</code>, wait 300 ms, focus <code>#swBtn</code>, Enter, wait 2.5 s, type "dai"</td></tr>
+    <tr><th>Proof</th><td>5 of 5 runs: focus <code>a.swrow.on</code> (projC), filter present and empty, rows after typing 19 (expected 1)</td></tr>
+    <tr><th>Expected</th><td>PS4: with more than 8 projects the filter is first and focused on open</td></tr>
+    <tr><th>Actual</th><td>Focus on the current row; typing filters nothing</td></tr>
+  </table>
+  <p><img src="shots/a11y/desk-ps4-early-open.png" alt="Filter empty, focus on the projC row" width="720"></p>
+
+  <h3>F2 (minor): switcher header button 34 px tall on phone</h3>
+  <p>Where <code>web/app.css:894</code> (<code>.swbtn</code> padding 4px). Proof: <code>#swBtn</code> 317 x 34 px at 390 x 844. Expected at least 44 px touch target; actual 34 px.</p>
+
+  <h3>F3 (minor): banner controls under 44 px on phone</h3>
+  <p>Where <code>web/install.js:107</code> (<code>.oix</code> 30 x 30) and <code>web/install.js:135</code> (<code>btn small</code>). Proof: Close 30 x 30, Open secure name 362 x 28.8 at 390 x 844. Expected at least 44 px; actual 30 and 28.8.</p>
+  <p><img src="shots/a11y/phone-banner-home.png" alt="Phone banner" width="300"></p>
+
+  <h3>F4 (minor): Install orch and the sheet Close 33.5 px tall on phone</h3>
+  <p>Where <code>web/install.js:140</code> and <code>web/install.js:184</code> (<code>.btn</code>). Proof: Install orch 285 x 33.5, Close 340 x 33.5 at 390 x 844. Expected at least 44 px; actual 33.5.</p>
+
+  <h3>F5 (minor): Settings controls under 44 px on phone</h3>
+  <p>Where <code>web/settings.js</code> CSS (<code>.oset .ofl input</code>, <code>.osw</code> at line 84, <code>.onav a</code>). Proof at 390 x 844: inputs 37, select 35, switches 26, section tabs 31.5 px tall. Expected at least 44 px; actual 26 to 37.</p>
+
+  <h3>F6 (minor): focus goes to the page body after the banner closes</h3>
+  <p>Where <code>web/install.js:241-242</code> empties the banner while its Close button has focus. Proof: Tab to Close (30th stop), Enter: banner gone, <code>document.activeElement</code> = BODY. Expected focus to move to a nearby control (the page top); actual a keyboard user starts again from the top of the document.</p>
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>The banner sits first on screen but is the 30th Tab stop on home (after the sidebar), because <code>#banner</code> is put at the top of <code>.mainwrap</code>. The release does not set a tab order.</li>
+    <li>Refused fields set the class <code>bad</code> but not <code>aria-invalid</code>; the live region already reads the rule.</li>
+    <li>WebKit keyboard runs were not done (WebKit skips links on Tab by default); the Install aspect covers WebKit.</li>
+  </ul>
+</main>
+</body>
+</html>

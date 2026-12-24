@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Performance targets</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Performance targets</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · checked 2026-12-25 on a scratch engine (own ORCH_HOME, port 48613), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.0 performance check" src="assets/perf.html" allowfullscreen></iframe>
+  <p class="caption">How it was measured, the five numbers against their budgets, the verdict.</p>
+
+  <h2>Result: pass, no failures</h2>
+  <table>
+    <tr><th>Row</th><th>Kind</th><th>Budget</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>ST6: a real change shows within 2 s of the engine writing it</td><td>Target</td><td>2 s</td><td>p50 328 ms desktop, 337 ms phone; worst 483 ms (20 samples)</td><td>Yes</td></tr>
+    <tr><td>PS3: switcher click to the new project's main room drawn</td><td>Target</td><td>1 s</td><td>p50 167 ms desktop, 141 ms phone; worst 204 ms (12 clicks)</td><td>Yes</td></tr>
+    <tr><td>PS8: a project paused shows "Paused" in the open list</td><td>Target</td><td>2 s</td><td>p50 251 ms, worst 297 ms (5 samples); other rows 0 mutations, list stayed open</td><td>Yes</td></tr>
+    <tr><td>OF9: no input waits over 1 s during Save everything now</td><td>Gate</td><td>1 s</td><td>Worst input event 224 ms over 5,577 events of 16 ms or more; 0 over 1 s (60 full saves while typing)</td><td>Yes</td></tr>
+    <tr><td>OF10: full text save for 19 projects, size</td><td>Target</td><td>50 MB</td><td>6.0 MB first save; 6.3 to 7.1 MB after repeated saves (no growth over 32 saves)</td><td>Yes</td></tr>
+    <tr><td>OF10: full text save, time</td><td>Target</td><td>60 s</td><td>First save on a cold store 0.98 s from page open; 60 saves p50 0.70 s, p95 1.48 s, worst 2.06 s</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Setup</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Engine</td><td><code>lib/engine.mjs</code> from the working tree at 9415b80d2, <code>ORCH_HOME=/tmp/orch-perf/run/home</code>, <code>JO_PORT=48613</code>, <code>JO_HTTPS_PORT=0</code>, fake claude</td></tr>
+    <tr><td>Projects</td><td>19: 3 starred (p01-p03), 2 archived (p18, p19), 17 live. Each: a 1.0.0 release at QAQC with a 200-message thread, 6 tasks, 3 QAQC document links, a 100-message main room, and a copy of orch's own <code>knowledge/</code> (16 pages plus the 1.0.0 release document) as its documents. About 120 KB of state per project.</td></tr>
+    <tr><td>Browser</td><td>Headless Chromium (playwright-core, chromium_headless_shell-1237), desktop 1440x900 and phone 390x844 (touch)</td></tr>
+    <tr><td>Machine</td><td>The owner's Mac, shared with other agents. Load average 6.7 at the start, 13 to 22 during the runs: every number here is under load, so a quiet machine is faster.</td></tr>
+    <tr><td>Network</td><td>Loopback (127.0.0.1). The service worker needs a secure context, so a LAN address over http cannot run it; over the network add transfer time for about 6.5 MB.</td></tr>
+  </table>
+
+  <h2>ST6: change on screen within 2 s</h2>
+  <p>Page on <code>/p/p05/#/r/1.0.0/thread</code>. Each sample: <code>jo thread post --project p05 --release 1.0.0 --text probe-...</code>; the clock starts when jo returns, and a MutationObserver in the page stamps the moment the probe text is in the document. Each row was also found in <code>#main</code> with a non-zero box.</p>
+  <table>
+    <tr><th>Size</th><th>Samples (ms)</th><th>p50</th><th>p95</th><th>Max</th></tr>
+    <tr><td>Desktop 1440x900</td><td>432, 148, 349, 288, 295, 330, 328, 331, 231, 348</td><td>328</td><td>432</td><td>432</td></tr>
+    <tr><td>Phone 390x844</td><td>363, 336, 352, 345, 337, 332, 483, 334, 333, 339</td><td>337</td><td>483</td><td>483</td></tr>
+  </table>
+
+  <h2>PS3: click to main room</h2>
+  <p>On a project's <code>#/chat</code>, the switcher opened from the header (<code>#swBtn</code>; on phone after <code>#menuBtn</code>), then a row clicked. The clock stops when the location is the new project and its main room shows at least 50 messages (<code>#main .roomlog .ri</code>).</p>
+  <table>
+    <tr><th>Size</th><th>p09</th><th>p02</th><th>p14</th><th>p11</th><th>p06</th><th>p16</th><th>p50</th><th>Max</th></tr>
+    <tr><td>Desktop</td><td>167</td><td>204</td><td>202</td><td>193</td><td>140</td><td>155</td><td>167</td><td>204</td></tr>
+    <tr><td>Phone</td><td>159</td><td>141</td><td>138</td><td>126</td><td>151</td><td>174</td><td>141</td><td>174</td></tr>
+  </table>
+  <p><img src="shots/perf-ps3-desktop.png" alt="Project 16 main room after the last desktop switch" width="720"></p>
+
+  <h2>PS8: live switcher update</h2>
+  <p><code>jo start --project p07</code>, open the list on p05, then <code>jo pause --project p07</code>. Clock from jo returning to "Paused" in p07's row; observers on the other 16 rows count every mutation.</p>
+  <table>
+    <tr><th>Sample</th><th>From jo returning (ms)</th><th>From jo starting (ms)</th><th>Other rows mutated</th><th>Same row nodes</th><th>List open</th></tr>
+    <tr><td>1</td><td>267</td><td>338</td><td>0</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>2</td><td>251</td><td>334</td><td>0</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>3</td><td>297</td><td>379</td><td>0</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>4</td><td>118</td><td>202</td><td>0</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>5</td><td>224</td><td>305</td><td>0</td><td>Yes</td><td>Yes</td></tr>
+  </table>
+  <figure><img src="shots/perf-ps8-paused.png" alt="Switcher open with Project 7 Paused" width="720"><figcaption>PS8: the open list after jo pause --project p07; Project 7 reads Paused, the other rows untouched.</figcaption></figure>
+
+  <h2>OF9: input during Save everything now (gate)</h2>
+  <p>Home has no main room, so the main room is a project's: tab 1 on home <code>#/settings/offline</code> presses Save everything now; tab 2 on <code>/p/p05/#/chat</code> types in the composer, scrolls the room with the wheel and clicks back into the composer, the whole time. Input waits are the browser's Event Timing entries (<code>PerformanceObserver type event</code>, threshold 16 ms: input delay plus handling plus the next frame). In the stress runs the button was pressed again as soon as each save ended, for 30 s; the first save there ran on a cold, empty store.</p>
+  <table>
+    <tr><th>Run</th><th>Saves</th><th>Keys typed</th><th>Events of 16 ms or more</th><th>p95</th><th>Worst</th><th>Worst input delay</th><th>Over 200 ms</th><th>Over 1 s</th></tr>
+    <tr><td>Desktop, one press</td><td>1</td><td>28</td><td>179</td><td>-</td><td>128 ms</td><td>39 ms</td><td>0</td><td>0</td></tr>
+    <tr><td>Desktop, one press (warm)</td><td>1</td><td>28</td><td>158</td><td>-</td><td>96 ms</td><td>55 ms</td><td>0</td><td>0</td></tr>
+    <tr><td>Desktop, 30 s stress</td><td>32</td><td>588</td><td>3,038</td><td>128 ms</td><td>224 ms</td><td>109 ms</td><td>5</td><td>0</td></tr>
+    <tr><td>Phone, 30 s stress</td><td>28</td><td>672</td><td>2,202</td><td>56 ms</td><td>88 ms</td><td>54 ms</td><td>0</td><td>0</td></tr>
+  </table>
+  <p>No long task (over 50 ms) was recorded in the typing tab in the single-press runs; every typed character reached the composer (28 of 28).</p>
+  <p><img src="shots/perf-of9-stress-1440.png" alt="p05 main room with the typed text after the desktop stress run" width="720"></p>
+
+  <h2>OF10: size and time of the full text save</h2>
+  <p>Sizes from the service worker's <code>orch:usage</code> reply (<code>textBytes</code>), matched by <code>navigator.storage.estimate().usage</code> exactly. Times from <code>orch:save-all</code> posted to the final reply (<code>saving: false</code>, done 17 of 17).</p>
+  <table>
+    <tr><th>Save</th><th>Time</th><th>Text stored after</th></tr>
+    <tr><td>First, by itself on page open (cold store)</td><td>0.98 s from page open</td><td>5.99 MB</td></tr>
+    <tr><td>Button press 1</td><td>0.64 s</td><td>6.55 MB</td></tr>
+    <tr><td>Button press 2</td><td>0.54 s</td><td>7.11 MB</td></tr>
+    <tr><td>32 saves back to back, desktop (new browser profile)</td><td>0.48 to 1.61 s</td><td>6.34 MB at the end</td></tr>
+    <tr><td>28 saves back to back, phone (new browser profile)</td><td>0.47 to 2.06 s</td><td>6.54 MB at the end</td></tr>
+    <tr><td>All 60 stress saves</td><td>p50 0.70 s, p95 1.48 s</td><td>-</td></tr>
+  </table>
+  <p>The stored size moves by about 0.5 MB between saves (each save rewrites the changed state payloads) but does not grow with the number of saves: 6.3 MB after 32. Settings > Offline showed "Saved on this device: 6.8 MB of 500 MB" after the second press.</p>
+  <p><img src="shots/perf-of10-button-2-1440.png" alt="Settings Offline section after Save everything now" width="720"></p>
+
+  <h2>Limits of this check</h2>
+  <ul>
+    <li>Loopback, not the local network: 6.5 MB more on the wire at 20 Mbit/s adds about 3 s, still far under 60 s.</li>
+    <li>Synthetic projects of about 0.35 MB each in the store; the 50 MB budget leaves room for projects about 7 times larger.</li>
+    <li>Headless Chromium only; WebKit timing is not a row of this aspect.</li>
+  </ul>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>How to repeat</h2>
+  <p>The scripts are in <code>/tmp/orch-perf</code> on the check machine: <code>fixture.mjs</code> builds the 19 projects, <code>live.mjs</code> times ST6, PS3 and PS8, <code>save.mjs</code> and <code>stress.mjs</code> time OF9 and OF10. Each run uses its own ORCH_HOME and port.</p>
+</main>
+</body>
+</html>

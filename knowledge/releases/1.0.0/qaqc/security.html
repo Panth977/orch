@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · checked 2026-12-25 on a scratch engine (own ORCH_HOME, random port), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.0 security check" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the two minor findings, the verdict.</p>
+
+  <h2>Result: pass, with 2 minor findings</h2>
+  <table>
+    <tr><th>Expectation</th><th>Pass</th><th>How measured</th></tr>
+    <tr><td>SE6: settings.set and jo settings set are owner only, an agent is refused</td><td>Yes</td><td>Scratch engine: owner <code>jo settings set maxDevs 3</code> saved; agent token, unknown token, <code>x-jo-actor: main</code>, project scope all refused; <code>test/settings.test.mjs</code> 5/5 pass</td></tr>
+    <tr><td>SE2: values outside the allowed ranges are never stored</td><td>Yes</td><td>16 bad values through <code>jo settings set</code>; config.json compared byte for byte before and after</td></tr>
+    <tr><td>IN1: the secure name is only the configured tailscaleCert with a valid certificate for it</td><td>Yes</td><td>11 cases on <code>secureName()</code> with openssl stand-in certificates</td></tr>
+    <tr><td>OF6: outbox entries applied once (<code>once()</code>)</td><td>Yes (1 minor)</td><td>Real <code>createServer</code> on a temp ORCH_HOME; same cid sent twice; test 4 of settings.test.mjs</td></tr>
+    <tr><td>The service worker never stores /api/log</td><td>Yes</td><td><code>web/sw.js</code> run in node:vm with fetch events for every log path form</td></tr>
+    <tr><td>The service worker never stores the demo</td><td>No (minor)</td><td>Same vm harness; <code>/p/&lt;id&gt;/demo/doc/...</code> and a document linking <code>/demo/doc/...css</code></td></tr>
+    <tr><td>Each address keeps its own store</td><td>Yes</td><td>Cross-origin requests ignored (<code>sw.js:99</code>), saves only <code>type basic</code>, messages same-origin only</td></tr>
+    <tr><td>AR6: no secrets, host names, IPs or real names in code, docs, tests</td><td>Yes</td><td>grep of all 22,265 added lines plus the new test files</td></tr>
+  </table>
+
+  <h2>SE6 and SE2: orch-wide settings</h2>
+  <table>
+    <tr><th>Request</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Owner <code>jo settings set maxDevs 3</code></td><td>Saved</td><td>"Saved: maxDevs = 3", config.json maxDevs 3</td><td>Yes</td></tr>
+    <tr><td>Agent <code>jo settings set maxDevs 2</code> with its JO_TOKEN</td><td>Refused</td><td>"Only the owner changes orch-wide settings." (token routes to the project, <code>lib/commands.mjs:497</code>)</td><td>Yes</td></tr>
+    <tr><td>POST home /api/cmd, unknown Bearer token</td><td>Refused</td><td>401 unknown agent token</td><td>Yes</td></tr>
+    <tr><td>POST home /api/cmd, header <code>x-jo-actor: main</code></td><td>Refused</td><td>400 "Only the owner changes orch-wide settings.", config unchanged</td><td>Yes</td></tr>
+    <tr><td>POST /p/p1/api/cmd settings.set</td><td>Refused</td><td>400 "orch-wide settings are set on home"</td><td>Yes</td></tr>
+    <tr><td>POST /p/p1/api/cmd tts.set as main</td><td>Refused</td><td>400 "Only the owner changes orch-wide settings."</td><td>Yes</td></tr>
+  </table>
+  <table>
+    <tr><th>Value (owner)</th><th>Rule text</th><th>config.json changed</th></tr>
+    <tr><td>maxDevs 0, maxDevs 99</td><td>Between 1 and Agents at once (8). Not saved.</td><td>No</td></tr>
+    <tr><td>model empty, model 81 characters</td><td>Not empty, at most 80 characters. Not saved.</td><td>No</td></tr>
+    <tr><td>maxAgents 17, maxAgents 1.5</td><td>Between 1 and 16. Not saved.</td><td>No</td></tr>
+    <tr><td>runTimeoutMin -5</td><td>Between 10 and 600. Not saved.</td><td>No</td></tr>
+    <tr><td>permissionMode yolo</td><td>One of acceptEdits, auto, ... Not saved.</td><td>No</td></tr>
+    <tr><td>whisperBin relative/bin</td><td>A full path, starting with /. Not saved.</td><td>No</td></tr>
+    <tr><td>rndClones /tmp/all, &lt;repo&gt;/inside</td><td>A folder with &lt;repo&gt; in it, beside the repository ... Not saved.</td><td>No</td></tr>
+    <tr><td>tts provider "evil;rm"</td><td>Provider is one of browser, voca, kokoro. Not saved.</td><td>No</td></tr>
+    <tr><td>__proto__, tailscaleCert, port</td><td>unknown orch-wide setting</td><td>No</td></tr>
+    <tr><td>bellEveryMin 1e3 (= 1000, inside 5 to 1440)</td><td>Saved (correct)</td><td>Yes</td></tr>
+  </table>
+
+  <h2>IN1: the secure name</h2>
+  <table>
+    <tr><th>Case (<code>lib/settings.mjs</code> secureName)</th><th>Expected</th><th>Measured</th></tr>
+    <tr><td>tailscaleCert unset</td><td>none</td><td>null</td></tr>
+    <tr><td>Set, certificate valid for the name</td><td>the name</td><td>https://mac.tailnet.ts.net:4791 until 2027-01-23</td></tr>
+    <tr><td>Set with caps and a trailing dot</td><td>the name</td><td>same, lower case</td></tr>
+    <tr><td>Expired (clock 40 days ahead)</td><td>none</td><td>null</td></tr>
+    <tr><td>Not yet valid</td><td>none</td><td>null</td></tr>
+    <tr><td>Name only in CN, not in subjectAltName</td><td>none</td><td>null</td></tr>
+    <tr><td>Set to an IP, or evil.example, not in the certificate</td><td>none</td><td>null</td></tr>
+    <tr><td>No tlsCert, or a key file instead of a certificate</td><td>none</td><td>null</td></tr>
+    <tr><td>Name with a path trick (<code>name/evil</code>)</td><td>none</td><td>null</td></tr>
+  </table>
+  <p>The name is never taken from the request (Host header); the page follows <code>orch.secure.url</code> only when it is https (<code>web/install.js:45</code>); tailscaleCert cannot be set through settings.set.</p>
+
+  <h2>Failures</h2>
+  <h3>F1 (minor): the service worker saves demo files reached through a project address</h3>
+  <table>
+    <tr><th>Where</th><td><code>web/sw.js:87</code> (shellKey) and <code>web/sw.js:402</code> (full-save stylesheets)</td></tr>
+    <tr><th>Proof</th><td>shellKey strips <code>/p/&lt;id&gt;</code> and keeps <code>/demo/doc/x.css</code> as a key; the project handler serves the demo's documents under <code>/p/&lt;id&gt;/demo/</code> (200 text/css). vm harness: <code>/p/a/demo/doc/knowledge/a.css intercepted=true stored: orch-v1 &lt;- /demo/doc/knowledge/a.css</code>. Line 402 tests <code>u.pathname.includes('/doc/')</code>, so a document linking <code>/demo/doc/knowledge/assets/doc.css</code> gets it saved during Save everything; <code>forget()</code> (line 438) removes only <code>/demo/api/</code>.</td></tr>
+    <tr><th>Expected</th><td>Offline page, Not saved: "the demo".</td></tr>
+    <tr><th>Actual</th><td>Demo document files can land in Cache Storage orch-v1. Only made-up demo data, nothing private; the plain <code>/demo/</code> route is not saved.</td></tr>
+    <tr><th>Fix</th><td>Line 402: the strict <code>^(\/p\/[^/]+)?\/doc\/</code> test; shellKey returns null when the stripped path starts with <code>/demo/</code>.</td></tr>
+  </table>
+  <h3>F2 (minor): a client id over 80 characters is never deduplicated</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/server.mjs:114</code> and <code>lib/server.mjs:117</code> (<code>once()</code>)</td></tr>
+    <tr><th>Proof</th><td>Lookup compares the full <code>cid</code>; the record stores <code>String(cid).slice(0, 80)</code>. A 100-character cid sent twice to a real <code>createServer</code>: applied 2 times. The outbox's own cids are about 22 characters (<code>c-&lt;time&gt;-&lt;8 random&gt;</code>), so the page is not affected today.</td></tr>
+    <tr><th>Expected</th><td>An outbox entry is applied once by the engine (once()).</td></tr>
+    <tr><th>Actual</th><td>Holds for the outbox; breaks for any longer cid.</td></tr>
+    <tr><th>Fix</th><td>Cut the cid once before both the lookup and the record.</td></tr>
+  </table>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Why not a failure</th></tr>
+    <tr><td>A tokenless POST from 127.0.0.1 or a Tailscale address is the owner, so an agent's own <code>curl</code> without its token passes as owner.</td><td>The trust model before 1.0.0; the release document asks that the agent's jo with its token is refused, and it is. For a later release.</td></tr>
+    <tr><td><code>once()</code> keeps the last 500 cids; a cid resent after 500 others applies again.</td><td>Only the outbox sends cids; a resend comes within minutes.</td></tr>
+    <tr><td>"panth977" appears in each release video page: the public TSVG player URL (jsr.io/@panth977/tsvg, github.com/Panth977/tsvg).</td><td>A public package handle, the same as the repository's own GitHub owner; not a real name, not in roles or templates. Roles and templates use {{OWNER}} (63 uses).</td></tr>
+    <tr><td>The build commit lacks <code>test/settings.test.mjs</code> and 5 other new test files and <code>web/icon-maskable*</code> (untracked in the tree).</td><td>Packaging, for the code review aspect; the tests pass in the tree.</td></tr>
+  </table>
+</main>
+</body>
+</html>

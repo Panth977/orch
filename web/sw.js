@@ -22,7 +22,7 @@
 // app.js may still write its payload there), "orch-media" the media. IndexedDB "orch-store" holds each media item's
 // size and when it was last opened, each text entry's size and checksum, and the time of the last full save.
 //
-// The cap: everything orch saves for this address counts (the browser's own number, navigator.storage.estimate).
+// The cap: everything orch saves for this address counts (its own count of the text and media it stores).
 // Over 500 MB, media opened longest ago is removed until the total is at most 450 MB. Text is never removed; if text
 // alone is over 500 MB every media item goes and Settings > Offline says so.
 //
@@ -295,15 +295,34 @@ async function dropAllMedia() {
   await idb('media', 'readwrite', (o) => o.clear());
 }
 
-/** What is saved. The total is the browser's own number for this address; text is what is not media. */
+/** What is saved: the text orch keeps (its own count of the text cache) and the media it keeps. */
+// Not navigator.storage.estimate(): Chromium keeps the old number after a whole cache is deleted until the browser
+// restarts, so cleared media showed up as text, the total did not come down and the text warning could turn on
+// (1.0.0 F32). Counting what is stored moves the moment it changes.
 async function usage() {
   const media = await getAll('media').catch(() => []);
   const mediaBytes = media.reduce((s, m) => s + (m.bytes || 0), 0);
-  let total = null;
-  try { total = (await navigator.storage?.estimate?.())?.usage ?? null; } catch {}
-  if (total == null) total = mediaBytes + (await getAll('text').catch(() => [])).reduce((s, t) => s + (t.bytes || 0), 0);
-  const textBytes = Math.max(0, total - mediaBytes);
+  const textBytes = await textTally();
   return { textBytes, mediaBytes, mediaItems: media.length, lastFullSave: await kv('lastFullSave'), cap: CAP, textOver: textBytes > CAP || !!(await kv('textOver')) };
+}
+/** The bytes of every entry in the text cache: the size recorded when it was saved, else measured once and recorded. */
+// The open page's payload (/api/state) is also written by app.js straight into the cache, so its record can be old:
+// it is always measured.
+async function textTally() {
+  let c;
+  try { c = await caches.open(TEXT); } catch { return 0; }
+  const known = new Map((await getAll('text').catch(() => [])).map((t) => [t.url, t]));
+  let n = 0;
+  for (const req of await c.keys().catch(() => [])) {
+    const key = keyOf(req.url);
+    const was = known.get(key);
+    if (was && Number.isFinite(was.bytes) && !/\/api\/state$/.test(new URL(req.url).pathname)) { n += was.bytes; continue; }
+    const r = await c.match(req).catch(() => null);
+    const bytes = r ? (await r.blob().catch(() => null))?.size ?? 0 : 0;
+    n += bytes;
+    if (!was || was.bytes !== bytes) await put('text', { url: key, bytes, sum: null, at: Date.now() }).catch(() => {});
+  }
+  return n;
 }
 
 // What shows in place of something that was not saved (the release document's wording).

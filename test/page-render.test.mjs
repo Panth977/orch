@@ -1,0 +1,415 @@
+// The page core of 1.0.0 (web/app.js): stable render, the switcher's status lines, the outbox redrawing only on a
+// real change, and the offline wording. The page has no build step and no test browser in `npm test`, so the
+// functions under test are read out of web/app.js itself and run against a small DOM stand-in that counts every
+// change (the 0.x page rebuilt #main every 10 s and reloaded every video in it).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
+const APP = fs.readFileSync(path.join(WEB, 'app.js'), 'utf8');
+
+/** The source of one top-level `function name(...) {...}` or one-line `const name = ...;` of web/app.js. */
+function pick(name) {
+  const f = APP.match(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  if (f) {
+    const end = APP.indexOf('\n}\n', f.index);
+    return APP.slice(f.index, end + 2);
+  }
+  const c = APP.match(new RegExp(`^const ${name} = .*;$`, 'm'));
+  if (c) return c[0];
+  const m = APP.match(new RegExp(`^const ${name} = `, 'm')); // over several lines: up to the first line that ends in ;
+  if (m) return APP.slice(m.index, APP.indexOf(';\n', m.index) + 1);
+  throw new Error(`no ${name} in web/app.js`);
+}
+
+// ── a DOM stand-in: enough for put() (web/app.js), counting what changes ──
+const VOID = new Set(['INPUT', 'IMG', 'BR', 'HR', 'META', 'LINK', 'SOURCE']);
+let log = [];
+class Node {
+  constructor() { this.parentNode = null; this.childNodes = []; }
+  get firstChild() { return this.childNodes[0] ?? null; }
+  get nextSibling() { const l = this.parentNode?.childNodes; return l ? l[l.indexOf(this) + 1] ?? null : null; }
+  insertBefore(n, ref) { // a node taken out of the parsed html is new here (insert); one from the page is a move
+    if (n.nodeType === 11) { for (const k of [...n.childNodes]) this.insertBefore(k, ref); return n; }
+    if (n.parentNode) { let r = n.parentNode; while (r.parentNode) r = r.parentNode; log.push([r.nodeName === 'TEMPLATE' ? 'insert' : 'move', n]); n.parentNode.childNodes.splice(n.parentNode.childNodes.indexOf(n), 1); }
+    else log.push(['insert', n]);
+    n.parentNode = this;
+    const i = ref ? this.childNodes.indexOf(ref) : -1;
+    if (i < 0) this.childNodes.push(n); else this.childNodes.splice(i, 0, n);
+    return n;
+  }
+  remove() { if (this.parentNode) { log.push(['remove', this]); this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1); this.parentNode = null; } }
+}
+class Text extends Node {
+  constructor(v) { super(); this.nodeType = 3; this.nodeName = '#text'; this._v = v; }
+  get nodeValue() { return this._v; }
+  set nodeValue(v) { log.push(['text', this]); this._v = v; }
+}
+class El extends Node {
+  constructor(tag) { super(); this.nodeType = 1; this.nodeName = tag.toUpperCase(); this.tagName = this.nodeName; this.attributes = []; }
+  getAttribute(n) { return this.attributes.find((a) => a.name === n)?.value ?? null; }
+  hasAttribute(n) { return this.attributes.some((a) => a.name === n); }
+  setAttribute(n, v) { log.push(['attr', this, n]); const a = this.attributes.find((x) => x.name === n); if (a) a.value = String(v); else this.attributes.push({ name: n, value: String(v) }); }
+  removeAttribute(n) { log.push(['attr', this, n]); this.attributes = this.attributes.filter((a) => a.name !== n); }
+  get id() { return this.getAttribute('id') ?? ''; }
+  get type() { return this.getAttribute('type') ?? 'text'; }
+  set innerHTML(html) { this.childNodes = []; for (const n of parse(html)) { n.parentNode = this; this.childNodes.push(n); } }
+  get content() { return this; }
+  get text() { return this.childNodes.map((n) => (n.nodeType === 3 ? n.nodeValue : n.text)).join(''); }
+  q(sel) { // tag, #id or [data-key="x"], depth first
+    for (const n of this.childNodes) {
+      if (n.nodeType !== 1) continue;
+      if (sel === n.nodeName.toLowerCase() || sel === `#${n.id}` || sel === `[data-key="${n.getAttribute('data-key')}"]`) return n;
+      const d = n.q(sel);
+      if (d) return d;
+    }
+    return null;
+  }
+}
+/** Well-formed HTML as the tests write it: tags, double-quoted or bare attributes, text. */
+function parse(html) {
+  const root = new El('frag');
+  const stack = [root];
+  const re = /<\/([a-z0-9]+)>|<([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/gi;
+  for (const m of html.matchAll(re)) {
+    const top = stack.at(-1);
+    if (m[1]) { stack.pop(); continue; }
+    if (m[4]) { const t = new Text(m[4]); t.parentNode = top; top.childNodes.push(t); continue; }
+    const e = new El(m[2]);
+    for (const a of m[3].matchAll(/([a-z-]+)(?:="([^"]*)")?/gi)) e.attributes.push({ name: a[1], value: a[2] ?? '' });
+    e.parentNode = top;
+    top.childNodes.push(e);
+    if (!VOID.has(e.nodeName)) stack.push(e);
+  }
+  const out = root.childNodes;
+  for (const n of out) n.parentNode = null;
+  return out;
+}
+const document = { createElement: (t) => new El(t) };
+const ctx = vm.createContext({ document });
+vm.runInContext(['keyOf', 'sameKind', 'patch', 'kids', 'put'].map(pick).join('\n') + '\nthis.put = put;', ctx);
+const put = ctx.put;
+const box = (html) => { const el = new El('main'); put(el, html); log = []; return el; };
+
+const msg = (id, text, video) => `<div class="rmsg" id="m-${id}"><div class="mt">${text}</div>${video ? `<iframe class="video" src="/media/${video}" allow="autoplay"></iframe>` : ''}</div>`;
+
+test('an unchanged view changes nothing at all (ST1)', () => {
+  const html = `<div class="chatlog" id="chatlog">${msg('M1', 'one', 'v1.html')}${msg('M2', 'two')}</div>`;
+  const el = box(html);
+  assert.equal(put(el, html), false);
+  assert.deepEqual(log, []);
+});
+
+test('a new message adds one row; the video row keeps its element and its iframe is never touched (ST3)', () => {
+  const el = box(`<div id="chatlog">${msg('M1', 'one', 'v1.html')}${msg('M2', 'two')}</div>`);
+  const frame = el.q('iframe');
+  const row1 = el.q('#m-M1');
+  put(el, `<div id="chatlog">${msg('M1', 'one', 'v1.html')}${msg('M2', 'two')}${msg('M3', 'three')}</div>`);
+  assert.equal(el.q('iframe'), frame, 'the same iframe element');
+  assert.equal(el.q('#m-M1'), row1);
+  assert.equal(log.filter(([, n]) => n === frame).length, 0, 'no attribute set, no move, no removal of the iframe');
+  assert.deepEqual(log.map(([k]) => k), ['insert'], 'one insertion, nothing else');
+  assert.equal(el.q('#m-M3').text, 'three');
+});
+
+test('a message inserted above the video moves no old row and keeps the video (ST3)', () => {
+  const el = box(`<div id="chatlog">${msg('M1', 'one')}${msg('M3', 'three', 'v1.html')}</div>`);
+  const frame = el.q('iframe');
+  put(el, `<div id="chatlog">${msg('M1', 'one')}${msg('M2', 'two')}${msg('M3', 'three', 'v1.html')}</div>`);
+  assert.equal(el.q('iframe'), frame);
+  assert.equal(log.filter(([k]) => k === 'move').length, 0);
+  assert.equal(log.filter(([k]) => k === 'insert').length, 1);
+});
+
+test('a changed message changes only its text; its iframe reloads only when the video address changed', () => {
+  const el = box(`<div id="chatlog">${msg('M1', 'one', 'v1.html')}</div>`);
+  const frame = el.q('iframe');
+  put(el, `<div id="chatlog">${msg('M1', 'one, edited', 'v1.html')}</div>`);
+  assert.deepEqual(log.map(([k]) => k), ['text']);
+  assert.equal(el.q('iframe'), frame);
+  log = [];
+  put(el, `<div id="chatlog">${msg('M1', 'one, edited', 'v2.html')}</div>`);
+  assert.deepEqual(log.map(([k, , a]) => [k, a]), [['attr', 'src']], 'the src is set once: the one reload that is due');
+});
+
+test('rows that are gone are removed, and the order follows the new view', () => {
+  const el = box(`<div id="l">${msg('M1', 'a')}${msg('M2', 'b')}${msg('M3', 'c')}</div>`);
+  put(el, `<div id="l">${msg('M3', 'c')}${msg('M1', 'a')}</div>`);
+  assert.deepEqual(el.q('#l').childNodes.map((n) => n.id), ['m-M3', 'm-M1']);
+  assert.equal(log.filter(([k]) => k === 'remove').length, 1);
+});
+
+test('typed text is never rewritten: a textarea keeps its children, data-own keeps what its own code drew', () => {
+  const el = box('<div id="v"><textarea id="t">draft</textarea><div id="col" data-own=""></div></div>');
+  el.q('#col').insertBefore(new Text('drawn by syncRoom'), null);
+  log = [];
+  put(el, '<div id="v"><textarea id="t"></textarea><div id="col" data-own=""></div><p>new</p></div>');
+  assert.equal(el.q('#t').text, 'draft');
+  assert.equal(el.q('#col').text, 'drawn by syncRoom');
+  assert.deepEqual(log.map(([k]) => k), ['insert']);
+});
+
+test('a room log: rows keyed by data-key keep their element when one row changes (rows())', () => {
+  vm.runInContext(`${pick('esc')}\n${pick('rows')}\nthis.rows = rows;`, ctx);
+  const items = [['C1', 'hello'], ['C2', `<iframe src="/media/v.html"></iframe>`]];
+  const el = box(ctx.rows(items));
+  const frame = el.q('iframe');
+  put(el, ctx.rows([['C1', 'hello, edited'], ...items.slice(1), ['ob:c-1', 'Waiting to send']]));
+  assert.equal(el.q('iframe'), frame);
+  assert.deepEqual(log.map(([k]) => k), ['text', 'insert']);
+});
+
+test('switcher status lines follow the release document table (PS2)', () => {
+  const g = vm.createContext({});
+  vm.runInContext(`${pick('projectLine')}\nthis.f = projectLine;`, g);
+  const line = g.f;
+  assert.equal(line({ enabled: true, release: { id: '1.0.0', stage: 'build' } }), '1.0.0 · build');
+  assert.equal(line({ enabled: true, release: { id: '0.9.0', stage: 'achieved' } }), 'Last: 0.9.0 achieved');
+  assert.equal(line({ enabled: true, release: null }), 'No release yet');
+  assert.equal(line({ enabled: true, paused: true, release: { id: '1.0.0', stage: 'build' } }), 'Paused');
+  assert.equal(line({ enabled: false, paused: true }), 'Off');
+  assert.equal(line({ enabled: true, setup: true, paused: true }), 'Setting up');
+});
+
+test('the outbox redraws the page only when the list it shows really changed (ST4)', async () => {
+  let list = [];
+  let draws = 0;
+  const g = vm.createContext({ JSON, Set, BASE: '/p/x', Map, Date, data: null, ui: { outbox: [], obSig: '[]', sentAns: {}, dropped: new Set(), sentMsg: new Map() }, OB: { list: async () => list }, strip: () => {}, schedule: () => { draws += 1; } });
+  vm.runInContext(['obId', 'obKind', 'obReason', 'obBad', 'BRIDGED', 'obLanded', 'obSettle', 'outboxLoad'].map(pick).join('\n') + '\nthis.load = outboxLoad;', g);
+  await g.load();
+  assert.equal(draws, 0, 'an empty outbox, flushed: nothing to draw');
+  list = [{ id: 'c1', base: '/p/x', kind: 'chat.send', args: { text: 'hi' }, status: 'waiting', tries: 1 }];
+  await g.load();
+  assert.equal(draws, 1, 'queued: drawn once');
+  list = [{ ...list[0], status: 'sending', tries: 2 }];
+  await g.load();
+  list = [{ ...list[0], status: 'waiting', tries: 3 }];
+  await g.load();
+  assert.equal(draws, 1, 'waiting, sending and a failed try look the same: no redraw');
+  list = [{ cid: 'c9', base: '/p/other', name: 'chat.send', args: {} }, ...list];
+  await g.load();
+  assert.equal(draws, 1, 'another scope\'s entry is not this page\'s');
+  list = [{ ...list[1], status: 'not-delivered', reason: 'already settled' }];
+  await g.load();
+  assert.equal(draws, 2, 'refused: drawn once with the reason');
+  list = [];
+  await g.load();
+  assert.equal(draws, 3, 'discarded or sent: drawn once');
+});
+
+test('a form answer the outbox delivered stays locked until the state says answered', async () => {
+  let list = [{ cid: 'c2', base: '/p/x', name: 'question.answer', args: { question: 'Q4', answers: { a: 'Yes' } } }];
+  const ui = { outbox: [], obSig: '[]', sentAns: {}, dropped: new Set(), sentMsg: new Map() };
+  const g = vm.createContext({ JSON, Set, Map, Date, data: null, BASE: '/p/x', ui, OB: { list: async () => list }, strip: () => {}, schedule: () => {} });
+  vm.runInContext(['obId', 'obKind', 'obReason', 'obBad', 'BRIDGED', 'obLanded', 'obSettle', 'outboxLoad'].map(pick).join('\n') + '\nthis.load = outboxLoad;', g);
+  await g.load();
+  list = [];
+  await g.load();
+  assert.equal(ui.sentAns.Q4?.args.answers.a, 'Yes');
+  ui.dropped.add('c3');
+  list = [{ id: 'c3', base: '/p/x', kind: 'question.answer', args: { question: 'Q5' } }];
+  await g.load();
+  list = [];
+  await g.load();
+  assert.equal(ui.sentAns.Q5, undefined, 'discarded is not sent');
+});
+
+test('the offline wording of the release document, word for word', () => {
+  for (const s of ['Not saved offline yet. It opens when orch is back.', 'was not saved offline. It opens when orch is back.', 'Waiting to send', 'Answer waiting to send',
+    'Not delivered: ', 'Needs orch to be running', 'Offline · ', 'showing what was saved at ', 'Back online', ' · sending ', 'No project matches.', 'Status as of ',
+    'Loading projects', 'Could not load the projects.', 'All projects', 'New project', 'Filter projects',
+    'Model, team size, voice and bell are set for all projects in orch Settings.']) assert.ok(APP.includes(s), s);
+  for (const w of ["notSaved('video')", "'picture')", "'file')"]) assert.ok(APP.includes(w), w);
+});
+
+test('the 0.x blink is gone: the outbox never forces a redraw of #main', () => {
+  assert.doesNotMatch(pick('outboxLoad'), /ui\.last\.main|innerHTML/);
+  assert.doesNotMatch(pick('render'), /\.innerHTML\s*=/, 'render() draws through put() and drawFresh() only');
+});
+
+test('index.html holds the strip, the banner, the sidebar foot and loads settings.js and install.js before app.js', () => {
+  const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+  for (const id of ['banner', 'strip', 'sidefoot']) assert.match(html, new RegExp(`id="${id}"`));
+  const at = (s) => html.indexOf(s);
+  assert.ok(at('/settings.js') > 0 && at('/install.js') > 0 && at('/settings.js') < at('app.js"') && at('/install.js') < at('app.js"'));
+});
+
+// ── 1.0.1: the orch-wide voice, steady videos offline, the sent-row bridge, the strip, save times, refusals ──
+
+/** The page's reader and what it is given: createReader is a stand-in that keeps the options app.js passes. */
+function readerPage(data) {
+  const g = vm.createContext({ JSON, localStorage: { getItem: () => null }, DEMO: false, BASE: '/p/projA', toast: () => {}, schedule: () => {}, ui: { route: ['chat'] }, data });
+  g.createReader = (opts) => { g.given = opts; return { stop() {} }; };
+  vm.runInContext(['TTS_DEFAULT', 'ttsStored', 'ttsSettings', 'reader'].map(pick).join('\n'), g);
+  return g;
+}
+const voice = (g) => { const v = g.given.settings(); return `${v.provider} ${v.rate}`; };
+
+test('P2: the reader reads with the orch-wide voice in home and every project, never a scope\'s old state.tts (F29, F9)', () => {
+  const orch = { settings: { tts: { provider: 'kokoro', voice: 'af_heart', rate: 1.2 } } };
+  const project = readerPage({ scope: 'project', orch, state: { tts: { provider: 'browser', voice: null, rate: 0.8 } } });
+  const home = readerPage({ scope: 'home', orch, state: { tts: { provider: 'browser', voice: null, rate: 1 } } });
+  assert.equal(voice(project), 'kokoro 1.2');
+  assert.equal(voice(home), 'kokoro 1.2');
+  // tts.set on home to Browser 1.5x: picked first (pending), then every scope's next payload carries it, no restart
+  home.ui.ttsPending = { provider: 'browser', voice: null, rate: 1.5 };
+  assert.equal(voice(home), 'browser 1.5');
+  const next = { settings: { tts: { provider: 'browser', voice: null, rate: 1.5 } } };
+  home.data = { ...home.data, orch: next };
+  project.data = { ...project.data, orch: next };
+  assert.equal(voice(home), 'browser 1.5');
+  assert.equal(home.ui.ttsPending, null, 'the pick clears against the orch-wide value, not state.tts');
+  assert.equal(voice(project), 'browser 1.5');
+  assert.equal(project.data.state.tts.rate, 0.8, 'the old per-scope voice is still in the state, and unused');
+});
+
+test('P2: a payload without orch (an engine older than 1.0.0) still reads, with the scope\'s voice', () => {
+  assert.equal(voice(readerPage({ state: { tts: { provider: 'browser', voice: null, rate: 0.8 } } })), 'browser 0.8');
+  assert.equal(voice(readerPage({ state: {} })), 'browser 1');
+  assert.equal(voice(readerPage(null)), 'browser 1');
+});
+
+/** mediaFrame() of web/app.js over a screen the stand-in DOM holds; the saved-copy check finds nothing saved. */
+function mediaPage(screen) {
+  const all = (n, out = []) => { for (const k of n.childNodes) if (k.nodeType === 1) { if (['IFRAME', 'IMG', 'AUDIO'].includes(k.nodeName)) out.push(k); all(k, out); } return out; };
+  const g = vm.createContext({ Map, BASE: '/p/projA', DEMO: false, ui: { offline: false }, schedule: () => { g.draws += 1; }, draws: 0,
+    document: { querySelectorAll: () => all(screen) }, caches: { match: async () => undefined }, fetch: async () => { throw new Error('offline'); } });
+  vm.runInContext(['esc', 'mediaUrl', 'onScreen', 'savedOffline', 'notSaved', 'looking', 'mediaFrame'].map(pick).join('\n') + '\nthis.frame = (v) => mediaFrame(mediaUrl(v), "Video");', g);
+  return g;
+}
+
+test('P3: going offline and back keeps a loaded video: 0 removals, 0 new iframes, the same element (F30, F25)', async () => {
+  const el = new El('main');
+  const g = mediaPage(el);
+  const view = (...ids) => `<div id="chatlog">${ids.map((id) => `<div class="rmsg" id="m-${id}"><div class="qvideo">${g.frame(`${id}.tsvg.zip`)}</div></div>`).join('')}</div>`;
+  put(el, view('M1'));
+  const frame = el.q('iframe');
+  assert.ok(frame, 'online: the iframe');
+  log = [];
+  g.ui.offline = true; // goOffline()
+  g.ui.media = new Map();
+  assert.equal(put(el, view('M1')), false, 'offline: nothing changes');
+  await new Promise((r) => setTimeout(r, 0));
+  put(el, view('M1'));
+  g.ui.offline = false; // online()
+  put(el, view('M1'));
+  assert.equal(el.q('iframe'), frame, 'the same iframe element');
+  assert.deepEqual(log, [], 'no removal, no insertion, no src set across the round trip');
+});
+
+test('P3: the placeholders are only for a video not loaded on the view yet', async () => {
+  const el = new El('main');
+  const g = mediaPage(el);
+  g.ui.offline = true;
+  g.ui.media = new Map();
+  assert.match(g.frame('new.tsvg.zip'), /Looking for the saved copy/);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(g.draws, 1, 'redrawn once the check is done');
+  assert.match(g.frame('new.tsvg.zip'), /This video was not saved offline\. It opens when orch is back\./);
+  g.ui.offline = false;
+  assert.match(g.frame('new.tsvg.zip'), /<iframe/);
+});
+
+/** The outbox half of the page (outboxLoad, the bridge, obAnswer) with a stand-in outbox, and a room's rows. */
+function outboxPage() {
+  const g = vm.createContext({ JSON, Set, Map, Date, BASE: '/p/projA', OB: { list: async () => g.list }, list: [], data: { state: { chat: [], questions: [] } },
+    ui: { outbox: [], obSig: '[]', sentAns: {}, dropped: new Set() }, strip: () => {}, schedule: () => {}, clock: () => '17:42' });
+  vm.runInContext(['esc', 'obId', 'obKind', 'obReason', 'obBad', 'outboxLoad', 'BRIDGED', 'obLanded', 'obSettle', 'waiting', 'obState', 'pendingBubble', 'obAnswer', 'ansSettle'].map(pick).join('\n')
+    + '\nui.sentMsg = new Map();\nthis.take = (state) => { data = { state }; ansSettle(); obSettle(); };'
+    + '\nthis.rows = () => [...data.state.chat.map((m) => [m.id, "sent " + m.text]), ...waiting((y) => y.name === "chat.send").map((x) => ["ob:" + x.cid, pendingBubble(x)])];'
+    + '\nthis.load = outboxLoad; this.answer = obAnswer; this.obState = obState; this.sent = (x, id) => ui.sentMsg.set(x.cid, { x, msg: id, left: Date.now() });', g);
+  return g;
+}
+const rowState = (g) => {
+  const r = g.rows();
+  assert.equal(r.length, 1, `one row, never none: ${JSON.stringify(r)}`);
+  return /Waiting to send/.test(r[0][1]) ? 'waiting' : r[0][1].startsWith('sent') ? 'sent' : r[0][1];
+};
+
+test('P4: a queued message goes Waiting to send -> sent, never a frame without the row (F26)', async () => {
+  for (const viaResult of [false, true]) {
+    const g = outboxPage();
+    const x = { cid: 'c-1', id: 'c-1', base: '/p/projA', kind: 'chat.send', name: 'chat.send', args: { text: 'hello' }, status: 'waiting', at: '2026-12-25T17:40:00.000Z' };
+    g.list = [x];
+    await g.load();
+    const seen = [rowState(g)];
+    if (viaResult) g.sent({ ...x, status: 'sending' }, 'C7'); // OB.on({ sent, result }) of this page
+    g.list = [];
+    await g.load(); // delivered: the outbox entry is gone, the stream has not brought the message yet
+    seen.push(rowState(g));
+    g.take({ chat: [], questions: [] }); // a payload from before the message
+    seen.push(rowState(g));
+    g.take({ chat: [{ id: 'C7', from: 'panth', text: 'hello', at: '2026-12-25T17:41:00.000Z' }], questions: [] });
+    seen.push(rowState(g));
+    assert.deepEqual(seen, ['waiting', 'waiting', 'waiting', 'sent'], viaResult ? 'by the message id' : 'by the owner\'s text');
+  }
+});
+
+test('P4: a queued form answer stays shown until the state says answered, then shows answered', async () => {
+  const g = outboxPage();
+  g.take({ chat: [], questions: [{ id: 'Q4', status: 'open' }] });
+  g.list = [{ cid: 'c-2', base: '/p/projA', name: 'question.answer', args: { question: 'Q4', answers: { a: 'Yes' } } }];
+  await g.load();
+  const seen = [g.answer('Q4') ? 'waiting' : 'form'];
+  g.list = [];
+  await g.load();
+  seen.push(g.answer('Q4') ? 'waiting' : 'form');
+  g.take({ chat: [], questions: [{ id: 'Q4', status: 'open' }] });
+  seen.push(g.answer('Q4') ? 'waiting' : 'form');
+  g.take({ chat: [], questions: [{ id: 'Q4', status: 'answered' }] });
+  seen.push(g.answer('Q4') ? 'waiting' : 'answered');
+  assert.deepEqual(seen, ['waiting', 'waiting', 'waiting', 'answered']);
+});
+
+test('P12b: an outbox answer refused with the engine\'s text shows that text and a Discard button', () => {
+  const g = outboxPage();
+  const html = g.obState({ cid: 'c-3', status: 'not-delivered', reason: 'this question was already answered at 17:42.' });
+  assert.match(html, /Not delivered: this question was already answered at 17:42\./);
+  assert.match(html, /<button[^>]*data-obdrop="c-3"[^>]*>Discard<\/button>/);
+});
+
+/** goOffline(), staleSeen() and the strip's words, with the stand-ins for the rest of the page. */
+function offlinePage(data) {
+  const g = vm.createContext({ Date, Map, Math, Number, String, BASE: '/p/projA', HOME: false, data, ui: {}, schedule: () => {}, texts: [],
+    fetch: () => new Promise(() => {}), $: () => ({}) });
+  vm.runInContext(['saveClock', 'offlineText', 'goOffline', 'staleSeen', 'noCopy'].map(pick).join('\n')
+    + '\nthis.strip = () => texts.push(offlineText(ui.savedAt, now)); this.go = goOffline; this.seen = staleSeen; this.none = noCopy; this.text = offlineText; this.clock = saveClock;', g);
+  return g;
+}
+
+test('P5: cold start offline: the strip has the save time as soon as the saved copy is taken, no 20 s timer (F31, F17, F13)', () => {
+  const saved = new Date(2026, 11, 25, 17, 42).getTime();
+  const g = offlinePage(null);
+  g.now = saved + 3 * 60_000 + 10_000;
+  g.go(); // the stream failed before anything was on screen
+  assert.equal(g.texts.at(-1), 'Offline', 'still looking: never "nothing saved" over a copy that may be there');
+  g.data = { stale: true, now: new Date(saved).toISOString(), state: {} };
+  g.seen(g.data); // take() of the saved copy
+  assert.equal(g.texts.at(-1), 'Offline · showing what was saved at 17:42 (3 min ago)');
+  const h = offlinePage(null);
+  h.now = saved;
+  h.go();
+  h.none(); // nothing saved for this scope
+  assert.equal(h.texts.at(-1), 'Offline · nothing saved on this device yet');
+  const live = offlinePage({ now: new Date(saved).toISOString(), state: {} }); // a live page that loses the engine
+  live.now = Date.now();
+  live.go();
+  assert.match(live.texts.at(-1), /^Offline · showing what was saved at \d\d:\d\d \(0 min ago\)$/);
+});
+
+test('P6: save times read 24-hour HH:MM whatever the locale, in the strip and the switcher (F15)', () => {
+  const g = offlinePage(null);
+  const t1 = new Date(2026, 11, 25, 17, 42).getTime();
+  const t2 = new Date(2026, 11, 25, 1, 32).getTime();
+  assert.equal(new Date(t2).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), '01:32 AM', 'en-US alone would say AM');
+  assert.equal(g.clock(t1), '17:42');
+  assert.equal(g.clock(t2), '01:32');
+  assert.equal(g.text(t2, t2 + 60_000), 'Offline · showing what was saved at 01:32 (1 min ago)');
+  assert.equal(g.text(t1, t1), 'Offline · showing what was saved at 17:42 (0 min ago)');
+  assert.match(APP, /Status as of \$\{saveClock\(/, 'the switcher\'s "Status as of" is a save time');
+  assert.doesNotMatch(pick('strip'), /clock\(/, 'the strip uses only offlineText');
+});

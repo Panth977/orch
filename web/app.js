@@ -57,6 +57,9 @@ function dur(ms) {
   return `${Math.floor(h / 24)} d ${h % 24} h`;
 }
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// A save time: 24-hour HH:MM whatever the browser's language (17:42, 01:32), the same text as Settings > Offline's
+// "last full save" (web/settings.js hhmm). en-US once showed "01:32 AM" in the strip and "01:32" in Settings (1.0.0 F15).
+const saveClock = (t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const day = (t) => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 const usd = (n) => `$${(n ?? 0).toFixed(n >= 100 ? 0 : 2)}`;
 const href = (...parts) => `#/${parts.map((p) => encodeURIComponent(p)).join('/')}`;
@@ -237,6 +240,11 @@ ui.outbox = [];
 ui.obSig = '[]'; // the signature of what the page shows: nothing yet
 ui.sentAns = {}; // question id -> the answer the outbox delivered, shown locked until the state says answered
 ui.dropped = new Set(); // ids the owner discarded (so their leaving the list is not read as "sent")
+// A message the outbox delivered (chat.send, rnd.send): its "Waiting to send" row stays until the stream brings the
+// message itself, so the row changes once, waiting to sent. Without it the row was gone for about 0.3 s (1.0.0 F26).
+// id -> { x: the outbox entry, msg: the message id the engine answered (when this page sent it), left: ms }
+ui.sentMsg = new Map();
+const BRIDGED = ['chat.send', 'rnd.send'];
 const obId = (x) => x.id ?? x.cid;
 const obKind = (x) => x.kind ?? x.name;
 const obReason = (x) => x.reason ?? x.error ?? '';
@@ -248,13 +256,19 @@ async function outboxLoad() {
   const sig = JSON.stringify(l.map((x) => [obId(x), obBad(x) ? obReason(x) : 0, x.files?.some((f) => !f.path) ? 1 : 0]));
   const gone = ui.outbox.filter((x) => !l.some((y) => obId(y) === obId(x)));
   ui.outbox = l;
-  for (const x of gone) if (obKind(x) === 'question.answer' && !obBad(x) && !ui.dropped.has(obId(x))) ui.sentAns[x.args?.question] = x;
+  for (const x of gone) {
+    if (obBad(x) || ui.dropped.has(obId(x))) continue;
+    if (obKind(x) === 'question.answer') ui.sentAns[x.args?.question] = x;
+    else if (BRIDGED.includes(obKind(x)) && !ui.sentMsg.has(obId(x))) ui.sentMsg.set(obId(x), { x, msg: null, left: Date.now() });
+  }
+  obSettle(); // the message may already be in the state (the stream was faster than the outbox)
   if (sig === ui.obSig) return;
   ui.obSig = sig;
   strip();
   schedule();
 }
 OB?.on((e) => {
+  if (BRIDGED.includes(obKind(e?.sent ?? {})) && e.sent.base === BASE && !ui.dropped.has(obId(e.sent))) ui.sentMsg.set(obId(e.sent), { x: e.sent, msg: e.result?.id ?? null, left: Date.now() });
   if (obKind(e?.sent ?? {}) === 'rnd.send' && !e.sent.args.session && ui.route[0] === 'rnd' && ui.route[1] === 'new' && e.result?.session) location.hash = `#/rnd/${e.result.session}`;
   outboxLoad();
 });
@@ -271,7 +285,23 @@ async function obDiscard(id) {
   await (OB?.discard ?? OB?.drop)?.call(OB, id);
   outboxLoad();
 }
-const waiting = (pred) => (ui.outbox ?? []).filter((x) => pred(x));
+/** Is the message of a delivered outbox entry in the state? By the id the engine answered; sent by another context
+ *  (the service worker), by the owner's text made after the entry. */
+function obLanded(b, st) {
+  const mine = obKind(b.x) === 'rnd.send'
+    ? (st?.rnd?.sessions ?? []).flatMap((s) => s.messages ?? [])
+    : (st?.chat ?? []);
+  if (b.msg) return mine.some((m) => m.id === b.msg);
+  const made = Date.parse(b.x.at ?? 0) - 60_000;
+  return mine.some((m) => m.from === 'panth' && m.text === b.x.args?.text && Date.parse(m.at) >= made);
+}
+/** Drops the bridge rows whose message is in the state (or that waited 2 min: a stream that far behind is broken). */
+function obSettle() {
+  if (!data?.state) return;
+  for (const [id, b] of ui.sentMsg) if (obLanded(b, data.state) || Date.now() - b.left > 120_000) ui.sentMsg.delete(id);
+}
+/** What waits to send, and what was sent but is not in the state yet (shown the same: one change, to sent). */
+const waiting = (pred) => [...(ui.outbox ?? []), ...[...(ui.sentMsg?.values() ?? [])].map((b) => b.x).filter((x) => !(ui.outbox ?? []).some((y) => obId(y) === obId(x)))].filter((x) => pred(x));
 const obState = (x) => (obBad(x)
   ? `<span class="obbad">Not delivered: ${esc(obReason(x))}</span> <button class="idl" data-obdrop="${esc(obId(x))}">Discard</button>`
   : '<span class="obwait"><span class="clockic">◷</span> Waiting to send</span>');
@@ -280,14 +310,17 @@ const pendingBubble = (x) => `<div class="bub me pend${obBad(x) ? ' bad' : ''}">
 
 // ── read-aloud (web/say.js): the voice picked on the TTS page; the demo keeps it in this browser ──
 const TTS_DEFAULT = { provider: 'browser', voice: null, rate: 1 };
+// The voice is one orch-wide value (1.0.1, F29): the payload carries it as orch.settings.tts, and tts.set changes only
+// that. A scope's state.tts is the voice of before 1.0.0, read only from an engine whose payload has no orch.
+const ttsStored = () => data?.orch?.settings?.tts ?? data?.state?.tts;
 function ttsSettings() {
   if (ui.ttsPending) { // picked, not yet back from the engine
-    const st = data?.state.tts;
+    const st = ttsStored();
     if (!DEMO && st && st.provider === ui.ttsPending.provider && (st.voice ?? null) === (ui.ttsPending.voice ?? null) && st.rate === ui.ttsPending.rate) ui.ttsPending = null;
     else return ui.ttsPending;
   }
   if (DEMO) { try { return { ...TTS_DEFAULT, ...JSON.parse(localStorage.getItem('jo.tts') ?? '{}') }; } catch { return TTS_DEFAULT; } }
-  return { ...TTS_DEFAULT, ...(data?.state.tts ?? {}) };
+  return { ...TTS_DEFAULT, ...(ttsStored() ?? {}) };
 }
 const reader = createReader({ base: BASE, settings: ttsSettings, toast, onState: (x) => { if (x.loading) { ui.ttsLoading = x.loading; ui.ttsVoca ??= 'loading'; } if (x.voca) ui.ttsVoca = x.voca; if (['tts', 'settings'].includes(ui.route[0])) schedule(); } });
 
@@ -420,8 +453,8 @@ function goOffline() {
   ui.offline = true;
   ui.back = null;
   // The data on screen was current until now (a live page), or is the copy saved at payload.now (a cold start).
-  ui.savedAt = data && !data.stale ? Date.now() : data ? Date.parse(data.now) : null;
-  ui.media = new Map(); // what is saved offline is asked again for this offline spell
+  ui.savedAt = data && !data.stale ? Date.now() : data ? Date.parse(data.now) : undefined; // undefined: still looking
+  ui.media = new Map(); // what is saved offline is asked again for this offline spell (a video on screen stays: onScreen)
   // No engine and nothing on screen yet: the last state this device saved (the service worker keeps it).
   if (!data) {
     fetch(`${BASE}/api/state`).then((r) => r.json()).then((j) => { if (!data && j?.state) take({ ...j, stale: true }); else if (!data) noCopy(); }).catch(() => { if (!data) noCopy(); });
@@ -444,6 +477,13 @@ function online() {
   strip();
   schedule();
 }
+/** The offline strip's words: savedAt is the save time (ms), null when nothing is saved for this scope, undefined
+ *  while the saved copy is still being looked for (a cold start: "nothing saved" over a saved copy was F31). */
+function offlineText(at, t) {
+  if (at === undefined) return 'Offline';
+  if (!at) return 'Offline · nothing saved on this device yet';
+  return `Offline · showing what was saved at ${saveClock(at)} (${Math.max(0, Math.floor((t - at) / 60000))} min ago)`;
+}
 // The strip at the top of every view: offline with the data's time, then "Back online", gone 3 s after the
 // last waiting item was sent.
 function strip() {
@@ -451,9 +491,7 @@ function strip() {
   if (!el) { el = document.createElement('div'); el.id = 'strip'; document.querySelector('.mainwrap')?.prepend(el); }
   let html = '';
   if (ui.offline) {
-    const at = ui.savedAt;
-    const min = at ? Math.max(0, Math.floor((Date.now() - at) / 60000)) : null;
-    html = `<div class="ostrip" role="status"><span class="dot bad"></span><span>Offline · ${at ? `showing what was saved at ${clock(at)} (${min} min ago)` : 'nothing saved on this device yet'}</span></div>`;
+    html = `<div class="ostrip" role="status"><span class="dot bad"></span><span>${esc(offlineText(ui.savedAt, Date.now()))}</span></div>`;
   } else if (ui.back) {
     const left = ui.outbox.filter((x) => !obBad(x)).length;
     if (left) ui.back.done = null;
@@ -485,7 +523,7 @@ function take(payload) {
     if (HOME) ui.home = { payload, at: Date.now() }; // home's own state is the switcher's list too
     // An agent that stands by in the main room (`jo room wait`) is running for the engine and waiting for the owner.
     for (const t of data.state.talks ?? []) if (t.status === 'open' && t.asks_at) { const a = agent(t.agent); if (a?.status === 'running') Object.assign(a, { status: 'waiting', talk: t.id }); }
-    for (const q of Object.keys(ui.sentAns)) if (S().questions?.find((x) => x.id === q)?.status !== 'open') delete ui.sentAns[q];
+    ansSettle();
     skew = Date.parse(data.now) - Date.now();
     bell();
     if (!ui.started) {
@@ -497,9 +535,21 @@ function take(payload) {
       outboxLoad();
       if (!HOME && !DEMO) setTimeout(loadHome, 1500); // the switcher's list, ready before it is opened
     }
-    if (payload.stale) { if (!ui.offline) goOffline(); else ui.savedAt ??= Date.parse(payload.now); }
+    if (payload.stale) staleSeen(payload);
+    obSettle();
     schedule();
   }
+}
+
+/** The saved copy is on screen now: the strip says when it was saved at once, not at the next 20 s tick (1.0.0 F31). */
+function staleSeen(payload) {
+  if (!ui.offline) return goOffline();
+  ui.savedAt ??= Date.parse(payload.now);
+  strip();
+}
+/** A delivered form answer stays shown, locked, until the state says the question is no longer open. */
+function ansSettle() {
+  for (const q of Object.keys(ui.sentAns)) if (data.state.questions?.find((x) => x.id === q)?.status !== 'open') delete ui.sentAns[q];
 }
 
 // Never redraw under someone typing.
@@ -720,7 +770,7 @@ function swRows() {
   if (ui.home && all.length > 8) out += `<div class="swf" data-key="swf"><input id="swFilter" type="search" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false"></div>`;
   out += `<div class="swlist" data-key="swlist">${list.map(row).join('')}${ui.home && f && !list.length ? '<div class="swnone">No project matches.</div>' : ''}${!ui.home ? (ui.homeErr ? '<div class="swnone">Could not load the projects. <button class="idl" data-swretry="1">Retry</button></div>' : '<div class="swnone">Loading projects</div>') : ''}</div>`;
   out += `<div class="swextra" data-key="swextra"><a class="swrow x" href="/#/projects">${ic('grid')}<span class="swt"><b>All projects</b></span></a><a class="swrow x" href="/#/projects/new"><span class="ic">${PLUS}</span><span class="swt"><b>New project</b></span></a></div>`;
-  if (ui.offline && ui.home) out += `<div class="swfoot" data-key="swfoot">Status as of ${clock(ui.home.payload?.now ?? ui.home.at)}</div>`;
+  if (ui.offline && ui.home) out += `<div class="swfoot" data-key="swfoot">Status as of ${saveClock(ui.home.payload?.now ?? ui.home.at)}</div>`;
   return out;
 }
 function renderSwitcher() {
@@ -1360,9 +1410,16 @@ const formOf = (q) => q.form ?? [{ id: 'answer', q: q.text, options: q.options ?
 const mediaUrl = (v) => `${BASE}/media/${encodeURIComponent(v)}`;
 // Offline, only what this device saved opens: a video, picture or file never opened online shows what it is
 // instead of a browser error. Asked once per offline spell (the service worker's cache, else a request it answers).
+// A video, picture or document already on screen is loaded: it stays as it is, whatever the cache says. Going
+// offline once swapped a playing video for "Looking for the saved copy" and then a new iframe at 0:00 (1.0.0 F30, F25).
 ui.media = new Map();
+function onScreen(url) {
+  for (const el of document.querySelectorAll?.('iframe, img, audio') ?? []) if (el.getAttribute('src') === url) return true;
+  return false;
+}
 function savedOffline(url) {
   if (!ui.offline || DEMO) return 'yes';
+  if (onScreen(url)) return 'yes';
   const v = ui.media.get(url);
   if (v) return v;
   ui.media.set(url, 'checking');

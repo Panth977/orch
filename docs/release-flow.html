@@ -150,7 +150,11 @@ of that document has its video. Only the owner or the main orch may spawn.</p>
 start:</p>
 <ul>
   <li><b>Build done</b>: commits only the release's paths (every task's <code>--paths</code> and
-  <code>knowledge/releases/&lt;version&gt;</code>), with <code>git commit -- &lt;paths&gt;</code>, never <code>-a</code>:
+  <code>knowledge/releases/&lt;version&gt;</code>), with <code>git commit -- &lt;paths&gt;</code>, never <code>-a</code>.
+  A path that exists is taken as is (a file, or a folder with all it holds). An owned name that is not a path is a
+  prefix in its folder: it takes the new or changed files whose names start with it (<code>test/outbox</code> takes
+  <code>test/outbox.test.mjs</code>, <code>web/icon</code> takes <code>web/icon-maskable-192.png</code>), never files in
+  other folders, ignored files or a name with a trailing <code>/</code>. Untracked files outside every owned path stay out:
   the working tree is shared with other agents and the owner, and their staged work stays staged. Message:
   <code>&lt;project&gt; &lt;version&gt;: &lt;title&gt;</code>.</li>
   <li><b>Achieved</b>: commits the Product Knowledge and the release's paths, makes an annotated tag

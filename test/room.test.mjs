@@ -131,7 +131,9 @@ test('the standing request returns the moment the owner writes; only the agent i
   const store = openStore(dir);
   const { s } = world();
   store.replace(s);
-  const server = createServer({ cfg: loadConfig({ stateDir: dir }), store });
+  // The folder is set after loadConfig: a JO_STATE_DIR in the environment (an agent's shell) wins over the
+  // stateDir argument, and the server then looked for the picture in that other inbox (404 since dc2acd6).
+  const server = createServer({ cfg: { ...loadConfig(), stateDir: dir, memoryDir: path.join(dir, 'memory') }, store });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const next = (wait, t = 'tok-A1') => fetch(`${base}/api/room/next?wait=${wait}`, { headers: { authorization: `Bearer ${t}` } });

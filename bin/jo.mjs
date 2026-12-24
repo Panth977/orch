@@ -43,7 +43,7 @@
 //                     (a project sets only major, ship, commit, knowledge; --model, --max-devs, --bell, ... are refused:
 //                     orch-wide now, `jo settings set`)
 //   jo project update <id> [same flags] [--enabled false]  |  jo project archive|unarchive|delete <id>
-//                     (--major is fixed once the project has a release)
+//                     (--major is fixed once the project has a release; --ship '' removes it, its default again)
 //   jo project import --from <old orch folder> --name X [--repo /path] [--major 5]   an engine that ran on its own
 //   jo project open <id>                     its page (on the secure name when there is one)
 //

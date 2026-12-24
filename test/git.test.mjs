@@ -54,6 +54,29 @@ test('build commit takes the release paths only; staged work of others stays sta
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('an owned name that is not a path takes the new files it starts; others stay out', () => {
+  const { dir, repo } = scratch();
+  const cfg = loadConfig({ repo, commit: true, ship: false });
+  const s = newState({ major: 5 });
+  apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
+  const r = s.releases[0];
+  r.tasks = [{ id: 'T1', title: 'core', deps: [], paths: ['test/outbox', 'web/icon', 'lib/a.mjs', 'gone/'], status: 'done' }];
+  for (const d of ['test', 'web', 'lib', 'sub', 'gone-not']) fs.mkdirSync(path.join(repo, d));
+  for (const f of ['test/outbox.test.mjs', 'web/icon-maskable-192.png', 'web/icon-maskable.svg', 'lib/a.mjs', 'test/other.test.mjs', 'stray.txt', 'gone-not/x']) fs.writeFileSync(path.join(repo, f), 'x\n');
+  fs.mkdirSync(path.join(repo, 'test/outbox-dir'));
+  fs.writeFileSync(path.join(repo, 'test/outbox-dir/deep.mjs'), 'x\n'); // another folder, not a name it starts
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'web/icon-big.png\n');
+  fs.writeFileSync(path.join(repo, 'web/icon-big.png'), 'x\n'); // ignored: never taken
+  assert.deepEqual(releasePaths(cfg, r).sort(), ['lib/a.mjs', 'test/outbox.test.mjs', 'web/icon-maskable-192.png', 'web/icon-maskable.svg']);
+  r.git = { build: { status: 'due' } };
+  syncGit(cfg, s);
+  const files = git(repo, 'show', '--name-only', '--format=', r.git.build.sha).split('\n').sort();
+  assert.deepEqual(files, ['lib/a.mjs', 'test/outbox.test.mjs', 'web/icon-maskable-192.png', 'web/icon-maskable.svg']);
+  const left = git(repo, 'ls-files', '--others', '--exclude-standard').split('\n').sort();
+  assert.deepEqual(left, ['.gitignore', 'gone-not/x', 'stray.txt', 'test/other.test.mjs', 'test/outbox-dir/deep.mjs']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('a ship that fails wakes the main orch once; jo release git retries it', () => {
   const { dir, repo } = scratch();
   const cfg = loadConfig({ repo, commit: true, ship: 'git push nowhere HEAD' });

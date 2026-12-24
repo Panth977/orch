@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 Patch of 1.0.0: the build ships whole</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.0.1 Patch of 1.0.0: the build ships whole</h1>
+  <p class="sub">Patch release · version <code>1.0.1</code> in <code>package.json</code> · fixes the 26 QAQC findings on 1.0.0 (build commit 9415b80d2)</p>
+
+  <iframe class="video" title="Video: 1.0.1 patch, what must be true after the fix" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The 14 fixes, grouped by what the owner feels, and how QAQC proves each.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.0.0 as it was meant to be: the same six items, nothing new. Every row below is a fix of a 1.0.0 gate that QAQC
+  measured failing. The 1.0.0 release document stays the reference for everything not named here; where a row here
+  says something different, this page wins.</p>
+
+  <table>
+    <thead><tr><th>#</th><th>Fix</th><th>What the owner gets</th><th>Findings</th><th>1.0.0 gate</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>The build carries every file</td><td>A checkout of the tag runs: the new tests and the maskable icons are in it; npm test passes.</td><td>F27, F28, F11, F14, F18</td><td>V1, IN4</td></tr>
+      <tr><td>P2</td><td>Read-aloud uses the orch-wide voice</td><td>The voice picked on home reads in home and every project, after a reload too.</td><td>F29, F9</td><td>SE7</td></tr>
+      <tr><td>P3</td><td>Going offline keeps videos playing</td><td>Stopping or restarting the engine never reloads a video on screen.</td><td>F30, F25</td><td>ST4</td></tr>
+      <tr><td>P4</td><td>A sent message never blinks</td><td>A queued message goes from "Waiting to send" straight to sent.</td><td>F26</td><td>ST4</td></tr>
+      <tr><td>P5</td><td>The strip tells the truth on a cold start</td><td>Opened offline, the strip shows the save time at once, not "nothing saved".</td><td>F31, F17, F13</td><td>OF1, OF5</td></tr>
+      <tr><td>P6</td><td>One clock format</td><td>Every save time reads 24-hour HH:MM (17:42).</td><td>F15</td><td>OF5</td></tr>
+      <tr><td>P7</td><td>Clear saved media lowers the total</td><td>After Clear, "Saved on this device" drops by what was cleared.</td><td>F32</td><td>OF8</td></tr>
+      <tr><td>P8</td><td>Banner on the bare IP over https</td><td>The owner's own case (IP, orch's own certificate, no secure name) shows the banner.</td><td>F33, F10</td><td>IN2</td></tr>
+      <tr><td>P9</td><td>The Install highlight is seen</td><td>3 s of highlight in every browser, and on a phone the drawer opens to show it.</td><td>F34, F12</td><td>IN3</td></tr>
+      <tr><td>P10</td><td>Voice section in order</td><td>The TSVG player field sits right under the read-aloud controls; one Voice heading.</td><td>F16</td><td>SE1</td></tr>
+      <tr><td>P11</td><td>Empty clears a project setting</td><td>Emptying Ship or Knowledge returns it to its default again.</td><td>F19</td><td>SE3</td></tr>
+      <tr><td>P12</td><td>Settings rules and refusals say what they do</td><td>rndClones only beside the repository; the documented refusal text for an answer to a changed question; settings.show says who may run it.</td><td>F20, F21, F22</td><td>SE6, OF7</td></tr>
+      <tr><td>P13</td><td>Docs match the code</td><td>docs/config.html says what the code does, in three lines.</td><td>F23</td><td>SE8</td></tr>
+      <tr><td>P14</td><td>No real names in the public repository</td><td>Placeholders in code, docs and documents.</td><td>F24</td><td>(CLAUDE.md)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What the owner sees, before and after</h2>
+  <figure>
+    <div class="mocks">
+      <div class="desk">
+        <p><b>1.0.0, cold start offline</b></p>
+        <div style="background:#fdf2d8;padding:8px 12px;border-radius:6px">Offline · nothing saved on this device yet</div>
+        <p class="dim">for 20 s, over the saved copy</p>
+        <div style="background:#eee;padding:8px 12px;border-radius:6px">https://&lt;IP&gt;:4791, no secure name: no banner</div>
+      </div>
+      <div class="desk">
+        <p><b>1.0.1</b></p>
+        <div style="background:#fdf2d8;padding:8px 12px;border-radius:6px">Offline · showing what was saved at 17:42 (3 min ago)</div>
+        <p class="dim">within 1 s, 24-hour time</p>
+        <div style="background:#e6eefc;padding:8px 12px;border-radius:6px">Install and offline are off on this address: orch has no secure name yet. <u>How to turn it on</u></div>
+      </div>
+    </div>
+    <figcaption>P5, P6 and P8: the offline strip on a cold start, and the banner on the bare IP over https.</figcaption>
+  </figure>
+
+  <h2>Gates</h2>
+  <p>All rows are gates: each is something a person feels (a file missing, a video restarting, a wrong voice, a wrong
+  message) or a rule of the public repository. Timings named here are measured as QAQC measured them on 1.0.0: a scratch
+  engine from <code>git archive</code> of the build commit, Chromium and WebKit, desktop 1440 x 900 and phone 390 x 844.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>P1a</td><td>The build commit holds every file the release made: the 6 test files <code>test/answer-rules.test.mjs</code>, <code>test/home-settings.test.mjs</code>, <code>test/install.test.mjs</code>, <code>test/outbox.test.mjs</code>, <code>test/page-render.test.mjs</code>, <code>test/settings.test.mjs</code> and the 3 icons <code>web/icon-maskable-192.png</code>, <code>web/icon-maskable-512.png</code>, <code>web/icon-maskable.svg</code>.</td><td><code>git ls-tree -r --name-only &lt;build commit&gt;</code> lists all 9. Every path in <code>web/manifest.webmanifest</code> icons and the <code>web/sw.js</code> precache list is in the tree.</td><td>9 of 9; 0 missing</td></tr>
+      <tr><td>P1b</td><td>npm test passes on a clean copy of the build commit, including <code>test/room.test.mjs:155</code> (GET /file/1-a.png, 404 today, failing since dc2acd6).</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>, then <code>npm test</code> there.</td><td>0 failures; at least 122 tests</td></tr>
+      <tr><td>P1c</td><td>The lead's commit takes every new file under a path a task owns, whether the task owns a file or a folder prefix (for example <code>test/outbox</code> takes <code>test/outbox.test.mjs</code>).</td><td>A test in <code>test/</code> on the commit path list (lib/git.mjs releasePaths): an owned prefix that is not itself a path yields the new files that start with it; untracked files outside every owned path stay out.</td><td>Test passes</td></tr>
+      <tr><td>P1d</td><td>The maskable icons are served as images.</td><td>Scratch engine from the build commit: <code>GET /icon-maskable-192.png</code> and <code>-512.png</code> on http and https.</td><td>200, image/png, both</td></tr>
+      <tr><td>P2</td><td>Read-aloud uses the one orch-wide voice (<code>orch.settings.tts</code>, ORCH_HOME/config.json) in home and every project. A scope's old <code>state.tts</code> is never used for reading. Home Settings &gt; Voice shows the orch-wide voice as selected, in a fresh browser too.</td><td>Scratch ORCH_HOME upgraded from dc2acd6 with home Kokoro 1.2x and project beta Browser 0.8x. Read aloud an agent answer in beta and alpha: both use Kokoro 1.2x. On home pick Browser 1.5x; read aloud again in beta and alpha (no reload of the engine): both Browser 1.5x. Open home Voice in a new browser profile: Browser 1.5x selected. A test reads what the page's reader is given, not only the payload.</td><td>4 of 4 reads with the home voice; 0 restarts</td></tr>
+      <tr><td>P3</td><td>Going offline and coming back never removes or reloads a video iframe that is already loaded. A playing video keeps playing and its time only grows; a paused one keeps its time. The "Looking for the saved copy" and "This video was not saved offline" placeholders are only for a video that was not loaded on that view yet.</td><td>Play a TSVG in #/chat (p3, p4) and in the Lead agent room, stop the scratch engine, wait 30 s, start it. Log iframe removals, load events, player time and a mark set on the player window. Desktop and phone.</td><td>0 removals, 0 loads, mark kept, time grows</td></tr>
+      <tr><td>P4</td><td>A message queued offline changes twice on screen: "Waiting to send", then the sent row. It is never absent in between. Same for a form answer.</td><td>Queue one message offline, start the engine; sample the row every animation frame. Desktop and phone, 3 runs each.</td><td>2 states; 0 ms absent</td></tr>
+      <tr><td>P5</td><td>Opened cold while offline (any route, and a project opened from the switcher offline), the strip shows "Offline · showing what was saved at HH:MM (N min ago)" as soon as the saved copy is on screen. "Offline · nothing saved on this device yet" shows only when nothing is saved for that scope.</td><td>Full save, stop the engine, new browser on the same profile; read the strip every 250 ms on the 22 OF1 routes, desktop and phone; then a scope never saved (clear site data for it): "nothing saved".</td><td>Right text within 1 s of the saved copy showing, on 44 of 44 loads</td></tr>
+      <tr><td>P6</td><td>Every save time on the page reads 24-hour <code>HH:MM</code> (17:42, 01:32), whatever the browser's language: the offline strip, the switcher's "Status as of", Settings &gt; Offline's "last full save".</td><td>Same save seen in all three places, browser locale en-US.</td><td>Same text in 3 of 3</td></tr>
+      <tr><td>P7</td><td>Clear saved media: within 1 s, "Saved on this device" drops by the media cleared, "Text and documents" stays as it was, media reads 0 MB (0 items). After a reload the numbers are the same. Media cleared never counts toward the "Text alone is over 500 MB" warning or the cap, so a clear never evicts or warns.</td><td>Open 3 media (about 3 MB), read the line, Clear, read at 1 s and after a reload 5 s later. Then the 445 MB case of OF4: clear, check text did not grow and no warning shows.</td><td>Total within 0.5 MB of before minus media; text within 0.5 MB of before</td></tr>
+      <tr><td>P8</td><td>The banner rule goes by address, not by what the browser reports. It shows on every address that is not the secure name. With no secure name it is hidden only on plain http on a loopback address (<code>http://localhost</code>, <code>http://127.0.0.1</code>, <code>http://[::1]</code>), where install and offline work. On <code>https://&lt;IP&gt;:&lt;httpsPort&gt;</code> with orch's own certificate clicked through, it shows the "No secure name set up" text: "Install and offline are off on this address: orch has no secure name yet." with "How to turn it on".</td><td>Scratch engine, tailscaleCert unset: https on the LAN IP (certificate error accepted) shows the banner; http on the LAN IP shows it; http://localhost shows none. With the stand-in secure name: 127.0.0.1 banner, localhost none (as in 1.0.0). Chromium and WebKit, desktop and phone.</td><td>Every case as listed</td></tr>
+      <tr><td>P9</td><td>After "Install orch" on another address, the secure name's home highlights the Install button for 3 s from the moment the button is on screen, through any redraw of the sidebar. If the browser offers the button late (Chrome's install event), the 3 s start then; if no button comes within 10 s, nothing is highlighted. On a phone the sidebar drawer opens by itself for those 3 s with the button in view, then stays open until the owner closes it.</td><td>Chromium with the stand-in install event fired 0, 200, 600, 1000 and 2500 ms after load, 3 runs each; WebKit phone size: the button's box is inside the 390 px viewport while highlighted.</td><td>Highlight 3.0 s (2.7 to 3.3 s) in 15 of 15; on phone x between 0 and 390</td></tr>
+      <tr><td>P10</td><td>Home Settings &gt; Voice has one heading "Voice". Under it in this order: the read-aloud provider and rate, the TSVG player field (path, Found / Not found), Try it, then the voice list. A second "Voice" heading is gone.</td><td>1440 x 900: the TSVG player field's top is within 600 px of the Voice heading's top; the section holds one h3 named Voice.</td><td>600 px or less; 1 heading</td></tr>
+      <tr><td>P11</td><td>An empty value removes a project setting (ship, knowledge, commit, major) so it falls back to its default, from project Settings (Save with the field emptied) and from <code>jo project update --ship ''</code>. A key not sent keeps its value.</td><td>Project with ship "npm run ship": empty it on the page, project.json has no ship; again with jo; update only knowledge and ship stays. A test.</td><td>3 of 3</td></tr>
+      <tr><td>P12a</td><td>rndClones accepts only an absolute folder beside the repository: not the repository, not inside it, not a folder that holds it, not relative. Refused with: "rndClones must be an absolute folder beside the repository, not inside or above it."</td><td>A test: <code>&lt;repo&gt;/..rnd</code>, <code>&lt;repo&gt;/../..</code>, a relative path and <code>&lt;repo&gt;</code> refused with that text; <code>&lt;repo&gt;-rnd</code> saved.</td><td>4 refused, 1 saved</td></tr>
+      <tr><td>P12b</td><td>An outbox form answer to a question that was already answered (or changed) is refused with "this question was already answered at HH:MM." (the answer's time, 24-hour), the text docs/api.html lists, and the Discard button shows.</td><td>A test with a client id on an answered and changed question.</td><td>Exact text</td></tr>
+      <tr><td>P12c</td><td>settings.show says who may run it: the owner and every agent (it is read only and holds no secret). docs/api.html lists it.</td><td>An explicit check in the command; a test that an agent token and the owner both get the settings.</td><td>Test passes</td></tr>
+      <tr><td>P13</td><td>docs/config.html matches the code: bellEveryMin carries the orch-wide pill; the tts rate line says "0.5 to 2, a value outside is set to the nearest end" (the code clamps; no refusal); the rndClones line quotes the P12a rule.</td><td>Read the 3 lines against the code.</td><td>3 of 3</td></tr>
+      <tr><td>P14</td><td>No real project name, host name or domain in code, docs, tests or documents of the repository. Examples use <code>projA</code>, <code>projB</code>, <code>orch.example.com</code>.</td><td><code>grep -rniE</code> for the real names finding F24 quotes (the project name in lib/settings.mjs, the domain in the 1.0.0 index) and the other real project names of the 1.0.0 release pages over lib/ docs/ web/ test/ roles/ skills/ templates/ knowledge/ README.md: no hit.</td><td>0 hits</td></tr>
+      <tr><td>V1</td><td>package.json "version" is 1.0.1; every behaviour above has a test in test/ (P3, P4, P5, P6, P7, P8, P9 at the page's render or rule level, with the stand-ins).</td><td>npm test on a clean copy of the build commit.</td><td>Passes</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Owned paths: read this before splitting the tasks</h2>
+  <p>The live lead that commits 1.0.1 still runs 1.0.0's <code>lib/git.mjs</code> until the owner restarts the engine,
+  so P1c does not help this release's own commit. For 1.0.1 every task owns <strong>exact file paths</strong>, never a
+  prefix that is not a path. The task that owns P1 owns the 9 files of P1a by their full names, so the lead commits them.</p>
+
+  <table>
+    <thead><tr><th>Fix</th><th>Where QAQC found it (from the findings)</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>lib/git.mjs (releasePaths), test/room.test.mjs:155, the 9 files of P1a</td></tr>
+      <tr><td>P2</td><td>web/app.js ttsSettings, web/say.js, lib/server.mjs tts.set</td></tr>
+      <tr><td>P3, P4, P5, P6</td><td>web/app.js goOffline, savedOffline, mediaFrame, take, strip, outboxLoad; web/settings.js save time</td></tr>
+      <tr><td>P7</td><td>web/sw.js usage and clearMedia; web/settings.js usageHtml</td></tr>
+      <tr><td>P8, P9</td><td>web/install.js decide, refresh, highlight; web/app.js sidebar foot</td></tr>
+      <tr><td>P10</td><td>web/settings.js Voice section</td></tr>
+      <tr><td>P11, P12</td><td>lib/projects.mjs, lib/settings.mjs, lib/commands.mjs, lib/home.mjs</td></tr>
+      <tr><td>P13, P14</td><td>docs/config.html, docs/api.html, lib/settings.mjs, knowledge/releases/1.0.0/qaqc/*.html (the product owner already replaced the names in the 1.0.0 release pages and knowledge/the-page.html)</td></tr>
+    </tbody>
+  </table>
+  <p>web/ is read live by the owner's page: every save there must leave the page working.</p>
+
+  <h2>Release operations (after QAQC passes)</h2>
+  <p>The 1.0.0 operations never ran; they run now, once, for 1.0.1.</p>
+  <table>
+    <thead><tr><th>Operation</th><th>What</th><th>How it is checked</th></tr></thead>
+    <tbody>
+      <tr><td>O1 Secure name check</td><td>As 1.0.0 O1: read only, request the Tailscale name on the https port, report trusted or the exact steps.</td><td>One line in the thread and to the owner.</td></tr>
+      <tr><td>O2 Answer rules into every project's memory</td><td>As 1.0.0 O2: <code>node bin/answer-rules.mjs --dry-run</code> first, then the run, explicit ORCH_HOME, timeout 120. Append only.</td><td>Count of files changed; a second run changes 0.</td></tr>
+      <tr><td>O3 Restart due</td><td>Tell the owner in the main room the live engine must be restarted to load lib/ of 1.0.0 and 1.0.1. At that start: home's old voice becomes the orch-wide tts key, old project overrides and rndClones values are dropped (as 1.0.0 O3), and from then on the lead commits new files under owned prefixes (P1c). The owner restarts; the team never does.</td><td>The message to the owner.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <ul>
+    <li>Save times are 24-hour HH:MM everywhere, as the 1.0.0 document wrote them (17:42), not the browser's 12-hour format.</li>
+    <li>On a phone the Install highlight opens the sidebar drawer, since a highlight out of sight does nothing.</li>
+    <li>The banner rule is by address (secure name, or plain http on loopback), because a clicked-through certificate makes the browser call the page secure while the service worker is still refused.</li>
+    <li>The tts rate stays clamped to 0.5 to 2; the docs change, not the code.</li>
+    <li>settings.show stays open to agents: it is read only and holds no secret.</li>
+  </ul>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>Anything new beyond the 1.0.0 items. Other findings that come up while building go to <code>jo later</code>.</li>
+    <li>Videos for other projects' Knowledge pages; a public or Cloudflare name (as 1.0.0).</li>
+  </ul>
+</main>
+</body>
+</html>

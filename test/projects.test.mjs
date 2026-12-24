@@ -67,6 +67,34 @@ test('home commands: the owner and the Main agent make projects; project command
   run(s, 'project.delete', { id: p.id });
 });
 
+test('P11: an empty value removes a project setting (its default again); a key not sent keeps its value', () => {
+  const r = path.join(tmp, 'repo-p11');
+  fs.mkdirSync(r);
+  const p = createProject(home, { name: 'P eleven', repo: r, settings: { ship: 'npm run ship', knowledge: 'docs/k', major: 2, commit: false } });
+  const file = () => JSON.parse(fs.readFileSync(path.join(home, 'projects', p.id, 'project.json'), 'utf8')).settings;
+  // update only knowledge: ship, major and commit stay
+  updateProject(home, p.id, { settings: { knowledge: 'docs/knowledge' } });
+  assert.deepEqual(file(), { ship: 'npm run ship', knowledge: 'docs/knowledge', major: 2, commit: false });
+  // the page's Save with Ship emptied sends '' (and the commit box): ship goes, the rest stays
+  const run = homeApply({ cfg: { home }, registry: null });
+  run(newState(), 'project.update', { id: p.id, settings: { ship: '', knowledge: 'docs/knowledge', commit: false } });
+  assert.ok(!('ship' in file()), 'project.json has no ship');
+  assert.deepEqual(file(), { knowledge: 'docs/knowledge', major: 2, commit: false });
+  // knowledge and major emptied too: their defaults again
+  updateProject(home, p.id, { settings: { knowledge: '', major: '' } });
+  assert.deepEqual(file(), { commit: false });
+  const g = { ...loadConfig(), home };
+  assert.equal(projectCfg(g, getProject(home, p.id)).ship, g.ship, 'ship falls back to the default');
+  assert.equal(projectCfg(g, getProject(home, p.id)).knowledge, g.knowledge, 'knowledge falls back to the default');
+});
+
+test('P12c: settings.show is read by the owner, the Main agent and every agent; the command checks who', () => {
+  const settings = { model: 'sonnet', maxDevs: 4 };
+  const run = homeApply({ cfg: { home }, registry: null, orch: { settings: () => settings } });
+  for (const actor of [{ kind: 'panth' }, { kind: 'main' }, { kind: 'agent', id: 'A1', role: 'developer' }, { kind: 'rnd', id: 'R1' }]) assert.deepEqual(run(newState(), 'settings.show', {}, actor), settings, actor.kind);
+  assert.throws(() => run(newState(), 'settings.show', {}, { kind: 'lead', id: null }), /only the owner or an agent reads the orch-wide settings/);
+});
+
 test('import: an engine that ran on its own comes in paused, with its memory and its videos', () => {
   const old = path.join(tmp, 'old-orch');
   fs.mkdirSync(path.join(old, 'state/media'), { recursive: true });

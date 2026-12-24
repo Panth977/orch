@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · reviewed 2026-12-25 from a clean <code>git archive</code> copy, the old engine (<code>dc2acd6</code>) on scratch ports, never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.0 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What was reviewed, the two major failures, the verdict.</p>
+
+  <h2>Result: fail, 2 major and 5 minor</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1: package.json version</td><td>1.0.0</td><td><code>"version": "1.0.0"</code></td><td>Yes</td></tr>
+    <tr><td>V1: npm test on the build commit</td><td>Passes, with new tests for every behaviour</td><td>71/71 pass (with agent env vars unset); 71 is the count before the release: 0 of the 6 new test files are in the commit</td><td>No (major F1)</td></tr>
+    <tr><td>The commit builds on its own</td><td>Every file the code and docs name is in it</td><td>9 files untracked: 6 tests, 3 maskable icons named by manifest.webmanifest:14-15, sw.js:46</td><td>No (major F1)</td></tr>
+    <tr><td>No regression in changed lib code</td><td>Old behaviour kept unless the release changes it</td><td><code>project.update</code> no longer clears a setting with an empty value</td><td>No (major F2)</td></tr>
+    <tr><td>No dependencies</td><td>node: builtins and relative imports only</td><td>Only node: and relative imports; package.json changes only the version</td><td>Yes</td></tr>
+    <tr><td><code>node --check</code></td><td>Every changed .mjs/.js</td><td>All of lib/*.mjs, bin/*.mjs, web/*.js: no errors</td><td>Yes</td></tr>
+    <tr><td>lib/flow.mjs stays pure</td><td>No io added</td><td>Not changed by the commit</td><td>Yes</td></tr>
+    <tr><td>State has one writer</td><td>Only the engine writes state.json</td><td>No new state.json writer; config.json written by <code>saveSetting</code> (settings.mjs:89, temp file then rename) inside the engine only</td><td>Yes</td></tr>
+    <tr><td>New commands check who may run them</td><td>allow() or an actor check</td><td>settings.set owner only; settings.show has none (read only)</td><td>Yes (minor F5)</td></tr>
+    <tr><td>Live safety: new web/ on the old engine's payload</td><td>No page error, no blank view</td><td>Old lib + new web on scratch port 49311: home, #/settings, #/projects, project, project settings at 1440x900: 0 page errors, 0 console errors; every <code>orch</code> read guarded</td><td>Yes</td></tr>
+    <tr><td>sw.js install tolerates missing files</td><td>Install still succeeds</td><td>Each <code>c.add</code> has <code>.catch</code> (sw.js:50)</td><td>Yes</td></tr>
+    <tr><td>Docs move with behaviour (SE8)</td><td>config, cli, api, offline, projects, architecture, jo header</td><td>All present and ranges match the code; 3 small mismatches</td><td>Yes (minor F6)</td></tr>
+    <tr><td>roles/ and templates/ valid (AR1-AR4)</td><td>R1-R5 in roles, section in all 8 templates, only known placeholders</td><td>Built prompt of every persona has R1-R5, 0 unfilled placeholders</td><td>Yes</td></tr>
+    <tr><td>No host names or real names (CLAUDE.md, AR6)</td><td>None in code, docs</td><td>Real project name <code>projA</code> in lib/settings.mjs:119 and docs/config.html:77; owner's domain in the release document</td><td>No (minor F7)</td></tr>
+    <tr><td>Comment style</td><td>Header comment on new files</td><td>lib/settings.mjs, bin/answer-rules.mjs, web/settings.js, web/install.js all have one</td><td>Yes</td></tr>
+  </table>
+
+  <h2>npm test numbers</h2>
+  <table>
+    <tr><th>Tree</th><th>Env</th><th>Tests</th><th>Pass</th><th>Fail</th></tr>
+    <tr><td>Commit 9415b80d2 (git archive)</td><td>agent env (JO_STATE_DIR set)</td><td>71</td><td>70</td><td>1 (room.test.mjs:155)</td></tr>
+    <tr><td>Commit 9415b80d2 (git archive)</td><td><code>env -u JO_STATE_DIR -u JO_MEMORY_DIR</code></td><td>71</td><td>71</td><td>0</td></tr>
+    <tr><td>Previous commit dc2acd6, room.test.mjs only</td><td>agent env</td><td>6</td><td>5</td><td>1 (same line)</td></tr>
+    <tr><td>Working tree (commit + untracked tests)</td><td>agent env</td><td>122</td><td>121</td><td>1 (same line)</td></tr>
+  </table>
+  <p>The room.test.mjs failure is old and comes from the environment: <code>loadConfig</code> lets the agent's <code>JO_STATE_DIR</code> win over the test's stateDir (already in jo later, M13). Not graded.</p>
+
+  <h2>Failures</h2>
+
+  <h3>F1 (major): the build commit leaves out the 6 new test files and the 3 maskable icons</h3>
+  <table>
+    <tr><th>Where</th><td><code>git show --stat 9415b80d2</code>; cause <code>lib/git.mjs:26</code> (<code>releasePaths</code> keeps only owned paths that exist; the tasks own prefixes <code>test/page</code>, <code>test/outbox</code>, <code>test/settings</code>, <code>test/home-settings</code>, <code>test/install</code>, <code>test/answer-rules</code>, <code>web/icon</code>, which are not paths)</td></tr>
+    <tr><th>Proof</th><td>The commit's test/ has 17 files, the only test change is test/projects.test.mjs; <code>git status</code>: <code>?? test/{answer-rules,home-settings,install,outbox,page-render,settings}.test.mjs</code>, <code>?? web/icon-maskable-192.png</code>, <code>-512.png</code>, <code>icon-maskable.svg</code>. npm test at the commit: 71 tests (same as before the release); in the tree: 122. A scratch engine on the commit answers <code>/icon-maskable-192.png</code> with index.html as 200 text/html, and the service worker caches that HTML as the icon.</td></tr>
+    <tr><th>Expected</th><td>V1: npm test on the build commit passes with new tests for every behaviour; the manifest's icons exist.</td></tr>
+    <tr><th>Actual</th><td>The commit (and a tag made from it) holds none of the 1.0.0 tests and no maskable icons; docs/architecture.html:177 and :210 name files that are not there.</td></tr>
+  </table>
+
+  <h3>F2 (major): project.update can no longer clear a project setting with an empty value</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/projects.mjs:154</code> <code>p.settings = { ...keep(p.settings), ...cleanSettings(a.settings) }</code> with <code>lib/projects.mjs:59</code> (empty value skipped)</td></tr>
+    <tr><th>Proof</th><td>Create a project with <code>settings: { ship: 'npm run ship' }</code>, then <code>updateProject(home, id, { settings: { ship: '' } })</code> (script /tmp/a22-rev/scratch-lib/p5.mjs). dc2acd6: <code>after update ship "": {}</code>. 9415b80d2: <code>after update ship "": {"ship":"npm run ship"}</code>.</td></tr>
+    <tr><th>Expected</th><td>Emptying Ship or Knowledge in project Settings (web/app.js saveProject sends <code>''</code>) or <code>jo project update --ship ""</code> returns it to the default, as before.</td></tr>
+    <tr><th>Actual</th><td>The old value is kept; the page cannot remove it.</td></tr>
+  </table>
+
+  <h3>F3 (minor): the rndClones rule accepts folders inside or above the repository</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/settings.mjs:67-72</code></td></tr>
+    <tr><th>Proof</th><td>saveSetting('rndClones', ...) accepts <code>&lt;repo&gt;/..rnd</code>, <code>&lt;repo&gt;/../../Dev</code> and <code>rel-&lt;repo&gt;</code> (script /tmp/a22-rev/scratch-lib/p1.mjs); the code's own comment and the refusal text say "beside the repository".</td></tr>
+    <tr><th>Expected</th><td>Refused, with the rule's text.</td></tr>
+    <tr><th>Actual</th><td>Saved.</td></tr>
+  </table>
+
+  <h3>F4 (minor): an outbox answer to a question already changed once gets the raw refusal text</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/commands.mjs:307-309</code></td></tr>
+    <tr><th>Proof</th><td>question.answer with a cid on a question answered and changed: reply <code>question Q1 is answered</code> (script /tmp/a22-rev/scratch-lib/p2.mjs).</td></tr>
+    <tr><th>Expected</th><td>One of the reasons in docs/api.html ("this question was already answered at HH:MM.").</td></tr>
+    <tr><th>Actual</th><td>The internal text; the refusal itself is right.</td></tr>
+  </table>
+
+  <h3>F5 (minor): settings.show has no actor check</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/home.mjs:70</code></td></tr>
+    <tr><th>Proof</th><td>The case has no <code>allow(actor, ...)</code> or actor test, unlike settings.set at home.mjs:65-66.</td></tr>
+    <tr><th>Expected</th><td>CLAUDE.md: "A new command says who may run it".</td></tr>
+    <tr><th>Actual</th><td>Anyone reaching home's /api/cmd can read the settings (read only, nothing secret in them).</td></tr>
+  </table>
+
+  <h3>F6 (minor): three docs lines differ from the code</h3>
+  <table>
+    <tr><th>Where</th><td><code>docs/config.html:129</code>, <code>docs/config.html:71</code>, <code>docs/config.html:70</code></td></tr>
+    <tr><th>Proof</th><td>:129 <code>bellEveryMin</code> has no orch-wide pill though it is in ORCH_KEYS (settings.mjs:20); :71 lists tts rate 0.5..2 as "Allowed" (others are refused) but lib/tts.mjs:50 clamps silently; :70 rndClones omits "beside the repository, not inside or above it" (settings.mjs:67-72).</td></tr>
+    <tr><th>Expected</th><td>The docs say what the code does (SE8).</td></tr>
+    <tr><th>Actual</th><td>Three small mismatches.</td></tr>
+  </table>
+
+  <h3>F7 (minor): a real project name in code and docs, the owner's domain in the release document</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/settings.mjs:119</code>, <code>docs/config.html:77</code>, <code>knowledge/releases/1.0.0/index.html:106</code></td></tr>
+    <tr><th>Proof</th><td><code>git show 9415b80d2 | grep -n projA</code> hits the log-line example in settings.mjs and config.html; index.html:106 names the owner's public domain.</td></tr>
+    <tr><th>Expected</th><td>CLAUDE.md: no host names or personal details; placeholders such as <code>projA</code>, <code>orch.example.com</code>.</td></tr>
+    <tr><th>Actual</th><td>Real names in the repository (public on GitHub).</td></tr>
+  </table>
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>Until the owner restarts, home Settings &gt; Voice on the old engine changes only home's voice, and model, team size and bell are hidden on both pages. The restart (O3) ends this.</li>
+    <li>lib/engine.mjs:68-69 checks config.json, then reads it again; a hand edit saved in place between the two could load defaults. Shown at the lines only, not reproduced.</li>
+    <li>once() and over-long client ids: already reported by Security (M41).</li>
+    <li>bin/answer-rules.mjs run through the /tmp link and through /private/tmp: 1 file changed, then 0 (idempotent); a reported link problem did not reproduce.</li>
+    <li>The commit author carries the machine's host name (git config, not the change).</li>
+  </ul>
+
+  <h2>Screens</h2>
+  <p>Old engine plus new web/, home Settings at 1440x900: <code>shots/review-mixed-settings.png</code>; project page: <code>shots/review-mixed-project.png</code>.</p>
+  <figure><img src="shots/review-mixed-settings.png" alt="Home Settings served by the old engine with the new web folder, no errors"><figcaption>Old engine (dc2acd6) serving the new web/: home Settings, 0 page errors.</figcaption></figure>
+</main>
+</body>
+</html>

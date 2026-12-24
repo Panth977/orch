@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Orch-wide settings behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Orch-wide settings behaviour</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · checked 2026-12-25 on a scratch engine (own ORCH_HOME, ports 48711/48712), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.0 orch-wide settings check" src="assets/settings.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, what passed, the one major failure (SE7), the verdict.</p>
+
+  <h2>Result: fail, 1 major failure (SE7)</h2>
+  <table>
+    <tr><th>Expectation</th><th>Pass</th><th>How measured</th></tr>
+    <tr><td>SE3: a change applies to every project's next job, no restart</td><td>Yes</td><td>3 projects, stand-in claude records <code>--model</code> and <code>--permission-mode</code>; 3 jobs before (opus), 92 of 92 jobs after the change used the new values; a hand edit of config.json also reached the next jobs</td></tr>
+    <tr><td>SE3: a running job keeps its values</td><td>Yes</td><td>3 jobs running during the change: same pids alive 3 s after, not restarted, their args still <code>--model opus</code></td></tr>
+    <tr><td>SE5: old per-project values removed at start, one log line per project, home value used</td><td>Yes</td><td>4 projects with old values: 4 log lines, project.json settings emptied (major kept), first jobs used opus not <code>old-alpha</code></td></tr>
+    <tr><td>SE7: one voice in every project</td><td><strong>No (major)</strong></td><td>Read aloud clicked in 2 projects with a patched <code>speechSynthesis</code> and <code>fetch</code>: each reads its own old <code>state.tts</code></td></tr>
+    <tr><td>SE7: a project's <code>#/tts</code> opens home <code>#/settings/voice</code></td><td>Yes</td><td><code>/p/beta/#/tts</code> ended on <code>/#/settings/voice</code> (Playwright, Chromium 1440x900)</td></tr>
+    <tr><td>A new engine starts cleanly on an ORCH_HOME shaped like the owner's</td><td>Yes</td><td>19 projects (2 archived, 3 starred), config.json with defaultProject, tailscaleCert, tlsCert, tlsKey, home voice set by the old engine (dc2acd6): start without errors, https 200, config keys kept, voice moved with its log line</td></tr>
+  </table>
+
+  <h2>How it was set up</h2>
+  <table>
+    <tr><th>Step</th><th>What</th></tr>
+    <tr><td>1</td><td>ORCH_HOME built with the shape of the owner's: config.json keys <code>defaultProject, tailscaleCert, tlsCert, tlsKey</code> (a stand-in openssl certificate for the name), 19 projects, alpha/beta/gamma with <code>model, bell, maxDevs</code>, delta with <code>rndClones, permissionMode</code></td></tr>
+    <tr><td>2</td><td>The last engine before 1.0.0 (<code>git archive dc2acd6</code>) started on it; voice set on home (kokoro, af_heart, 1.2) and on beta (browser, 0.8); stopped. This is the owner's upgrade path.</td></tr>
+    <tr><td>3</td><td>The 1.0.0 engine started on the same ORCH_HOME with a stand-in claude that appends its <code>--model</code>, <code>--permission-mode</code>, project and pid to a file</td></tr>
+    <tr><td>4</td><td>Jobs started in alpha, beta, gamma; <code>jo settings set model qa-standin-1</code> and <code>permissionMode acceptEdits</code> while they ran; then the running jobs ended and the next ones were recorded; then config.json edited by hand to <code>qa-standin-2</code></td></tr>
+    <tr><td>5</td><td>Page checks in Chromium (Playwright) on <code>/p/beta</code>, <code>/p/alpha</code> and home</td></tr>
+  </table>
+
+  <h2>SE3: jobs before and after the change</h2>
+  <table>
+    <tr><th>Model in the recorded args</th><th>Jobs</th><th>First</th><th>Last</th></tr>
+    <tr><td>opus (before)</td><td>3 (alpha, beta, gamma)</td><td>20:00:42.101</td><td>20:00:42.383</td></tr>
+    <tr><td>qa-standin-1 (jo settings set at 20:00:52)</td><td>72</td><td>20:01:01.710</td><td>20:01:16.312</td></tr>
+    <tr><td>qa-standin-2 (hand edit, reloaded 20:01:16.567)</td><td>20</td><td>20:01:16.921</td><td>20:01:20.615</td></tr>
+  </table>
+  <svg viewBox="0 0 640 150" width="640" role="img" aria-label="Jobs per model: opus 3 before, qa-standin-1 72 after jo settings set, qa-standin-2 20 after a hand edit" style="max-width:100%"><g font-family="system-ui,sans-serif" font-size="14" fill="currentColor"><text x="0" y="30">opus (before)</text><rect x="200" y="16" width="16" height="20" fill="#8a8f98"/><text x="224" y="31">3</text><text x="0" y="75">qa-standin-1</text><rect x="200" y="61" width="384" height="20" fill="#3b6ff5"/><text x="592" y="76">72</text><text x="0" y="120">qa-standin-2</text><rect x="200" y="106" width="107" height="20" fill="#3b6ff5"/><text x="315" y="121">20</text></g></svg>
+  <p>No job after a change used the old value; every job after it used the new one, in all 3 projects. <code>--permission-mode acceptEdits</code> likewise.</p>
+
+  <h2>SE5: engine.log at the 1.0.0 start</h2>
+<pre>alpha: dropped model, bell, maxDevs (now orch-wide)
+beta: dropped model, bell, maxDevs (now orch-wide)
+delta: dropped rndClones, permissionMode (now orch-wide)
+gamma: dropped model, bell, maxDevs (now orch-wide)
+setting tts = {"provider":"kokoro","voice":"af_heart","rate":1.2}
+read-aloud voice kokoro from home is orch-wide now</pre>
+
+  <h2>Failure F1 (major): read-aloud does not use the orch-wide voice</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>web/app.js:285</code> and <code>web/app.js:290</code> (<code>ttsSettings()</code> returns <code>data.state.tts</code>, the scope's own pre-1.0.0 value); the engine stores the voice only in config.json (<code>lib/server.mjs:367-371</code> setVoice, <code>lib/settings.mjs</code>) and never updates <code>state.tts</code></td></tr>
+    <tr><td>Expected</td><td>SE7: read-aloud uses the one home setting in every project; a change on home reaches them all</td></tr>
+    <tr><td>Actual</td><td>Each scope reads with its own old <code>state.tts</code>; home Settings &gt; Voice shows that stale voice as selected</td></tr>
+  </table>
+  <table>
+    <tr><th>Moment</th><th>Orch-wide voice (payload <code>orch.settings.tts</code>, <code>/api/tts</code>)</th><th>Beta: Read aloud used</th><th>Alpha: Read aloud used</th><th>Home: Settings &gt; Voice shows</th></tr>
+    <tr><td>After the 1.0.0 start</td><td>kokoro, af_heart, 1.2</td><td>browser speechSynthesis, rate 0.8</td><td>browser speechSynthesis, rate 1</td><td>kokoro 1.2x</td></tr>
+    <tr><td>After <code>settings.set tts</code> to browser 1.5 on home</td><td>browser, 1.5</td><td>browser speechSynthesis, rate 0.8</td><td>browser speechSynthesis, rate 1</td><td>kokoro, 1.2x, Heart (selected)</td></tr>
+  </table>
+  <p>Steps: on the scratch engine, open <code>/p/beta/#/setup</code>, get an agent answer, click its Read aloud button with <code>speechSynthesis.speak</code> and <code>fetch</code> recorded. Output: <code>{"via":"browser speechSynthesis","rate":0.8}</code> in beta, <code>rate 1</code> in alpha, no POST to <code>/api/tts</code> (Kokoro) while the orch voice was Kokoro. The payload of <code>/p/beta/api/state</code> carries both: <code>state.tts {"provider":"browser","rate":0.8}</code> and <code>orch.settings.tts {"provider":"kokoro","rate":1.2}</code>; the page reads the first. The session that made the change looks right only because <code>ui.ttsPending</code> never clears (it compares against <code>state.tts</code>). <code>test/settings.test.mjs:233</code> checks the payload, not what the page reads.</p>
+  <figure><img src="shots/se7-home-voice.png" alt="Home Settings, Voice section: Kokoro 1.2x Heart shown as selected while the stored orch-wide voice is browser 1.5x"><figcaption>Home Settings &gt; Voice in a fresh browser after the voice was set to browser 1.5x: Kokoro 1.2x is shown.</figcaption></figure>
+  <figure><img src="shots/se7-beta-readaloud.png" alt="Beta Setup Agent thread with an agent answer and its Read aloud button"><figcaption>Beta: the answer whose Read aloud used the browser voice at 0.8.</figcaption></figure>
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>Voice notes (whisperBin, whisperModel, ffmpegBin) and the bell read the scope's settings object, which the engine updates in place (<code>lib/engine.mjs</code> reloadSettings); checked by code and by <code>orch.found</code> in the payload, not by a recorded voice note.</li>
+  </ul>
+</main>
+</body>
+</html>

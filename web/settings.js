@@ -141,6 +141,21 @@
       + `<div class="faint small">Text and documents ${mb(u.textBytes, cap)} · media ${mb(u.mediaBytes, cap)} (${items} item${items === 1 ? '' : 's'}) · ${busy ? esc(busy) : `last full save ${last || 'not yet'}`}</div>`
       + `${(u.textBytes ?? 0) > cap ? '<div class="warn small">Text alone is over 500 MB. Media is not kept until it is under.</div>' : ''}</div>`;
   }
+  /** The read-aloud controls (web/app.js ttsBody) cut in two for the Voice section: the provider and the rate above
+   *  the TSVG player field, Try it and the voice list below it. Their own "Voice" heading goes: the section has one
+   *  (1.0.0 F16, the field sat 5,005 px under the heading, past every voice chip). Html it cannot cut stays whole above. */
+  function splitVoice(html) {
+    let h = String(html ?? '').trim();
+    const wrap = /^<div class="tts">([\s\S]*)<\/div>$/.exec(h);
+    if (wrap) h = wrap[1];
+    const bar = /<div class="row gap8 ttsbar">([\s\S]*?)<\/div><\/div>/.exec(h);
+    const at = h.indexOf('<h3>Try it</h3>');
+    if (!bar || at < 0 || bar.index < at) return [String(html ?? ''), ''];
+    const rate = `<div class="row gap8 ttsbar">${bar[1].replace(/<h3 class="grow">Voice<\/h3>/, '<span class="grow"></span>')}</div></div>`;
+    const head = h.slice(0, at).replace(/<h2 class="tight">Read aloud<\/h2>/, '<h4 class="tight">Read aloud</h4>');
+    const rest = h.slice(at, bar.index) + h.slice(bar.index + bar[0].length);
+    return [`<div class="tts">${head}${rate}</div>`, `<div class="tts">${rest}</div>`];
+  }
   /** The Address section, read only, from payload orch. */
   function addressHtml(orch, here) {
     const s = orch?.secure;
@@ -177,6 +192,7 @@
     const sec = ([id, title, what, fields]) => `<section class="osec" id="settings-${id}" data-ossec="${id}"><h3>${title}</h3><p class="muted">${esc(what)}</p>`
       + (id === 'voice' ? '<div data-osvoice></div>' : '')
       + (fields.length ? `<div class="card" data-osfields="${id}">${fields.map((f) => control(f, f[3], true)).join('')}</div>` : '')
+      + (id === 'voice' ? '<div data-osvoice2></div>' : '')
       + (id === 'offline' ? '<div class="card" data-osoffline></div>' : '')
       + (id === 'address' ? '<div data-osaddress></div>' : '')
       + '</section>';
@@ -351,9 +367,14 @@
     box.querySelectorAll('[data-osnav]').forEach((a) => { const hide = !orch && NEEDS_ORCH.has(a.dataset.osnav); if (a.hidden !== hide) a.hidden = hide; });
     const off = box.querySelector('[data-osoff]');
     if (off && off.hidden !== !ro) off.hidden = !ro;
-    // The Voice section is the page's own read-aloud controls (web/app.js).
+    // The Voice section is the page's own read-aloud controls (web/app.js), split around the TSVG player field.
     const voice = box.querySelector('[data-osvoice]');
-    if (voice && typeof ctx.voiceSection === 'function') ctx.put(voice, ctx.voiceSection());
+    const voice2 = box.querySelector('[data-osvoice2]');
+    if (voice && voice2 && typeof ctx.voiceSection === 'function') {
+      const [top, rest] = splitVoice(ctx.voiceSection());
+      ctx.put(voice, top);
+      ctx.put(voice2, rest);
+    }
     // tsvgPlayer stays in the Voice section even on an old engine: hide its field there (it needs settings.set).
     const voiceFields = box.querySelector('[data-osfields="voice"]');
     if (voiceFields && voiceFields.hidden !== !orch) voiceFields.hidden = !orch;
@@ -404,7 +425,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, usageHtml, addressHtml, control } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Install and secure address</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Install and secure address</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · checked 2026-12-25 on a scratch engine (own ORCH_HOME, ports 5390/5391), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.0 install and secure address check" src="assets/install.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the 3 failures, the verdict.</p>
+
+  <h2>Result: fail, 2 major and 1 minor</h2>
+  <table>
+    <tr><th>Gate</th><th>Pass</th><th>How measured</th></tr>
+    <tr><td>IN1 payload carries the secure name, none when unset or expired</td><td>Yes</td><td><code>/api/state</code> of home, /p/alpha, /p/beta with tailscaleCert set, unset, expired certificate, and a name the certificate does not hold</td></tr>
+    <tr><td>IN2 banner shown and hidden as listed, route kept, 7-day close, phone layout</td><td>No (major)</td><td>Chromium and WebKit, 1440x900 and 390x844: 44 page loads; plus real Google Chrome on https by IP address</td></tr>
+    <tr><td>IN3 Install button in each browser row, with its click result</td><td>Yes (1 minor)</td><td>Real Chrome (real <code>beforeinstallprompt</code>), WebKit iPhone 13, iPad Pro 11, Mac Safari, a Firefox user agent</td></tr>
+    <tr><td>IN4 installed app opens on home in its own window, reaches 2 projects</td><td>Yes</td><td>Real Chrome: CDP <code>PWA.install</code> + <code>PWA.launch</code>, standalone window, clicked Alpha and Beta</td></tr>
+    <tr><td>IN5 jo url and jo project open</td><td>Yes</td><td><code>node bin/jo.mjs url</code>, <code>project open alpha</code>, with and without the setting</td></tr>
+    <tr><td>The installed app's icons: 192, 512 and a maskable icon (release page "The installed app")</td><td>No (major)</td><td>Files in the commit, and the engine run from <code>git archive 9415b80d2</code></td></tr>
+  </table>
+
+  <h2>How it was set up</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Engine</td><td><code>node lib/engine.mjs</code> from the working tree, ORCH_HOME in /tmp, JO_PORT 5390, JO_HTTPS_PORT 5391, fake claude</td></tr>
+    <tr><td>Stand-in secure name</td><td><code>tailscaleCert: "localhost"</code>, tlsCert an openssl certificate with SAN DNS:localhost, 30 days</td></tr>
+    <tr><td>Expired stand-in</td><td>openssl certificate for localhost valid 2025-01-01 to 2025-02-01</td></tr>
+    <tr><td>Projects</td><td>Alpha and Beta (<code>jo project create</code> on two empty git repositories)</td></tr>
+    <tr><td>Browsers</td><td>Playwright 1.63 Chromium headless shell, WebKit, and Google Chrome (own profile in /tmp)</td></tr>
+    <tr><td>Non-secure address</td><td>The Mac's LAN address on http (not a secure context); written here as &lt;LAN-IP&gt;</td></tr>
+  </table>
+
+  <h2>IN1: the payload</h2>
+  <table>
+    <tr><th>Config</th><th>home</th><th>/p/alpha</th><th>/p/beta</th><th>Pass</th></tr>
+    <tr><td>tailscaleCert localhost, valid certificate</td><td colspan="3"><code>{"url":"https://localhost:5391","until":"2027-01-23T19:50:56.000Z"}</code></td><td>Yes</td></tr>
+    <tr><td>tailscaleCert unset</td><td colspan="3"><code>null</code> (from the next tick, 5 s after the file changed)</td><td>Yes</td></tr>
+    <tr><td>Expired certificate</td><td colspan="3"><code>null</code></td><td>Yes</td></tr>
+    <tr><td>tailscaleCert other.example.ts.net, certificate for localhost</td><td colspan="3"><code>null</code></td><td>Yes</td></tr>
+  </table>
+
+  <h2>IN5: jo url and jo project open</h2>
+  <table>
+    <tr><th>Command</th><th>No secure name</th><th>Secure name set</th><th>Pass</th></tr>
+    <tr><td><code>jo url</code></td><td><code>http://127.0.0.1:5390/   demo: .../demo/</code></td><td>first line <code>https://localhost:5391/   secure name (certificate until 2027-01-23)</code>, then the http line</td><td>Yes</td></tr>
+    <tr><td><code>jo url</code> in a project (JO_URL /p/alpha)</td><td>-</td><td>first line ends <code>this project: https://localhost:5391/p/alpha/</code></td><td>Yes</td></tr>
+    <tr><td><code>jo project open alpha</code></td><td><code>http://127.0.0.1:5390/p/alpha/</code></td><td><code>https://localhost:5391/p/alpha/</code></td><td>Yes</td></tr>
+  </table>
+
+  <h2>IN2: the banner</h2>
+  <table>
+    <tr><th>Address, secure name</th><th>Expected</th><th>Chromium desktop / phone</th><th>WebKit desktop / phone</th><th>Pass</th></tr>
+    <tr><td>http://127.0.0.1:5390/p/alpha/#/r/1.0.0, set</td><td>"You are on ..." banner</td><td>shown / shown</td><td>shown / shown</td><td>Yes</td></tr>
+    <tr><td>Open secure name from there</td><td>same path and route</td><td colspan="2"><code>https://localhost:5391/p/alpha/#/r/1.0.0</code> in all 4</td><td>Yes</td></tr>
+    <tr><td>https://localhost:5391/ and /p/alpha/ (the secure name)</td><td>none</td><td>none / none</td><td>none / none</td><td>Yes</td></tr>
+    <tr><td>http://127.0.0.1:5390/demo/</td><td>none</td><td>none / none</td><td>none / none</td><td>Yes</td></tr>
+    <tr><td>Close (cross), reload, other project</td><td>hidden 7 days</td><td colspan="2">localStorage end = now + 7.0000 days; hidden on reload and on /p/alpha; hidden at 6.99 days left; shown again once passed, in all 4</td><td>Yes</td></tr>
+    <tr><td>Phone layout</td><td>two lines, button under the text, full width</td><td colspan="2">text 326x41 px at y 9 (2 lines); button 362 px wide at y 58 (banner 390 px less 2x14 px padding), in both browsers</td><td>Yes</td></tr>
+    <tr><td>http://127.0.0.1 and http://localhost, unset</td><td>none (secure context)</td><td>none / none</td><td>none / none</td><td>Yes</td></tr>
+    <tr><td>http://&lt;LAN-IP&gt;:5390, unset</td><td>"no secure name yet" banner, How to turn it on opens Settings &gt; Address</td><td>shown / shown; lands on <code>/#/settings/address</code>, Address section top at 444 px, in view</td><td>shown / shown</td><td>Yes</td></tr>
+    <tr><td><b>https://&lt;LAN-IP&gt;:5391 (orch's own certificate), unset, real Chrome after clicking through the warning</b></td><td>"no secure name yet" banner (release page: same banner as the bare IP on https)</td><td colspan="2"><b>none</b>; <code>isSecureContext</code> true; service worker refused (SSL certificate error)</td><td>No</td></tr>
+  </table>
+  <p><img src="shots/install/in2-chromium-desktop-set-127.png" alt="Banner on 127.0.0.1, Chromium desktop" width="720"></p>
+  <p><img src="shots/install/in2-webkit-phone-set-127.png" alt="Banner on 127.0.0.1, WebKit phone" width="260"> <img src="shots/install/in2-chromium-desktop-unset-lan.png" alt="No secure name banner on the LAN address" width="440"></p>
+
+  <h2>IN3: the Install button</h2>
+  <table>
+    <tr><th>Row</th><th>Browser, address</th><th>Button</th><th>On click</th><th>Pass</th></tr>
+    <tr><td>Chrome offers install</td><td>Google Chrome, https://localhost:5391/</td><td>"Install orch" (kind prompt), real <code>beforeinstallprompt</code> at 62-162 ms, installability errors: none</td><td>Stand-in prompt event: dismissed: prompt called, button stays; accepted: button gone, slot hidden</td><td>Yes</td></tr>
+    <tr><td>Safari on iPhone / iPad</td><td>WebKit iPhone 13 (390x844), iPad Pro 11, secure name</td><td>shown (kind ios) in the menu drawer</td><td>Sheet "Add orch to your Home Screen", 3 steps word for word, bottom sheet 390x254 px, focus on Close, Escape closes</td><td>Yes</td></tr>
+    <tr><td>Safari on the Mac</td><td>WebKit desktop, secure name</td><td>shown (kind mac)</td><td>Sheet "In the menu bar choose File, then Add to Dock.", Escape closes</td><td>Yes</td></tr>
+    <tr><td>Non-secure address, secure name exists</td><td>Chrome, WebKit Mac, WebKit iPhone on http://127.0.0.1:5390/</td><td>shown (kind go)</td><td>Lands on <code>https://localhost:5391/</code>, <code>?install=1</code> dropped, highlight on for 2.8-3.0 s then off. On the phone the lit button is off screen</td><td>Yes (minor)</td></tr>
+    <tr><td>Running as the installed app</td><td>Chrome app window (display-mode standalone true)</td><td>hidden (slot hidden)</td><td>-</td><td>Yes</td></tr>
+    <tr><td>Cannot install / not secure</td><td>Firefox user agent in WebKit and Chromium; http://&lt;LAN-IP&gt; unset</td><td>hidden</td><td>-</td><td>Yes</td></tr>
+  </table>
+  <p>The real Chrome install dialog is browser UI that an automated run cannot press. Accepted and cancelled were driven with a stand-in event carrying <code>prompt()</code> and <code>userChoice</code>; that Chrome really offers install on the secure name was measured (real event, no installability errors). Pressing the dialog itself needs a person.</p>
+  <p><img src="shots/install/in3-chrome-secure-button.png" alt="Install orch at the bottom of the home sidebar, Chrome" width="720"></p>
+  <p><img src="shots/install/in3-wk-iphone-secure-sheet.png" alt="iPhone steps sheet" width="260"> <img src="shots/install/in3-wk-macsafari-secure-sheet.png" alt="Mac Safari Dock sheet" width="440"></p>
+
+  <h2>IN4: the installed app</h2>
+  <table>
+    <tr><th>Step</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Install and launch (Chrome, http://localhost:5390, a secure context; the stand-in certificate is not trusted inside an app window)</td><td><code>PWA.install</code> ok, <code>PWA.launch</code> opened a window, display-mode standalone true, 1200x762 (no browser bar)</td><td>Yes</td></tr>
+    <tr><td>Opens on</td><td><code>http://localhost:5390/#/projects</code> (home); Install button hidden; no banner</td><td>Yes</td></tr>
+    <tr><td>Alpha, then Beta from the sidebar</td><td><code>/p/alpha/#/setup</code>, title "Alpha · orch"; <code>/p/beta/#/setup</code>, "Beta · orch"; still standalone; 2 windows before and after (no new tab)</td><td>Yes</td></tr>
+  </table>
+  <p><img src="shots/install/in4-app-home.png" alt="Installed app on home" width="440"> <img src="shots/install/in4-app-alpha.png" alt="Installed app on Alpha" width="440"></p>
+
+  <h2>Failures</h2>
+
+  <h3>1. Major: no banner on the https IP address when there is no secure name</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>web/install.js:52</code> (<code>else if (!env.secureContext) out.banner = 'none'</code>); any page on https://&lt;IP&gt;:&lt;httpsPort&gt; &gt; top of the page</td></tr>
+    <tr><td>Steps</td><td>Scratch engine, tailscaleCert unset. Google Chrome (no automation bypass) opens https://&lt;LAN-IP&gt;:5391/, types "thisisunsafe" on the warning, waits 4 s.</td></tr>
+    <tr><td>Proof</td><td><code>isSecureContext: true</code>, <code>.oibanner</code>: null, <code>navigator.serviceWorker.register('/sw.js')</code>: "SecurityError: ... An SSL certificate error occurred when fetching the script." Same on /p/alpha/.</td></tr>
+    <tr><td>Expected</td><td>Release page, banner: shown when the address is not the secure name; hidden only where install and offline work (http://localhost). Edge case: plain http on the IP gets "the same banner as the bare IP on https".</td></tr>
+    <tr><td>Actual</td><td>No banner, no Install button, and offline is off: the owner's own case ("The problem" row) gets no hint. A page with a bypassed certificate error still reports <code>isSecureContext</code> true.</td></tr>
+  </table>
+  <p><img src="shots/install/in2-certerr-home.png" alt="https by IP address, no banner" width="720"></p>
+
+  <h3>2. Major: the maskable icons are not in the build commit</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>web/manifest.webmanifest:12-13</code> in 9415b80d2 lists <code>/icon-maskable-192.png</code> and <code>/icon-maskable-512.png</code>; files absent from the commit</td></tr>
+    <tr><td>Proof</td><td><code>git cat-file -e 9415b80d2:web/icon-maskable-192.png</code>: not in commit (also -512.png, icon-maskable.svg, test/install.test.mjs; all untracked in the working tree). Engine run from <code>git archive 9415b80d2</code>: <code>GET /icon-maskable-192.png</code> 200 <code>text/html</code> 1731 bytes (the app page), <code>/icon-192.png</code> 200 image/png.</td></tr>
+    <tr><td>Expected</td><td>Release page "The installed app": icons 192 and 512 px, and a maskable icon.</td></tr>
+    <tr><td>Actual</td><td>The shipped build serves html where the manifest names the maskable icons. In the working tree the files exist and serve image/png, so committing them fixes it.</td></tr>
+  </table>
+
+  <h3>3. Minor: on a phone the highlighted Install button is off screen</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>web/install.js:217-227</code> (<code>highlight()</code>); home &gt; sidebar drawer &gt; Install orch</td></tr>
+    <tr><td>Steps</td><td>WebKit iPhone 13, secure name set, http://127.0.0.1:5390/ &gt; open menu &gt; Install orch.</td></tr>
+    <tr><td>Proof</td><td>Lands on https://localhost:5391/; at 0.6 s and 1.5 s the button has class <code>oihl</code> and <code>getBoundingClientRect().x = -315</code>, width 285, viewport 390: in the closed drawer.</td></tr>
+    <tr><td>Expected</td><td>Goes to the secure name's home with the Install button highlighted for 3 s.</td></tr>
+    <tr><td>Actual</td><td>On desktop yes; on a phone the highlight runs out of sight.</td></tr>
+  </table>
+  <p><img src="shots/install/in3-iphone-landed-highlight.png" alt="iPhone after Install orch: drawer closed" width="260"></p>
+
+  <h2>Not graded here</h2>
+  <table>
+    <tr><th>Item</th><th>Why</th></tr>
+    <tr><td>IN6 (the owner's real secure name works)</td><td>Graded from the deploy report (release operation O1).</td></tr>
+    <tr><td>Pressing Chrome's own install dialog</td><td>Browser UI; needs a person. The page side was checked with a stand-in event.</td></tr>
+    <tr><td>Real iPhone or Mac Safari Add to Home Screen / Dock</td><td>WebKit with the device's user agent only; the steps text is checked, the OS action needs a device.</td></tr>
+  </table>
+</main>
+</body>
+</html>

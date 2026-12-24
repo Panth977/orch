@@ -56,8 +56,11 @@ getting the certificate.</p>
   name</b>, that goes to the same path and route on the secure name (<code>/p/orch/#/r/1.0.0</code> stays
   <code>/p/orch/#/r/1.0.0</code>). With no secure name it reads "Install and offline are off on this address: orch has
   no secure name yet." and its button, <b>How to turn it on</b>, opens home Settings &gt; Address. It is not shown on
-  the secure name, in the installed app, in <code>/demo/</code>, or when no secure name exists and the page is already a
-  secure context (<code>http://localhost</code>). The cross hides it for 7 days in this browser for this address. On a
+  the secure name, in the installed app, in <code>/demo/</code>, or, when no secure name exists, on plain http on a
+  loopback address (<code>http://localhost</code>, <code>http://127.0.0.1</code>, <code>http://[::1]</code>), where
+  install and offline work. The rule goes by the address, not by what the browser reports: <code>https://&lt;IP&gt;:4791</code>
+  with orch's own certificate clicked through counts as a secure page in the browser, but the service worker is refused
+  there, so it gets the "no secure name yet" banner. The cross hides it for 7 days in this browser for this address. On a
   phone it takes two lines, the button under the text, full width.</li>
   <li><b>The Install orch button</b> (<code>web/install.js</code>), at the bottom of the home sidebar:
   <div class="tbl"><table>
@@ -65,9 +68,12 @@ getting the certificate.</p>
   <tr><td>Chrome or Edge (desktop or Android), on the secure name, the browser offers install</td><td>Shown: "Install orch"</td><td>The browser's own install dialog. Accepted: the button disappears. Cancelled: it stays.</td></tr>
   <tr><td>Safari on iPhone or iPad, on the secure name</td><td>Shown</td><td>The steps sheet "Add orch to your Home Screen": tap Share, tap Add to Home Screen, tap Add.</td></tr>
   <tr><td>Safari on the Mac, on the secure name</td><td>Shown</td><td>A sheet: "In the menu bar choose File, then Add to Dock."</td></tr>
-  <tr><td>Any browser on a non-secure address, a secure name exists</td><td>Shown</td><td>Goes to the secure name's home with the Install button highlighted for 3 s.</td></tr>
+  <tr><td>Any browser on a non-secure address, a secure name exists</td><td>Shown</td><td>Goes to the secure name's home, where the Install button is highlighted for 3 s from the moment it is on
+  screen, through every redraw of the sidebar. When the browser offers the button late (Chrome's install event), the
+  3 s start then; with no button within 10 s nothing is highlighted. On a phone the sidebar drawer opens by itself to
+  show it and stays open until you close it.</td></tr>
   <tr><td>Running as the installed app</td><td>Hidden</td><td>-</td></tr>
-  <tr><td>A browser that cannot install (e.g. Firefox on the desktop), or no secure name and not a secure context</td><td>Hidden</td><td>-</td></tr>
+  <tr><td>A browser that cannot install (e.g. Firefox on the desktop), or no secure name and not plain http on a loopback address</td><td>Hidden</td><td>-</td></tr>
   </table></div></li>
   <li><b>Each address is its own store</b> (the browser's rule): what the secure name saved is not seen on another
   address.</li>

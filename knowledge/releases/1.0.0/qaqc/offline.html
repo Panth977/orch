@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Offline end to end</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Offline end to end</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · checked 2026-12-25 on a scratch engine (own ORCH_HOME, port 47613), never the live one · Chromium (Playwright), 1440x900 and 390x844</p>
+
+  <iframe class="video" title="Video: 1.0.0 offline check" src="assets/offline.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How it was checked, what passed, the one major failure, the verdict.</p>
+
+  <h2>Result: fail, 1 major failure (cold start strip)</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>OF1 cold start, 20 routes, 3 projects</td><td>Saved copy of every route, no blank or error page, usable within 3 s</td><td>22 routes (home, projects, p07, p11, p15: chat, release, thread, tasks, QAQC, release document pages, Knowledge pages, memory, activity) all show their saved copy; usable in 3-340 ms; document frames show the saved page. Both sizes.</td><td>Yes</td></tr>
+    <tr><td>OF1 / Behaviour: strip on a cold start</td><td>"Offline · showing what was saved at HH:MM (N min ago)"</td><td>"Offline · nothing saved on this device yet" for 20.1 s while the saved copy is on screen</td><td><strong>No (major)</strong></td></tr>
+    <tr><td>OF2 text saved from home only</td><td>Every non-archived project's payload and every Knowledge, release and QAQC page</td><td>255 of 255 expected entries saved (17 payloads, 238 document pages) after one visit to home; archived p18, p19: 0 entries</td><td>Yes</td></tr>
+    <tr><td>OF3 media once opened</td><td>2 videos and 1 picture play offline; a third video shows the placeholder</td><td>q-sync video plays (player with controls, 785 KB from the saved copy); story-500 video 200, 1.18 MB; picture inlined as data: PNG 192x192; p06 video: "This video was not saved offline. It opens when orch is back."</td><td>Yes</td></tr>
+    <tr><td>OF4 500 MB cap</td><td>Over 500 MB: oldest-opened media goes down to 450 MB; text never removed</td><td>12 stand-in videos of 50 MB opened in order: at 503.8 MB big01, big02 removed, total 403.8 MB; at 503.8 MB again big03, big04 removed; 551 text entries before and after</td><td>Yes</td></tr>
+    <tr><td>OF5 strip timing (live page)</td><td>Strip within 5 s; "Back online · sending N"; hides 3 s after</td><td>Desktop: strip 0.36-0.65 s after stop, "Back online · sending 2 waiting", hidden 2.9 s after the last send. Phone: 0.82 s, same sequence, hidden 2.9 s after.</td><td>Yes</td></tr>
+    <tr><td>OF6 form answers</td><td>Applied once; a refused one shows the reason and Discard</td><td>Q90 answered offline: engine has 1 answer, 1 "Answered" line, 1 event. Q91 settled with the recommended answers while away: "Not delivered: this question was already settled with the recommended answers at 01:31." with Discard; Discard removes it. Both sizes.</td><td>Yes</td></tr>
+    <tr><td>OF7 disabled actions, nothing typed lost</td><td>"Needs orch to be running"; text kept</td><td>Start engine disabled with the hint; home Settings fields disabled with "Needs orch to be running: the fields are read only until the engine is back."; project edit Save disabled with the hint; main room draft and project description typed offline still there after the engine is back; Save enabled again on blur</td><td>Yes</td></tr>
+    <tr><td>OF8 Settings > Offline</td><td>Numbers within 5 % of the browser's; both buttons work</td><td>5.6 MB shown vs navigator.storage.estimate 5.63 MB (0.5 %); Save everything now: "Saving 0..17 of 17 projects", new time, 4.6 s; Clear saved media: 3 items to 0, numbers updated at once; Save disabled offline</td><td>Yes</td></tr>
+    <tr><td>PS7 switcher offline</td><td>Saved list with "Status as of"; picking opens the saved copy</td><td>17 rows, "Status as of 01:37 AM"; p09 and p12 opened their saved chat</td><td>Yes</td></tr>
+    <tr><td>OF10 full text save (target)</td><td>Under 50 MB, under 60 s</td><td>About 4 MB (551 entries), 1.2 s first save, 4.6 s Save everything now (localhost)</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Failure F1 (major): cold start offline says "nothing saved"</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>web/app.js:500</code> (take() sets <code>ui.savedAt</code> for a stale payload but never calls <code>strip()</code>); the strip is redrawn only by the 20 s timer at <code>web/app.js:471</code>. goOffline (<code>web/app.js:423</code>) ran first with no data, so it drew "nothing saved".</td></tr>
+    <tr><td>Steps</td><td>Scratch engine, open home once online, wait for the full save, stop the engine, start a new browser on the same profile, open <code>/p/p07/#/chat</code>. Strip text read every 250 ms.</td></tr>
+    <tr><td>Proof</td><td>43 ms: "Offline · nothing saved on this device yet" (the saved thread is on screen). 20078 ms: "Offline · showing what was saved at 01:21 AM (1 min ago)". Same on all 22 routes of OF1 at both sizes, and on the projects picked from the switcher offline (PS7).</td></tr>
+    <tr><td>Expected</td><td>Offline page Behaviour: "App opened cold while offline: the saved app with the strip"; strip "Offline · showing what was saved at HH:MM (N min ago)".</td></tr>
+    <tr><td>Actual</td><td>The strip says nothing is saved for the first 20 s of every cold start or offline navigation.</td></tr>
+  </table>
+  <figure><img src="shots/of1-cold-strip-0s.png" alt="Strip at 0 s: nothing saved on this device yet"><figcaption>Strip at 0 s: nothing saved on this device yet</figcaption></figure>
+  <figure><img src="shots/of1-cold-strip-20s.png" alt="Strip at 20 s: showing what was saved at 01:21 AM"><figcaption>Strip at 20 s: showing what was saved at 01:21 AM</figcaption></figure>
+  <figure><img src="shots/of1-phone-_p_p15_r_5_1_0_doc_design_html.png" alt="Phone: saved release document page under the wrong strip" width="390"><figcaption>Phone: saved release document page under the wrong strip</figcaption></figure>
+
+  <h2>How it was set up</h2>
+  <table>
+    <tr><th>Step</th><th>What</th></tr>
+    <tr><td>1</td><td>ORCH_HOME in /tmp: 19 projects (p01-p03 starred, p18-p19 archived), each repo with the demo's Product Knowledge, 3 releases with release and QAQC documents, a picture in core.html, the demo state plus two forms Q90 and Q91, question videos in state/media</td></tr>
+    <tr><td>2</td><td>Engine from the build commit, stand-in claude, ports 47613 (no https); stopped and started for real (no network emulation) for every offline step</td></tr>
+    <tr><td>3</td><td>Chromium persistent profiles so the service worker and its caches outlive the browser; cache keys, IndexedDB orch-store and storage.estimate read from the page</td></tr>
+    <tr><td>4</td><td>OF6 refused answer: with the engine stopped, Q91 was set to "answered, defaulted" in its state.json exactly as defaultAnswers does, then the engine started</td></tr>
+  </table>
+
+  <h2>Screenshots</h2>
+  <table>
+    <tr><th>What</th><th>File</th></tr>
+    <tr><td>Offline strip, live page</td><td><a href="shots/of5-desk-offline.png">of5-desk-offline.png</a>, <a href="shots/of5-phone-offline.png">phone</a></td></tr>
+    <tr><td>Back online</td><td><a href="shots/of5-desk-back.png">of5-desk-back.png</a></td></tr>
+    <tr><td>Form answer waiting / refused with Discard</td><td><a href="shots/of6-desk-waiting.png">waiting</a>, <a href="shots/of6-desk-refused.png">refused</a></td></tr>
+    <tr><td>Saved video, picture, placeholder</td><td><a href="shots/of3-desk-video-offline-10s.png">video</a>, <a href="shots/of3-desk-saved-picture.png">picture</a>, <a href="shots/of3-desk-placeholder.png">placeholder</a></td></tr>
+    <tr><td>Disabled actions</td><td><a href="shots/of7-desk-settings.png">settings</a>, <a href="shots/of7-desk-project-edit.png">project edit</a></td></tr>
+    <tr><td>Settings > Offline, switcher offline</td><td><a href="shots/of8-desk-settings.png">settings</a>, <a href="shots/ps7-desk-switcher.png">switcher</a></td></tr>
+  </table>
+
+  <h2>Not in this aspect</h2>
+  <p>OF9 (no input wait over 1 s during a full save) is graded by the performance aspect. Install and the secure name are the install aspect.</p>
+</main>
+</body>
+</html>

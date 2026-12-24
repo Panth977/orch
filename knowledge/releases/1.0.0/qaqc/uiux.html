@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: UI and UX, desktop and phone</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: UI and UX, desktop and phone</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · checked 2026-12-25 in Chromium and WebKit (Playwright) at 1440 x 900 and 390 x 844, on a scratch engine (own ORCH_HOME, ports 48633/48634, 19 projects, 2 archived, 3 starred), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.0 UI and UX check" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">What was shot, the two major failures, the verdict.</p>
+
+  <h2>Result: fail, 2 major, 2 minor</h2>
+  <table>
+    <tr><th>Area</th><th>Pass</th><th>Failures</th></tr>
+    <tr><td>Project switcher PS1-PS6</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Secure-address banner (both texts)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Install button and sheets</td><td>No</td><td>U2 major: maskable icons not in the commit</td></tr>
+    <tr><td>Offline strip and placeholders</td><td>No</td><td>U1 major: strip says "nothing saved" over a saved copy; U3 minor: clock format</td></tr>
+    <tr><td>Home Settings, six sections (SE1)</td><td>Yes</td><td>U4 minor: TSVG player 5,005 px below the Voice heading</td></tr>
+    <tr><td>Saved and refused field states (SE2)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Project Settings (SE4)</td><td>Yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Project switcher</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured desktop</th><th>Measured phone</th><th>Pass</th></tr>
+    <tr><td>PS1 header is a button with a chevron</td><td>button, logo, name, chevron</td><td>BUTTON 305 x 34 px, chevron svg</td><td>BUTTON 317 x 34 px</td><td>Yes</td></tr>
+    <tr><td>PS1 list = home #/projects order, archived absent</td><td>17 rows, same order</td><td>17 rows, order equal to /api/state projects; Old Lab and Archived Two absent</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS1 current row: check mark and accent</td><td>check + accent</td><td>.swok present, background rgba(255,159,67,0.13)</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS2 logo size</td><td>20 px</td><td>20 x 20 px every row</td><td>20 x 20 px</td><td>Yes</td></tr>
+    <tr><td>PS2 status lines</td><td>table of the release document</td><td>"1.0.0 · build", "Paused", "No release yet", "Last: 2.3.0 achieved", "Setting up", "Off", "5.1.0 · knowledge"</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS2 waiting badge</td><td>"N waiting"</td><td>projC "2 waiting"</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS3 rows are links to #/chat, fresh to #/setup</td><td>a href</td><td>/p/orch/#/chat ... /p/fresh-setup/#/setup</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS4 filter first and focused (more than 8)</td><td>focused on open</td><td>#swFilter focused, placeholder "Filter projects"</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS4 "dai"</td><td>projB</td><td>["projB"]</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS4 "XYZ"</td><td>"No project matches." + extra rows</td><td>message shown, All projects and New project shown</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS5 Escape closes, focus back to header</td><td>hidden, focus #swBtn</td><td>hidden, focus swBtn</td><td>same</td><td>Yes</td></tr>
+    <tr><td>PS6 phone sheet from the top, full width</td><td>x 0, y 0, width 390</td><td>-</td><td>box 0, 0, 390 x 717 px</td><td>Yes</td></tr>
+    <tr><td>PS6 phone rows at least 44 px</td><td>&gt;= 44 px</td><td>40 px (no desktop gate)</td><td>48 px every row, extra rows 48 px</td><td>Yes</td></tr>
+    <tr><td>PS6 list scrolls inside the sheet</td><td>overflow inside</td><td>scrollHeight 696 &gt; clientHeight 413, overflow-y auto</td><td>832 &gt; 535, auto</td><td>Yes</td></tr>
+    <tr><td>Only one project</td><td>row, All projects, New project, no filter</td><td>"Solo / Setting up", All projects, New project; no filter</td><td>same</td><td>Yes</td></tr>
+    <tr><td>Offline footer</td><td>"Status as of HH:MM"</td><td>"Status as of 01:37 AM", 17 rows</td><td>same</td><td>Yes (see U3)</td></tr>
+  </table>
+  <p>Shots: <a href="shots/uiux/switcher-closed-desktop.png">closed</a>, <a href="shots/uiux/switcher-open-desktop.png">open desktop</a>, <a href="shots/uiux/switcher-open-phone.png">open phone</a>, <a href="shots/uiux/switcher-filter-dai-phone.png">filtered</a>, <a href="shots/uiux/switcher-filter-none-desktop.png">no match</a>, <a href="shots/uiux/switcher-one-desktop.png">one project</a>, <a href="shots/uiux/switcher-offline-phone.png">offline</a>.</p>
+  <figure><img src="shots/uiux/switcher-open-phone.png" alt="Switcher open as a sheet on a 390 px phone" width="390"><figcaption>PS6: the switcher as a sheet from the top on a 390 px phone, rows 48 px.</figcaption></figure>
+
+  <h2>Banner and Install</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Banner wording, secure name exists</td><td>"You are on &lt;addr&gt;. Install and offline work on orch's secure name." Open secure name, cross</td><td>"You are on 127.0.0.1:48633. Install and offline work on orch's secure name." + Open secure name + cross</td><td>Yes</td></tr>
+    <tr><td>Banner wording, no secure name</td><td>"Install and offline are off on this address: orch has no secure name yet." How to turn it on</td><td>identical; link to /#/settings/address</td><td>Yes</td></tr>
+    <tr><td>Phone layout</td><td>two lines, button under the text, full width</td><td>text 2 lines (41 px); button 362 px wide in a 390 px banner (14 px padding), under the text</td><td>Yes</td></tr>
+    <tr><td>Open secure name keeps path and route</td><td>/p/orch/#/r/1.0.0 stays</td><td>went to https://localhost:48634/p/orch/#/r/1.0.0</td><td>Yes</td></tr>
+    <tr><td>Hidden on localhost with no secure name, and on the secure name</td><td>no banner</td><td>no banner in both</td><td>Yes</td></tr>
+    <tr><td>Cross hides 7 days</td><td>7 days</td><td>orch.bannerClosedUntil = now + 604,799 s</td><td>Yes</td></tr>
+    <tr><td>Install button at the bottom of the home sidebar</td><td>"Install orch", bottom</td><td>"Install orch", y 847 to 881 px in a 900 px sidebar</td><td>Yes</td></tr>
+    <tr><td>Install on a non-secure address</td><td>goes to the secure name's home</td><td>https://localhost:48634/?install=1#/projects</td><td>Yes</td></tr>
+    <tr><td>iPhone steps sheet (WebKit)</td><td>3 steps as the mockup, Close</td><td>wording identical; sheet from the bottom, 390 px wide, Close 340 x 34 px</td><td>Yes</td></tr>
+    <tr><td>Mac Safari sheet (WebKit)</td><td>"In the menu bar choose File, then Add to Dock."</td><td>identical, 440 px centred</td><td>Yes</td></tr>
+    <tr><td>Installed app icons</td><td>192, 512 and a maskable icon</td><td>maskable PNGs not in the build commit</td><td>No (U2)</td></tr>
+  </table>
+  <img src="shots/uiux/banner-none-phone.png" alt="No secure name banner on a 390 px phone" width="390">
+  <img src="shots/uiux/install-sheet-iphone.png" alt="iPhone steps sheet" width="390">
+
+  <h2>Offline screens</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Strip on a live page when the engine stops</td><td>within 5 s, "Offline · showing what was saved at HH:MM (N min ago)", warning colour</td><td>567 ms desktop, 579 ms phone; "Offline · showing what was saved at 01:32 AM (0 min ago)", text rgb(252,196,25)</td><td>Yes</td></tr>
+    <tr><td>Strip after a cold start or a project opened offline</td><td>same text with the save time</td><td>"Offline · nothing saved on this device yet" while the saved copy is on screen</td><td>No (U1)</td></tr>
+    <tr><td>Form answered offline</td><td>picks locked, "Answer waiting to send"</td><td>picks locked, "Answer waiting to send", note box gone</td><td>Yes</td></tr>
+    <tr><td>Message offline</td><td>"Waiting to send"</td><td>"Waiting to send · 01:35 AM" on the bubble</td><td>Yes</td></tr>
+    <tr><td>Other actions disabled</td><td>"Needs orch to be running"</td><td>Pause engine disabled, hint shown; home Settings 14 of 14 fields disabled with "Needs orch to be running: the fields are read only until the engine is back."; Save everything now disabled</td><td>Yes</td></tr>
+    <tr><td>Page never saved</td><td>"Not saved offline yet. It opens when orch is back."</td><td>identical</td><td>Yes</td></tr>
+    <tr><td>Back online</td><td>"Back online · sending N waiting", hides 3 s after</td><td>"Back online · sending 2 waiting" at 2.1 s, "Back online" at 2.5 s, hidden at 5.2 s; Q1 answered once</td><td>Yes</td></tr>
+  </table>
+  <svg viewBox="0 0 720 120" width="720" role="img" aria-label="Strip timeline: offline strip 0.57 s after the engine stopped; after the engine started, sending 2 waiting at 2.1 s, Back online at 2.5 s, hidden at 5.2 s">
+    <line x1="20" y1="60" x2="700" y2="60" stroke="#888" stroke-width="2"/>
+    <circle cx="20" cy="60" r="6" fill="#c33"/><text x="20" y="40" font-size="13" text-anchor="start">engine stops</text>
+    <circle cx="80" cy="60" r="6" fill="#d9a400"/><text x="80" y="95" font-size="13" text-anchor="middle">strip 0.57 s (gate 5 s)</text>
+    <circle cx="300" cy="60" r="6" fill="#2a8"/><text x="300" y="40" font-size="13" text-anchor="middle">engine starts</text>
+    <circle cx="420" cy="60" r="6" fill="#2a8"/><text x="420" y="95" font-size="13" text-anchor="middle">sending 2 waiting 2.1 s</text>
+    <circle cx="480" cy="60" r="6" fill="#2a8"/><text x="500" y="40" font-size="13" text-anchor="middle">Back online 2.5 s</text>
+    <circle cx="640" cy="60" r="6" fill="#888"/><text x="640" y="95" font-size="13" text-anchor="middle">hidden 5.2 s</text>
+  </svg>
+  <p class="caption">Measured on the projC main room, desktop: the strip against the engine stopping and starting.</p>
+  <img src="shots/uiux/offline-form-desktop.png" alt="Form answered offline" width="720">
+
+  <h2>Home Settings (SE1) and field states (SE2)</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Sidebar entry</td><td>"Settings"</td><td>"Settings"</td><td>Yes</td></tr>
+    <tr><td>Six sections in order with anchors</td><td>agents, voice, voice-notes, bell, offline, address</td><td>nav and h3 in that order, each #/settings/&lt;id&gt; scrolls to it, desktop and phone</td><td>Yes</td></tr>
+    <tr><td>Agents fields and defaults</td><td>10 fields of the table</td><td>Model opus (suggestions list), R&amp;D model empty "(same as Model)", Permission mode bypassPermissions, 8, 4, 120, 20, 30, caches on, &lt;repo&gt;-rnd</td><td>Yes</td></tr>
+    <tr><td>Paths with Found / Not found</td><td>tsvgPlayer, whisperBin, whisperModel, ffmpegBin</td><td>all four with "Found"</td><td>Yes</td></tr>
+    <tr><td>Bell</td><td>switch on, 60</td><td>switch on, 60</td><td>Yes</td></tr>
+    <tr><td>Offline section</td><td>usage line, both buttons</td><td>"Saved on this device: 2.7 MB of 500 MB", "Text and documents 2.7 MB · media 0 MB (0 items) · last full save 01:32", both buttons</td><td>Yes</td></tr>
+    <tr><td>Address section</td><td>secure name, end date, ports, setup steps</td><td>https://localhost:48634/, Jan 24, 2027, 48633, 48634, 3 steps</td><td>Yes</td></tr>
+    <tr><td>maxDevs 3</td><td>"Saved" 2 s, stored</td><td>"Saved" in rgb(81,207,102); gone after 2.2 s; config.json maxDevs 3</td><td>Yes</td></tr>
+    <tr><td>maxDevs 0 and 99</td><td>rule in red, unchanged</td><td>"Between 1 and Agents at once (8). Not saved." rgb(255,107,107), red border; config.json stays 3</td><td>Yes</td></tr>
+    <tr><td>model empty</td><td>refused</td><td>"Not empty, at most 80 characters. Not saved."; config.json model unchanged</td><td>Yes</td></tr>
+    <tr><td>maxAgents 99</td><td>"Between 1 and 16. Not saved."</td><td>identical</td><td>Yes</td></tr>
+    <tr><td>Project #/tts</td><td>opens home #/settings/voice</td><td>/#/settings/voice</td><td>Yes</td></tr>
+  </table>
+  <figure><img src="shots/uiux/settings-refused-desktop.png" alt="Developers at once refused in red" width="720"><figcaption>SE2: Developers at once 0 refused in red; the stored value stays 3.</figcaption></figure>
+
+  <h2>Project Settings (SE4)</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Fields</td><td>only major, commit, ship, knowledge</td><td>Major version (FIXED, disabled), Ship command, Product Knowledge folder, Commit</td><td>Yes</td></tr>
+    <tr><td>The line</td><td>"Model, team size, voice and bell are set for all projects in orch Settings."</td><td>identical, plus "Open orch Settings" link to /#/settings</td><td>Yes</td></tr>
+  </table>
+  <img src="shots/uiux/project-settings-phone.png" alt="Project settings on a phone" width="390">
+
+  <h2>Failures</h2>
+
+  <h3>U1 major: the offline strip says "nothing saved" over a saved copy</h3>
+  <table>
+    <tr><th>Where</th><td><code>web/app.js:423</code> (savedAt is taken while <code>data</code> is still null on a cold page) and <code>web/app.js:427</code> (the saved copy is taken without setting savedAt); text at <code>web/app.js:456</code></td></tr>
+    <tr><th>Steps</th><td>Scratch engine, 19 projects. Online: open home, wait for the full save (Settings &gt; Offline: "last full save 01:32"). Stop the engine. Open /p/projd/#/chat (never opened), or reload /p/orch/#/k/knowledge/voice-and-offline.html.</td></tr>
+    <tr><th>Expected</th><td>"Offline · showing what was saved at HH:MM (N min ago)" (Offline &gt; Behaviour: app opened cold while offline: the saved app with the strip)</td></tr>
+    <tr><th>Actual</th><td>"Offline · nothing saved on this device yet", while the project's saved copy (release 2.3.0, its sidebar and room) and the saved document with its video are on screen. Desktop and phone.</td></tr>
+  </table>
+  <figure><img src="shots/uiux/offline-cold-project-desktop.png" alt="Saved copy on screen under a strip that says nothing saved" width="720"><figcaption>U1: projD opened offline. Its saved copy (2.3.0, room) is drawn, the strip says nothing is saved.</figcaption></figure>
+
+  <h3>U2 major: the maskable icons are not in the build commit</h3>
+  <table>
+    <tr><th>Where</th><td><code>web/manifest.webmanifest:14-15</code> and <code>web/sw.js:46</code> name <code>/icon-maskable-192.png</code>, <code>/icon-maskable-512.png</code></td></tr>
+    <tr><th>Proof</th><td><code>git ls-tree -r --name-only 9415b80d2 | grep maskable</code> prints nothing; <code>git status</code> shows <code>web/icon-maskable-192.png</code>, <code>-512.png</code>, <code>icon-maskable.svg</code> untracked (also 6 new test files: page-render, home-settings, install, outbox, settings, answer-rules)</td></tr>
+    <tr><th>Expected</th><td>Installed app icons 192, 512 px and a maskable icon (Install &gt; The installed app)</td></tr>
+    <tr><th>Actual</th><td>A checkout of the release has no maskable icon: the manifest points at two missing files</td></tr>
+  </table>
+
+  <h3>U3 minor: two clock formats for the same save time</h3>
+  <table>
+    <tr><th>Where</th><td><code>web/app.js:59</code> (<code>toLocaleTimeString</code>, 12 h with AM/PM in an en-US browser) vs <code>web/settings.js:132</code> (24 h HH:MM)</td></tr>
+    <tr><th>Proof</th><td>Same full save: strip "showing what was saved at 01:32 AM", switcher "Status as of 01:37 AM", Settings &gt; Offline "last full save 01:32"</td></tr>
+    <tr><th>Expected</th><td>HH:MM, as the release document writes it ("17:42")</td></tr>
+    <tr><th>Actual</th><td>"01:32 AM" in the strip and switcher, "01:32" in Settings</td></tr>
+  </table>
+  <img src="shots/uiux/offline-strip-desktop.png" alt="Strip with 01:32 AM" width="720">
+
+  <h3>U4 minor: TSVG player sits 5,005 px below the Voice heading</h3>
+  <table>
+    <tr><th>Where</th><td>Home Settings &gt; Voice, <code>#os-tsvgPlayer</code>; the old read-aloud body (<code>ttsBody()</code>, 180 browser voice chips) is placed above it, with its own second "Voice" heading</td></tr>
+    <tr><th>Proof</th><td>1440 x 900: Voice section 5,112 px tall; <code>#os-tsvgPlayer</code> top minus Voice h3 top = 5,005 px; h3 list in the section: "Voice", "Try it", "Voice"</td></tr>
+    <tr><th>Expected</th><td>TSVG player as a field of the Voice section beside the read-aloud controls (orch-wide settings, Every field)</td></tr>
+    <tr><th>Actual</th><td>Found only after scrolling past every voice chip; two headings named "Voice"</td></tr>
+  </table>
+  <img src="shots/uiux/settings-voice-view-desktop.png" alt="Voice section with the voice chips" width="720">
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>Banner cross 30 x 30 px and banner button 29 px tall on phone: below 44 px, but the release document asks 44 px only for switcher rows (PS6). For the accessibility aspect.</li>
+    <li>Desktop switcher rows are 40 px; no desktop height is set.</li>
+    <li>Two toasts for the same queued item differ: "it goes when orch is back" and "it goes out when the engine is back".</li>
+    <li>Chrome's own install dialog and the 3 s highlight could not be shown headless (no beforeinstallprompt); the install aspect grades them.</li>
+    <li>Media placeholder "This video was not saved offline." was not reached on a UI path here; graded by the offline aspect (OF3).</li>
+  </ul>
+</main>
+</body>
+</html>

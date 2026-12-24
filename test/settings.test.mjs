@@ -1,0 +1,343 @@
+// Orch-wide settings (lib/settings.mjs): the rules of each field, config.json kept, old project values dropped at
+// start, the secure name; form answers from the outbox applied once or refused with the reason. Then a scratch
+// engine with 4 projects and the fake claude: a change reaches every project's next job without a restart, a
+// running job keeps its value, jo settings / jo url / jo project open, agents refused.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { apply } from '../lib/commands.mjs';
+import { loadConfig } from '../lib/config.mjs';
+import { defaultAnswers } from '../lib/flow.mjs';
+import { createProject } from '../lib/projects.mjs';
+import { createServer } from '../lib/server.mjs';
+import { dropMoved, FIELDS, orchPayload, orchSettings, saveSetting, secureName } from '../lib/settings.mjs';
+import { newState, openStore } from '../lib/store.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-settings-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// The tests never use the agent's own engine: no JO_ variable of the shell that runs them reaches a child.
+const cleanEnv = (extra) => { const e = { ...process.env, ...extra }; for (const k of ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL']) if (!(k in (extra ?? {}))) delete e[k]; return e; };
+
+/** A certificate for `name`, valid from now for `days` (openssl, like lib/tls.mjs). */
+function cert(dir, name, days = 2) {
+  fs.mkdirSync(dir, { recursive: true });
+  const key = path.join(dir, 'key.pem');
+  const crt = path.join(dir, 'cert.pem');
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', String(days), '-keyout', key, '-out', crt, '-subj', `/CN=${name}`, '-addext', `subjectAltName=DNS:${name}`], { stdio: 'ignore' });
+  return { key, crt };
+}
+
+test('settings.set rules: saved with the other keys kept; refused with the rule text and nothing changes', () => {
+  const home = path.join(tmp, 'rules');
+  fs.mkdirSync(home, { recursive: true });
+  const file = path.join(home, 'config.json');
+  fs.writeFileSync(file, JSON.stringify({ owner: 'Sam', port: 4999, tailscaleCert: 'mac.example.ts.net', model: 'opus' }));
+  const cur = () => orchSettings(loadConfig({ ...JSON.parse(fs.readFileSync(file, 'utf8')) }));
+  // SE2
+  assert.deepEqual(saveSetting(home, 'maxDevs', '3', cur()), { key: 'maxDevs', value: 3 });
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.maxDevs, 3);
+  assert.equal(saved.owner, 'Sam');
+  assert.equal(saved.port, 4999);
+  assert.equal(saved.tailscaleCert, 'mac.example.ts.net');
+  const before = fs.readFileSync(file, 'utf8');
+  assert.throws(() => saveSetting(home, 'maxDevs', 0, cur()), { message: 'Between 1 and Agents at once (8). Not saved.' });
+  assert.throws(() => saveSetting(home, 'maxDevs', 99, cur()), { message: 'Between 1 and Agents at once (8). Not saved.' });
+  assert.throws(() => saveSetting(home, 'model', '', cur()), { message: 'Not empty, at most 80 characters. Not saved.' });
+  assert.throws(() => saveSetting(home, 'model', 'x'.repeat(81), cur()), /at most 80 characters/);
+  assert.throws(() => saveSetting(home, 'maxAgents', 17, cur()), { message: 'Between 1 and 16. Not saved.' });
+  assert.throws(() => saveSetting(home, 'maxAgents', 2.5, cur()), { message: 'Between 1 and 16. Not saved.' });
+  assert.throws(() => saveSetting(home, 'runTimeoutMin', 9, cur()), { message: 'Between 10 and 600. Not saved.' });
+  assert.throws(() => saveSetting(home, 'defaultAnswerMin', 1441, cur()), { message: 'Between 1 and 1440. Not saved.' });
+  assert.throws(() => saveSetting(home, 'remarkBatchMin', -1, cur()), { message: 'Between 0 and 240. Not saved.' });
+  assert.throws(() => saveSetting(home, 'bellEveryMin', 4, cur()), { message: 'Between 5 and 1440. Not saved.' });
+  assert.throws(() => saveSetting(home, 'permissionMode', 'yolo', cur()), { message: 'One of acceptEdits, auto, bypassPermissions, default, dontAsk, plan. Not saved.' });
+  assert.throws(() => saveSetting(home, 'bell', 'maybe', cur()), { message: 'On or off. Not saved.' });
+  assert.throws(() => saveSetting(home, 'whisperBin', 'whisper', cur()), { message: 'A full path, starting with /. Not saved.' });
+  // P12a: only an absolute folder beside the repository (inside, above, relative, the repository: refused)
+  for (const bad of ['/tmp/clones', '<repo>', '<repo>/clones', '<repo>/..', '<repo>/../..', '<repo>/..rnd', 'rel-<repo>', '<repo>/../shared', '~/<repo>-rnd']) assert.throws(() => saveSetting(home, 'rndClones', bad, cur()), { message: 'rndClones must be an absolute folder beside the repository, not inside or above it. Not saved.' }, bad);
+  assert.throws(() => saveSetting(home, 'tts', { provider: 'nope' }, cur()), /Provider is one of browser, voca, kokoro\. Not saved\./);
+  assert.throws(() => saveSetting(home, 'port', 1, cur()), /unknown orch-wide setting port/);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'a refused value changes nothing');
+  // the edges are allowed
+  assert.equal(saveSetting(home, 'maxAgents', 16, cur()).value, 16);
+  assert.equal(saveSetting(home, 'maxDevs', 16, cur()).value, 16);
+  assert.equal(saveSetting(home, 'remarkBatchMin', 0, cur()).value, 0);
+  assert.equal(saveSetting(home, 'defaultAnswerMin', 1, cur()).value, 1);
+  assert.equal(saveSetting(home, 'bell', 'off', cur()).value, false);
+  assert.equal(saveSetting(home, 'buildCache', true, cur()).value, true);
+  assert.equal(saveSetting(home, 'permissionMode', 'acceptEdits', cur()).value, 'acceptEdits');
+  assert.equal(saveSetting(home, 'rndClones', '<repo>-rnd', cur()).value, '<repo>-rnd');
+  assert.equal(saveSetting(home, 'rndClones', '<repo>-rnd/clones', cur()).value, '<repo>-rnd/clones', 'a folder inside one beside it');
+  assert.equal(saveSetting(home, 'rndModel', '', cur()).value, null);
+  assert.ok(!('rndModel' in JSON.parse(fs.readFileSync(file, 'utf8'))), 'empty R&D model: the same as model');
+  // lowering the agents under the developers takes the developers down with it
+  assert.deepEqual(saveSetting(home, 'maxAgents', 2, cur()), { key: 'maxAgents', value: 2, also: { maxDevs: 2 } });
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).maxDevs, 2);
+  // the voice: changed in part, the rest kept
+  saveSetting(home, 'tts', { provider: 'kokoro', voice: 'af_heart' }, cur());
+  assert.deepEqual(saveSetting(home, 'tts', { rate: 1.5 }, cur()).value, { provider: 'kokoro', voice: 'af_heart', rate: 1.5 });
+  // a config.json the owner broke by hand is never overwritten
+  const last = cur();
+  fs.writeFileSync(file, '{ broken');
+  assert.throws(() => saveSetting(home, 'maxDevs', 2, last), /not valid JSON/);
+  assert.equal(fs.readFileSync(file, 'utf8'), '{ broken');
+  assert.equal(typeof FIELDS.model, 'function');
+});
+
+test('old per-project values of moved settings are dropped once, one log line per project', () => {
+  const home = path.join(tmp, 'drop');
+  const repo = path.join(tmp, 'drop-repo');
+  fs.mkdirSync(repo, { recursive: true });
+  for (const id of ['alpha', 'beta', 'gamma']) {
+    fs.mkdirSync(path.join(repo, id));
+    createProject(home, { id, name: id, repo: path.join(repo, id) });
+  }
+  const pj = (id) => path.join(home, 'projects', id, 'project.json');
+  for (const id of ['alpha', 'beta']) { const p = JSON.parse(fs.readFileSync(pj(id), 'utf8')); p.settings = { major: 3, model: 'haiku', bell: false, maxDevs: 2 }; fs.writeFileSync(pj(id), JSON.stringify(p)); }
+  const lines = [];
+  const out = dropMoved(home, (m) => lines.push(m));
+  assert.deepEqual(lines, ['alpha: dropped model, bell, maxDevs (now orch-wide)', 'beta: dropped model, bell, maxDevs (now orch-wide)']);
+  assert.equal(out.length, 2);
+  assert.deepEqual(JSON.parse(fs.readFileSync(pj('alpha'), 'utf8')).settings, { major: 3 });
+  assert.deepEqual(dropMoved(home, (m) => lines.push(m)), [], 'the next start finds nothing');
+  assert.equal(lines.length, 2);
+});
+
+test('the secure name: none when unset, the name while its certificate is valid, none once it expired', () => {
+  const { key, crt } = cert(path.join(tmp, 'cert'), 'mac.example.ts.net', 2);
+  const base = { httpsPort: 4791, port: 4790, tlsCert: crt, tlsKey: key };
+  assert.equal(secureName({ ...base, tailscaleCert: null }), null);
+  const s = secureName({ ...base, tailscaleCert: 'mac.example.ts.net' });
+  assert.equal(s.url, 'https://mac.example.ts.net:4791');
+  const end = Date.parse(s.until);
+  assert.ok(end > Date.now() + 86_400_000 && end <= Date.now() + 2 * 86_400_000 + 60_000, s.until);
+  assert.equal(secureName({ ...base, tailscaleCert: 'mac.example.ts.net' }, end + 1), null, 'expired: the next payload has none');
+  assert.equal(secureName({ ...base, tailscaleCert: 'other.example.ts.net' }), null, 'a certificate for another name');
+  assert.equal(secureName({ ...base, tailscaleCert: 'mac.example.ts.net', tlsCert: path.join(tmp, 'nope.pem') }), null);
+  assert.equal(secureName({ ...base, tailscaleCert: 'mac.example.ts.net', httpsPort: 0 }), null, 'https off');
+  const pay = orchPayload({ ...loadConfig(), ...base, tailscaleCert: 'mac.example.ts.net' });
+  assert.deepEqual(Object.keys(pay).sort(), ['found', 'httpPort', 'httpsPort', 'secure', 'settings']);
+  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
+  assert.equal(pay.httpPort, 4790);
+});
+
+test('a form answer from the outbox: applied once per client id; refused with the reason once the form defaulted', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'of6-'));
+  const store = openStore(dir);
+  const s = store.state;
+  const form = [{ id: 'a', q: 'Which?', options: ['One', 'Two'], recommended: 0 }];
+  const at = new Date(Date.now() - 30_000).toISOString();
+  s.questions.push({ id: 'Q1', from: 'product-owner', text: 'Pick', form, status: 'open', at }, { id: 'Q2', from: 'product-owner', text: 'Pick again', form, status: 'open', at }, { id: 'Q3', from: 'product-owner', text: 'Gone', form, status: 'open', at }, { id: 'Q4', from: 'product-owner', text: 'Later', form, status: 'open', at });
+  const server = createServer({ cfg: loadConfig({ stateDir: dir }), store });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const post = (body) => fetch(`http://127.0.0.1:${server.address().port}/api/cmd`, { method: 'POST', body: JSON.stringify(body) });
+  try {
+    const send = { name: 'question.answer', args: { question: 'Q1', answers: { a: 'Two' } }, cid: 'c-of6-1' };
+    const r1 = await post(send);
+    assert.equal(r1.status, 200);
+    const r2 = await (await post(send)).json();
+    assert.equal(r2.duplicate, true, 'the same client id again: answered as before');
+    assert.equal(s.chat.filter((m) => m.kind === 'answer' && m.question === 'Q1').length, 1, 'applied once');
+    assert.equal(s.questions[0].answers.a, 'Two');
+    // Q2 waits in the outbox while the engine goes on with the recommended answers (defaultAnswerMin 1)
+    defaultAnswers(s, 1, Date.now() + 61_000);
+    assert.equal(s.questions[1].defaulted, true);
+    const late = await post({ name: 'question.answer', args: { question: 'Q2', answers: { a: 'Two' } }, cid: 'c-of6-2' });
+    assert.equal(late.status, 400);
+    const d = new Date(s.questions[1].answered_at);
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    assert.equal((await late.json()).error, `this question was already settled with the recommended answers at ${hm}.`);
+    assert.equal(s.questions[1].changed, undefined, 'nothing changed');
+    // the page's own "change the recommended answers" form (change: true) and `jo answer` (no client id) still work
+    assert.equal((await post({ name: 'question.answer', args: { question: 'Q2', answers: { a: 'Two' }, change: true }, cid: 'c-of6-3' })).status, 200);
+    assert.equal(s.questions[1].changed.diff[0], 'a');
+    // P12b: answered and then changed: another outbox answer (even a change) is refused with I3's text and the time
+    // of the owner's earlier answer, 24-hour
+    const ch = new Date(s.questions[1].changed.at);
+    const chm = `${String(ch.getHours()).padStart(2, '0')}:${String(ch.getMinutes()).padStart(2, '0')}`;
+    for (const extra of [{}, { change: true }]) {
+      const again = await post({ name: 'question.answer', args: { question: 'Q2', answers: { a: 'One' }, ...extra }, cid: `c-of6-ch${Object.keys(extra).length}` });
+      assert.equal(again.status, 400);
+      assert.equal((await again.json()).error, `this question was already answered at ${chm}.`);
+    }
+    assert.equal(s.questions[1].changed.answers.a, 'Two', 'the change stays');
+    // P12b: answered by the owner, then the same answer from another device's outbox (another client id)
+    const a1 = new Date(s.questions[0].answered_at);
+    const a1m = `${String(a1.getHours()).padStart(2, '0')}:${String(a1.getMinutes()).padStart(2, '0')}`;
+    assert.match(a1m, /^\d\d:\d\d$/);
+    const dup = await post({ name: 'question.answer', args: { question: 'Q1', answers: { a: 'One' } }, cid: 'c-of6-other' });
+    assert.equal(dup.status, 400);
+    assert.equal((await dup.json()).error, `this question was already answered at ${a1m}.`);
+    assert.equal(s.questions[0].answers.a, 'Two');
+    // docs/api.html lists the same text
+    assert.ok(fs.readFileSync(path.join(HERE, '../docs/api.html'), 'utf8').includes('<code>this question was already answered at HH:MM.</code>'));
+    // the outbox's client id says when the answer was made: before the default = refused, after it = a change
+    defaultAnswers(s, 1, Date.now() + 61_000);
+    const cidAt = (t) => `c-${t.toString(36)}-abcdefgh`;
+    const settledAt = Date.parse(s.questions[3].answered_at);
+    assert.equal((await post({ name: 'question.answer', args: { question: 'Q4', answers: { a: 'Two' } }, cid: cidAt(settledAt - 5_000) })).status, 400, 'made while the form was open');
+    assert.equal((await post({ name: 'question.answer', args: { question: 'Q4', answers: { a: 'Two' } }, cid: cidAt(settledAt + 5_000) })).status, 200, 'made on the Change answers form');
+    assert.equal(s.questions[3].changed.diff[0], 'a');
+    // withdrawn meanwhile, and a question that is gone
+    apply(s, 'question.withdraw', { ids: 'Q3', why: 'not needed' }, { kind: 'main' });
+    assert.match((await (await post({ name: 'question.answer', args: { question: 'Q3', answers: { a: 'One' } }, cid: 'c-of6-4' })).json()).error, /^this question was withdrawn at \d\d:\d\d: not needed\.$/);
+    assert.equal((await (await post({ name: 'question.answer', args: { question: 'Q9', answers: { a: 'One' } }, cid: 'c-of6-5' })).json()).error, 'this question is gone (its thread was deleted)');
+  } finally { server.close(); }
+});
+
+test('scratch engine: settings orch-wide, old values dropped, next job uses a change, jo settings/url/open', { timeout: 120_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'engine-'));
+  const home = path.join(dir, 'home');
+  const port = 48000 + Math.floor(Math.random() * 1000);
+  const httpsPort = port + 1000;
+  const { key, crt } = cert(path.join(dir, 'real'), 'localhost', 2);
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Sam', keepme: 'yes', model: 'stand-in-1', tailscaleCert: 'localhost', tlsCert: crt, tlsKey: key, demo: false }));
+  // An ORCH_HOME in the shape of an old one: per-project model, bell, maxDevs; a voice on home and on a project.
+  const ids = ['pa', 'pb', 'pc', 'pd'];
+  for (const id of ids) {
+    const repo = path.join(dir, `repo-${id}`);
+    fs.mkdirSync(repo);
+    createProject(home, { id, name: id.toUpperCase(), repo, enabled: id !== 'pd' });
+    const f = path.join(home, 'projects', id, 'project.json');
+    const p = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (id !== 'pd') p.settings = { major: 2, model: `own-${id}`, bell: true, maxDevs: 1 };
+    fs.writeFileSync(f, JSON.stringify(p));
+  }
+  const hstore = openStore(path.join(home, 'home'));
+  hstore.state.tts = { provider: 'voca', voice: null, rate: 1.25 };
+  hstore.save();
+  const pst = openStore(path.join(home, 'projects', 'pa', 'state'));
+  pst.state.tts = { provider: 'kokoro', voice: 'bf_emma', rate: 1 };
+  pst.save();
+  const dstore = openStore(path.join(home, 'projects', 'pd', 'state')); // pd has a release: its major is fixed
+  dstore.state.releases.push({ id: '1.0.0', stage: 'achieved', title: 'Old', tasks: [], qaqc: [], qaqcPlan: [], thread: [], stages: {} });
+  dstore.save();
+  const plan = path.join(dir, 'plan.json');
+  fs.writeFileSync(plan, JSON.stringify({ i: 0, steps: Array(20).fill('hang'), calls: [] }));
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: String(httpsPort), JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan });
+  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const HOME = `http://127.0.0.1:${port}`;
+  const jo = (args, extra = {}) => execFileSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...args], { env: cleanEnv({ ...env, ...extra }), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const joFails = (args, extra = {}) => { try { jo(args, extra); } catch (e) { return String(e.stderr); } throw new Error(`jo ${args.join(' ')} did not fail`); };
+  const get = async (p) => (await fetch(HOME + p)).json();
+  const calls = () => JSON.parse(fs.readFileSync(plan, 'utf8')).calls;
+  const modelOf = (c) => c.args[c.args.indexOf('--model') + 1];
+  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  const pids = new Set();
+  try {
+    const st = await until('engine', () => get('/api/state'));
+    // SE5: the moved keys left each project.json, one log line each, the home value counts
+    const log = fs.readFileSync(path.join(home, 'engine.log'), 'utf8');
+    for (const id of ['pa', 'pb', 'pc']) {
+      assert.match(log, new RegExp(`${id}: dropped model, bell, maxDevs \\(now orch-wide\\)\\n`));
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'projects', id, 'project.json'), 'utf8')).settings, { major: 2 });
+    }
+    assert.doesNotMatch(log, /pd: dropped/);
+    assert.doesNotMatch(log, /tick failed|TypeError|ReferenceError/);
+    assert.equal(st.orch.settings.model, 'stand-in-1');
+    assert.equal(st.orch.settings.maxDevs, 4);
+    const pa = await get('/p/pa/api/state');
+    assert.equal(pa.orch.settings.model, 'stand-in-1');
+    assert.equal(pa.config.maxDevs, 4, 'the project uses the orch-wide value, not its old 1');
+    // IN1: the secure name (tailscaleCert set, its certificate valid)
+    assert.equal(st.orch.secure.url, `https://localhost:${httpsPort}`);
+    assert.equal(pa.orch.secure.url, `https://localhost:${httpsPort}`);
+    assert.equal(st.orch.httpPort, port);
+    assert.equal(st.orch.httpsPort, httpsPort);
+    // SE7: the voice was home's; it is the one voice of every scope, and a change on home reaches them all
+    assert.equal(st.orch.settings.tts.provider, 'voca');
+    assert.equal((await get('/p/pa/api/tts')).settings.provider, 'voca');
+    jo(['settings', 'set', 'tts', '{"provider":"browser","rate":1.5}']);
+    for (const p of ['/p/pa', '/p/pb', '']) assert.deepEqual((await get(`${p}/api/tts`)).settings, { provider: 'browser', voice: null, rate: 1.5 }, p);
+    await fetch(`${HOME}/p/pb/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'tts.set', args: { provider: 'voca' } }) });
+    assert.equal((await get('/p/pa/api/tts')).settings.provider, 'voca', 'set in one project: every scope has it');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).tts.provider, 'voca');
+    // SE6 / SE2 through jo
+    const list = jo(['settings']);
+    for (const k of ['model', 'rndModel', 'permissionMode', 'maxAgents', 'maxDevs', 'runTimeoutMin', 'defaultAnswerMin', 'remarkBatchMin', 'buildCache', 'rndClones', 'tts', 'tsvgPlayer', 'whisperBin', 'whisperModel', 'ffmpegBin', 'bell', 'bellEveryMin']) assert.match(list, new RegExp(`^${k} +\\S`, 'm'), k);
+    assert.match(jo(['settings', 'set', 'maxDevs', '3']), /Saved: maxDevs = 3/);
+    let cfgFile = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
+    assert.equal(cfgFile.maxDevs, 3);
+    assert.equal(cfgFile.keepme, 'yes');
+    const raw = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
+    assert.match(joFails(['settings', 'set', 'maxDevs', '0']), /Between 1 and Agents at once \(8\)\. Not saved\./);
+    assert.match(joFails(['settings', 'set', 'maxDevs', '99']), /Between 1 and Agents at once \(8\)\. Not saved\./);
+    assert.match(joFails(['settings', 'set', 'model', '']), /jo settings set model <value>|Not empty/);
+    const empty = await fetch(`${HOME}/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'settings.set', args: { key: 'model', value: '' } }) });
+    assert.equal((await empty.json()).error, 'Not empty, at most 80 characters. Not saved.');
+    assert.equal(fs.readFileSync(path.join(home, 'config.json'), 'utf8'), raw, 'refused: config.json unchanged');
+    assert.equal((await get('/p/pc/api/state')).config.maxDevs, 3, 'every project has it at once');
+    // moved flags on jo project create|update are refused; the project's own still work; major is fixed after a release
+    assert.match(joFails(['project', 'update', 'pa', '--model', 'sonnet']), /^model is an orch-wide setting: set it in orch Settings \(jo settings set model sonnet\)\n$/);
+    assert.match(joFails(['project', 'create', '--name', 'X', '--repo', dir, '--max-devs', '2']), /^maxDevs is an orch-wide setting: set it in orch Settings \(jo settings set maxDevs 2\)\n$/);
+    const viaApi = await fetch(`${HOME}/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'project.update', args: { id: 'pa', settings: { bell: false } } }) });
+    assert.equal((await viaApi.json()).error, 'bell is an orch-wide setting: set it in orch Settings (jo settings set bell false)');
+    const upd = JSON.parse(jo(['project', 'update', 'pb', '--major', '4', '--ship', 'false', '--commit', 'false', '--knowledge', 'docs/knowledge']));
+    assert.deepEqual(upd.settings, { major: 4, ship: false, commit: false, knowledge: 'docs/knowledge' });
+    // P11: an empty value removes the setting (its default again); a key not sent keeps its value
+    assert.deepEqual(JSON.parse(jo(['project', 'update', 'pb', '--ship', ''])).settings, { major: 4, commit: false, knowledge: 'docs/knowledge' });
+    assert.ok(!('ship' in JSON.parse(fs.readFileSync(path.join(home, 'projects', 'pb', 'project.json'), 'utf8')).settings), 'project.json has no ship');
+    assert.match(joFails(['project', 'update', 'pd', '--major', '7']), /major is fixed once a release exists/);
+    // IN5: jo url and jo project open lead with the secure name
+    const url = jo(['url']).split('\n');
+    assert.match(url[0], new RegExp(`^https://localhost:${httpsPort}/ +secure name`));
+    assert.match(url[1], new RegExp(`^${HOME}/ +demo:`));
+    assert.equal(jo(['project', 'open', 'pa']).trim(), `https://localhost:${httpsPort}/p/pa/`);
+    // SE3: a job starts with the model of now; a change reaches the next job of every project, no restart
+    for (const id of ['pa']) { jo(['start'], { JO_PROJECT: id }); jo(['chat', 'Build the first thing'], { JO_PROJECT: id }); }
+    await until('pa runs its first job', () => calls().length === 1);
+    assert.equal(modelOf(calls()[0]), 'stand-in-1');
+    jo(['settings', 'set', 'model', 'stand-in-2']);
+    for (const id of ['pb', 'pc']) { jo(['start'], { JO_PROJECT: id }); jo(['chat', 'Build the next thing'], { JO_PROJECT: id }); }
+    await until('pb and pc run a job', () => calls().length === 3);
+    await fetch(`${HOME}/p/pa/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'rnd.send', args: { text: 'look into it' } }) }); // pa's next job
+    await until('pa runs its next job', () => calls().length === 4);
+    const c = calls();
+    assert.deepEqual(c.slice(1).map(modelOf), ['stand-in-2', 'stand-in-2', 'stand-in-2'], JSON.stringify(c.map((x) => [x.agent, modelOf(x)])));
+    const sa = await get('/p/pa/api/state');
+    const first = sa.state.agents.find((a) => a.id === c[0].agent);
+    for (const p of ['pa', 'pb', 'pc']) for (const a of (await get(`/p/${p}/api/state`)).state.agents) if (a.pid) pids.add(a.pid);
+    for (const x of sa.state.rnd.sessions) if (x.pid) pids.add(x.pid);
+    assert.equal(first.status, 'running', 'the job already running keeps going');
+    assert.equal(first.runs, 1, 'never restarted for the change');
+    // an agent may not change orch-wide settings (its key routes it to its project)
+    const tok = JSON.parse(fs.readFileSync(path.join(home, 'projects', 'pa', 'state', 'state.json'), 'utf8')).agents.find((a) => a.id === c[0].agent).token;
+    assert.match(joFails(['settings', 'set', 'maxDevs', '2'], { JO_TOKEN: tok, JO_URL: `${HOME}/p/pa`, JO_AGENT: c[0].agent }), /Only the owner changes orch-wide settings\./);
+    const asMain = await fetch(`${HOME}/api/cmd`, { method: 'POST', headers: { 'x-jo-actor': 'main' }, body: JSON.stringify({ name: 'settings.set', args: { key: 'maxDevs', value: 2 } }) });
+    assert.equal((await asMain.json()).error, 'Only the owner changes orch-wide settings.');
+    cfgFile = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
+    assert.equal(cfgFile.maxDevs, 3);
+    // the owner edits config.json by hand: the engine reads it again on its next tick
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ ...cfgFile, maxDevs: 5 }));
+    await until('a hand edit is read again', async () => (await get('/p/pb/api/state')).config.maxDevs === 5);
+    // a config.json that does not parse keeps the last good values (never the defaults)
+    const good = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
+    fs.writeFileSync(path.join(home, 'config.json'), '{ "maxDevs": 6, }');
+    await until('the broken file is noticed', () => /config\.json does not parse/.test(fs.readFileSync(path.join(home, 'engine.log'), 'utf8')));
+    assert.equal((await get('/p/pb/api/state')).config.maxDevs, 5);
+    assert.equal((await get('/api/state')).orch.settings.model, 'stand-in-2');
+    fs.writeFileSync(path.join(home, 'config.json'), good);
+    // the voice is the owner's too: the main orch is refused like an agent
+    const mainVoice = await fetch(`${HOME}/p/pa/api/cmd`, { method: 'POST', headers: { 'x-jo-actor': 'main' }, body: JSON.stringify({ name: 'tts.set', args: { provider: 'kokoro' } }) });
+    assert.equal((await mainVoice.json()).error, 'Only the owner changes orch-wide settings.');
+    // IN1 / IN5 without the secure name: tailscaleCert unset
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ ...cfgFile, tailscaleCert: null }));
+    await until('secure name gone', async () => (await get('/api/state')).orch.secure === null);
+    assert.equal((await get('/p/pa/api/state')).orch.secure, null);
+    const plain = jo(['url']).split('\n');
+    assert.match(plain[0], new RegExp(`^${HOME}/ +demo:`), 'no secure name: as before');
+    assert.equal(jo(['project', 'open', 'pa']).trim(), `${HOME}/p/pa/`);
+  } finally {
+    eng.kill('SIGTERM');
+    for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+    await sleep(300);
+  }
+});

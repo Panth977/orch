@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.0 QAQC: Steady render</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.0 QAQC: Steady render</h1>
+  <p class="sub">Build commit <code>9415b80d2</code> · checked 2026-12-25 on a scratch engine built from <code>git archive 9415b80d2</code> (own ORCH_HOME, port 47911), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.0 steady render check" src="assets/steady.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How it was measured, what passed, the failure with before and after shots, and the cause.</p>
+
+  <h2>Result: fail, 1 major, 1 minor</h2>
+  <p>The 10 s blink is fixed. Idle views, a playing video and new messages leave the page alone. One gate fails: when the page goes offline (measured with the engine stopped), every video on screen is removed and loaded again, back at 0:00 and paused.</p>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>ST1</td><td>#main not replaced, 0 iframe reloads, 120 s idle, 5 views, desktop and phone</td><td>0 replacements, 0 direct changes to #main, 0 iframe loads, 0 elements removed, on 10 of 10 runs (24 to 48 live updates arrived in each)</td><td>Yes</td></tr>
+    <tr><td>ST2</td><td>A video plays 60 s in #/rnd and #/chat, time grows 60 s (plus or minus 2 s), no load</td><td>0:01 to 1:01 in 60 s wall time, 0 loads, same frame, on 6 of 6 runs</td><td>Yes</td></tr>
+    <tr><td>ST3</td><td>3 new messages while a video plays: video plays on, scroll, draft and cursor kept</td><td>Video +30 s in 30 s, 0 loads, scroll offset unchanged (886 px desktop, 877 px phone), draft and cursor (position 8) unchanged, focus kept, 0 old elements removed</td><td>Yes</td></tr>
+    <tr><td>ST4</td><td>Outbox: the row changes twice (waiting, sent); ST1 counters stay 0 for the rest of the view</td><td>2 video iframe loads when the page went offline (F1). The row goes waiting, then <b>absent for 283 ms</b>, then sent (F2). After that, 60 s idle: 0</td><td>No</td></tr>
+    <tr><td>ST5</td><td>New 1.0.0 views follow ST1: home #/settings, and a project with the switcher open for 60 s</td><td>#/settings 120 s: 0 changes (559 elements kept). Switcher open 60 s: not replaced, 0 changes, 43 of 43 elements kept, #main 0, 0 loads</td><td>Yes</td></tr>
+    <tr><td>ST6 (target)</td><td>A change shows within 2 s of the engine writing it</td><td>289 to 313 ms from the <code>thread.post</code> reply to the row in the page, 10 samples, both sizes</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How it was measured</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Engine</td><td><code>node lib/engine.mjs</code> from <code>git archive 9415b80d2</code>, ORCH_HOME in /tmp, JO_PORT 47911, fake claude, tick 5 s (a heartbeat reaches the page every tick)</td></tr>
+    <tr><td>Data</td><td>4 projects built from the demo state (<code>demo/make.mjs</code>): releases, thread, chat, R&amp;D threads; home with one R&amp;D thread. Every agent idle, engine paused. The video in #/rnd/R1 and #/chat is a 1:53 TSVG.</td></tr>
+    <tr><td>Browser</td><td>Chromium headless (playwright-core). Desktop 1440x900; phone 390x844, touch, mobile, iPhone user agent</td></tr>
+    <tr><td>Counters</td><td>A MutationObserver on #main's parent (replacements); one on #main (direct and subtree changes); a capture <code>load</code> listener for iframes; every element in #main tagged at the start and counted at the end; EventSource messages counted</td></tr>
+    <tr><td>Video time</td><td>Read from the player's <code>.time</code> text inside the iframe (shadow root)</td></tr>
+    <tr><td>Control</td><td>The same counters on the commit before 1.0.0 (<code>dc2acd6</code>): #main rebuilt and every iframe reloaded at 10, 20 and 30 s (#/rnd/R1: 3 loads; #/chat: 6 loads). So the counters do catch the old blink.</td></tr>
+    <tr><td>Load</td><td>Other agents were running browsers on the same Mac. The video timing (60 s in 60 s) and ST6 numbers were not affected.</td></tr>
+  </table>
+
+  <h2>ST1: 120 s idle</h2>
+  <table>
+    <tr><th>View</th><th>Size</th><th>#main replaced</th><th>Direct changes to #main</th><th>Nodes added or removed</th><th>iframe loads</th><th>Elements kept</th><th>Live updates</th></tr>
+    <tr><td>home #/rnd/R1</td><td>desktop</td><td>0</td><td>0</td><td>0</td><td>0</td><td>48/48</td><td>48</td></tr>
+    <tr><td>project #/rnd/R1</td><td>desktop</td><td>0</td><td>0</td><td>0</td><td>0</td><td>57/57</td><td>24</td></tr>
+    <tr><td>project #/chat</td><td>desktop</td><td>0</td><td>0</td><td>0</td><td>0</td><td>485/485</td><td>24</td></tr>
+    <tr><td>#/r/5.1.0/thread</td><td>desktop</td><td>0</td><td>0</td><td>0</td><td>0</td><td>366/366</td><td>24</td></tr>
+    <tr><td>#/r/5.1.0/doc</td><td>desktop</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1/1</td><td>24</td></tr>
+    <tr><td>home #/settings (ST5)</td><td>desktop</td><td>0</td><td>0</td><td>0</td><td>0</td><td>559/559</td><td>48</td></tr>
+    <tr><td>home #/rnd/R1</td><td>phone</td><td>0</td><td>0</td><td>0</td><td>0</td><td>48/48</td><td>48</td></tr>
+    <tr><td>project #/rnd/R1</td><td>phone</td><td>0</td><td>0</td><td>0</td><td>0</td><td>57/57</td><td>24</td></tr>
+    <tr><td>project #/chat</td><td>phone</td><td>0</td><td>0</td><td>0</td><td>0</td><td>485/485</td><td>24</td></tr>
+    <tr><td>#/r/5.1.0/thread</td><td>phone</td><td>0</td><td>0</td><td>0</td><td>0</td><td>366/366</td><td>24</td></tr>
+    <tr><td>#/r/5.1.0/doc</td><td>phone</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1/1</td><td>24</td></tr>
+    <tr><td>home #/settings (ST5)</td><td>phone</td><td>0</td><td>0</td><td>0</td><td>0</td><td>559/559</td><td>48</td></tr>
+  </table>
+  <p class="note">The R&amp;D views changed 36 to 56 attributes in 120 s. Nothing was added, removed or reloaded.</p>
+
+  <h2>ST2: a video for 60 s</h2>
+  <table>
+    <tr><th>View</th><th>Size</th><th>Time at start</th><th>After 60 s</th><th>iframe loads</th><th>#main changes</th></tr>
+    <tr><td>home #/rnd/R1</td><td>desktop</td><td>0:01</td><td>1:01</td><td>0</td><td>0</td></tr>
+    <tr><td>project #/rnd/R1</td><td>desktop</td><td>0:01</td><td>1:01</td><td>0</td><td>0</td></tr>
+    <tr><td>project #/chat</td><td>desktop</td><td>0:01</td><td>1:01</td><td>0</td><td>0</td></tr>
+    <tr><td>home #/rnd/R1</td><td>phone</td><td>0:01</td><td>1:01</td><td>0</td><td>0</td></tr>
+    <tr><td>project #/rnd/R1</td><td>phone</td><td>0:01</td><td>1:01</td><td>0</td><td>0</td></tr>
+    <tr><td>project #/chat</td><td>phone</td><td>0:01</td><td>1:01</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <h2>ST3: 3 messages while a video plays</h2>
+  <p>p2 #/chat: video playing, chat log scrolled up, draft "and the phone siz" with the cursor at 8. An agent sent <code>room.join</code> and then 2 <code>room.say</code>, 10 s apart. At the same moments, 3 <code>thread.post</code> went to 5.1.0 (open in #/r/5.1.0/thread, scrolled to the middle), plus one <code>todo.set</code>.</p>
+  <table>
+    <tr><th>Size</th><th>Video</th><th>iframe loads</th><th>Chat scroll before / after</th><th>Draft and cursor</th><th>New rows</th><th>Thread scroll before / after</th><th>Old elements removed</th></tr>
+    <tr><td>desktop</td><td>0:17 to 0:47 in 30 s</td><td>0</td><td>886 / 886 px</td><td>kept, 8 / 8, focus kept</td><td>3 chat, 3 thread</td><td>629 / 629 px</td><td>0/485 chat, 0/366 thread</td></tr>
+    <tr><td>phone</td><td>0:06 to 0:37 in 30 s</td><td>0</td><td>877 / 877 px</td><td>kept, 8 / 8, focus kept</td><td>3 chat, 3 thread</td><td>915 / 915 px</td><td>0/485 chat, 0/366 thread</td></tr>
+  </table>
+  <figure><img src="shots/steady-st3-desktop-chat-after.png" alt="Desktop chat after 3 agent messages: video still playing, draft kept"><figcaption>Desktop chat after 3 agent messages: video still playing, draft kept</figcaption></figure>
+  <figure><img src="shots/steady-st3-phone-chat-after.png" alt="Phone chat after 3 agent messages"><figcaption>Phone chat after 3 agent messages</figcaption></figure>
+
+  <h2>ST4: the outbox round trip</h2>
+  <p>p3 and p4 #/chat, video playing. Steps: stop the scratch engine, wait 10 s, type a message and press Send, wait 5 s, start the engine, wait 25 s. Each event was timed with requestAnimationFrame.</p>
+  <table>
+    <tr><th>Event (desktop, ms from start)</th><th>Desktop</th><th>Phone</th></tr>
+    <tr><td>engine stopped</td><td>14205</td><td>4344</td></tr>
+    <tr><td>the playing video iframe removed (placeholder "Looking for the saved copy")</td><td>14635</td><td>4772</td></tr>
+    <tr><td>a new iframe loads st.html (the video starts over, paused)</td><td>14696</td><td>4833</td></tr>
+    <tr><td>row "Waiting to send" appears</td><td>24678</td><td>15273</td></tr>
+    <tr><td>engine started</td><td>30085</td><td>20223</td></tr>
+    <tr><td>row disappears</td><td>32808</td><td>22944</td></tr>
+    <tr><td>row appears as sent</td><td>33091 (283 ms gap)</td><td>23228 (284 ms gap)</td></tr>
+    <tr><td>60 s idle after that</td><td>0 changes, 0 loads</td><td>0 changes, 0 loads</td></tr>
+  </table>
+
+  <figure><svg viewBox="0 0 900 170" role="img" aria-label="ST4 timeline, desktop: engine stop, video iframe reloaded, row waiting, engine start, row gone 283 ms, row sent" style="max-width:100%;background:#fff">
+    <line x1="40" y1="80" x2="860" y2="80" stroke="#888" stroke-width="2"/>
+    <g font-family="system-ui,sans-serif" font-size="13" fill="#222">
+      <circle cx="80" cy="80" r="6" fill="#555"/><text x="80" y="60" text-anchor="middle">engine stops 14.2 s</text>
+      <circle cx="110" cy="80" r="7" fill="#d33"/><text x="120" y="112" text-anchor="middle" fill="#d33">video iframe removed and reloaded (+0.43 s)</text>
+      <circle cx="380" cy="80" r="6" fill="#555"/><text x="380" y="60" text-anchor="middle">row Waiting to send 24.7 s</text>
+      <circle cx="560" cy="80" r="6" fill="#555"/><text x="560" y="112" text-anchor="middle">engine starts 30.1 s</text>
+      <rect x="690" y="70" width="40" height="20" fill="#e8a33d"/><text x="710" y="60" text-anchor="middle" fill="#a66b00">row gone 283 ms</text>
+      <circle cx="760" cy="80" r="6" fill="#2a8"/><text x="790" y="112" text-anchor="middle" fill="#2a8">row sent 33.1 s</text>
+    </g></svg><figcaption>ST4 on desktop, not to scale: red is F1, orange is F2. Phone shows the same order.</figcaption></figure>
+
+  <h2>Failures</h2>
+  <h3>F1 (major): going offline removes and reloads every video on screen</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>web/app.js:1364-1384</code>: <code>savedOffline()</code> returns <code>'checking'</code> on the first call after <code>ui.offline</code> turns true, so <code>mediaFrame()</code> (line 1383) draws the <code>looking</code> placeholder in place of the iframe that is already playing. One check later it draws a new iframe.</td></tr>
+    <tr><td>Steps</td><td>Open a project #/chat (or #/rnd/&lt;thread&gt;) with a TSVG video and play it. Stop the engine (the page counts as offline when its stream drops and HEAD /api/state fails, which is also what a network drop does). Wait 1 s.</td></tr>
+    <tr><td>Proof</td><td>Desktop and phone, 2 runs each: the original iframe is removed about 430 ms after the engine stops (removed=true, the original element's isConnected=false). Every video iframe on the view fires <code>load</code> again (2 loads: st.html and q-sync.html). The player went from 0:04 playing to 0:00 paused.</td></tr>
+    <tr><td>Expected</td><td>ST4 and the edge case "The stream reconnects": ST1's counters stay 0 across the offline round trip; a video keeps playing if its message still exists.</td></tr>
+    <tr><td>Actual</td><td>2 iframe reloads on each offline switch; the playing video restarts at 0:00, paused.</td></tr>
+  </table>
+  <figure><img src="shots/steady-st4-desktop-video-before-offline.png" alt="Desktop video playing at 0:04 before the engine stops"><figcaption>Desktop video playing at 0:04 before the engine stops</figcaption></figure>
+  <figure><img src="shots/steady-st4-desktop-video-after-offline.png" alt="Desktop video back at 0:00, paused, after the page went offline"><figcaption>Desktop video back at 0:00, paused, after the page went offline</figcaption></figure>
+  <figure><img src="shots/steady-st4-phone-video-before-offline.png" alt="Phone video playing before the engine stops"><figcaption>Phone video playing before the engine stops</figcaption></figure>
+  <figure><img src="shots/steady-st4-phone-video-after-offline.png" alt="Phone video back at 0:00 after the page went offline"><figcaption>Phone video back at 0:00 after the page went offline</figcaption></figure>
+
+  <h3>F2 (minor): the sent message disappears for 283 ms before it shows as sent</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>web/app.js:244-252</code> <code>outboxLoad()</code>: the entry leaves the outbox, the list's signature changes and the page redraws without the pending row (line 1506). The chat message from the engine comes in on the next stream update. <code>chat.send</code> has nothing like <code>ui.sentAns</code> to bridge that gap.</td></tr>
+    <tr><td>Proof</td><td>Rows sampled every animation frame: "waiting" at 24678 ms, "absent" at 32808 ms, "sent" at 33091 ms (desktop); phone 22944 to 23228 ms. The same gap showed in 2 earlier runs (300 ms and 178 ms, 100 ms polling).</td></tr>
+    <tr><td>Expected</td><td>ST4: the row changes twice: waiting, then sent.</td></tr>
+    <tr><td>Actual</td><td>The row changes 3 times: waiting, gone for about 0.28 s, then sent.</td></tr>
+  </table>
+
+  <h2>Not covered</h2>
+  <ul>
+    <li>The switcher filter typed during the 60 s: the scratch engine had 4 projects, and the filter only shows with more. The rows themselves were checked.</li>
+    <li>The secure-address banner and the Install sheets are not in ST5's "How to check". The install and uiux aspects cover them.</li>
+  </ul>
+</main>
+</body>
+</html>
