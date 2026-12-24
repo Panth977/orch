@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.3 QAQC: Code review and build</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.3 QAQC: Code review and build</h1>
+  <p class="sub">Build commit <code>80269e9ef</code> · checked 2026-12-25 on <code>git archive 80269e9ef</code> in a temp folder, compared with <code>git archive fd7bb7fc0</code> (1.0.2)</p>
+
+  <iframe class="video" title="Video: 1.0.3 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The diff, the pictures inside the 5 QAQC packs, the test run, the verdict.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1 version</td><td>package.json "version" is 1.0.3</td><td>package.json line 3: <code>"version": "1.0.3"</code> (was 1.0.2); no other file holds it</td><td>Yes</td></tr>
+    <tr><td>V1 tests</td><td>npm test on a clean copy of the build commit: 0 failures, at least 145 tests, 'V1: the version is 1.0.3' passes</td><td><code>env -u JO_STATE_DIR -u JO_MEMORY_DIR npm test</code> in the archive: tests 147, pass 147, fail 0, 15.9 s; 'V1: the version is 1.0.3' ok. <code>node --check test/answer-rules.test.mjs</code>: ok</td><td>Yes</td></tr>
+    <tr><td>Diff scope</td><td>Only the 13 owned paths of T1-T4 plus the release documents</td><td>39 files: the 8 named video pages (T1-T3), package.json, test/answer-rules.test.mjs, knowledge/releases/1.0.2/{index, what-happened}.html and assets/what-happened.html, knowledge/releases/1.0.2/qaqc/ (T4 owns the folder: 4 pages, 4 video pages, 15 shots), knowledge/releases/1.0.3/{index.html, assets/doc.css, assets/walkthrough.html} (release document)</td><td>Yes</td></tr>
+    <tr><td>Nothing else</td><td>No change to lib/, web/, roles/; no video outside the 8 named pages (release documents aside)</td><td><code>git diff --stat fd7bb7fc0 80269e9ef -- lib web roles bin skills templates docs</code>: empty. The only other video pages are the 1.0.2 and 1.0.3 release documents' own</td><td>Yes</td></tr>
+    <tr><td>V-B pictures</td><td>In the 5 V-B packs only the 6 named pictures change; every other picture byte-identical to fd7bb7f</td><td>Both commits' packs decoded and compared file by file (cmp): 8 pictures in the 5 packs; changed: se7.webp, sw.webp, set.webp, open.webp, certerr.png, voice.webp; unchanged 2 of 2 other pictures and every other file (152 files in total); same file lists</td><td>Yes</td></tr>
+    <tr><td>V-A, V-C packs</td><td>Only text, captions and the rebaked clip change</td><td>project-switcher: main.tsvg, source.tsvg, captions/en.vtt changed, clip b2.8 replaced, 82 other files equal. story-500: same 3 files, clip b1.0 replaced. walkthrough 5.1.0: main.tsvg and source.tsvg only</td><td>Yes</td></tr>
+    <tr><td>Commit complete</td><td>Every file the release made is in the commit</td><td><code>git status --short</code> after the commit: 0 lines; <code>git diff --stat 80269e9ef</code>: empty</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Step</th><th>Command</th></tr>
+    <tr><td>Clean copies</td><td><code>git archive 80269e9ef | tar -x -C /tmp/a75/b</code>; the same for fd7bb7fc0 into /tmp/a75/p</td></tr>
+    <tr><td>Decode packs</td><td>A copy of QAQC's decoder writing to its own folder, run on the 8 pages of each commit; every file then compared with <code>cmp</code></td></tr>
+    <tr><td>Tests</td><td><code>npm test</code> in /tmp/a75/b, agent state variables unset</td></tr>
+  </table>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Detail</th></tr>
+    <tr><td>Story clip folder</td><td>demo/docs/media/story-500.html: the rebaked b1.0 clip sits in <code>voice/main/en/</code> while the other 29 clips stay in <code>voice/s/en/</code>. main.tsvg points at the new path and the file is in the pack, so it plays; playback itself is the expect aspect's check.</td></tr>
+  </table>
+</main>
+</body>
+</html>

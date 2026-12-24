@@ -10,34 +10,172 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html" class="on">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Voice and offline</h1>
-  <p class="sub">Orch · Voice and offline</p>
+  <p class="sub">Orch · Voice and offline · as of 1.0.3</p>
   <iframe class="video" title="Video: Voice and offline" src="assets/voice-and-offline.html"></iframe>
+  <p class="caption">Read aloud and voice notes set once for orch, what the service worker saves, the outbox, the offline strip and Settings > Offline, and the https that makes it work.</p>
 
-<h2>Read aloud</h2>
-  <p><code>web/say.js</code> reads any message aloud word by word with one of three voices: the browser's, tiny-voca (from
-  the TSVG player, <code>tsvgPlayer</code> setting), or Kokoro. Kokoro runs on the machine: <code>lib/tts.mjs</code> keeps
-  a Python worker (<code>bin/tts-kokoro.py</code>, one JSON job per line, one WAV per job) and a clip cache in
-  <code>ORCH_HOME/tts/</code>. The voice is a per-scope setting (<code>tts.set</code>, <code>#/tts</code>).</p>
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Now</th><th>Where</th></tr>
+    <tr><td>Read aloud</td><td>One orch-wide voice (browser, tiny-voca or Kokoro) for home and every project, set in home Settings > Voice.</td><td><code>web/say.js</code>, <code>lib/tts.mjs</code></td></tr>
+    <tr><td>Voice notes</td><td>Written out on the machine with whisper.cpp after ffmpeg; the three paths are orch-wide.</td><td><code>lib/stt.mjs</code></td></tr>
+    <tr><td>Offline store</td><td>All text of home and every project, media once opened; 500 MB cap, media evicted oldest-opened first down to 450 MB, text never.</td><td><code>web/sw.js</code></td></tr>
+    <tr><td>Outbox</td><td>Messages and form answers wait on the device and are applied once; a refusal shows the engine's reason and Discard.</td><td><code>web/outbox.js</code>, <code>once()</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Offline strip</td><td>"Offline · showing what was saved at HH:MM (N min ago)", within 5 s, on a cold start too; 24-hour time.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>Settings > Offline</td><td>What is saved, Save everything now, Clear saved media.</td><td><code>web/settings.js</code></td></tr>
+    <tr><td>https</td><td>The same page on <code>httpsPort</code> (4791); the Tailscale certificate makes the secure name, where install and offline work.</td><td><code>lib/tls.mjs</code>, <code>tailscaleCert</code></td></tr>
+  </table>
+
+  <h2>Read aloud</h2>
+  <p><code>web/say.js</code> reads any message aloud word by word with one of three providers: the browser's voice, tiny-voca (from the
+  TSVG player, <code>tsvgPlayer</code>), or Kokoro. Kokoro runs on the machine: <code>lib/tts.mjs</code> keeps a Python worker
+  (<code>bin/tts-kokoro.py</code>, one JSON job per line, one WAV per job) and a clip cache in <code>ORCH_HOME/tts/</code>.</p>
+  <table>
+    <tr><th>Rule</th><th>Value</th></tr>
+    <tr><td>One voice</td><td>The orch-wide <code>tts</code> key in <code>ORCH_HOME/config.json</code>: <code>{ provider: browser|voca|kokoro, voice, rate }</code>, default browser, rate 1.</td></tr>
+    <tr><td>Rate</td><td>0.5 to 2; a value outside is set to the nearest end.</td></tr>
+    <tr><td>Set by</td><td>Home Settings > Voice, or <code>tts.set</code> from any scope; owner only.</td></tr>
+    <tr><td>Read by</td><td>The page's reader from the payload's <code>orch.settings.tts</code> in home and every project; <code>/api/tts</code> in every scope. A scope's old <code>state.tts</code> is never used.</td></tr>
+    <tr><td>Applies</td><td>From the next read, no restart, in a fresh browser too.</td></tr>
+    <tr><td>Old links</td><td>A project's <code>#/tts</code> opens home <code>#/settings/voice</code>.</td></tr>
+  </table>
 
   <h2>Voice notes</h2>
-  <p>A voice note attached in a chat is written out on the machine (<code>lib/stt.mjs</code>) with whisper.cpp
-  (<code>whisperBin</code>, <code>whisperModel</code>) after <code>ffmpeg</code> converts it.</p>
+  <p>A voice note attached in a chat is written out on the machine by <code>lib/stt.mjs</code>: <code>ffmpeg</code> (<code>ffmpegBin</code>)
+  turns the recording into 16 kHz mono WAV, then whisper.cpp (<code>whisperBin</code>, <code>whisperModel</code>) writes the words.
+  All three are orch-wide (home Settings > Voice notes shows Found or Not found beside each path); notes are written out only when all three
+  are set. The microphone needs a secure page. A note recorded offline goes up later from the outbox as a file; its words are not added
+  to the message text.</p>
 
   <h2>Installable, offline</h2>
-  <p><code>web/manifest.webmanifest</code> installs the page as the app "orch". <code>web/sw.js</code> (cache
-  <code>orch-v1</code>) serves the page and its files network first, and the last <code>/api/state</code> per scope when
-  offline; everything else is network only. It registers only on a secure page and never in the demo.</p>
-  <p><code>web/outbox.js</code>: every <code>chat.send</code> and <code>rnd.send</code> goes into IndexedDB
-  (<code>orch-outbox</code>) first with a client id, attachments as blobs, and is sent in order when the engine answers
-  (now, on online, on show, every 10 s, on stream reconnect, by Background Sync). The engine applies a cid once
-  (<code>once()</code>, <code>lib/server.mjs</code>). Answering a form, starting or pausing, and every other command do not
-  work offline. Details: <code>docs/offline.html</code>.</p>
+  <p><code>web/manifest.webmanifest</code> installs the page as the app "orch" (see <a href="the-page.html">The page</a>).
+  <code>web/sw.js</code>, one service worker for home and every project, saves everything below. It registers only on a secure page and
+  never in the demo. Offline, every request is answered from what was saved; a request waits at most 4 s for the engine before the
+  saved copy answers. A new service worker takes over at once (<code>skipWaiting</code>, <code>clients.claim</code>).</p>
+  <table>
+    <tr><th>Kind</th><th>What</th><th>When saved</th><th>Evicted by the cap</th></tr>
+    <tr><td>App shell</td><td>The page and its files in <code>web/</code> (app.js, settings.js, install.js, outbox.js, icons, avatars)</td><td>Every online load, network first</td><td>Never</td></tr>
+    <tr><td>The open scope's text</td><td>Its <code>/api/state</code>: threads, rooms, releases, tasks, QAQC, roadmap, R&amp;D threads</td><td>Within 5 s of each live update (<code>orch:keep</code>)</td><td>Never</td></tr>
+    <tr><td>Every other scope's text</td><td>Home's and every non-archived project's <code>/api/state</code></td><td>On page open, at once on reconnect, then every 10 min online</td><td>Never</td></tr>
+    <tr><td>Documents</td><td>Every Product Knowledge, release and QAQC page with its css; folder lists (<code>/api/docs</code>); memory and starter context (<code>/api/persona</code>)</td><td>With that scope's text, only pages that changed (checksum)</td><td>Never</td></tr>
+    <tr><td>Small pictures</td><td>Project logos (<code>/logo/</code>), persona avatars</td><td>With the text</td><td>Never</td></tr>
+    <tr><td>Media</td><td>TSVG videos (<code>/media/</code>, a document's <code>assets/</code>), pictures, attachments, voice notes (<code>/file/</code>)</td><td>When the owner opens one online</td><td>Yes, oldest-opened first</td></tr>
+    <tr><td>Never saved</td><td>Agent run logs (<code>/api/log</code>), the demo, archived projects</td><td>-</td><td>-</td></tr>
+  </table>
+  <p>A saved document page is served offline with its css, videos and pictures put inside it (the engine serves documents sandboxed, so
+  their own files bypass the service worker). Saved audio and video answer Range requests with 206. Measured: a full text save of 19
+  projects is 4.7 to 7.1 MB in 0.5 to 2.1 s (target under 50 MB, under 60 s); typing never waits over 1 s during it.</p>
 
-  <h2>https</h2>
-  <p>The microphone and the service worker need a secure page, so the same page is served on <code>httpsPort</code>
-  (4791). With <code>tlsCert</code>/<code>tlsKey</code> (e.g. from <code>tailscale cert</code>, renewed by the doctor when
-  <code>tailscaleCert</code> is set) the real certificate serves its names; for every other address orch makes its own
-  (<code>lib/tls.mjs</code>, with openssl, in <code>ORCH_HOME/tls/</code>).</p>
+  <h3>The 500 MB cap</h3>
+  <table>
+    <tr><th>Rule</th><th>Value</th></tr>
+    <tr><td>Counts</td><td>Everything orch saves in the browser for this address: shell, text, documents, pictures, media. Text is the service worker's own tally of its text cache; media from its media records.</td></tr>
+    <tr><td>Over 500 MB</td><td>Media opened longest ago is removed until the total is at most 450 MB. Opening a saved item again (online or offline) makes it recent.</td></tr>
+    <tr><td>Text</td><td>Never removed. Text alone over 500 MB: every media item goes and Settings > Offline says "Text alone is over 500 MB" in the warning colour.</td></tr>
+    <tr><td>Per address</td><td>Each address is its own store (the browser's rule).</td></tr>
+  </table>
+
+  <h3>Where it is kept</h3>
+  <table>
+    <tr><th>Store</th><th>Holds</th></tr>
+    <tr><td>Cache Storage <code>orch-v1</code></td><td>All text: shell, payloads, documents, lists, memory pages, logos.</td></tr>
+    <tr><td>Cache Storage <code>orch-media</code></td><td>The media.</td></tr>
+    <tr><td>IndexedDB <code>orch-store</code></td><td>Each media item's size and last-opened time, each text entry's size and checksum, the time of the last full save.</td></tr>
+    <tr><td>IndexedDB <code>orch-outbox</code></td><td>The outbox (below).</td></tr>
+  </table>
+
+  <h2>The outbox</h2>
+  <p><code>web/outbox.js</code>: every <code>chat.send</code> (main room), <code>rnd.send</code> (R&amp;D and Main agent threads) and
+  <code>question.answer</code> (a form) goes into IndexedDB <code>orch-outbox</code> first, with a client id (<code>cid</code>, like
+  <code>c-lq3k9x-4f8a2b1c</code>) and attachments as blobs, then out to the engine in the order made. The engine applies a cid once
+  (<code>once()</code>, <code>lib/server.mjs</code>, the last 500 cids in <code>state.cids</code>). It sends at once, on online, on show,
+  every 10 s, on stream reconnect, and by Background Sync (tag <code>orch-outbox</code>). No answer, 408, 429, 5xx or a captive portal page
+  means try later; anything else is a refusal.</p>
+  <table>
+    <tr><th>State</th><th>On screen</th></tr>
+    <tr><td><code>waiting</code></td><td>A message: "Waiting to send". A form: its picks and note stay, locked, with "Answer waiting to send".</td></tr>
+    <tr><td><code>sending</code></td><td>The same row; it turns into the sent row once, never absent in between.</td></tr>
+    <tr><td><code>not-delivered</code></td><td>"Not delivered: &lt;the engine's reason&gt;" and <b>Discard</b>. Never sent again by itself.</td></tr>
+  </table>
+  <table>
+    <tr><th>A form answer from the outbox, refused because</th><th>The reason shown</th></tr>
+    <tr><td>The engine went on with the recommended answers</td><td>this question was already settled with the recommended answers at HH:MM.</td></tr>
+    <tr><td>Withdrawn</td><td>this question was withdrawn at HH:MM.</td></tr>
+    <tr><td>Already answered or changed</td><td>this question was already answered at HH:MM. (the earlier answer's time, 24-hour)</td></tr>
+    <tr><td>Its thread was deleted</td><td>this question is gone (its thread was deleted)</td></tr>
+  </table>
+  <p>An answer made on the "Change answers" form after the recommended answers is a change and goes on.</p>
+
+  <h2>The offline strip</h2>
+  <table>
+    <tr><th>Moment</th><th>What the owner sees</th></tr>
+    <tr><td>The stream is lost and <code>HEAD /api/state</code> fails</td><td>Within 5 s, at the top of every view, warning colour: "Offline · showing what was saved at 17:42 (12 min ago)". The minutes count up.</td></tr>
+    <tr><td>Opened cold offline</td><td>The same text within 1 s of the saved copy showing; the last route opens. "Offline · nothing saved on this device yet" only for a scope with nothing saved.</td></tr>
+    <tr><td>A page or media never saved</td><td>"Not saved offline yet. It opens when orch is back." / "This video was not saved offline. It opens when orch is back." (picture, file the same). A video already loaded keeps playing.</td></tr>
+    <tr><td>Any other action</td><td>Start, Pause, settings, project edits, star, order, room close, withdraw, new thread, an upload outside a message: disabled, "Needs orch to be running". Nothing typed is lost.</td></tr>
+    <tr><td>Engine back</td><td>"Back online · sending N waiting", then hidden 3 s after the last one is sent; "Back online" when nothing waits.</td></tr>
+  </table>
+  <p>Every save time reads 24-hour HH:MM in the strip, the switcher's "Status as of" and Settings > Offline.</p>
+
+  <div class="mocks">
+    <figure>
+      <div class="desk">
+        <div style="background:#3a2a12;border-radius:6px;padding:6px">Offline · showing what was saved at 17:42 (12 min ago)</div><br>
+        <b>R1</b><br><span style="border:1px solid #2a2f3d;padding:2px 6px;display:inline-block">TSVG video (saved) · 0:46 / 1:30 · plays</span><br><br>
+        <b>A9 qaqc</b><br><span style="color:#8a91a3">This video was not saved offline. It opens when orch is back.</span><br><br>
+        Me: "ship it tonight" <span style="color:#b7791f">Waiting to send</span><br><br>
+        <span style="border:1px solid #2a2f3d;padding:2px 6px;color:#8a91a3">Start</span> <span style="color:#8a91a3">Needs orch to be running</span>
+      </div>
+      <figcaption>Desktop: a thread offline, a saved and an unsaved video, a message waiting.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone">
+        <div style="background:#3a2a12;border-radius:6px;padding:6px">Offline · saved at 17:42</div><br>
+        <b>3 decisions before 1.1.0</b><br>Banner text: <b>Short</b><br>Cap: <b>500 MB</b><br>
+        <span style="color:#b7791f">Answer waiting to send</span><br><br>
+        <div style="border-top:1px solid #2a2f3d;padding-top:6px"><span style="color:#ff6b6b">Not delivered: this question was already settled with the recommended answers at 18:03.</span><br>
+        <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px">Discard</span></div><br>
+        <div style="background:#16301e;border-radius:6px;padding:6px">Back online · sending 2 waiting</div>
+      </div>
+      <figcaption>Phone: a form answered offline, a refused one, back online.</figcaption>
+    </figure>
+  </div>
+
+  <h2>Settings > Offline</h2>
+  <p>On home (<code>#/settings/offline</code>), from <code>web/settings.js</code> talking to <code>web/sw.js</code> with messages
+  <code>orch:usage</code>, <code>orch:save-all</code>, <code>orch:clear-media</code>.</p>
+  <figure>
+    <div class="desk" style="height:auto">
+      <b>Offline</b><br>Saved on this device: <b>212 MB of 500 MB</b><br>
+      <span style="color:#8a91a3">Text and documents 18 MB · media 194 MB (231 items) · last full save 17:40</span><br><br>
+      <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px">Save everything now</span>
+      <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px">Clear saved media</span>
+    </div>
+    <figcaption>Settings > Offline on a desktop.</figcaption>
+  </figure>
+  <table>
+    <tr><th>Control</th><th>Does</th></tr>
+    <tr><td>Save everything now</td><td>Saves the text of every scope at once; "Saving 7 of 19 projects" while it runs, then the new time. Disabled offline.</td></tr>
+    <tr><td>Clear saved media</td><td>Removes every media item; within 1 s the total drops by what was cleared, text stays, media reads 0 MB (0 items), the same after a reload. A clear never evicts or warns.</td></tr>
+    <tr><td>No service worker on this address</td><td>"Offline is off on this address." with a link to Settings > Address.</td></tr>
+  </table>
+
+  <h2>https and the secure name</h2>
+  <p>The microphone and the service worker need a secure page, so the engine serves the same page on <code>httpsPort</code> (4791;
+  <code>false</code> turns it off). With <code>tlsCert</code>/<code>tlsKey</code> (for example from <code>tailscale cert</code>) the real
+  certificate answers its name; every other address gets orch's own certificate (<code>lib/tls.mjs</code>, made with openssl in
+  <code>ORCH_HOME/tls/</code>, also offered at <code>/tls/cert.pem</code>). With <code>tailscaleCert</code> set, <code>jo doctor --fix</code>
+  fetches the certificate and renews it 30 days before it ends.</p>
+  <table>
+    <tr><th>How the page is opened</th><th>Service worker (offline store)</th><th>Outbox</th></tr>
+    <tr><td><code>https://&lt;secure name&gt;:4791/</code> (trusted Tailscale certificate)</td><td>yes; Install shown</td><td>yes</td></tr>
+    <tr><td><code>http://localhost:4790/</code> on the engine's machine</td><td>yes</td><td>yes</td></tr>
+    <tr><td><code>http://&lt;IP&gt;:4790/</code></td><td>no; banner</td><td>yes, while the page is open</td></tr>
+    <tr><td><code>https://&lt;IP&gt;:4791/</code>, orch's own certificate clicked through</td><td>no (browsers refuse it over a certificate error); banner</td><td>yes, while the page is open</td></tr>
+  </table>
+  <p>While its certificate is valid, <code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;</code> is orch's secure name: every payload carries it
+  (<code>orch.secure</code>), <code>jo url</code> prints it first and <code>jo project open</code> opens it. Details: <code>docs/offline.html</code>,
+  <code>docs/config.html</code>.</p>
 </main>
 </body>
 </html>

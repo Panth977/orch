@@ -10,23 +10,57 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html" class="on">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Release team and flow</h1>
-  <p class="sub">Orch · Release team and flow</p>
+  <p class="sub">Orch · Release team and flow · as of 1.0.3</p>
   <iframe class="video" title="Video: Release team and flow" src="assets/release-team-and-flow.html"></iframe>
 
-<h2>The team</h2>
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Today</th><th>Where</th></tr>
+    <tr><td>Team</td><td>The lead (a script) and six agent personas; the owner's own agents beside them</td><td><code>roles/</code>, <code>lib/lead.mjs</code></td></tr>
+    <tr><td>How agents answer the owner</td><td>Rules R1 to R5: a video, a video and summary table per document page, playgrounds, tables, short text</td><td><code>roles/_common.md</code>, <code>roles/setup.md</code>, <code>templates/memory/*.md</code></td></tr>
+    <tr><td>Stages</td><td>queued, planning, tasking, build, qaqc, deploy, knowledge, achieved (or patched); one release in flight</td><td><code>lib/store.mjs</code>, <code>lib/flow.mjs</code></td></tr>
+    <tr><td>Questions</td><td>One video and one form; with a recommended answer for every decision, the work goes on after <code>defaultAnswerMin</code> (20)</td><td><code>jo ask</code></td></tr>
+    <tr><td>Versions</td><td><code>N1.N2.N3</code>; a patch raises N3 and runs the whole cycle again</td><td><code>nextMajor</code>, <code>nextPatch</code></td></tr>
+    <tr><td>Patches</td><td>Opened by the lead from QAQC failures (or a confirmed owner bug), carrying the failures and the parent's operations that never ran</td><td><code>lib/flow.mjs</code></td></tr>
+    <tr><td>Release operations</td><td>Run by one developer in the deploy stage, after QAQC passes, never skipped</td><td><code>jo ops plan</code>, <code>jo ops done</code></td></tr>
+    <tr><td>Git</td><td>The lead commits only the paths tasks own (exact paths, or a prefix in its folder), tags <code>v&lt;version&gt;</code>, runs ship</td><td><code>lib/git.mjs</code> <code>releasePaths</code></td></tr>
+  </table>
+
+  <h2>The team</h2>
   <table>
     <tr><th>Persona</th><th>Is</th><th>Does</th><th>Brief</th></tr>
     <tr><td>Lead</td><td>a script</td><td>routes the owner's messages, opens releases and patches, commits, tags, ships, says "achieved"</td><td><code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code></td></tr>
     <tr><td>Product owner</td><td>agent</td><td>intake, roadmap, release document, Product Knowledge after each release; never reads code</td><td><code>roles/product-owner.md</code></td></tr>
     <tr><td>Task manager</td><td>agent</td><td>tasks with disjoint paths, the QAQC plan, the release operations, the release story</td><td><code>roles/task-manager.md</code></td></tr>
-    <tr><td>Developers</td><td>up to <code>maxDevs</code> agents</td><td>one task each; decisions, rejections, deploy operations, lessons</td><td><code>roles/developer.md</code></td></tr>
-    <tr><td>QAQC</td><td>one agent per aspect</td><td>a QAQC document and a verdict; every failure needs where and proof; reproduces bugs</td><td><code>roles/qaqc.md</code></td></tr>
+    <tr><td>Developers</td><td>up to <code>maxDevs</code> agents</td><td>one task each; decisions, rejections, release operations, lessons</td><td><code>roles/developer.md</code></td></tr>
+    <tr><td>QAQC</td><td>one agent per aspect</td><td>a QAQC document and a verdict; every failure needs where and proof; reproduces the owner's bugs</td><td><code>roles/qaqc.md</code>, <code>skills/qaqc.md</code></td></tr>
     <tr><td>Main orch</td><td>agent, woken by the doctor</td><td>repairs the engine or a stuck job</td><td><code>roles/main.md</code></td></tr>
-    <tr><td>R&amp;D / Main agent / Setup Agent</td><td>chat threads</td><td>the owner's own agents beside the team</td><td><code>roles/rnd.md</code>, <code>home.md</code>, <code>setup.md</code></td></tr>
+    <tr><td>R&amp;D / Main agent / Setup Agent</td><td>chat threads</td><td>the owner's own agents beside the team</td><td><code>roles/rnd.md</code>, <code>roles/home.md</code>, <code>roles/setup.md</code></td></tr>
   </table>
   <p>Every agent's system prompt is <code>roles/_common.md</code> + its role + <code>skills/&lt;persona&gt;.md</code> + the
   project's <code>brief.md</code> + its Persona Memory + the Product Knowledge index (<code>lib/prompts.mjs</code>), with
-  placeholders <code>{{OWNER}}</code>, <code>{{PROJECT}}</code>, <code>{{REPO}}</code>, ... filled per project.</p>
+  placeholders <code>{{OWNER}}</code>, <code>{{PROJECT}}</code>, <code>{{REPO}}</code>, ... filled per project.
+  QAQC takes screenshots only on a scratch engine with placeholder projects (projA, projB shown as Alpha, Beta) and owner
+  "Owner", and looks at each shot for a real name before saving it (<code>skills/qaqc.md</code>).</p>
+
+  <h2>How agents answer the owner</h2>
+  <p>Every agent of every project answers by five rules. The owner watches and decides; they do not read long text.</p>
+  <table>
+    <tr><th>Rule</th><th>When</th><th>The answer is</th></tr>
+    <tr><td>R1</td><td>Any explanation to the owner: a report, how something works, what was done, a question that needs context.</td><td>A TSVG video (the tsvg skill), with real names and numbers. Text beside it at most 700 characters.</td></tr>
+    <tr><td>R2</td><td>Any document page (Product Knowledge, release, QAQC, any HTML document).</td><td>Opens with its own video about that page, then a summary table; detail below. Never one video shared by several pages.</td></tr>
+    <tr><td>R3</td><td>Anything the owner should try or compare: options, designs, colours, layouts, settings, timings.</td><td>An HTML playground: one self-contained file in the document's <code>assets/</code> as <code>playground-&lt;name&gt;.html</code>, shown with <code>&lt;iframe class="playground"&gt;</code>, or attached in the chat. The recommended option shows first.</td></tr>
+    <tr><td>R4</td><td>Any matrix: two or more things compared on two or more properties.</td><td>A table, never prose or lists of pairs.</td></tr>
+    <tr><td>R5</td><td>Everything the owner reads.</td><td>Short, result first, no emoji or pictographic characters.</td></tr>
+  </table>
+  <table>
+    <tr><th>File</th><th>What it holds</th></tr>
+    <tr><td><code>roles/_common.md</code></td><td>Section "How you answer {{OWNER}}" with R1 to R5: every agent of every project.</td></tr>
+    <tr><td><code>roles/setup.md</code></td><td>The same rules for the Setup Agent, and its first Product Knowledge follows R2.</td></tr>
+    <tr><td><code>templates/memory/*.md</code> (developer, home, main, product-owner, qaqc, rnd, setup, task-manager)</td><td>Section "How {{OWNER}} reads (orch 1.0.0)": R1 to R5 worded for that persona. A new project's memory starts with it.</td></tr>
+    <tr><td><code>templates/doc/</code></td><td>The <code>.playground</code> frame, full width and 520 px tall, for R3 in every new document.</td></tr>
+    <tr><td><code>bin/answer-rules.mjs</code></td><td>Appends the section to every existing Persona Memory file (every project, archived too, and the home Main agent memory), once; <code>--dry-run</code> first. At the 1.0.3 deploy it changed 118 files; a second run changes 0.</td></tr>
+  </table>
 
   <h2>Stages</h2>
   <p>queued → planning → tasking → build → qaqc → deploy → knowledge → achieved (or patched). <code>STAGES</code> in
@@ -36,36 +70,102 @@
     <tr><th>Stage</th><th>Who</th><th>Must produce</th></tr>
     <tr><td>intake</td><td>product owner</td><td>a roadmap (<code>jo roadmap set</code>) and the first release (<code>jo release start</code>)</td></tr>
     <tr><td>planning</td><td>product owner</td><td>the release document in <code>knowledge/releases/&lt;v&gt;/</code>, a video per page</td></tr>
-    <tr><td>tasking</td><td>task manager</td><td>tasks, the QAQC plan, the operations (or <code>--none "why"</code>)</td></tr>
+    <tr><td>tasking</td><td>task manager</td><td>tasks with exact <code>--paths</code>, the QAQC plan, the release operations (or <code>--none "why"</code>)</td></tr>
     <tr><td>build</td><td>developers</td><td>every task done; then the lead's build commit</td></tr>
-    <tr><td>qaqc</td><td>QAQC</td><td>one verdict per aspect on the build commit</td></tr>
-    <tr><td>deploy</td><td>one developer</td><td>each operation done (skipped when there are none)</td></tr>
+    <tr><td>qaqc</td><td>QAQC</td><td>one verdict per aspect on the build commit, checked on <code>git archive</code> of it</td></tr>
+    <tr><td>deploy</td><td>one developer</td><td>each release operation done (skipped when there are none)</td></tr>
     <tr><td>knowledge</td><td>product owner</td><td>the Product Knowledge updated, a video per page</td></tr>
     <tr><td>achieved</td><td>lead</td><td>commit, tag <code>v&lt;version&gt;</code>, run <code>ship</code></td></tr>
   </table>
+  <p>At every release end, achieved or patched, the task manager tells the story as one video in
+  <code>what-happened.html</code> beside the release document (<code>jo story facts</code>, <code>jo release story</code>).</p>
 
-  <h2>Versions</h2>
+  <h2>Questions: one video and one form</h2>
+  <p>An agent that needs the owner asks with <code>jo ask</code>: a title (at most 140 characters), one video, and one form
+  of 1 to 12 decisions, each with 2 to 5 options, a recommended option and a one-line why. If every decision has a
+  recommended option and nobody answers in <code>defaultAnswerMin</code> (20) minutes, the work goes on with the
+  recommended answers; the owner can still change them later and the asking agent is told. <code>--must-answer "why"</code>
+  (destructive, money, outward) never defaults. A form answered offline waits in the page's outbox and is applied once.</p>
+  <figure>
+    <div class="mocks">
+      <div class="desk">
+        <b>Lead · main room</b><br>
+        Product owner asks: one decision before the patch<br>
+        <span style="color:#8a91a3">[video: every decision explained]</span><br><br>
+        <b>D1 &lt;the decision&gt;</b><br>
+        (x) Option A <span style="color:#e8730c">recommended</span><br>
+        ( ) Option B<br>
+        <span style="color:#8a91a3">why: one line</span><br><br>
+        1 to 12 decisions, 2 to 5 options each<br>
+        Goes on with the recommended answers in 20 min · [ Send ]
+      </div>
+    </div>
+    <figcaption class="caption">The shape of a question: a title, one video, a form with a recommended option per decision. In 1.0.2 the owner answered one (Q3): rewrite the local commits before the first push (O4).</figcaption>
+  </figure>
+
+  <h2>Versions and patches</h2>
   <p><code>N1.N2.N3</code> (<code>nextMajor</code>, <code>nextPatch</code> in <code>lib/store.mjs</code>). N1 is the
   project's <code>major</code> setting and never changes; the first release is <code>N1.0.0</code>; each release raises
-  N2; a patch raises N3. A patch opens on a QAQC failure (any critical or major failure, or a failed aspect) or a
-  confirmed owner bug, and runs the whole cycle again.</p>
+  N2; a patch raises N3. orch's own version is only in <code>package.json</code>; it is <code>1.0.3</code> today.</p>
+  <table>
+    <tr><th>QAQC outcome</th><th>The lead does</th></tr>
+    <tr><td>A failed aspect, a QAQC run that failed, or any critical or major failure</td><td>Opens a patch (thread line "QAQC says 1.0.2 needs a patch (...). Opened 1.0.3.") and marks the release <code>patched</code></td></tr>
+    <tr><td>Pass, with release operations</td><td>Moves to <code>deploy</code> ("QAQC says 1.0.3 works. Developer team: run the 4 release operations")</td></tr>
+    <tr><td>Pass, no operations</td><td>Moves straight to <code>knowledge</code></td></tr>
+    <tr><td>Any failure, even minor</td><td>Starts a developer lessons job: root cause with file:line, a rule in the developer memory, or a remark</td></tr>
+    <tr><td>The owner reports a bug and QAQC confirms it (<code>jo bug confirm</code>)</td><td>Opens a patch of the last achieved release</td></tr>
+  </table>
+  <p>A patch carries "Failures to fix": each with an id (F41), severity, aspect, where, proof, expected and actual. It
+  also carries every release operation of the parent that never ran, listed as "from 1.0.2/O1 (never ran)". Its release
+  document lists the fixes; where it differs from the parent's document, the patch wins. orch's own chain so far:</p>
+  <table>
+    <tr><th>Release</th><th>QAQC</th><th>Outcome</th></tr>
+    <tr><td>1.0.0 Steady, installable, offline orch</td><td>10 aspects, 7 failed, 26 failures</td><td>patched by 1.0.1</td></tr>
+    <tr><td>1.0.1</td><td>8 aspects, 3 failed, 5 failures</td><td>patched by 1.0.2</td></tr>
+    <tr><td>1.0.2</td><td>4 aspects, 1 failed (security), 3 failures</td><td>patched by 1.0.3</td></tr>
+    <tr><td>1.0.3</td><td>3 aspects, all pass</td><td>deployed: O1 to O4 done; now in knowledge</td></tr>
+  </table>
+
+  <h2>Release operations (after QAQC)</h2>
+  <p>Every change to production is a release operation, planned at tasking (<code>jo ops plan --file ops.json</code>, or
+  <code>--none "why"</code>). They run only in the deploy stage, after QAQC passes, by one developer, in order, each
+  recorded with <code>jo ops done O1 --text "what I did, how I checked"</code> or <code>jo ops fail</code>. Deploy cannot finish
+  while one is not done; one that cannot be done goes to the owner in the main room, never skipped. The team never
+  restarts the live engine: an operation tells the owner a restart is due.</p>
+  <table>
+    <tr><th>1.0.3 operation</th><th>What</th><th>Result</th></tr>
+    <tr><td>O1 Secure name check</td><td>Read only: request the secure name on the https port</td><td>200, certificate trusted; nothing changed</td></tr>
+    <tr><td>O2 Answer rules into every project's memory</td><td><code>node bin/answer-rules.mjs --dry-run</code>, then the run, append only</td><td>118 files changed; second dry run 0</td></tr>
+    <tr><td>O3 Restart due</td><td>Tell the owner in the main room the engine must restart to load <code>lib/</code> of 1.0.0 to 1.0.2</td><td>Message sent; the owner restarts</td></tr>
+    <tr><td>O4 Keep the private data off GitHub</td><td>Rewrite the 5 local commits once before the first push; backup ref <code>refs/orch-backup/pre-1.0.3</code></td><td>5 rewritten, 0 private hits, npm test 147 of 147; origin/main untouched, no force push</td></tr>
+  </table>
 
   <h2>Rules the engine enforces</h2>
-  <ul>
-    <li><b>Scope freeze</b>: once building, a new task needs <code>--blocker</code> (at most 3); the rest is <code>jo later add</code>.</li>
-    <li><b>No chains</b> (<code>noChain</code>) and <b>no finale task</b> (<code>noFinale</code>) in <code>lib/commands.mjs</code>.</li>
-    <li><b>Remark batching</b> while building (<code>remarksDue</code>, <code>remarkBatchMin</code>).</li>
-    <li><b>Questions go on</b> with recommended answers after <code>defaultAnswerMin</code>, unless <code>--must-answer</code>.</li>
-    <li><b>Video per page</b> for release documents, the Product Knowledge and spawned document jobs (<code>videoGap</code>, <code>lib/flow.mjs</code>).</li>
-    <li><b>Agents never commit</b>; the lead commits only the release's paths (<code>git commit -- &lt;paths&gt;</code>).</li>
-  </ul>
+  <table>
+    <tr><th>Rule</th><th>What</th><th>Where</th></tr>
+    <tr><td>Scope freeze</td><td>Once building, a new task needs <code>--blocker</code> (at most 3); the rest is <code>jo later add</code></td><td><code>task.add</code>, <code>later.add</code></td></tr>
+    <tr><td>No chains, no finale task</td><td>A task waits only on one with overlapping paths; none depends on all others</td><td><code>noChain</code>, <code>noFinale</code> in <code>lib/commands.mjs</code></td></tr>
+    <tr><td>Remark batching</td><td>Remarks wait up to <code>remarkBatchMin</code> while building</td><td><code>remarksDue</code></td></tr>
+    <tr><td>Questions go on</td><td>Recommended answers after <code>defaultAnswerMin</code>, unless <code>--must-answer</code></td><td><code>defaultAnswers</code></td></tr>
+    <tr><td>Video per page</td><td>Release documents, Product Knowledge and spawned document jobs</td><td><code>videoGap</code> in <code>lib/flow.mjs</code></td></tr>
+    <tr><td>Agents never commit</td><td>Only the lead commits, tags and ships</td><td><code>lib/git.mjs</code></td></tr>
+  </table>
 
-  <h2>Git</h2>
-  <p>Build done: commit "<code>&lt;project&gt; &lt;v&gt;: &lt;title&gt;</code>" with every task's <code>--paths</code> and
-  <code>knowledge/releases/&lt;v&gt;</code>. Achieved: commit the Product Knowledge, annotated tag
-  <code>v&lt;v&gt;</code>, then <code>ship</code> with <code>JO_VERSION</code>, <code>JO_TAG</code>, <code>JO_SHA</code>
-  (default <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>, 10 minute limit). A failure escalates;
-  <code>jo release git &lt;v&gt; build|ship</code> retries.</p>
+  <h2>Git: how the lead commits a release</h2>
+  <p>Build done: the lead commits "<code>&lt;project&gt; &lt;v&gt;: &lt;title&gt;</code>" with <code>git commit -- &lt;paths&gt;</code>
+  (never <code>-a</code>): every task's <code>--paths</code> and <code>knowledge/releases/&lt;v&gt;</code>. Nothing a task does not own goes in.</p>
+  <table>
+    <tr><th>An owned path that is</th><th>Takes</th><th>Example</th></tr>
+    <tr><td>An existing file or folder</td><td>It as is (a folder with all it holds)</td><td><code>skills/qaqc.md</code></td></tr>
+    <tr><td>A name that is not a path (no trailing <code>/</code>)</td><td>The new or changed files in its folder whose names start with it, from <code>git ls-files --others --modified --exclude-standard</code></td><td><code>test/outbox</code> takes <code>test/outbox.test.mjs</code></td></tr>
+    <tr><td>Anything else</td><td>Nothing: other folders, ignored files and untracked files outside every owned path stay out</td><td>another agent's work</td></tr>
+  </table>
+  <p>The prefix rule is in <code>lib/git.mjs</code> <code>releasePaths</code> (tested in <code>test/git.test.mjs</code>); an engine uses
+  it once it is started on that code. Tasks own every file they change by full path, a deleted file and the product owner's
+  own planning edits included, so no fix is left out of the commit. Achieved: the lead commits the Product Knowledge,
+  makes the annotated tag <code>v&lt;v&gt;</code>, then runs <code>ship</code> with <code>JO_VERSION</code>, <code>JO_TAG</code>,
+  <code>JO_SHA</code> (default <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>, 10 minute limit). A failure
+  escalates; <code>jo release git &lt;v&gt; build|ship</code> retries. With <code>commit: false</code> the lead does no git at all.</p>
 </main>
 </body>
 </html>

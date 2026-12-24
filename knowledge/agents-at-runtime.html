@@ -10,20 +10,66 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.0.3</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
-<h2>How an agent runs</h2>
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Today</th><th>Where</th></tr>
+    <tr><td>A job</td><td>One headless <code>claude -p</code> run in the repository, its own process group, a log file; resumed in the same session</td><td><code>lib/runner.mjs</code></td></tr>
+    <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads them with <code>jo settings</code></td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
+    <tr><td>Something goes wrong</td><td>Stopped and resumed, or the main orch is woken</td><td><code>runTimeoutMin</code> 120, <code>maxResumes</code> 4</td></tr>
+    <tr><td>The main room</td><td>Agents join to talk to the owner; messages reach them in 3 ways; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
+    <tr><td>The doctor</td><td>Every 2 minutes: restarts a dead engine, renews the certificate, wakes the main orch</td><td><code>lib/doctor.mjs</code></td></tr>
+    <tr><td>R&amp;D clones</td><td><code>rndClones</code> is <code>&lt;repo&gt;</code> plus a name ending; clones land beside the repository, in <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> by default</td><td><code>lib/rnd.mjs</code>, <code>bin/rnd-guard.mjs</code></td></tr>
+    <tr><td>Memory and knowledge</td><td>Persona Memory per project with the answer rules; Product Knowledge in the repository</td><td><code>templates/memory/</code>, <code>knowledge/</code></td></tr>
+  </table>
+
+  <h2>How an agent runs</h2>
   <p><code>lib/runner.mjs</code> starts each job as <code>claude -p &lt;job&gt; --output-format stream-json --json-schema
   &lt;outcome&gt; --append-system-prompt-file &lt;brief&gt; --session-id &lt;uuid&gt;</code> in the repository, detached, in
   its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The outcome is
   <code>{ status: done|waiting|failed, summary, question_id? }</code>; <code>flow.finish</code> reads it. A resume uses
-  <code>--resume &lt;session&gt;</code>. Model <code>opus</code>, permission mode <code>bypassPermissions</code> by default.</p>
+  <code>--resume &lt;session&gt;</code>. Agents talk to the engine only through <code>jo</code>, with their own token.</p>
+
+  <h2>Settings at each job</h2>
+  <p>Model, team size and the other agent settings are orch-wide: one value for every project, set by the owner on
+  home Settings or with <code>jo settings set</code>, stored in <code>ORCH_HOME/config.json</code>. The engine reads that file
+  again when it changes, so a change applies from each project's next job, without a restart; a job already running
+  keeps the values it started with. A project keeps only <code>major</code>, <code>ship</code>, <code>commit</code>,
+  <code>knowledge</code>.</p>
+  <table>
+    <tr><th>Setting</th><th>Default</th><th>Used for</th></tr>
+    <tr><td><code>model</code> / <code>rndModel</code></td><td>opus / same as model</td><td>every job / R&amp;D threads</td></tr>
+    <tr><td><code>permissionMode</code></td><td>bypassPermissions</td><td>every job</td></tr>
+    <tr><td><code>maxAgents</code> / <code>maxDevs</code></td><td>8 / 4</td><td>agents at once in a project / developers among them</td></tr>
+    <tr><td><code>runTimeoutMin</code></td><td>120</td><td>one run, an R&amp;D run, a main orch wake</td></tr>
+    <tr><td><code>defaultAnswerMin</code></td><td>20</td><td>a form goes on with its recommended answers</td></tr>
+    <tr><td><code>remarkBatchMin</code></td><td>30</td><td>remarks wait while building</td></tr>
+    <tr><td><code>buildCache</code></td><td>on</td><td>shared build caches</td></tr>
+    <tr><td><code>rndClones</code></td><td><code>&lt;repo&gt;-rnd</code></td><td>where R&amp;D threads clone</td></tr>
+  </table>
+  <p>Every agent reads them with <code>jo settings</code> (command <code>settings.show</code>, read only, holds no secret): the
+  Main agent, every project agent (product owner, task manager, developer, QAQC, main orch) and an R&amp;D session, each with its
+  own token, whether the request goes to the root <code>/api/cmd</code> or to <code>/p/&lt;id&gt;/api/cmd</code>. Changing them
+  stays the owner's: every agent gets "Only the owner changes orch-wide settings." (tested through the engine's routing with
+  real tokens in <code>test/settings-routing.test.mjs</code>).</p>
+  <figure>
+    <pre>$ jo settings            # a developer's token
+model            opus
+maxDevs          4
+rndClones        &lt;repo&gt;-rnd
+... (every orch-wide setting)
+
+$ jo settings set maxDevs 3
+Only the owner changes orch-wide settings.</pre>
+    <figcaption class="caption">What an agent sees: it reads every orch-wide setting, and may not change one.</figcaption>
+  </figure>
 
   <h2>When something goes wrong</h2>
   <table>
     <tr><th>Case</th><th>What happens</th></tr>
-    <tr><td>Run passes <code>runTimeoutMin</code> (120)</td><td>stopped and resumed ("carry on"); a run still writing in its last <code>workingQuietMin</code> does not count</td></tr>
+    <tr><td>Run passes <code>runTimeoutMin</code> (120)</td><td>stopped and resumed ("carry on"); a run still writing in its last <code>workingQuietMin</code> (15) does not count</td></tr>
     <tr><td>Process dies</td><td>resumed in the same session</td></tr>
     <tr><td>Usage limit or refused account</td><td>nothing starts for <code>rateLimitWaitMin</code> (15), then resume</td></tr>
     <tr><td>Engine restarts</td><td>running agents are adopted, dead ones resumed</td></tr>
@@ -32,29 +78,61 @@
 
   <h2>The main room</h2>
   <p><code>lib/room.mjs</code>. An agent that needs the owner joins (<code>jo room join</code>, or <code>jo ask</code> with a
-  form and a video). The owner's message reaches it three ways: the held <code>jo room wait</code> returns; a PostToolUse
-  hook (<code>jo room hook</code>, flag file <code>state/room/&lt;agent&gt;.new</code>) shows it after the next tool call;
-  or its ended session is resumed with it. The bell (<code>lib/bell.mjs</code>) rings on this machine while a form or a
-  talk waits, then every <code>bellEveryMin</code> (60).</p>
+  form and a video) and leaves with what was settled (<code>jo room leave</code>), which goes to the release thread.</p>
+  <table>
+    <tr><th>The agent is</th><th>The owner's message reaches it by</th></tr>
+    <tr><td>standing by in <code>jo room wait</code></td><td>the held request returning at once</td></tr>
+    <tr><td>busy</td><td>a PostToolUse hook (<code>jo room hook</code>, flag file <code>state/room/&lt;agent&gt;.new</code>) after its next tool call</td></tr>
+    <tr><td>ended</td><td>its session resumed with the message, before any other job</td></tr>
+  </table>
+  <p>The bell (<code>lib/bell.mjs</code>) rings on this machine while a form or a talk waits, then every
+  <code>bellEveryMin</code> (60), but not within 5 minutes of the owner's last message in that talk.</p>
 
   <h2>The doctor and the main orch</h2>
   <p><code>lib/doctor.mjs</code>; launchd runs <code>jo doctor --fix</code> every 2 minutes after <code>jo install</code>
   (labels <code>dev.orch.engine</code>, <code>dev.orch.doctor</code>). It restarts a dead or silent engine (not after
-  <code>jo down</code>), renews the tailscale certificate, and wakes a project's main orch (<code>roles/main.md</code>)
-  for an engine error, an escalation, a silent or stuck agent, or a release nobody worked on for 30 minutes.</p>
+  <code>jo down</code>), fetches and renews the Tailscale certificate of the secure name 30 days before it ends, and wakes a
+  project's main orch (<code>roles/main.md</code>) for an engine error, an escalation, an agent silent for over an hour, an
+  agent waiting over 30 minutes on something that is not a question to the owner, or a release nobody worked on for 30
+  minutes. One main orch at a time per project.</p>
 
   <h2>R&amp;D, Main agent and Setup Agent threads</h2>
-  <p><code>lib/rnd.mjs</code>: each thread is one Claude Code session. R&amp;D reads the repository and edits only its clone
-  <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code>; <code>bin/rnd-guard.mjs</code> (PreToolUse hook) refuses edits in the
-  repository. The Main agent works in <code>homeCwd</code> and may run project.list|show|create|update|archive|order. The
+  <p><code>lib/rnd.mjs</code>: each thread is one Claude Code session. R&amp;D reads the repository and edits only its clone,
+  one folder per thread under the <code>rndClones</code> folder; <code>bin/rnd-guard.mjs</code> (PreToolUse hook) refuses edits in
+  the repository. The Main agent works in <code>homeCwd</code> and may run project.list|show|create|update|archive|order. The
   Setup Agent works in the repository itself and may run only <code>setup.done</code> and todo. An answer over 700
   characters without a video is sent back once to be made a video.</p>
+  <p><code>rndClones</code> takes exactly one form: <code>&lt;repo&gt;</code> at the start, once, then a name ending of 1 to 64
+  letters, digits, <code>-</code>, <code>_</code> or <code>.</code> (not <code>.</code> or <code>..</code> alone, no <code>/</code>). The
+  clones folder is the repository's path with the ending added, so it is always beside the repository at every depth.</p>
+  <table>
+    <tr><th>Value</th><th>Repository /a/b/orch</th><th>Result</th></tr>
+    <tr><td><code>&lt;repo&gt;-rnd</code> (default)</td><td><code>/a/b/orch-rnd/&lt;thread&gt;</code></td><td>saved</td></tr>
+    <tr><td><code>&lt;repo&gt;.rnd</code>, <code>&lt;repo&gt;_clones</code></td><td><code>/a/b/orch.rnd</code>, <code>/a/b/orch_clones</code></td><td>saved</td></tr>
+    <tr><td><code>&lt;repo&gt;/sub</code>, <code>&lt;repo&gt;/../shared</code>, <code>/abs/clones</code>, <code>&lt;repo&gt;&lt;repo&gt;</code>, <code>&lt;repo&gt;..</code></td><td>-</td><td>refused: "rndClones must be &lt;repo&gt; followed by a name ending (letters, digits, - _ .), for example &lt;repo&gt;-rnd."</td></tr>
+    <tr><td>a value that does not fit, written by hand into <code>config.json</code></td><td><code>/a/b/orch-rnd/&lt;thread&gt;</code></td><td>never used: one <code>engine.log</code> line at start, "rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd."</td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk">
+        <b>Settings</b> for every project<br><br>
+        <b>Agents</b><br>
+        Model &nbsp; opus<br>
+        Developers at once &nbsp; 4<br><br>
+        R&amp;D clones &nbsp; <span style="border:1px solid #545c70;padding:1px 6px">&lt;repo&gt;/../shared</span><br>
+        <span style="color:#ff8787">rndClones must be &lt;repo&gt; followed by a name ending (letters, digits, - _ .), for example &lt;repo&gt;-rnd.</span>
+      </div>
+    </div>
+    <figcaption class="caption">Home Settings, Agents: a stored rndClones that does not fit shows with the rule under the field; R&amp;D threads clone into &lt;repo&gt;-rnd meanwhile.</figcaption>
+  </figure>
 
   <h2>Memory and knowledge</h2>
   <p>Persona Memory: <code>ORCH_HOME/projects/&lt;id&gt;/memory/&lt;persona&gt;.md</code>, started from
-  <code>templates/memory/</code>, snapshotted at each planning (<code>state/memory-snap/&lt;v&gt;</code>). Product Knowledge:
-  <code>knowledge/</code> in the repository, read as compact Markdown with <code>jo read</code> (<code>lib/mdfy.mjs</code>).
-  Documents start from <code>templates/doc/</code> (<code>jo doc new</code>).</p>
+  <code>templates/memory/</code> (each with the section "How {{OWNER}} reads (orch 1.0.0)", the answer rules R1 to R5),
+  snapshotted at each planning (<code>state/memory-snap/&lt;v&gt;</code>). Agents read it before every job and add lessons as
+  they go. Product Knowledge: <code>knowledge/</code> in the repository, read as compact Markdown with <code>jo read</code>
+  (<code>lib/mdfy.mjs</code>). Documents start from <code>templates/doc/</code> (<code>jo doc new</code>); every page carries its
+  own video (<code>jo video x.tsvg --html &lt;doc&gt;/assets/&lt;page&gt;.html</code>), and voice bakes run one at a time.</p>
 
   <h2>Shared build caches</h2>
   <p>With <code>buildCache</code>: one sccache for every agent (<code>~/.cache/orch-sccache</code>, 40 GB) and gradle's cache

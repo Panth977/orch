@@ -10,46 +10,137 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API</p>
+  <p class="sub">Orch · CLI and API · as of 1.0.3</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
-<h2>jo</h2>
+<h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Now</th><th>Where</th></tr>
+    <tr><td>One command</td><td><code>jo</code> for the owner and every agent; its header is <code>jo help</code>.</td><td><code>bin/jo.mjs</code>, <code>docs/cli.html</code></td></tr>
+    <tr><td>Orch-wide settings</td><td><code>jo settings</code> (the owner and every agent read them), <code>jo settings set &lt;key&gt; &lt;value&gt;</code> (the owner only).</td><td>home commands <code>settings.show</code>, <code>settings.set</code> in <code>lib/home.mjs</code></td></tr>
+    <tr><td>Addresses</td><td><code>jo url</code> prints the secure name first; <code>jo project open</code> opens it.</td><td><code>bin/jo.mjs</code></td></tr>
+    <tr><td>Every change</td><td><code>POST /api/cmd { name, args, cid }</code>; a client id is applied once.</td><td><code>lib/server.mjs</code>, <code>lib/commands.mjs</code></td></tr>
+    <tr><td>Who may do what</td><td>Checked in each command; a refusal says why.</td><td><code>allow(actor, ...)</code> in <code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>Answer rules deploy step</td><td><code>bin/answer-rules.mjs</code> appends R1-R5 to every Persona Memory once.</td><td><code>bin/answer-rules.mjs</code></td></tr>
+  </table>
+
+  <h2>jo</h2>
   <p><code>bin/jo.mjs</code> (wrapper <code>bin/jo</code>) is the one command for the owner and every agent. Its header
   comment is the reference that <code>jo help</code> prints. Agents get <code>JO_URL</code>, <code>JO_AGENT</code>,
   <code>JO_TOKEN</code>, <code>JO_PROJECT</code> and <code>bin/</code> on <code>PATH</code>. Full reference:
   <code>docs/cli.html</code>.</p>
   <table>
     <tr><th>Who</th><th>Commands</th></tr>
-    <tr><td>Every agent</td><td><code>show</code>, <code>todo</code>, <code>thread post</code>, <code>remark</code>, <code>ask</code>, <code>wait</code>, <code>room join|say|wait|leave</code>, <code>read</code>, <code>doc new|check</code>, <code>video</code></td></tr>
+    <tr><td>Every agent</td><td><code>show</code>, <code>todo</code>, <code>thread post</code>, <code>remark</code>, <code>ask</code>, <code>wait</code>, <code>room join|say|wait|leave</code>, <code>read</code>, <code>doc new|check</code>, <code>video</code>, <code>settings</code> (read)</td></tr>
     <tr><td>Product owner</td><td><code>roadmap set</code>, <code>release start|update</code>, <code>engine done</code>, <code>later add</code></td></tr>
     <tr><td>Task manager</td><td><code>task add|update</code>, <code>qaqc plan</code>, <code>ops plan</code>, <code>story facts</code>, <code>release story</code></td></tr>
     <tr><td>Developer</td><td><code>task reject|remark</code>, <code>ops done|fail</code></td></tr>
     <tr><td>QAQC</td><td><code>qaqc verdict</code>, <code>bug confirm</code></td></tr>
     <tr><td>Setup Agent</td><td><code>setup done --major N --summary</code></td></tr>
-    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>setup reopen</code></td></tr>
+    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>setup reopen</code></td></tr>
+  </table>
+
+  <h3>Settings and addresses</h3>
+  <pre><code>$ jo settings                      # every orch-wide setting and its value
+model            opus
+maxDevs          4
+rndClones        &lt;repo&gt;-rnd
+... (17 settings)
+
+$ jo settings set maxDevs 3        # the owner only; the same rules as home Settings
+$ jo settings set maxDevs 0
+Between 1 and Agents at once (8). Not saved.
+$ jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'
+
+$ jo project update proja --model sonnet
+model is an orch-wide setting: set it in orch Settings (jo settings set model sonnet)
+$ jo project update proja --ship ''   # empty removes a project setting: its default again
+
+$ jo url                           # the secure name first, when there is one
+https://&lt;secure name&gt;:4791/
+http://127.0.0.1:4790/ ... (home, demo, the current project)
+$ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, else the local http address</code></pre>
+  <table>
+    <tr><th>Command</th><th>What</th></tr>
+    <tr><td><code>jo settings</code></td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
+    <tr><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only. Saved into <code>ORCH_HOME/config.json</code>; applies to every project from its next job, no restart. A refused value prints the rule and nothing changes.</td></tr>
+    <tr><td><code>jo project create|update</code></td><td>A project sets only <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code> (plus name, repo, logo, colour, description, brief). A flag of an orch-wide setting is refused with the line above. <code>--major</code> is refused once the project has a release.</td></tr>
+    <tr><td><code>jo url</code></td><td>The secure name first (<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, where install and offline work), then the home, demo and current project addresses.</td></tr>
+    <tr><td><code>jo project open &lt;id&gt;</code></td><td>The project's page on the secure name when there is one, else the local http address.</td></tr>
   </table>
 
   <h2>HTTP API</h2>
-  <p>Per scope (<code>lib/server.mjs</code>); full list in <code>docs/api.html</code>.</p>
+  <p>Per scope (<code>lib/server.mjs</code>), each under its own prefix (<code>/</code>, <code>/p/&lt;id&gt;/</code>,
+  <code>/demo/</code>); full list in <code>docs/api.html</code>.</p>
   <table>
     <tr><th>Route</th><th>What</th></tr>
-    <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE).</td></tr>
-    <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid }</code>: every change. <code>once()</code> applies a cid once.</td></tr>
+    <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE). Every scope but the demo carries <code>orch: { settings, found, secure, httpPort, httpsPort }</code>: the orch-wide settings, whether the four tool paths exist, the secure name (<code>{ url, until }</code> or <code>null</code>), the ports.</td></tr>
+    <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid? }</code>: every change. Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a cid already applied, or 400 <code>{ error }</code>.</td></tr>
     <tr><td><code>/api/log/&lt;agent&gt;</code></td><td>An agent's run log, readable.</td></tr>
     <tr><td><code>/api/docs</code>, <code>/api/persona</code>, <code>/api/memory</code></td><td>Document pages, a persona's starter context, memory files.</td></tr>
-    <tr><td><code>/api/upload</code>, <code>/api/upload/rename</code></td><td>Attachments.</td></tr>
+    <tr><td><code>/api/upload</code>, <code>/api/upload/rename</code></td><td>Attachments (trusted addresses only).</td></tr>
     <tr><td><code>/api/room/next</code></td><td>The held request behind <code>jo room wait</code>.</td></tr>
-    <tr><td><code>/api/tts</code>, <code>/api/tts/voices</code></td><td>Read-aloud settings and voices.</td></tr>
+    <tr><td><code>/api/tts</code>, <code>/api/tts/voices</code></td><td>The orch-wide read-aloud voice (the same in every scope) and Kokoro's voices.</td></tr>
   </table>
 
+  <h3>Form answers and messages applied once</h3>
+  <p>The page's outbox sends <code>chat.send</code>, <code>rnd.send</code> and <code>question.answer</code> with a client
+  id (<code>c-&lt;ms base 36&gt;-...</code>). The engine keeps the last 500 in <code>state.cids</code>; the same id again
+  answers <code>duplicate: true</code> and changes nothing. A form answer to a question settled meanwhile is refused with
+  the reason, shown on the page as "Not delivered: ..." with a Discard button:</p>
+  <table>
+    <tr><th>The question meanwhile</th><th>Refusal text</th></tr>
+    <tr><td>Went on with the recommended answers</td><td><code>this question was already settled with the recommended answers at HH:MM.</code></td></tr>
+    <tr><td>Withdrawn</td><td><code>this question was withdrawn at HH:MM.</code></td></tr>
+    <tr><td>Answered by the owner, or changed after the recommended answers</td><td><code>this question was already answered at HH:MM.</code> (the earlier answer's time, 24-hour)</td></tr>
+    <tr><td>Its thread was deleted</td><td><code>this question is gone</code></td></tr>
+  </table>
+  <div class="mocks">
+    <div class="desk" style="width:440px;height:auto">
+      <b>Alpha · Question Q7</b> <span style="color:#8a91a3">answered offline</span>
+      <div style="margin-top:8px;border:1px solid #2a2f3d;border-radius:8px;padding:8px">
+        <div>Your answers: option 2, "keep the old name"</div>
+        <div style="color:#ff8787;margin-top:6px">Not delivered: this question was already answered at 17:42.</div>
+        <div style="margin-top:8px"><span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 10px">Discard</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">An outbox form answer the engine refused: its reason and Discard.</p>
+  <p>A "Change answers" form made after the engine went on with the recommended answers is a change and goes on: its
+  time is <code>made_at</code>, else the time in the client id, or <code>change: true</code>.</p>
+
   <h2>Commands and who may run them</h2>
-  <p><code>lib/commands.mjs</code> holds every project command; each checks its actor (<code>allow(actor, ...)</code>).
-  Actors: an agent (<code>{ kind: 'agent', id, role }</code>), the owner, the main orch. Home's commands
-  (<code>project.*</code>, threads, todo, tts) are in <code>lib/home.mjs</code>.</p>
+  <p><code>lib/commands.mjs</code> holds every project command and <code>lib/home.mjs</code> the home ones; each checks its
+  actor (<code>allow(actor, ...)</code>). Actors: an agent (<code>{ kind: 'agent', id, role }</code>, by its bearer token),
+  an R&amp;D or Main agent thread (by its session token), the main orch (<code>x-jo-actor: main</code>), the owner (no
+  token, a trusted address).</p>
+  <table>
+    <tr><th>Command</th><th>Who may</th><th>Anyone else gets</th></tr>
+    <tr><td><code>settings.show</code></td><td>The owner, the main orch, the Main agent, every project agent and every R&amp;D session, on the root <code>/api/cmd</code> and on <code>/p/&lt;id&gt;/api/cmd</code> (a project agent's call is answered by its project with the same check, wrapped in <code>lib/engine.mjs</code>)</td><td>The lead: <code>only the owner or an agent reads the orch-wide settings</code></td></tr>
+    <tr><td><code>settings.set</code></td><td>The owner only</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td><code>project.update</code> settings</td><td>Owner, main, Main agent; only major, commit, ship, knowledge</td><td><code>&lt;key&gt; is an orch-wide setting: set it in orch Settings (jo settings set &lt;key&gt; &lt;value&gt;)</code>; major once a release exists is refused</td></tr>
+    <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused</td></tr>
+    <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main</td><td>Refused</td></tr>
+    <tr><td>Role commands (task.*, qaqc.*, ops.*, roadmap.set, release.*, ...)</td><td>The persona of the role (<code>docs/api.html</code>)</td><td><code>&lt;role&gt; may not do this</code></td></tr>
+    <tr><td>Any write</td><td>An agent token, 127.0.0.1, the Tailscale range</td><td>403 <code>read only from this network</code>; an unknown token: 401 <code>unknown agent token</code></td></tr>
+  </table>
   <p>Project commands: chat.send, engine.start|pause|done, roadmap.set, release.start|update|story|stage|git, todo.set|mark,
   thread.post, remark.resolve, question.answer|withdraw, room.join|say|leave|close, setup.done|reopen, rnd.* (new, send,
   rename, pin, order, folder.*, move, stop, delete), tts.set, task.add|update|reject|remark, later.add, qaqc.plan|verdict,
-  ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry.</p>
+  ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry; settings.show and settings.set are answered in every
+  scope. Home commands: project.*, settings.show|set, rnd.*, tts.set, todo.*.</p>
+
+  <h2>bin/answer-rules.mjs</h2>
+  <p>The deploy step that gives existing projects the answer rules R1-R5 (videos, document pages with their video and a
+  summary table, playgrounds, tables, short answers). New projects already start with them from
+  <code>templates/memory/*.md</code>.</p>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Run</td><td><code>node bin/answer-rules.mjs --dry-run</code> first (prints what would change), then without it; <code>ORCH_HOME</code> set explicitly.</td></tr>
+    <tr><td>Changes</td><td>Appends the section "How {{OWNER}} reads (orch 1.0.0)" to every <code>ORCH_HOME/projects/&lt;id&gt;/memory/&lt;persona&gt;.md</code> (archived projects too) and the Main agent's memory in <code>ORCH_HOME/home/</code>, the owner's name filled in.</td></tr>
+    <tr><td>Safety</td><td>Append only, nothing removed or reworded; a lock; a second run changes 0 files.</td></tr>
+    <tr><td>Test</td><td><code>test/answer-rules.test.mjs</code></td></tr>
+  </table>
 </main>
 </body>
 </html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.3 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.3 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>80269e9ef</code> · checked 2026-12-25 on <code>git archive 80269e9ef</code> in /tmp, each video page opened as a file in headless Chromium, every voice clip of the rebaked videos transcribed with whisper.cpp (small.en).</p>
+
+  <iframe class="video" title="Video: 1.0.3 product expectation" src="assets/expect.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What was played and heard, the numbers, the verdict.</p>
+
+  <h2>Result: pass</h2>
+  <p>V-A2, V-B1, V-B3 and V-C1 meet their budgets. 0 failures. 8 of 8 fixed videos play to the end; the two rebaked clips say Gamma and Alpha.</p>
+
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V-A2 project-switcher voice</td><td>b2.8 says the placeholder</td><td><code>&lt;say id="b2.8" text="Gamma has two waiting,"/&gt;</code>; its clip <code>b2.8.b9655c4036.m4a</code> (new; was <code>b2.8.f942b8247d.m4a</code>) heard as "Gamma has two waiting." Only this clip changed (75 others byte-identical to fd7bb7fc0).</td><td>yes</td></tr>
+    <tr><td>V-A2 captions</td><td>captions/en.vtt match the &lt;say&gt; lines</td><td>76 say lines, 76 clips, 76 caption cues; caption words equal the say words in order. Mean word match say vs heard 0.967 (2 below 0.6 are hearing slips: "decided", "Enterwork").</td><td>yes</td></tr>
+    <tr><td>V-A2 plays to the end</td><td>Plays to the end</td><td>Duration 126.4 s; played at 4x from 0: reached 126.39 s, stopped at the end, 32.5 s wall, 0 render errors, 0 page or console errors.</td><td>yes</td></tr>
+    <tr><td>V-B1 the 6 cards</td><td>6 of 6, exact text, same names and sizes</td><td>se7.webp, sw.webp, set.webp, open.webp, voice.webp (webp) and certerr.png (png): same file names as fd7bb7fc0, all 1440x900 before and after (ffprobe). OCR of each: "Screenshot removed: it showed a real project name." exactly. Dark text on a light grey card.</td><td>yes</td></tr>
+    <tr><td>V-B3 5 QAQC pages play</td><td>5 of 5 play; card in its scene</td><td>1.0.0 expect 41.0 s, 1.0.0 uiux 44.2 s, 1.0.0 a11y 36.1 s, 1.0.0 install 44.1 s, 1.0.1 uiux 52.0 s: each reached its end, 0 errors, every say line has its clip. Each card drawn by the player (drawImage tracked over a 0.25 s sweep): se7 24.25-31.75 s, sw 8.25-15.25 s, set 15.75-25.75 s, open 0.5-11.5 s, certerr 9.5-21.25 s, voice 0.5-15.25 s.</td><td>yes</td></tr>
+    <tr><td>V-C1 story video</td><td>Plays to the end; voice says Alpha</td><td>71.5 s, reached the end, 0 errors. <code>&lt;say id="b1.0" text="Five oh oh set out to install Alpha"/&gt;</code>, clip <code>b1.0.3902b1fb37.m4a</code> heard as "5.0.0 set out to install alpha." 30 says = 30 clips = 30 caption cues, captions equal says. Only that clip changed.</td><td>yes</td></tr>
+    <tr><td>V-C1 walkthrough video</td><td>Plays to the end; on-screen name swapped</td><td>21.8 s, reached the end, 0 errors. Tiles read "proja-core" and "proja.json + ui/ + backend.wasm" (2.25-12.25 s). Its voice never named the product (11 clips, 0 changed, 0 real names heard).</td><td>yes</td></tr>
+    <tr><td>No real name heard</td><td>0</td><td>117 clips of the 3 voiced fixes transcribed; grep -ciE with QAQC's names file over all transcripts: 0. Decoded text of the 8 packs (tsvg, vtt, json): 0 files with a hit.</td><td>yes</td></tr>
+  </table>
+
+  <h2>On screen</h2>
+  <p>Frames from the build's own pages at 1440x900, scaled to 960 wide. OCR checked: no real name, login or home path.</p>
+  <img src="shots/expect/switcher-b2-8.webp" alt="Project switcher video at 0:25: Gamma row with 2 waiting, caption Gamma has two waiting">
+  <img src="shots/expect/q100-expect-se7-webp.webp" alt="1.0.0 expect QAQC video at 0:28: the card in place of se7.webp">
+  <img src="shots/expect/q100-uiux-sw-webp.webp" alt="1.0.0 uiux QAQC video: the card in place of sw.webp">
+  <img src="shots/expect/q100-uiux-set-webp.webp" alt="1.0.0 uiux QAQC video: the card in place of set.webp">
+  <img src="shots/expect/q100-a11y-open-webp.webp" alt="1.0.0 a11y QAQC video: the card in place of open.webp">
+  <img src="shots/expect/q100-install-certerr-png.webp" alt="1.0.0 install QAQC video: the card in place of certerr.png">
+  <img src="shots/expect/q101-uiux-voice-webp.webp" alt="1.0.1 uiux QAQC video: the card in place of voice.webp">
+  <img src="shots/expect/story-b1-0.webp" alt="Demo story video at 0:02: caption Five oh oh set out to install Alpha">
+  <img src="shots/expect/walk-projacore.webp" alt="Demo 5.1.0 walkthrough video at 0:07: tiles proja-core and proja.json">
+
+  <h2>How</h2>
+  <ul>
+    <li><code>git archive 80269e9ef</code> to /tmp/a74/arch; the 8 pages copied out and their tsvg-pkg packs unzipped with a copy of QAQC's decoder; the same 8 from fd7bb7fc0 for before/after.</li>
+    <li>Playback: playwright-core headless Chromium, autoplay allowed, <code>window.player</code> of each page: seek sweep for image draws, screenshots, then <code>setRate(4)</code> + <code>play()</code> polled each second until it stopped.</li>
+    <li>Listening: every <code>voice/**/*.m4a</code> to 16 kHz wav (ffmpeg), <code>whisper-cli -m ggml-small.en.bin</code>, compared word by word with the &lt;say&gt; text the &lt;voice&gt; entry points to.</li>
+    <li>Cards: ffprobe for codec and size, tesseract for the text, one viewed by eye.</li>
+  </ul>
+</main>
+</body>
+</html>

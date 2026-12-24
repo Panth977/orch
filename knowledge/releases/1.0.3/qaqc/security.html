@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.3 QAQC: Security and privacy of the public repository</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.3 QAQC: Security and privacy of the public repository</h1>
+  <p class="sub">Build commit <code>80269e9ef</code> · checked 2026-12-25 on <code>git archive 80269e9ef</code> in a temp folder; the names file stays outside the repository and no real name is written here</p>
+
+  <iframe class="video" title="Video: 1.0.3 security and privacy check" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the three fixes, the whole-tree result, one note for later.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Gate</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V-A1</td><td>project-switcher.html pack: 0 hits; third name is Gamma</td><td>Decoded pack (main.tsvg, source.tsvg, captions/en.vtt): 0 hits. &lt;say&gt; lines with a name: 1 at fd7bb7fc0, 0 now; caption lines: 1 then, 0 now. The b2.8 clip was re-recorded (file b2.8.f942b8247d.m4a gone, b2.8.b9655c4036.m4a in its place; 76 clips).</td><td>Yes</td></tr>
+    <tr><td>V-B1</td><td>6 pictures are the card, same name and size, 0 hits</td><td>se7.webp, sw.webp, set.webp, open.webp, voice.webp, certerr.png: each 1440 x 900, dark text on a light card reading "Screenshot removed: it showed a real project name." (viewed). None of the 6 old files' sha1 is anywhere in the build (files or packs).</td><td>Yes</td></tr>
+    <tr><td>V-B2</td><td>Every other picture: 0 with a real name, login, home path, host, IP, email</td><td>197 pictures (files and inside packs, 10 of them SVG text). 172 are byte-identical to pictures already viewed clean at fd7bb7fc0. The 25 new ones (6 cards, 14 shots in knowledge/releases/1.0.2/qaqc/shots, 5 inside the 1.0.2 QAQC video packs) all viewed: only Owner, Alpha, Beta. tesseract OCR on all 197: 0 names-file hits besides the tailnet placeholder; 0 /Users/ paths, 0 emails; IPs only 127.0.0.1.</td><td>Yes</td></tr>
+    <tr><td>V-C1</td><td>story-500.html and 5.1.0 walkthrough.html: 0 hits; Alpha</td><td>Both packs decoded: 0 hits. Story: &lt;say&gt; with the name 1 then, 0 now; b1.0 clip re-recorded (new hash, old clip gone). Walkthrough: never spoke the name (0 &lt;say&gt; hits at fd7bb7fc0), voice clips unchanged.</td><td>Yes</td></tr>
+    <tr><td>V-D</td><td>Whole tree, every pack decoded: 0 hits</td><td>277 files in the archive, 53 blobs (47 video packs, all zip-tested intact, 0 nested blobs) grepped with the names file (30 patterns): 30 raw matches. 19 tailnet placeholders (mac., host.tailnet.ts.net), 9 times 192.168.1.20 (allowed), 2 five-letter chance matches inside raw base64 (a11y.html offset 776952, engine-and-projects.html offset 906081; context is pure base64, their decoded packs hold 0 hits). Extra greps: /Users/ only me, owner, you; no email address; no .local host; private IPs only test examples (10.0.0.9, 100.64.0.x).</td><td>Yes</td></tr>
+    <tr><td>T4</td><td>knowledge/releases/1.0.2 files committed now are clean</td><td>All text and both 1.0.2 QAQC packs plus what-happened.html pack: 0 hits; all 14 shots and 5 packed pictures viewed clean.</td><td>Yes</td></tr>
+  </table>
+
+  <figure><img src="shots/security-card-certerr.png" alt="The plain card that replaced certerr.png inside the 1.0.0 install QAQC video: dark text on a light card" width="720"><figcaption>V-B1: certerr.png as it is now inside knowledge/releases/1.0.0/qaqc/assets/install.html (1440 x 900); the other 5 cards are the same.</figcaption></figure>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Step</th><th>Method</th></tr>
+    <tr><td>Build</td><td><code>git archive 80269e9ef | tar -x</code> into a temp folder; the same for fd7bb7fc0 as the reference.</td></tr>
+    <tr><td>Decode</td><td>A copy of the 1.0.2 QAQC decoder: every base64 script body or data: URI over 100 chars, zip packs unzipped, then run again over the output (0 nested blobs). <code>unzip -t</code> on all 47 packs: 0 bad.</td></tr>
+    <tr><td>Text</td><td><code>grep -rniIE -f names.txt</code> over the archive and decoded packs; each hit located and its context printed with the match masked.</td></tr>
+    <tr><td>Pictures</td><td>sha1 of every picture against the fd7bb7fc0 set; every new one viewed at full size; tesseract on all 197 (webp via dwebp).</td></tr>
+    <tr><td>Voice</td><td>&lt;say&gt; lines and captions grepped in old and new packs; clip file names (they carry a text hash) compared. Listening is the expect aspect's row (V-A2, V-C1).</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>Note for later (not a gate)</h2>
+  <table>
+    <tr><th>What</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>The commit author email carries the machine's host name (<code>&lt;login&gt;@&lt;machine&gt;.local</code>).</td><td><code>git log --format=%ae</code>, all commits incl. origin/main and 80269e9ef</td><td>Git metadata, not a file in the tree (V-D counts text files). Sent to <code>jo later</code>.</td></tr>
+  </table>
+</main>
+</body>
+</html>

@@ -10,34 +10,102 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page</p>
+  <p class="sub">Orch · The page · as of 1.0.3</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
+  <p class="caption">The page in five chapters: one page that updates in place, the project switcher, home Settings and a project's settings, Install orch and the banner, the routes.</p>
 
-<h2>One page for everything</h2>
-  <p><code>web/index.html</code> + <code>web/app.js</code> (about 2,250 lines, no framework) draw home, every project and the
-  demo. The state comes live over server-sent events (<code>/api/stream</code>); the left is a sidebar tree, the right the
-  selected view; routes live in the hash. Look: <code>web/app.css</code> (dark ink, one warm accent, a colour per stage
-  and persona); persona pictures in <code>web/avatars/</code>.</p>
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Now</th><th>Where</th></tr>
+    <tr><td>One page</td><td>Home, every project and the demo, no framework; the state comes live over <code>/api/stream</code>; routes live in the hash.</td><td><code>web/index.html</code>, <code>web/app.js</code>, <code>web/app.css</code></td></tr>
+    <tr><td>Steady render</td><td>A view updates in place: only what changed is redrawn; a video keeps playing, scroll and draft stay. Drawn fresh only on a route change.</td><td><code>put(el, html)</code> in <code>web/app.js</code></td></tr>
+    <tr><td>Project switcher</td><td>The logo and name at the top of a project's sidebar open every project; one click switches. Filter above 8 projects, keyboard, a sheet on a phone, a saved copy offline.</td><td><code>web/app.js</code>, <code>web/app.css</code></td></tr>
+    <tr><td>Settings</td><td>Home Settings (<code>/#/settings</code>) holds the orch-wide settings in six sections; a project's Settings holds only major, commit, ship, knowledge.</td><td><code>web/settings.js</code></td></tr>
+    <tr><td>Install orch</td><td>A button at the bottom of the home sidebar with six states, one per browser and place.</td><td><code>web/install.js</code>, <code>web/manifest.webmanifest</code></td></tr>
+    <tr><td>Secure-address banner</td><td>On any address that is not the secure name: one button to the secure name, or to Settings > Address when there is none.</td><td><code>web/install.js</code></td></tr>
+    <tr><td>Offline</td><td>The strip, placeholders and the outbox on screen; what is saved and how: <a href="voice-and-offline.html">Voice and offline</a>.</td><td><code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
+  </table>
 
-  <figure>
-    <div class="desk mock" style="display:flex;gap:10px">
-      <div style="width:120px;border-right:1px solid #2a2f3d;padding-right:8px">
-        <b>orch</b><br><br>Projects<br>&nbsp;Orch<br>&nbsp;projA<br><br>Main agent<br>&nbsp;threads<br><br>Settings: TTS</div>
-      <div style="flex:1"><b>Project: Orch</b><br>Roadmap bar: one cell per release, coloured by stage<br><br>
-        Main room (#/chat): messages, forms, agents that joined<br><br>Release #/r/&lt;v&gt;: doc, thread, tasks, QAQC, deploy</div>
-    </div>
-    <figcaption>The page on a desktop: the sidebar tree on the left, the selected view on the right.</figcaption>
-  </figure>
+  <h2>One page for everything</h2>
+  <p><code>web/index.html</code> loads <code>web/app.js</code> (the views, routing and render), <code>web/settings.js</code>
+  (home Settings), <code>web/install.js</code> (the Install button and the banner), <code>web/say.js</code> (read aloud) and
+  <code>web/outbox.js</code>. The left is a sidebar tree, the right the selected view. Look: <code>web/app.css</code> (dark ink,
+  one warm accent, a colour per stage and persona); persona pictures in <code>web/avatars/</code>. Plain files, no build step;
+  the engine serves <code>web/</code> live.</p>
+
+  <h3>Steady render</h3>
+  <p>Every part of the page (<code>#main</code>, the sidebar, the head, the crumbs, the rooms, the switcher) is drawn with
+  <code>put(el, html)</code>, a keyed DOM morph: an element with an <code>id</code> or <code>data-key</code> is kept, an iframe is never
+  moved or set again unless its <code>src</code> changed, a textarea's content and a <code>data-own</code> container are left alone.
+  <code>#main</code> is drawn fresh only when the owner opens another route. The outbox tells the page only on a real change, so
+  its 10 s tries draw nothing.</p>
+  <table>
+    <tr><th>Moment</th><th>What the owner sees</th><th>Measured (QAQC)</th></tr>
+    <tr><td>Idle view, nothing new</td><td>Nothing moves; a playing video keeps playing.</td><td>0 rebuilds or reloads on 12 idle runs of 120 s</td></tr>
+    <tr><td>New messages, a todo tick, a stage change</td><td>Only the changed rows; the video, the scroll position and a draft with its cursor stay.</td><td>A change on screen in about 0.33 s (target 2 s)</td></tr>
+    <tr><td>Engine stops and comes back</td><td>A video already loaded stays and keeps its time; only a video not loaded yet shows a placeholder.</td><td>24 of 24 video pages kept their iframe across a 48-62 s stop</td></tr>
+    <tr><td>A message queued offline</td><td>"Waiting to send", then the sent row; never absent in between. Same for a form answer.</td><td>0 ms absent, 12 of 12 each</td></tr>
+  </table>
 
   <h2>Home (<code>/</code>)</h2>
+  <p>The home sidebar lists <b>Projects</b>, <b>Main agent</b> threads and <b>Settings</b>, with <b>Install orch</b> at its bottom.</p>
   <table>
     <tr><th>Route</th><th>View</th></tr>
     <tr><td><code>#/projects</code></td><td>Every project: logo, state, what waits for the owner. Star and drag to order.</td></tr>
-    <tr><td><code>#/projects/new</code>, <code>#/projects/&lt;id&gt;/edit</code></td><td>The project form (name, repository, logo, colour, settings, brief).</td></tr>
+    <tr><td><code>#/projects/new</code>, <code>#/projects/&lt;id&gt;/edit</code></td><td>The project form: name, repository, description, logo, colour, enabled, and the four project settings.</td></tr>
     <tr><td><code>#/rnd/&lt;thread&gt;</code></td><td>Main agent threads: star, folders, rename, stop, delete.</td></tr>
-    <tr><td><code>#/tts</code></td><td>The read-aloud voice.</td></tr>
+    <tr><td><code>#/settings</code>, <code>#/settings/&lt;section&gt;</code></td><td>Settings for every project: <code>agents</code>, <code>voice</code>, <code>voice-notes</code>, <code>bell</code>, <code>offline</code>, <code>address</code>.</td></tr>
+    <tr><td><code>#/tts</code> (old link)</td><td>Opens <code>#/settings/voice</code>.</td></tr>
   </table>
-  <p>An old link (<code>#/r/5.0.3</code>) on home goes to the <code>defaultProject</code> setting's project.</p>
+  <p>An old release link (<code>#/r/5.0.3</code>) on home goes to the <code>defaultProject</code> setting's project.</p>
+
+  <h3>Home Settings</h3>
+  <p><code>web/settings.js</code> draws one page, sections in this order, each with its own anchor. A field saves when it loses focus,
+  on Enter, or at once for a switch or a choice; "Saved" shows beside it for 2 s. A value outside the rule shows the rule in red
+  ("Between 1 and Agents at once (8). Not saved.") and nothing is stored. Saving goes through the home command
+  <code>settings.set</code> (owner only) into <code>ORCH_HOME/config.json</code>; it applies from every project's next job, no restart.
+  Offline the fields are read only with "Needs orch to be running".</p>
+  <table>
+    <tr><th>Section</th><th>Fields (setting)</th></tr>
+    <tr><td>Agents</td><td>Model (<code>model</code>), R&amp;D model (<code>rndModel</code>), Permission mode (<code>permissionMode</code>), Agents at once (<code>maxAgents</code>, 1 to 16), Developers at once (<code>maxDevs</code>, 1 to Agents at once), Run limit (<code>runTimeoutMin</code>), Forms go on after (<code>defaultAnswerMin</code>), Remark batch (<code>remarkBatchMin</code>), Shared build caches (<code>buildCache</code>), R&amp;D clones (<code>rndClones</code>: <code>&lt;repo&gt;</code> followed by a name ending, for example <code>&lt;repo&gt;-rnd</code>)</td></tr>
+    <tr><td>Voice</td><td>One heading "Voice": the read-aloud provider and rate, the TSVG player (<code>tsvgPlayer</code>, Found / Not found), Try it, then the voice list.</td></tr>
+    <tr><td>Voice notes</td><td>whisper (<code>whisperBin</code>), whisper model (<code>whisperModel</code>), ffmpeg (<code>ffmpegBin</code>), each with Found / Not found.</td></tr>
+    <tr><td>Bell</td><td>Ring when the owner is needed (<code>bell</code>), Ring again every (<code>bellEveryMin</code>, 5 to 1440 minutes).</td></tr>
+    <tr><td>Offline</td><td>Saved on this device, Save everything now, Clear saved media (<a href="voice-and-offline.html">Voice and offline</a>).</td></tr>
+    <tr><td>Address</td><td>Read only: the secure name (or "None"), its certificate's end date, the http and https ports, and how to set one up (turn on HTTPS in Tailscale, set <code>tailscaleCert</code>, run <code>jo doctor --fix</code>).</td></tr>
+  </table>
+
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="display:flex;gap:10px">
+        <div style="width:110px;border-right:1px solid #2a2f3d;padding-right:8px;display:flex;flex-direction:column">
+          <b>orch</b><br>Projects<br>Main agent<br><span style="color:#e8730c">Settings</span>
+          <span style="margin-top:auto;border:1px solid #2a2f3d;border-radius:6px;padding:3px 6px">Install orch</span></div>
+        <div style="flex:1"><b>Settings</b> <span style="color:#8a91a3">for every project</span><br><br>
+          <b>Agents</b><br>
+          Model <span style="border:1px solid #2a2f3d;padding:0 6px">opus</span> <span style="color:#2b8a3e">Saved</span><br>
+          R&amp;D model <span style="color:#8a91a3">(same as model)</span><br>
+          Developers at once <span style="border:1px solid #c92a2a;padding:0 6px">0</span><br>
+          <span style="color:#ff6b6b">Between 1 and Agents at once (8). Not saved.</span><br>
+          Agents at once <span style="border:1px solid #2a2f3d;padding:0 6px">8</span><br>
+          R&amp;D clones <span style="border:1px solid #2a2f3d;padding:0 6px">&lt;repo&gt;-rnd</span><br><br>
+          <span style="color:#8a91a3">Voice · Voice notes · Bell · Offline · Address below</span></div>
+      </div>
+      <figcaption>Desktop: home Settings, one field just saved, one refused.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone">
+        <b>Settings</b><br><span style="color:#8a91a3">for every project</span><br><br>
+        <b>Voice</b><br>Provider <span style="border:1px solid #2a2f3d;padding:0 4px">Kokoro</span><br>
+        Rate <span style="border:1px solid #2a2f3d;padding:0 4px">1.2</span><br>
+        TSVG player <span style="color:#2b8a3e">Found</span><br>
+        <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px">Try it</span><br><br>
+        Voice list ...<br><br>
+        <b>Address</b><br>Secure name: &lt;secure name&gt;<br>Certificate ends &lt;date&gt;<br>http 4790 · https 4791
+      </div>
+      <figcaption>Phone: the Voice section in order, and Address.</figcaption>
+    </figure>
+  </div>
 
   <h2>A project (<code>/p/&lt;id&gt;/</code>)</h2>
   <table>
@@ -48,18 +116,125 @@
     <tr><td><code>#/k/&lt;path&gt;</code></td><td>A Product Knowledge page.</td></tr>
     <tr><td><code>#/m/&lt;persona&gt;</code></td><td>A persona's memory and starter context.</td></tr>
     <tr><td><code>#/rnd/&lt;thread&gt;</code></td><td>R&amp;D threads.</td></tr>
-    <tr><td><code>#/activity</code>, <code>#/tts</code>, <code>#/settings</code></td><td>Events, the voice, the project's settings.</td></tr>
+    <tr><td><code>#/activity</code></td><td>Events.</td></tr>
+    <tr><td><code>#/settings</code></td><td>The project's own settings: Major (fixed once a release exists), Commit, Ship, Knowledge, and the line "Model, team size, voice and bell are set for all projects in orch Settings." linking home Settings. An emptied field returns to its default.</td></tr>
+    <tr><td><code>#/tts</code> (old link)</td><td>Opens home <code>/#/settings/voice</code>.</td></tr>
     <tr><td><code>#/a/&lt;agent&gt;</code></td><td>A link to an agent: opens the thread it works in.</td></tr>
   </table>
   <p>A roadmap bar shows every release as a cell coloured by stage. Agent sessions show their current tool call; a long
   answer with a <code>VIDEO:</code> line plays the TSVG video in the chat.</p>
 
-  <h2>The drawing editor</h2>
-  <p><code>web/draw.html</code> opens Excalidraw (<code>web/vendor/excalidraw</code>) to draw or mark up an attachment.</p>
+  <h3>The project switcher</h3>
+  <p>The project's logo and name at the top of its sidebar are a button with a chevron. It opens every project that is not
+  archived, in home's <code>#/projects</code> order; the current one has a check mark and the accent. A row is a real link to that
+  project's <code>#/chat</code> (<code>#/setup</code> while fresh): Cmd or Ctrl click and middle click open a new tab. Two more rows:
+  <b>All projects</b> and <b>New project</b>. The list is home's <code>/api/state</code>, fetched 1.5 s after a project page opens,
+  and kept live from home's <code>/api/stream</code> only while open (a row whose status did not change is not redrawn).</p>
+  <table>
+    <tr><th>State</th><th>What shows</th></tr>
+    <tr><td>Closed</td><td>Logo, name, chevron.</td></tr>
+    <tr><td>Open</td><td>Rows: logo (20 px), name, status line, "N waiting" badge when a form or an agent in the main room waits.</td></tr>
+    <tr><td>Not loaded yet</td><td>The current project's row, then "Loading projects".</td></tr>
+    <tr><td>Could not load</td><td>"Could not load the projects." and Retry.</td></tr>
+    <tr><td>More than 8 projects</td><td>A filter field first, focused on open: any part of a name, any case; Enter opens the first match; "No project matches." when none.</td></tr>
+    <tr><td>Only one project</td><td>That row, All projects, New project; no filter.</td></tr>
+    <tr><td>Offline</td><td>The saved list and statuses, footer "Status as of 17:42" (24-hour).</td></tr>
+    <tr><td>Keyboard</td><td>Up and Down move, Enter opens; Escape, a click outside or a pick close it; focus returns to the header button.</td></tr>
+    <tr><td>Phone (under 700 px)</td><td>A sheet from the top, full width, rows 48 px tall, the list scrolls inside.</td></tr>
+  </table>
+  <table>
+    <tr><th>Project is</th><th>Status line</th></tr>
+    <tr><td>A release in flight</td><td><code>1.0.0 · build</code> (version · stage)</td></tr>
+    <tr><td>No release in flight</td><td>"Last: &lt;version&gt; achieved" or "No release yet"</td></tr>
+    <tr><td>Paused / turned off / fresh</td><td>"Paused" / "Off" / "Setting up"</td></tr>
+  </table>
+  <p>Measured: click to the new project's main room at most 204 ms (target 1 s); a project paused on home shows in the open list within 297 ms (target 2 s).</p>
 
-  <h2>The demo</h2>
-  <p><code>/demo/</code> is the project page on made-up data (<code>demo/make.mjs</code>, with real document files in
-  <code>demo/docs/</code>). Read only; no service worker.</p>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="display:flex;gap:10px">
+        <div style="width:200px;border:1px solid #2a2f3d;border-radius:8px;padding:8px">
+          <span style="border:1px solid #2a2f3d;padding:1px 6px;display:block;color:#8a91a3">Filter projects</span><br>
+          <span style="color:#e8730c"><b>Alpha</b> · 1.0.0 · build &#10003;</span><br>
+          <b>Beta</b> · Paused<br>
+          <b>Gamma</b> · 5.1.0 · qaqc <span style="background:#e8730c;color:#000;border-radius:8px;padding:0 5px">2 waiting</span><br>
+          <b>Delta</b> · No release yet<br>
+          <span style="color:#8a91a3">... 15 more, the list scrolls</span><br><br>
+          All projects<br>New project</div>
+        <div style="flex:1;color:#8a91a3">the main room stays below the list</div>
+      </div>
+      <figcaption>Desktop: the switcher open on 19 projects, filter first.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone">
+        <div style="border-bottom:1px solid #2a2f3d;padding-bottom:6px">
+          <span style="border:1px solid #2a2f3d;padding:1px 6px;display:block;color:#8a91a3">Filter projects</span>
+          <div style="padding:8px 0"><b>Alpha</b> &#10003;</div>
+          <div style="padding:8px 0"><b>Beta</b> Paused</div>
+          <div style="padding:8px 0"><b>Gamma</b> 2 waiting</div>
+          <div style="padding:8px 0">All projects</div>
+          <div style="padding:8px 0">New project</div>
+          <span style="color:#8a91a3">Status as of 17:42</span></div>
+      </div>
+      <figcaption>Phone: a sheet from the top; offline it says when the statuses are from.</figcaption>
+    </figure>
+  </div>
+
+  <h2>Install orch</h2>
+  <p><code>web/install.js</code> draws the button at the bottom of the home sidebar. <code>web/manifest.webmanifest</code> names the app
+  "orch", opens on home (<code>/</code>) in its own window, covers every <code>/p/&lt;id&gt;/</code>, with 192 and 512 px icons and the
+  maskable <code>web/icon-maskable.svg</code>, <code>web/icon-maskable-192.png</code>, <code>web/icon-maskable-512.png</code>.</p>
+  <table>
+    <tr><th>Browser and place</th><th>The button</th><th>On click</th></tr>
+    <tr><td>Chrome or Edge, on the secure name, the browser offers install</td><td>"Install orch"</td><td>The browser's install dialog. Accepted: the button goes. Cancelled: it stays.</td></tr>
+    <tr><td>Safari on iPhone or iPad, on the secure name</td><td>Shown</td><td>The sheet "Add orch to your Home Screen": Share, Add to Home Screen, Add.</td></tr>
+    <tr><td>Safari on the Mac, on the secure name</td><td>Shown</td><td>"In the menu bar choose File, then Add to Dock."</td></tr>
+    <tr><td>A non-secure address, a secure name exists</td><td>Shown</td><td>Goes to the secure name's home (<code>?install=1</code>), where the button is highlighted for 3 s from the moment it is on screen; with no button in 10 s nothing is highlighted. On a phone the sidebar drawer opens to show it.</td></tr>
+    <tr><td>Running as the installed app</td><td>Hidden</td><td>-</td></tr>
+    <tr><td>Cannot install (e.g. Firefox desktop), or no secure name and not plain http on loopback</td><td>Hidden</td><td>-</td></tr>
+  </table>
+
+  <h2>The secure-address banner</h2>
+  <p>The secure name is <code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, carried in every page payload as
+  <code>orch.secure</code> (or <code>null</code> when <code>tailscaleCert</code> is unset or its certificate has expired). The rule goes by
+  the address: the banner shows on every address that is not the secure name, on home and every project page; with no secure name it
+  is hidden only on plain http on a loopback address (<code>http://localhost</code>, <code>http://127.0.0.1</code>,
+  <code>http://[::1]</code>). Never in the installed app or <code>/demo/</code>. The cross hides it for 7 days in that browser for that
+  address (<code>localStorage</code> <code>orch.bannerClosedUntil</code>).</p>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto">
+        <div style="background:#3a2a12;border-radius:6px;padding:8px">You are on <b>&lt;Tailscale IP&gt;:4791</b>. Install and offline work on orch's secure name.
+          <span style="border:1px solid #e8730c;border-radius:6px;padding:1px 6px">Open secure name</span> <span style="color:#8a91a3">x</span></div>
+        <div style="color:#8a91a3;padding:8px">A secure name exists: the button keeps the path and route (<code>/p/projA/#/r/1.0.0</code> stays <code>/p/projA/#/r/1.0.0</code>).</div>
+        <div style="background:#3a2a12;border-radius:6px;padding:8px">Install and offline are off on this address: orch has no secure name yet.
+          <span style="border:1px solid #e8730c;border-radius:6px;padding:1px 6px">How to turn it on</span> <span style="color:#8a91a3">x</span></div>
+        <div style="color:#8a91a3;padding:8px">No secure name (also on https by IP with orch's own certificate): the button opens home Settings > Address.</div>
+      </div>
+      <figcaption>Desktop: the banner's two texts.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone">
+        <div style="background:#3a2a12;border-radius:6px;padding:8px">Install and offline are off on this address: orch has no secure name yet.
+          <div style="border:1px solid #e8730c;border-radius:6px;padding:4px;margin-top:6px;text-align:center">How to turn it on</div></div>
+        <br><b>Add orch to your Home Screen</b><br>
+        1. Tap Share in the toolbar.<br>2. Tap <b>Add to Home Screen</b>.<br>3. Tap <b>Add</b>.<br>
+        <div style="border:1px solid #2a2f3d;border-radius:6px;padding:4px;margin-top:6px;text-align:center">Close</div>
+      </div>
+      <figcaption>Phone: the banner on two lines, the button full width; the Safari steps sheet.</figcaption>
+    </figure>
+  </div>
+
+  <h2>Offline on the page</h2>
+  <p>The page counts itself offline when the stream is lost and a <code>HEAD /api/state</code> fails. Within 5 s a strip at the top of
+  every view reads "Offline · showing what was saved at HH:MM (N min ago)", also on a cold start; messages show "Waiting to send", a
+  form answered offline "Answer waiting to send", every other action "Needs orch to be running". What is saved, the cap and the
+  outbox: <a href="voice-and-offline.html">Voice and offline</a>.</p>
+
+  <h2>The drawing editor and the demo</h2>
+  <p><code>web/draw.html</code> opens Excalidraw (<code>web/vendor/excalidraw</code>) to draw or mark up an attachment.
+  <code>/demo/</code> is the project page on made-up data (<code>demo/make.mjs</code>, documents in <code>demo/docs/</code>, its product
+  named "Alpha", id <code>proja</code>, in text, captions and voice). Read only; no service worker, no banner.</p>
 </main>
 </body>
 </html>

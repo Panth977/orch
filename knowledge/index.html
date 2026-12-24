@@ -17,31 +17,67 @@
   <p>orch runs a team of headless Claude Code agents that builds software, release by release. The owner gives it a
   repository and says what they want. A product owner plans each release, a task manager splits it into parallel tasks,
   developers build them, QAQC agents check every aspect with real proof, and a scripted lead commits, tags and ships.
-  The owner watches it all on one web page and answers when the team needs them, with one video and one form at a time.</p>
+  The owner watches it all on one web page, on desktop or as an installed app on the phone, and answers when the team
+  needs them, with one video and one form at a time. Every agent answers the owner with a video first.</p>
   <p>It is open source (MIT, <code>LICENSE</code>), on GitHub as <code>Panth977/orch</code>, and it is for one person
   running it on their own machine (macOS first: launchd, <code>afplay</code>, Tailscale) for their own projects.</p>
 
   <h2>Today, in one table</h2>
   <table>
     <tr><th>What</th><th>Where</th></tr>
-    <tr><td>Version</td><td><code>0.1.0</code> in <code>package.json</code> (the only place that holds it). No git tag yet.</td></tr>
+    <tr><td>Version</td><td><code>1.0.3</code> in <code>package.json</code> (the only place that holds it). The lead tags each release <code>v&lt;version&gt;</code> when it is achieved: <code>v1.0.0</code> to <code>v1.0.3</code>; the older tag <code>v0.1.0</code> stays.</td></tr>
+    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1, 1.0.2, 1.0.3, each built, QAQC passed and deployed. Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
     <tr><td>Stack</td><td>Node.js 20+ ESM, standard library only, no build step. One vendored library: Excalidraw in <code>web/vendor/excalidraw</code>.</td></tr>
-    <tr><td>Size</td><td>About 3,400 lines in <code>lib/</code>, 540 in <code>bin/jo.mjs</code>, 2,700 in <code>web/*.js</code>; 71 tests in <code>test/</code>.</td></tr>
+    <tr><td>Tests</td><td>147 tests in <code>test/</code>, all passing on a clean <code>git archive</code> of the 1.0.3 build (<code>npm test</code>).</td></tr>
     <tr><td>Process</td><td>One engine process (<code>lib/engine.mjs</code>) serves every page on port 4790 (http) and 4791 (https) and ticks every project.</td></tr>
-    <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, never in the code folder.</td></tr>
-    <tr><td>Users</td><td>The owner (on the page, by phone or desktop) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
+    <tr><td>Address</td><td>The secure name <code>https://&lt;secure name&gt;:4791/</code> (the machine's Tailscale name, set in <code>tailscaleCert</code>): <code>jo url</code> prints it first; any other address shows a banner.</td></tr>
+    <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, orch-wide settings in <code>config.json</code>, never in the code folder.</td></tr>
+    <tr><td>Users</td><td>The owner (on the page, by phone or desktop, online or offline) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
     <tr><td>Docs</td><td><code>docs/</code>: a static site served at <code>/docs/</code>, the reference for every command, route and setting.</td></tr>
-    <tr><td>History</td><td>4 commits, 2026-12-21 to 2026-12-22: multi-project engine and PWA, https certificates, imported engines, the Setup Agent.</td></tr>
+    <tr><td>History</td><td>9 commits on <code>main</code>. 4 from 2026-12-21 to 2026-12-22, up to <code>d4f069a</code> (the last one on GitHub): multi-project engine and PWA, https certificates, imported engines, the Setup Agent. Then 5 on 2026-12-25: baseline <code>77a902b</code>, 1.0.0 <code>adf74db</code>, 1.0.1 <code>0277121</code>, 1.0.2 <code>ebeb6a1</code>, 1.0.3 <code>54765a7</code>. These 5 local commits were rewritten once before the first push to keep private data off GitHub (the old main is kept at <code>refs/orch-backup/pre-1.0.3</code>).</td></tr>
   </table>
+
+  <h2>What 1.0.x added</h2>
+  <table>
+    <tr><th>Item</th><th>What the owner gets</th><th>Where</th></tr>
+    <tr><td>Steady thread</td><td>A view updates in place: the thread never blinks, a video keeps playing while messages arrive and while the engine goes away and comes back; a sent message goes straight from "Waiting to send" to sent.</td><td><code>web/app.js</code>, <code>test/page-render.test.mjs</code></td></tr>
+    <tr><td>Project switcher</td><td>The project name and logo at the top of a project's sidebar open a list of every project: one click switches; a filter when there are more than 8; All projects and New project rows; a sheet on the phone.</td><td><code>web/app.js</code>, <code>web/app.css</code></td></tr>
+    <tr><td>Install button and secure address banner</td><td>An Install orch button on home (6 states, the Safari steps included); on any address that is not the secure name a banner says so, closable for 7 days; Install orch there sends the owner to the secure name with the button highlighted for 3 s.</td><td><code>web/install.js</code>, <code>web/manifest.webmanifest</code>, <code>web/icon-maskable-*.png</code></td></tr>
+    <tr><td>Full offline</td><td>With the engine away the whole app opens: all text of every project, media once opened, a 500 MB cap (media opened longest ago goes first, down to 450 MB; text never). Messages and form answers wait in the outbox and are sent once; a strip shows the time of the data (24-hour, 17:42).</td><td><code>web/sw.js</code>, <code>web/outbox.js</code>, home Settings &gt; Offline</td></tr>
+    <tr><td>Orch-wide settings on home</td><td>One Settings page on home for model, team size, voice, voice notes, bell; every project uses them from its next job, without a restart. A project keeps only major, ship, commit, knowledge. Every agent reads them with <code>jo settings</code>; only the owner sets them.</td><td><code>web/settings.js</code>, <code>lib/settings.mjs</code>, <code>ORCH_HOME/config.json</code></td></tr>
+    <tr><td>Video-first answer rules</td><td>Every agent in every project answers with a video, opens each document page with its video and a summary table, gives playgrounds to try or compare, and tables for any matrix. Deployed into 118 memory files of every project.</td><td><code>roles/_common.md</code>, <code>roles/setup.md</code>, <code>templates/memory/*.md</code>, <code>bin/answer-rules.mjs</code></td></tr>
+    <tr><td>Privacy fixes (1.0.1 to 1.0.3)</td><td>Placeholders in code, docs and documents (1.0.1); 69 screenshots with real names deleted and QAQC shooting only on placeholder projects Alpha, Beta (1.0.2); every video page cleaned inside its packed data, text, voice and pictures (1.0.3); the 5 local commits rewritten before the first push.</td><td><code>knowledge/releases/</code>, <code>skills/qaqc.md</code>, <code>demo/docs/</code></td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk mock" style="display:flex;gap:10px">
+        <div style="width:130px;border-right:1px solid #2a2f3d;padding-right:8px">
+          <b>Alpha</b> (switcher)<br>
+          <div style="border:1px solid #2a2f3d;border-radius:6px;padding:4px;margin:4px 0">Filter projects<br>&nbsp;Alpha<br>&nbsp;Beta · 1 waiting<br>&nbsp;Gamma · Paused<br>All projects<br>New project</div>
+          Main room<br>Releases<br>Knowledge<br><br>Install orch</div>
+        <div style="flex:1">
+          <div style="background:#3a2f12;border-radius:6px;padding:4px 6px">Offline · showing what was saved at 17:42 (3 min ago)</div><br>
+          <b>Main room</b><br>Lead · 1.0.3 is deployed<br>[video keeps playing]<br><br>
+          You · a message<br><i>Waiting to send</i></div>
+      </div>
+      <div class="phone mock">
+        <div style="background:#3a1a1a;border-radius:6px;padding:5px">Install and offline are off on this address.<br>[Open the secure name] [Close]</div><br>
+        <b>Home &gt; Settings</b><br><br>Model<br>Team size<br>Voice<br>Voice notes<br>Bell<br>Offline: saved on this device, 500 MB cap</div>
+    </div>
+    <figcaption>What 1.0.x added on screen: the switcher and the offline strip on a desktop, the banner and home Settings on a phone.</figcaption>
+  </figure>
+  <p>The patches also fixed what QAQC measured failing in 1.0.0: the build now carries every file it owns
+  (<code>lib/git.mjs</code>), read-aloud uses the orch-wide voice, Clear saved media lowers the total, and R&amp;D clones
+  always land beside the repository (<code>rndClones</code> is <code>&lt;repo&gt;-rnd</code> or <code>&lt;repo&gt;</code> plus a name ending).</p>
 
   <h2>The areas</h2>
   <div class="cards">
-    <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, settings.</a>
+    <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, orch-wide settings.</a>
     <a class="card" href="release-team-and-flow.html"><b>Release team and flow</b>Personas, stages, versions, patches, questions, git.</a>
-    <a class="card" href="the-page.html"><b>The page</b>The web UI: home, a project's page, the demo, every view.</a>
+    <a class="card" href="the-page.html"><b>The page</b>The web UI: home, a project's page, the switcher, the demo, every view.</a>
     <a class="card" href="cli-and-api.html"><b>CLI and API</b><code>jo</code>, the HTTP API, who may run what.</a>
-    <a class="card" href="agents-at-runtime.html"><b>Agents at runtime</b>How claude runs, resumes, the room, the doctor, R&amp;D.</a>
-    <a class="card" href="voice-and-offline.html"><b>Voice and offline</b>Read-aloud, voice notes, the PWA, the outbox, https.</a>
+    <a class="card" href="agents-at-runtime.html"><b>Agents at runtime</b>How claude runs, resumes, the room, the doctor, R&amp;D, how agents answer.</a>
+    <a class="card" href="voice-and-offline.html"><b>Voice and offline</b>Read-aloud, voice notes, install, full offline, the outbox, https.</a>
     <a class="card" href="build-test-and-ship.html"><b>Build test and ship</b>How orch itself is run, tested and released.</a>
     <a class="card" href="known-gaps.html"><b>Known gaps</b>What is missing or rough today.</a>
   </div>
@@ -49,7 +85,7 @@
   <h2>Who it is for, and what they do</h2>
   <ul>
     <li><b>The owner</b> creates a project (a repository), writes a feature in its main room, presses Start engine, answers
-    forms, talks to agents that join the room, reports bugs, tries each achieved release.</li>
+    forms, talks to agents that join the room, sets orch-wide settings on home, reports bugs, tries each achieved release.</li>
     <li><b>The agents</b> (product owner, task manager, developers, QAQC, main orch, R&amp;D, Main agent, Setup Agent) do the
     work through <code>jo</code>; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
   </ul>
@@ -57,8 +93,9 @@
   <h2>orch builds orch</h2>
   <p class="note">This project is orch itself. The live engine (launchd job <code>dev.orch.engine</code>) runs
   <code>lib/engine.mjs</code> from this repository. Node loads <code>lib/</code> once, so code changes take effect only when
-  the engine restarts; but <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read
-  live, per job or per request, so a change there reaches the running team and the owner's page at once.</p>
+  the owner restarts the engine (after 1.0.3 the team told the owner a restart is due for <code>lib/</code> of 1.0.0 to
+  1.0.2; 1.0.3 changed no <code>lib/</code> file). <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and
+  <code>web/</code> are read live, per job or per request, so a change there reaches the running team and the owner's page at once.</p>
 </main>
 </body>
 </html>

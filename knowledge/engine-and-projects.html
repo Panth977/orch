@@ -10,26 +10,40 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html" class="on">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Engine and projects</h1>
-  <p class="sub">Orch · Engine and projects</p>
+  <p class="sub">Orch · Engine and projects · as of 1.0.3</p>
   <iframe class="video" title="Video: Engine and projects" src="assets/engine-and-projects.html"></iframe>
 
-<h2>One process, three scopes</h2>
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Now</th><th>Where</th></tr>
+    <tr><td>The process</td><td>One engine, one tick every 5 s, one handler per scope: home, each project, demo, docs.</td><td><code>lib/engine.mjs</code>, <code>lib/server.mjs</code></td></tr>
+    <tr><td>State</td><td>One <code>state.json</code> per scope, written only by the engine.</td><td><code>lib/store.mjs</code></td></tr>
+    <tr><td>Orch-wide settings</td><td>One value for every project: model, team size, run limits, R&amp;D clones, voice, voice notes, bell. Set by the owner on home Settings or <code>jo settings set</code>.</td><td><code>ORCH_HOME/config.json</code>, <code>lib/settings.mjs</code></td></tr>
+    <tr><td>Project settings</td><td>Only <code>major</code>, <code>ship</code>, <code>commit</code>, <code>knowledge</code>.</td><td><code>ORCH_HOME/projects/&lt;id&gt;/project.json</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
+    <tr><td>Applies</td><td>From the next job, tick, bell, read-aloud and voice note; no restart. A running job keeps its values.</td><td><code>lib/engine.mjs</code> reads <code>config.json</code> again when it changes</td></tr>
+    <tr><td>Upgrade</td><td>Once, at the first start of a 1.0.x engine: old project values dropped, home's voice becomes the orch-wide <code>tts</code>, a bad <code>rndClones</code> falls back to <code>&lt;repo&gt;-rnd</code>.</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code></td></tr>
+    <tr><td>Secure address</td><td><code>https://&lt;secure name&gt;:4791</code> while the <code>tailscaleCert</code> certificate is valid; carried in every payload as <code>orch.secure</code>.</td><td><code>secureName()</code>, <code>orchPayload()</code> in <code>lib/settings.mjs</code></td></tr>
+  </table>
+
+  <h2>One process, its scopes</h2>
   <p><code>lib/engine.mjs</code> is the process. It routes each request to one handler per scope
   (<code>createHandler</code> in <code>lib/server.mjs</code>) and runs one tick every <code>tickMs</code> (5 s).</p>
   <table>
     <tr><th>Scope</th><th>Address</th><th>State</th><th>Code</th></tr>
-    <tr><td>Home</td><td><code>/</code></td><td><code>ORCH_HOME/home/state.json</code></td><td><code>lib/home.mjs</code>: projects, the Main agent's threads</td></tr>
+    <tr><td>Home</td><td><code>/</code></td><td><code>ORCH_HOME/home/state.json</code></td><td><code>lib/home.mjs</code>: projects, the Main agent's threads, the orch-wide settings commands</td></tr>
     <tr><td>Project</td><td><code>/p/&lt;id&gt;/</code></td><td><code>ORCH_HOME/projects/&lt;id&gt;/state/state.json</code></td><td><code>lib/commands.mjs</code>, <code>lib/flow.mjs</code></td></tr>
     <tr><td>Demo</td><td><code>/demo/</code></td><td>made up in memory by <code>demo/make.mjs</code></td><td>read only: every write is 403</td></tr>
     <tr><td>Docs</td><td><code>/docs/</code></td><td>static files in <code>docs/</code></td><td>served in every scope</td></tr>
   </table>
 
   <h3>The tick</h3>
-  <p>Home: heartbeat, <code>pollRnd</code>. Then per project that is not archived: heartbeat, clear a passed usage-limit
-  pause, <code>runner.poll</code> (ended runs, read by <code>flow.finish</code>), <code>pollRnd</code>. For an enabled
-  project also: ring the bell (<code>lib/bell.mjs</code>), <code>flow.decide</code> (the jobs to start, none when
-  paused), <code>syncGit</code> (<code>lib/git.mjs</code>), start or resume each job. An error in one project goes to
-  <code>state.engine.error</code> and the log; the other projects go on.</p>
+  <p>First: if <code>config.json</code> changed (its time and size), its orch-wide keys and <code>tailscaleCert</code>,
+  <code>tlsCert</code>, <code>tlsKey</code> are copied in place into home's and every project's settings object. A file
+  that does not parse keeps the last values. Then home: heartbeat, <code>pollRnd</code>. Then per project that is not
+  archived: heartbeat, clear a passed usage-limit pause, <code>runner.poll</code> (ended runs, read by
+  <code>flow.finish</code>), <code>pollRnd</code>. For an enabled project also: ring the bell (<code>lib/bell.mjs</code>),
+  <code>flow.decide</code> (the jobs to start, none when paused), <code>syncGit</code> (<code>lib/git.mjs</code>), start
+  or resume each job. An error in one project goes to <code>state.engine.error</code> and the log; the other projects go on.</p>
 
   <h2>State</h2>
   <p>One <code>state.json</code> per scope (<code>lib/store.mjs</code>), written only by the engine process, atomically
@@ -37,7 +51,8 @@
   <code>engine</code>, <code>major</code>, <code>roadmap</code>, <code>chat</code>, <code>releases</code>,
   <code>agents</code>, <code>questions</code>, <code>talks</code>, <code>rnd</code>, <code>escalations</code>,
   <code>spawns</code>, <code>tts</code>, <code>cids</code> (last 500 client ids), <code>events</code> (last 1000),
-  <code>seq</code>, <code>setup</code>.</p>
+  <code>seq</code>, <code>setup</code>. A scope's own <code>tts</code> is no longer read: the read-aloud voice is the
+  orch-wide <code>tts</code> in <code>config.json</code>.</p>
 
   <h2>Projects</h2>
   <p>A project is a repository plus a release team (<code>lib/projects.mjs</code>). Created from the home page form,
@@ -50,25 +65,98 @@
   (<code>roles/setup.md</code>, an R&amp;D thread with role <code>setup</code>) until <code>jo setup done --major N</code>.</p>
 
   <h3>ORCH_HOME</h3>
-  <pre><code>~/.orch/config.json            global settings (override DEFAULTS in lib/config.mjs)
-~/.orch/engine.pid, engine.log  the running engine
-~/.orch/tls/ , tls-ts/          its own certificate; a tailscale certificate
+  <pre><code>~/.orch/config.json            orch-wide settings and engine settings (override DEFAULTS in lib/config.mjs)
+~/.orch/engine.pid, engine.log  the running engine (and the upgrade's log lines)
+~/.orch/tls/ , tls-ts/          its own certificate; the Tailscale certificate of the secure name
 ~/.orch/home/                   home state, Main agent memory and run logs
-~/.orch/projects/&lt;id&gt;/          project.json, brief.md, logo, memory/&lt;persona&gt;.md, state/</code></pre>
+~/.orch/projects/&lt;id&gt;/          project.json (major, ship, commit, knowledge only), brief.md, logo, memory/&lt;persona&gt;.md, state/</code></pre>
 
   <h2>Settings</h2>
-  <p>Defaults in <code>DEFAULTS</code>, <code>lib/config.mjs</code>; global overrides in <code>ORCH_HOME/config.json</code>;
-  then environment (<code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>,
-  <code>JO_REPO</code>, <code>JO_MEMORY_DIR</code>, <code>JO_CLAUDE_BIN</code>). A project may set only
-  <code>PROJECT_KEYS</code>: model, rndModel, permissionMode, maxAgents (8), maxDevs (4), runTimeoutMin (120), major (1),
-  commit (true), ship (push branch and tag), knowledge (<code>knowledge</code>), buildCache, defaultAnswerMin (20),
-  remarkBatchMin (30), rndClones, bell. Full list: <code>docs/config.html</code>.</p>
+  <p>Defaults in <code>DEFAULTS</code>, <code>lib/config.mjs</code>; then <code>ORCH_HOME/config.json</code>; then
+  environment (<code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>,
+  <code>JO_REPO</code>, <code>JO_MEMORY_DIR</code>, <code>JO_CLAUDE_BIN</code>). Full list: <code>docs/config.html</code>.</p>
+  <table>
+    <tr><th>Kind</th><th>Keys</th><th>Set by</th><th>Stored in</th></tr>
+    <tr><td>Orch-wide</td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin</td><td>The owner only: home Settings (<code>/#/settings</code>) or <code>jo settings set</code> (home command <code>settings.set</code>)</td><td><code>ORCH_HOME/config.json</code>, other keys kept</td></tr>
+    <tr><td>Project</td><td>major (fixed once a release exists), ship, commit, knowledge</td><td>Project Settings (<code>/p/&lt;id&gt;/#/settings</code>), <code>jo project update</code>; an empty value removes the key (its default again)</td><td><code>project.json</code></td></tr>
+    <tr><td>Engine</td><td>host, port, httpsPort, tlsCert, tlsKey, tailscaleCert, owner, claudeBin, bellCmd, tickMs, ...</td><td>By hand in <code>config.json</code>; most need a restart (<code>tailscaleCert</code> and the certificate paths are read again on change)</td><td><code>config.json</code></td></tr>
+  </table>
 
-  <h2>Who can reach it</h2>
-  <p>The engine listens on <code>0.0.0.0</code> (setting <code>host</code>). Anyone who reaches the port can read pages and
-  state. Writes come only from agents (their own bearer token), 127.0.0.1 and the Tailscale range 100.64.0.0/10
-  (<code>lib/engine.mjs</code>, <code>lib/server.mjs</code>).</p>
-  <p>orch is reached only from the owner's Tailscale devices, at the Mac's free Tailscale name (<code>&lt;mac&gt;.&lt;tailnet&gt;.ts.net</code>, its certificate from <code>tailscale cert</code>). It has no public or Cloudflare name and no sign-in; the owner decided this (chat C16).</p>
+  <h3>The rules of the orch-wide settings</h3>
+  <p>Each field has a rule in <code>lib/settings.mjs</code>; a value outside it is refused with the rule as the text and
+  nothing changes. Any other caller than the owner gets <code>Only the owner changes orch-wide settings.</code></p>
+  <table>
+    <tr><th>Key</th><th>Allowed</th><th>Default</th></tr>
+    <tr><td>model</td><td>not empty, at most 80 characters</td><td>opus</td></tr>
+    <tr><td>rndModel</td><td>at most 80 characters; empty = model</td><td>(model)</td></tr>
+    <tr><td>permissionMode</td><td>acceptEdits, auto, bypassPermissions, default, dontAsk, plan</td><td>bypassPermissions</td></tr>
+    <tr><td>maxAgents</td><td>1 to 16 (lowering it under maxDevs lowers maxDevs)</td><td>8</td></tr>
+    <tr><td>maxDevs</td><td>1 to maxAgents</td><td>4</td></tr>
+    <tr><td>runTimeoutMin</td><td>10 to 600</td><td>120</td></tr>
+    <tr><td>defaultAnswerMin</td><td>1 to 1440</td><td>20</td></tr>
+    <tr><td>remarkBatchMin</td><td>0 to 240</td><td>30</td></tr>
+    <tr><td>buildCache, bell</td><td>on or off</td><td>on</td></tr>
+    <tr><td>bellEveryMin</td><td>5 to 1440</td><td>60</td></tr>
+    <tr><td>rndClones</td><td><code>&lt;repo&gt;</code> once at the start, then a name ending of 1 to 64 letters, digits, <code>-</code>, <code>_</code> or <code>.</code> (not <code>.</code> or <code>..</code> alone, no <code>/</code>). Repository <code>/a/b/orch</code> with <code>&lt;repo&gt;-rnd</code> clones into <code>/a/b/orch-rnd</code>: beside the repository at every depth. Refused with: <code>rndClones must be &lt;repo&gt; followed by a name ending (letters, digits, - _ .), for example &lt;repo&gt;-rnd.</code></td><td><code>&lt;repo&gt;-rnd</code></td></tr>
+    <tr><td>tts</td><td><code>{ provider: browser|voca|kokoro, voice, rate }</code>, rate 0.5 to 2 (a value outside is set to the nearest end)</td><td>browser, rate 1</td></tr>
+    <tr><td>tsvgPlayer, whisperBin, whisperModel, ffmpegBin</td><td>a full path starting with <code>/</code>; Settings shows Found or Not found</td><td>see <code>docs/config.html</code></td></tr>
+  </table>
+
+  <h3>Home Settings</h3>
+  <p>Home <code>/#/settings</code> has six sections, each with its anchor: Agents, Voice, Voice notes, Bell, Offline,
+  Address (read only). A valid value saves on blur, Enter, or at once for a switch, and shows "Saved" for 2 s. A refused
+  value shows its rule in red. With the engine away every field is read only: "Needs orch to be running". A project's
+  Settings page shows only the four project keys and a line pointing to orch Settings; a project's old
+  <code>#/tts</code> opens home <code>#/settings/voice</code>.</p>
+  <div class="mocks">
+    <div class="desk" style="width:600px;height:auto;display:flex;gap:12px">
+      <div style="width:120px;border-right:1px solid #2a2f3d;padding-right:10px"><b>orch</b><div style="color:#8a91a3;margin-top:8px">Projects<br>Main agent</div><div style="margin-top:6px;background:#1f2433;border-radius:6px;padding:3px 6px">Settings</div></div>
+      <div style="flex:1">
+        <b style="font-size:13px">Settings</b> <span style="color:#8a91a3">for every project</span>
+        <div style="margin:8px 0 4px"><b>Agents</b></div>
+        <div style="display:flex;padding:3px 0">Model<span style="margin-left:auto;border:1px solid #2a2f3d;border-radius:5px;padding:0 6px">opus</span><span style="color:#6fcf7f;margin-left:6px">Saved</span></div>
+        <div style="display:flex;padding:3px 0">Developers at once<span style="margin-left:auto;border:1px solid #c92a2a;border-radius:5px;padding:0 6px">0</span></div>
+        <div style="color:#ff8787;text-align:right">Between 1 and Agents at once (8). Not saved.</div>
+        <div style="display:flex;padding:3px 0">R&amp;D clones<span style="margin-left:auto;border:1px solid #2a2f3d;border-radius:5px;padding:0 6px">&lt;repo&gt;-rnd</span></div>
+        <div style="color:#8a91a3;margin-top:6px">Voice · Voice notes · Bell · Offline · Address below</div>
+      </div>
+    </div>
+    <div class="desk" style="width:260px;height:auto">
+      <b>Alpha · Settings</b>
+      <div style="display:flex;padding:3px 0">Major<span style="margin-left:auto">1</span><span style="color:#8a91a3;margin-left:6px">fixed</span></div>
+      <div style="display:flex;padding:3px 0">Commit<span style="margin-left:auto">on</span></div>
+      <div style="display:flex;padding:3px 0">Ship<span style="margin-left:auto">default</span></div>
+      <div style="display:flex;padding:3px 0">Knowledge<span style="margin-left:auto">knowledge</span></div>
+      <div style="color:#8a91a3;margin-top:8px">Model, team size, voice and bell are set for all projects in <span style="color:#ffb86b">orch Settings</span>.</div>
+    </div>
+  </div>
+  <p class="caption">Home Settings with one field saved and one refused; a project's Settings with its four keys.</p>
+
+  <h3>The upgrade at the first start</h3>
+  <p>The first start of an engine with the 1.0.x <code>lib/</code> (the owner restarts it; the team never does) changes
+  the stored data once:</p>
+  <table>
+    <tr><th>What was stored</th><th>What happens</th><th>Log</th></tr>
+    <tr><td>A moved setting in a <code>project.json</code> (model, bell, maxDevs, rndClones, ...)</td><td>Removed by <code>dropMoved()</code> before the projects open; the orch-wide value applies.</td><td>One <code>engine.log</code> line per project: <code>projA: dropped model, bell (now orch-wide)</code></td></tr>
+    <tr><td>Home's own read-aloud voice</td><td>Becomes the orch-wide <code>tts</code> key in <code>config.json</code>; every scope reads that one.</td><td>-</td></tr>
+    <tr><td>An <code>rndClones</code> in <code>config.json</code> that does not fit the rule (a hand edit)</td><td>Never used: R&amp;D threads clone into <code>&lt;repo&gt;-rnd</code>. Home Settings shows the stored value with the refusal under it.</td><td>Once at start: <code>rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd.</code></td></tr>
+  </table>
+
+  <h2>Who can reach it, and the secure address</h2>
+  <p>The engine listens on <code>0.0.0.0</code> (setting <code>host</code>), http on <code>port</code> 4790 and https on
+  <code>httpsPort</code> 4791. Anyone who reaches a port can read pages and state. Writes come only from agents (their
+  own bearer token), 127.0.0.1 and the Tailscale range 100.64.0.0/10; anyone else gets 403
+  <code>read only from this network</code> (<code>lib/engine.mjs</code>, <code>lib/server.mjs</code>).</p>
+  <table>
+    <tr><th>Setting</th><th>What it does</th></tr>
+    <tr><td><code>tailscaleCert</code></td><td>This Mac's Tailscale name. <code>jo doctor --fix</code> fetches its certificate with <code>tailscale cert</code> (into <code>tlsCert</code>/<code>tlsKey</code>) and renews it 30 days before it ends. The https port answers that name with it, and every other address with orch's own certificate.</td></tr>
+    <tr><td><code>httpsPort</code></td><td>4791 (<code>JO_HTTPS_PORT</code>; <code>false</code> or 0 turns https off).</td></tr>
+    <tr><td>The secure name</td><td><code>https://&lt;secure name&gt;:4791</code>, while the certificate is valid for that name. Unset, missing or expired: none.</td></tr>
+    <tr><td>In the payload</td><td>Every scope's <code>/api/state</code> and <code>/api/stream</code> carry <code>orch: { settings, found, secure, httpPort, httpsPort }</code>; <code>secure</code> is <code>{ url, until }</code> (certificate end) or <code>null</code>.</td></tr>
+    <tr><td>Who uses it</td><td><code>jo url</code> (printed first), <code>jo project open</code>, the page's banner on any other address, the Install orch button, home Settings &gt; Address.</td></tr>
+  </table>
+  <p>orch is reached only from the owner's Tailscale devices, at the Mac's free Tailscale name. It has no public or
+  Cloudflare name and no sign-in.</p>
 </main>
 </body>
 </html>

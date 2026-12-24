@@ -15,16 +15,64 @@
 
 <h2>Known gaps today</h2>
   <table>
-    <tr><th>Gap</th><th>Where</th></tr>
-    <tr><td>The owner's actor kind is the literal <code>'panth'</code> (and chat messages say <code>from: 'panth'</code>), against the rule that code never names the owner.</td><td><code>lib/commands.mjs</code> (lines 6, 22, 25, 83, 107-112, 300, 365), <code>lib/rnd.mjs:176</code>, the page and the state files</td></tr>
-    <tr><td>Machine-specific defaults: <code>tsvgPlayer</code> points to <code>~/Dev/PROJECTS/TSVG/web/tsvg-player.js</code>; whisper and ffmpeg default to <code>/opt/homebrew/bin</code>; the whisper model to a hyperframes cache folder.</td><td><code>lib/config.mjs</code> DEFAULTS</td></tr>
-    <tr><td>macOS first: launchd install, the bell (<code>afplay</code>, <code>osascript</code>) have no Linux or Windows equivalent.</td><td><code>lib/doctor.mjs</code>, <code>lib/config.mjs</code> <code>bellCmd</code></td></tr>
-    <tr><td>Read access is open to anyone who reaches the port (writes are limited); there is no login.</td><td><code>lib/engine.mjs</code></td></tr>
-    <tr><td>The version (<code>0.1.0</code>) is not shown anywhere in the page or <code>jo</code>; there is no CHANGELOG and no tag.</td><td><code>package.json</code></td></tr>
-    <tr><td>Only messages work offline; answering a form, start or pause need the engine.</td><td><code>web/outbox.js</code></td></tr>
-    <tr><td>No lint or type check; only <code>node --check</code> and the tests. No CI.</td><td>repository</td></tr>
-    <tr><td><code>web/app.js</code> is one 2,250-line file for every view.</td><td><code>web/app.js</code></td></tr>
-    <tr><td>A change to <code>lib/</code> reaches the live engine only after a restart, and nothing tells the owner a restart is due.</td><td><code>lib/engine.mjs</code></td></tr>
+    <tr><th>Gap</th><th>Where</th><th>From</th></tr>
+    <tr><td>Every commit's author email is <code>&lt;login&gt;@&lt;machine&gt;.local</code>: the machine's host name goes public with each push.</td><td>git author of the lead's commits (no <code>user.email</code> set for the repository)</td><td>1.0.3 later L1</td></tr>
+    <tr><td>A real project name stays in the GitHub history of the two demo videos since <code>f35badb</code>; orch never force-pushes.</td><td><code>demo/docs/media/story-500.html</code>, <code>demo/docs/knowledge/releases/5.1.0/assets/walkthrough.html</code> (history only; the tree says Alpha)</td><td>1.0.3 out of this patch</td></tr>
+    <tr><td>The owner's actor kind is the literal <code>'panth'</code> in code (47 lines): a first name in public code.</td><td><code>lib/*.mjs</code>, <code>web/app.js</code>, <code>web/sw.js</code>, a test, the stored state</td><td>1.0.2 later L2</td></tr>
+    <tr><td><code>/file/</code> follows a symlink in the inbox and answers 500 on a malformed name.</td><td><code>lib/server.mjs</code></td><td>1.0.1 later L4</td></tr>
+    <tr><td>Read access is open to anyone who reaches the port (writes are limited); there is no login.</td><td><code>lib/engine.mjs</code></td><td>1.0.0 out</td></tr>
+    <tr><td>Offline, only messages and form answers work; Start, Pause, settings and project edits need the engine. Agent run logs are not saved; a video is saved only once opened.</td><td><code>web/outbox.js</code>, <code>web/sw.js</code></td><td>1.0.0 out</td></tr>
+    <tr><td>With the cursor in a form field when the engine comes back, the page stays offline (pill on, Save disabled) for 39 s and more, until a click outside. Nothing typed is lost.</td><td><code>web/app.js</code> <code>schedule()</code></td><td>1.0.1 later L3</td></tr>
+    <tr><td>macOS first: launchd install and the bell (<code>afplay</code>, <code>osascript</code>) have no Linux or Windows equivalent.</td><td><code>lib/doctor.mjs</code>, <code>lib/config.mjs</code> <code>bellCmd</code></td><td>1.0.0 out</td></tr>
+    <tr><td>Machine-specific defaults: <code>whisperBin</code> and <code>ffmpegBin</code> under <code>/opt/homebrew/bin</code>, <code>whisperModel</code> under <code>~/.cache</code>, <code>tsvgPlayer</code> a local <code>tsvg-player.js</code>. The owner changes them once on home Settings.</td><td><code>lib/config.mjs</code> DEFAULTS, <code>docs/config.html</code></td><td>open</td></tr>
+    <tr><td>Only the Tailscale secure name: no public or Cloudflare name (such as <code>orch.example.com</code>), no push notifications.</td><td><code>tailscaleCert</code> setting</td><td>1.0.0 out</td></tr>
+    <tr><td>The version (<code>1.0.3</code>) is not shown in the page or by <code>jo</code>.</td><td><code>package.json</code></td><td>1.0.0 out</td></tr>
+    <tr><td><code>web/app.js</code> is one file for every view.</td><td><code>web/app.js</code></td><td>1.0.0 out</td></tr>
+    <tr><td>A change to <code>lib/</code> reaches the live engine only after the owner restarts it; the engine does not say a restart is due (the team says it, as the release operation "Restart due").</td><td><code>lib/engine.mjs</code></td><td>open</td></tr>
+    <tr><td>A task path that matches nothing at commit is neither refused by <code>jo task add</code> nor warned about by the lead.</td><td><code>bin/jo.mjs</code>, <code>lib/git.mjs</code></td><td>1.0.0 later L3</td></tr>
+    <tr><td><code>npm test</code> run by an agent obeys its <code>JO_STATE_DIR</code>/<code>JO_MEMORY_DIR</code> and writes test uploads into the live <code>~/.orch</code>; run it with those unset.</td><td><code>lib/config.mjs</code> <code>loadConfig</code>, <code>test/</code></td><td>1.0.0 later L1</td></tr>
+    <tr><td>Other projects' existing Knowledge pages have no videos yet (their next release adds them); <code>jo doc check</code> does not ask for a summary table.</td><td>each project's knowledge folder, <code>bin/jo.mjs</code></td><td>1.0.0 out</td></tr>
+    <tr><td>No lint or type check; only <code>node --check</code> and the tests. No CI.</td><td>repository</td><td>open</td></tr>
+  </table>
+  <p class="caption">From: "out" is the release document's "Out of this release" list; "later L<i>n</i>" is that release's <code>jo later</code> item in <code>jo show &lt;version&gt;</code>; "open" was a gap before 1.0.0 that no release closed.</p>
+
+  <h2>Small things QAQC saw</h2>
+  <p>Each is rough, none loses work. They wait in <code>jo later</code> or in the QAQC notes of the release named.</p>
+  <table>
+    <tr><th>What</th><th>Where</th><th>From</th></tr>
+    <tr><td>Message times are 12-hour (Lead · 02:11 AM) beside 24-hour save times (17:42); Discard in a refused outbox row is 51 x 14 px on a phone.</td><td><code>web/app.js</code> <code>clock()</code></td><td>1.0.1 later L2</td></tr>
+    <tr><td><code>jo project update --ship</code> with no value stores ship <code>"true"</code>.</td><td><code>bin/jo.mjs</code></td><td>1.0.1 later L1</td></tr>
+    <tr><td>The page's <code>swAsk</code> treats only type <code>progress</code> as progress; the service worker sends <code>{saving: true}</code>. Nothing breaks today.</td><td><code>web/app.js</code>, <code>web/sw.js</code></td><td>1.0.0 later L2</td></tr>
+    <tr><td>After a fitting <code>rndClones</code> value saves with Enter, the red rule stays under the field until it loses focus.</td><td>home Settings, <code>web/settings.js</code></td><td>1.0.2 QAQC UI/UX, minor</td></tr>
+    <tr><td><code>jo ... --project &lt;id&gt;</code> is ignored when <code>JO_URL</code> is set.</td><td><code>bin/jo.mjs</code></td><td>1.0.0 QAQC note</td></tr>
+    <tr><td>The offline strip's "min ago" lags up to 20 s; a defaulted form says "No answer in 20 min" whatever <code>defaultAnswerMin</code> is; Star is not disabled offline (a click says "Needs orch to be running").</td><td><code>web/app.js</code></td><td>1.0.0 QAQC note</td></tr>
+    <tr><td>The Main orch brief carries none of the answer rules R1-R5.</td><td><code>lib/doctor.mjs</code></td><td>1.0.0 QAQC note</td></tr>
+  </table>
+
+  <h2>Offline, what still needs the engine</h2>
+  <figure>
+    <div class="mocks">
+      <div class="desk mock">
+        <div style="background:#3a2f12;border-radius:6px;padding:4px 6px">Offline · showing what was saved at 17:42 (3 min ago)</div><br>
+        <b>Alpha · Main room</b><br>You · a message <i>Waiting to send</i> (works)<br>Form Q3: Send <i>queued</i> (works)<br><br>
+        <span style="opacity:.5">[Start engine] [Pause] disabled</span><br>
+        <span style="opacity:.5">Settings, project edit: need orch</span><br>
+        <span style="opacity:.5">Agent run log: not saved</span><br>
+        Star: "Needs orch to be running"</div>
+    </div>
+    <figcaption>With the engine away: messages and form answers wait in the outbox; every other command waits for the engine.</figcaption>
+  </figure>
+
+  <h2>No longer gaps</h2>
+  <table>
+    <tr><th>Was a gap</th><th>Now</th><th>Closed by</th></tr>
+    <tr><td>Only messages worked offline</td><td>The whole app opens offline; form answers queue too; 500 MB cap</td><td>1.0.0 item 4, 1.0.1 P5-P7</td></tr>
+    <tr><td>The thread blinked every 10 s</td><td>Views update in place; videos keep playing, offline and back included</td><td>1.0.0 item 1, 1.0.1 P3, P4</td></tr>
+    <tr><td>Version 0.1.0, no record of changes</td><td><code>1.0.3</code>; the lead tags <code>v1.0.0</code> to <code>v1.0.3</code>; release documents in <code>knowledge/releases/</code></td><td>1.0.0 to 1.0.3</td></tr>
+    <tr><td>Settings per project; agents could not read them</td><td>Orch-wide on home; every agent runs <code>jo settings</code></td><td>1.0.0 item 5, 1.0.2 R1</td></tr>
+    <tr><td>Real names in files, screenshots and inside video packs</td><td>Placeholders everywhere in the tree; local commits rewritten before the first push</td><td>1.0.1 P14, 1.0.2 R2-R4, 1.0.3 V-A to V-C</td></tr>
+    <tr><td>The build left owned files out</td><td>The lead's commit takes every owned path</td><td>1.0.1 P1 (<code>lib/git.mjs</code>)</td></tr>
+    <tr><td>R&amp;D clones could land inside or above a repository</td><td><code>rndClones</code> is <code>&lt;repo&gt;</code> plus a name ending, default <code>&lt;repo&gt;-rnd</code></td><td>1.0.2 R5</td></tr>
   </table>
 </main>
 </body>
