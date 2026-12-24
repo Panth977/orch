@@ -12,6 +12,7 @@
 //   OrchOutbox.discard(id)                        the owner gives up on one (drop(id) is the old name)
 //   OrchOutbox.retry(id)                          the owner tries a refused one again
 //   OrchOutbox.on(fn)                             told only when the list really changed: fn({ item?, sent?, result? })
+//   OrchOutbox.sw                                 the service worker's save progress: saveNote, saveDone, progressOf
 //
 // An entry: { id, base, kind, args, status: waiting | sending | not-delivered, reason, files, at }. It also keeps
 // the names the first outbox used (cid = id, name = kind, error = reason), so a page of either age reads it, and an
@@ -179,8 +180,18 @@
     return { put, flush, list: all, discard, drop: discard, retry, on: (f) => { fns.add(f); return () => fns.delete(f); } };
   }
 
+  // The one progress shape of "Save everything now" (orch:save-all), here so the service worker that sends it
+  // (web/sw.js, which loads this file) and the page that reads it (web/settings.js) cannot drift apart: 1.0.x's
+  // swAsk in app.js waited for type: 'progress' while sw.js sent saving: true (1.1.0 S9). docs/offline.html has
+  // the table. A note is { done, of, saving: true }; the last answer is { done, of, lastFullSave, saving: false }.
+  const saveNote = (done, of) => ({ done, of, saving: true });
+  const saveDone = (done, of, lastFullSave) => ({ done, of, lastFullSave, saving: false });
+  /** The progress a message from the service worker carries ({ done, of }), or null when it is the final answer. */
+  const progressOf = (m) => (m && m.saving === true && Number.isInteger(m.done) && Number.isInteger(m.of) ? { done: m.done, of: m.of } : null);
+  const sw = { saveNote, saveDone, progressOf };
+
   const box = create({ store: typeof indexedDB !== 'undefined' ? idbStore() : memoryStore() });
-  root.OrchOutbox = { ...box, create, memoryStore, KINDS };
+  root.OrchOutbox = { ...box, create, memoryStore, KINDS, sw };
 
   // In a page: try again when the network comes back, when the page is looked at again, and every 10 s. A try that
   // changes nothing tells nothing, so none of these redraws the page.

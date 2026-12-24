@@ -1,0 +1,125 @@
+// Task paths that match nothing are refused (1.1.0 S5a, S5b), in the engine command, through jo with a real task
+// manager token on a scratch engine (project proja, the test/brain.mjs stand-in for claude). Accepted: an existing
+// file, an existing folder with and without /, an existing name with no extension (web/vendor, bin/jo), a new file
+// with its extension, a new folder ending in /. Refused with the exact texts: a prefix that matches nothing
+// (test/page), absolute or .. paths, wildcards, a new name whose only dot is in a folder part (a.b/c). One bad path
+// refuses the whole command: exit 1, no task made or changed, the text names the first bad path.
+import assert from 'node:assert/strict';
+import { spawnSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { checkPaths } from '../lib/commands.mjs';
+import { createProject } from '../lib/projects.mjs';
+import { makeRelease, openStore } from '../lib/store.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
+const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
+
+const NOTHING = (p) => `Path "${p}" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /`;
+const INSIDE = (p) => `Path "${p}" must be inside the repository`;
+const WILD = (p) => `Path "${p}" has a wildcard: name each file`;
+const REFUSED = [
+  ['test/page', NOTHING('test/page')],
+  ['web/icon', NOTHING('web/icon')],
+  ['a.b/c', NOTHING('a.b/c')],
+  ['/x/y', INSIDE('/x/y')],
+  ['a/../b', INSIDE('a/../b')],
+  ['..', INSIDE('..')],
+  ['web/*.png', WILD('web/*.png')],
+  ['a?b', WILD('a?b')],
+  ['a[1]', WILD('a[1]')],
+];
+const ACCEPTED = ['lib/git.mjs', 'docs/', 'docs', 'web/vendor', 'bin/jo', 'test/task-paths.test.mjs', 'web/fonts/'];
+
+function makeRepo(dir) {
+  const repo = path.join(dir, 'repos', 'proja');
+  for (const d of ['lib', 'docs', 'web/vendor', 'bin', 'test']) fs.mkdirSync(path.join(repo, d), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'lib', 'git.mjs'), '');
+  fs.writeFileSync(path.join(repo, 'bin', 'jo'), '');
+  fs.writeFileSync(path.join(repo, 'test', 'page-render.test.mjs'), '');
+  return repo;
+}
+
+test('checkPaths: the rule on its own', () => {
+  const repo = makeRepo(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-paths-')));
+  checkPaths(ACCEPTED, repo);
+  for (const [p, text] of REFUSED) assert.throws(() => checkPaths([p], repo), { message: text }, p);
+  assert.throws(() => checkPaths(['lib/git.mjs', 'test/page', '/x/y'], repo), { message: NOTHING('test/page') }, 'the first bad path');
+  // Without a repository (a unit test's apply) only the shape is checked.
+  checkPaths(['test/page'], undefined);
+  assert.throws(() => checkPaths(['web/*.png'], undefined), { message: WILD('web/*.png') });
+});
+
+test('task.add and task.update --paths through jo with a task manager token', { timeout: 120_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-task-paths-'));
+  const port = 49000 + Math.floor(Math.random() * 900);
+  const home = path.join(dir, 'home');
+  const repo = makeRepo(dir);
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  createProject(home, { id: 'proja', name: 'Alpha', repo });
+  const st = openStore(path.join(home, 'projects', 'proja', 'state'));
+  const r = makeRelease({ id: '1.0.0', title: 'First' });
+  r.stage = 'tasking';
+  r.stages.tasking = { started_at: new Date().toISOString(), ended_at: null };
+  st.state.releases.push(r);
+  st.state.agents.push({ id: 'A1', role: 'task-manager', job: 'tasking', release: '1.0.0', status: 'running', token: 'tok-task-manager', runs: 1 });
+  st.save(); // the engine stays paused: nothing else runs
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
+  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const BASE = `http://127.0.0.1:${port}/p/proja`;
+  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  const jo = (...args) => spawnSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: BASE, JO_TOKEN: 'tok-task-manager', JO_AGENT: 'A1' }), encoding: 'utf8', timeout: 30_000 });
+  const tasks = async () => (await (await fetch(`${BASE}/api/state`)).json()).state.releases[0].tasks;
+  try {
+    await until('engine', async () => (await fetch(`${BASE}/api/state`)).ok);
+
+    // Every refused path, alone and after a good one: exit 1, the exact text, no task made.
+    for (const [p, text] of REFUSED) {
+      for (const paths of [p, `lib/git.mjs,${p}`]) {
+        const x = jo('task', 'add', '--title', 'Bad', '--paths', paths);
+        assert.equal(x.status, 1, `${paths}: ${x.stdout}${x.stderr}`);
+        assert.ok(x.stderr.includes(text), `${paths}: ${x.stderr}`);
+      }
+    }
+    // The first bad path is the one named.
+    let x = jo('task', 'add', '--title', 'Bad', '--paths', 'docs,web/icon,/x/y');
+    assert.equal(x.status, 1);
+    assert.ok(x.stderr.includes(NOTHING('web/icon')), x.stderr);
+    assert.ok(!x.stderr.includes('/x/y'), x.stderr);
+    assert.deepEqual(await tasks(), [], 'no task made');
+
+    // Every accepted path in one task.
+    x = jo('task', 'add', '--title', 'Good', '--paths', ACCEPTED.join(','));
+    assert.equal(x.status, 0, x.stderr);
+    let t = (await tasks())[0];
+    assert.deepEqual(t.paths, ACCEPTED);
+
+    // task.update --paths: refused updates change nothing (not even the title given with them).
+    for (const [p, text] of REFUSED) {
+      x = jo('task', 'update', 'T1', '--title', 'Changed', '--paths', `docs,${p}`);
+      assert.equal(x.status, 1, `${p}: ${x.stdout}`);
+      assert.ok(x.stderr.includes(text), `${p}: ${x.stderr}`);
+    }
+    t = (await tasks())[0];
+    assert.equal(t.title, 'Good');
+    assert.deepEqual(t.paths, ACCEPTED);
+    assert.equal(t.reworked, undefined);
+    x = jo('task', 'update', 'T1', '--paths', 'lib/git.mjs,web/fonts/');
+    assert.equal(x.status, 0, x.stderr);
+    assert.deepEqual((await tasks())[0].paths, ['lib/git.mjs', 'web/fonts/']);
+
+    // The API refuses too (no jo in between).
+    const res = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer tok-task-manager' }, body: JSON.stringify({ name: 'task.add', args: { title: 'Bad', paths: ['test/page'] } }) });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, NOTHING('test/page'));
+    assert.equal((await tasks()).length, 1);
+  } finally {
+    eng.kill('SIGTERM');
+  }
+});

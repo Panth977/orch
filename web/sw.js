@@ -29,6 +29,7 @@
 // Messages from the page ({ type, id }, replies on the MessageChannel port if one came, else to the page):
 //   orch:usage        -> { textBytes, mediaBytes, mediaItems, lastFullSave, cap, textOver }
 //   orch:save-all     -> { done, of, saving: true } per project, then { done, of, lastFullSave, saving: false }
+//                        (one shape, made by OrchOutbox.sw in outbox.js; docs/offline.html has the table)
 //   orch:clear-media  -> the usage after every media item is removed
 //   orch:keep         { base, payload }: the open page's payload, saved within 5 s
 //   orch:tick         { why: open | online | shown | interval }: a full save when one is due
@@ -44,7 +45,7 @@ const WAIT = 4000; // how long a request waits for the engine before a saved cop
 const PERSONAS = ['product-owner', 'task-manager', 'developer', 'qaqc', 'main', 'rnd'];
 const SHELL = ['/', '/app.js', '/app.css', '/say.js', '/outbox.js', '/settings.js', '/install.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png',
   '/icon-maskable-192.png', '/icon-maskable-512.png',
-  ...['developer', 'lead', 'main', 'panth', 'product-owner', 'qaqc', 'rnd', 'task-manager'].map((a) => `/avatars/${a}.svg`)];
+  ...['developer', 'lead', 'main', 'panth', 'product-owner', 'qaqc', 'rnd', 'task-manager'].map((a) => `/avatars/${a}.svg`)]; // actor kind before 1.1.0: the owner's picture keeps its 1.0 file name
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(TEXT).then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting()));
@@ -429,20 +430,22 @@ function saveAll() {
   if (saving) return saving;
   saving = (async () => {
     const tell = (x) => { for (const w of watchers) { try { w(x); } catch {} } };
+    // An outbox.js from before 1.1.0 kept by the browser has no OrchOutbox.sw: the same shape, written once more.
+    const note = self.OrchOutbox?.sw ?? { saveNote: (done, of) => ({ done, of, saving: true }), saveDone: (done, of, lastFullSave) => ({ done, of, lastFullSave, saving: false }) };
     const home = await saveScope('');
     const live = (home.projects ?? []).filter((p) => !p.archived);
     const of = live.length;
-    tell({ done: 0, of, saving: true });
+    tell(note.saveNote(0, of));
     let done = 0;
     for (const p of live) {
       await saveScope(`/p/${encodeURIComponent(p.id)}`).catch(() => {});
       done += 1;
-      tell({ done, of, saving: true });
+      tell(note.saveNote(done, of));
     }
     await forget(new Set(live.map((p) => `/p/${encodeURIComponent(p.id)}`)));
     const at = new Date().toISOString();
     await setKv('lastFullSave', at);
-    tell({ done, of, lastFullSave: at, saving: false });
+    tell(note.saveDone(done, of, at));
     return at;
   })().finally(() => { saving = null; });
   return saving;

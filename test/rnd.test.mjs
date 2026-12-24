@@ -15,7 +15,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jo-rnd-'));
 const cfg = loadConfig({ stateDir: tmp, claudeBin: path.join(here, 'rnd-brain.mjs'), repo: path.join(tmp, 'repo'), rndClones: path.join(tmp, 'clones'), runTimeoutMin: 120 });
 fs.chmodSync(cfg.claudeBin, 0o755);
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (f()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('timed out'); };
-const OWNER = { kind: 'panth' };
+const OWNER = { kind: 'owner' };
 
 test('R&D: a message opens a session, the answer comes back, the next one resumes it', async () => {
   fs.mkdirSync(cfg.repo, { recursive: true });

@@ -23,7 +23,7 @@ const REFUSED = 'Only the owner changes orch-wide settings.';
 
 test('the lead is refused; every other actor kind reads the settings', () => {
   const orch = { settings: () => ({ maxDevs: 3 }) };
-  for (const kind of ['panth', 'main', 'agent', 'rnd']) assert.deepEqual(showSettings(orch, { kind }), { maxDevs: 3 }, kind);
+  for (const kind of ['owner', 'main', 'agent', 'rnd']) assert.deepEqual(showSettings(orch, { kind }), { maxDevs: 3 }, kind);
   for (const actor of [{ kind: 'lead' }, { kind: 'home' }, {}, null]) assert.throws(() => showSettings(orch, actor), /only the owner or an agent reads the orch-wide settings/);
 });
 
@@ -77,7 +77,7 @@ test('settings.show and settings.set through the engine with real tokens, on the
     const owner = (await cmd(ROOT, 'settings.show', {})).body.result;
     assert.equal(owner.maxDevs, 3);
     assert.equal(owner.model, 'stand-in-0');
-    assert.equal(Object.keys(owner).length, 17);
+    assert.equal(Object.keys(owner).length, 18); // 1.1.0 added commitAuthor
     const tokens = { 'Main agent': 'tok-main-agent', 'R&D': run.token, ...Object.fromEntries(personas.map((r, i) => [r, `tok-${r}-${i}`])) };
     const before = fs.readFileSync(config);
     for (const base of URLS) {

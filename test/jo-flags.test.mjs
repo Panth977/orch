@@ -1,0 +1,129 @@
+// jo's value flags need a value (1.1.0 S6). `jo project update proja --ship` once stored the ship command "true":
+// now every flag the help shows with a value, given alone or followed straight by another flag, is refused before
+// anything is sent (a stub engine counts 0 requests), and a scratch engine's project stays as it was. --ship ''
+// still removes the project setting; flags with no value (--all) still work alone. The table in bin/jo.mjs covers
+// every flag the help header names.
+import assert from 'node:assert/strict';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createProject } from '../lib/projects.mjs';
+import { MOVED_KEYS } from '../lib/settings.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const JO = path.join(HERE, '../bin/jo.mjs');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
+const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
+const run = (args, env) => {
+  try { return { code: 0, out: execFileSync(process.execPath, [JO, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), err: '' }; }
+  catch (e) { return { code: e.status, out: String(e.stdout), err: String(e.stderr) }; }
+};
+// The flags the S6 row names, with the command that takes each.
+const CASES = [
+  ['ship', ['project', 'update', 'proja']], ['major', ['project', 'update', 'proja']], ['commit', ['project', 'update', 'proja']],
+  ['knowledge', ['project', 'update', 'proja']], ['name', ['project', 'update', 'proja']], ['repo', ['project', 'update', 'proja']],
+  ['paths', ['task', 'add']], ['title', ['task', 'add']],
+];
+// The stub engine runs in this process, so jo must run without blocking it.
+const runAsync = (args, env) => new Promise((resolve) => execFile(process.execPath, [JO, ...args], { env, encoding: 'utf8' }, (e, out, err) => resolve({ code: e ? e.code : 0, out, err })));
+const refusal = (k) => `--${k} needs a value (use --${k} '' to remove it)`;
+
+test('every flag the help header names is in the value table or the bare table', () => {
+  const src = fs.readFileSync(JO, 'utf8');
+  const header = src.split('\nimport ')[0];
+  const list = (name) => JSON.parse(src.match(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`))[1].replace(/'/g, '"'));
+  const value = list('VALUE_FLAGS');
+  const bare = list('BARE_FLAGS');
+  const moved = MOVED_KEYS.map((k) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`));
+  const named = [...new Set(header.match(/--[a-z][a-z-]*/g).map((f) => f.slice(2)))];
+  for (const f of named) assert.ok(value.includes(f) || bare.includes(f) || moved.includes(f), `--${f} is in neither table`);
+  for (const f of ['ship', 'major', 'commit', 'knowledge', 'name', 'repo', 'paths', 'title']) assert.ok(value.includes(f), f);
+  for (const f of ['all', 'fix', 'product']) assert.ok(bare.includes(f) && !value.includes(f), f);
+});
+
+test('a value flag alone or before another flag is refused before any request', async () => {
+  let hits = 0;
+  const stub = http.createServer((req, res) => { hits++; res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"result":{}}'); });
+  await new Promise((r) => stub.listen(0, '127.0.0.1', r));
+  const port = stub.address().port;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-joflags-stub-'));
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_URL: `http://127.0.0.1:${port}/p/proja` });
+  try {
+    for (const [k, cmd] of CASES) {
+      for (const args of [[...cmd, `--${k}`], [...cmd, `--${k}`, '--commit', 'x'], [...cmd, `--${k}`, '--all']]) {
+        const r = await runAsync(args, env);
+        assert.equal(r.code, 1, args.join(' '));
+        assert.equal(r.err.trim(), refusal(k), args.join(' '));
+        assert.equal(r.out, '', args.join(' '));
+      }
+    }
+    // The stub answers: a request would have been counted.
+    assert.equal((await runAsync(['project', 'update', 'proja', '--ship', 'x'], env)).code, 0);
+    assert.equal(hits, 1, 'only the last, valid command reached the stub');
+  } finally { stub.close(); fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('on a scratch engine: refused flags change nothing, --ship \'\' removes, --all works alone', { timeout: 60_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-joflags-'));
+  const port = 46000 + Math.floor(Math.random() * 900);
+  const home = path.join(dir, 'home');
+  const repo = path.join(dir, 'repos', 'proja');
+  fs.mkdirSync(repo, { recursive: true });
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  createProject(home, { id: 'proja', name: 'Alpha', repo, settings: { ship: 'echo shipped', commit: true } });
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_TICK_MS: '200', JO_BELL_CMD: '', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs') });
+  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const pjson = path.join(home, 'projects', 'proja', 'project.json');
+  const project = () => JSON.parse(fs.readFileSync(pjson, 'utf8'));
+  try {
+    const end = Date.now() + 30_000;
+    for (;;) { try { if ((await fetch(`http://127.0.0.1:${port}/api/state`)).ok) break; } catch {} if (Date.now() > end) throw new Error('engine did not start'); await sleep(150); }
+    const before = fs.readFileSync(pjson, 'utf8');
+    for (const [k] of CASES.slice(0, 6)) {
+      for (const args of [['project', 'update', 'proja', `--${k}`], ['project', 'update', 'proja', `--${k}`, '--commit', 'x']]) {
+        const r = run(args, env);
+        assert.equal(r.code, 1, args.join(' '));
+        assert.equal(r.err.trim(), refusal(k));
+      }
+    }
+    const pEnv = { ...env, JO_URL: `http://127.0.0.1:${port}/p/proja` };
+    assert.equal(run(['task', 'add', '--title', 'X', '--paths'], pEnv).err.trim(), refusal('paths'));
+    assert.equal(run(['task', 'add', '--title', '--paths', 'lib/'], pEnv).err.trim(), refusal('title'));
+    assert.equal((await (await fetch(`${pEnv.JO_URL}/api/state`)).json()).state.tasks?.length ?? 0, 0, 'no task made');
+    assert.equal(fs.readFileSync(pjson, 'utf8'), before, 'project.json unchanged');
+    const p = project();
+    assert.equal([p.name, p.repo, ...Object.entries(p.settings).filter(([k]) => k !== 'commit').map(([, v]) => v)].filter((v) => v === true || v === 'true').length, 0, '0 stored true');
+    assert.equal(project().settings.ship, 'echo shipped');
+    // S6b: --all alone still works (and keeps the next word positional); --ship '' removes the project setting.
+    const shown = run(['show', '--all'], pEnv);
+    assert.equal(shown.code, 0, shown.err);
+    const removed = run(['project', 'update', 'proja', '--ship', ''], env);
+    assert.equal(removed.code, 0, removed.err);
+    assert.equal('ship' in project().settings, false, JSON.stringify(project().settings));
+    assert.equal(project().settings.commit, true, 'the other project setting stays');
+  } finally {
+    eng.kill();
+    await new Promise((r) => eng.once('exit', r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('jo help and docs/cli.html state the task path rule; docs/release-flow.html names the commit note (S5d)', () => {
+  const help = execFileSync(process.execPath, [JO, 'help'], { env: cleanEnv({ ORCH_HOME: os.tmpdir(), JO_PORT: '1' }), encoding: 'utf8' });
+  const cli = fs.readFileSync(path.join(HERE, '../docs/cli.html'), 'utf8');
+  const texts = [
+    'Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /',
+    'Path "/x/y" must be inside the repository',
+    'Path "web/*.png" has a wildcard: name each file',
+  ];
+  for (const t of texts) { assert.ok(help.includes(t), `jo help: ${t}`); assert.ok(cli.includes(t), `docs/cli.html: ${t}`); }
+  assert.match(help, /an existing file or folder, a new file with its extension, or a new folder\s+ending in \//);
+  assert.ok(help.includes("--ship needs a value (use --ship '' to remove it)") && cli.includes("--ship needs a value (use --ship '' to remove it)"));
+  assert.ok(fs.readFileSync(path.join(HERE, '../docs/release-flow.html'), 'utf8').includes('Commit: T3 owns test/page, which matches nothing; nothing from it was committed.'));
+});

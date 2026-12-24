@@ -108,7 +108,9 @@ session.</p>
 <h2 id="state">State</h2>
 <p>Each scope has one <code>state.json</code> (<code>lib/store.mjs</code>). Only the engine process writes it, atomically
 (tmp file + rename); agents and the owner change it only through <code>/api/cmd</code>. Listeners are told 300 ms after a
-save (the page's live stream).</p>
+save (the page's live stream). An actor kind stored for the owner is <code>owner</code>; at its first load after 1.1.0
+each scope keeps a copy of its old file in <code>state.pre-1.1.0.json</code> (written only if absent) and rewrites the
+older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor kind owner: N items migrated</code> per scope).</p>
 <div class="tbl"><table>
 <tr><th>Key</th><th>What</th></tr>
 <tr><td><code>engine</code></td><td><code>paused</code>, <code>stopped</code>, <code>pid</code>, <code>started_at</code>, <code>heartbeat_at</code>, <code>rate_limited_until</code>, <code>error</code></td></tr>
@@ -210,6 +212,12 @@ save (the page's live stream).</p>
 <tr><td><code>settings.test.mjs</code></td><td>Orch-wide settings: every rule and its refusal text, <code>config.json</code> kept, old project values dropped, the secure name (unset, valid, expired), form answers from the outbox once or refused; a scratch engine with 4 projects and the fake claude (a change reaches each next job, a running job keeps its model, <code>jo settings</code>, <code>jo url</code>, <code>jo project open</code>, agents refused).</td></tr>
 <tr><td><code>tts.test.mjs</code></td><td>Voice settings, Kokoro worker, clip cache.</td></tr>
 <tr><td><code>mdfy.test.mjs</code></td><td>HTML to Markdown; document checks.</td></tr>
+<tr><td><code>actor-migration.test.mjs</code></td><td>The owner's actor kind <code>owner</code> (1.1.0): a 1.0.3-shaped state migrated once, <code>state.pre-1.1.0.json</code> kept, the count logged per scope (home, two projects on a scratch engine), 0 at the second load.</td></tr>
+<tr><td><code>file-route.test.mjs</code></td><td><code>/file/</code> and <code>/media/</code> on the root and <code>/p/&lt;id&gt;/</code>: plain files 200, symlinks 404, malformed names 400, 200 random names never 500.</td></tr>
+<tr><td><code>task-paths.test.mjs</code></td><td>The task path rule through <code>jo</code> with a task manager token: accepted and refused paths with the exact texts, nothing made or changed on a refusal.</td></tr>
+<tr><td><code>test-env.test.mjs</code></td><td>What a caller passes to <code>loadConfig</code> wins over an agent's <code>JO_*</code> variables; the tests never touch live data.</td></tr>
+<tr><td><code>commit-author.test.mjs</code></td><td>Who signs the lead's commits: git's own identity, else the <code>commitAuthor</code> setting.</td></tr>
+<tr><td><code>jo-flags.test.mjs</code></td><td>Value flags of <code>jo</code> need a value; flags without one still work alone.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
 </table></div>
 

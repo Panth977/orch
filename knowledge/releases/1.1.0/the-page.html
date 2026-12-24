@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The page · 1.1.0 Safe and clean 1.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-cli.html">Engine and CLI</a><a href="the-page.html" class="on">The page</a></nav>
+<main class="doc">
+  <h1>The page</h1>
+  <p class="sub">1.1.0 · rows S7 to S10: times, the Discard button, back online while typing, the service worker message, the offline doc</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.1.0 The page" src="assets/the-page.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The four page fixes, each shown before and after, with its check.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Today</th><th>After 1.1.0</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>S7</td><td><code>Lead · 02:11 AM</code> beside <code>saved at 17:42</code>; Discard 51 x 14 px.</td><td><code>Lead · 02:11</code>; Discard 44 x 44 px or more on a phone.</td><td>web/app.js, web/app.css</td></tr>
+      <tr><td>S8</td><td>Cursor in a field: offline pill and disabled Save for 39 s and more.</td><td>Online within 10 s; text and cursor kept.</td><td>web/app.js</td></tr>
+      <tr><td>S9</td><td>swAsk waits for <code>type: 'progress'</code>; sw.js sends <code>{saving: true}</code>.</td><td>One shape, written down.</td><td>web/app.js, web/sw.js, web/settings.js</td></tr>
+      <tr><td>S10</td><td>docs/offline.html says text size comes from <code>storage.estimate()</code>.</td><td>It says the service worker's own tally.</td><td>docs/offline.html</td></tr>
+    </tbody>
+  </table>
+  <p>web/ is read live: the owner's page changes the moment a file is saved. Keep every file valid at every save.</p>
+
+  <h2 id="s7">S7 24-hour times and a Discard you can tap</h2>
+  <p>Every time of day the page shows is 24-hour <code>HH:MM</code>, two digits each, whatever the browser's language or region:
+  messages, remarks, questions, form answers, the offline strip, Settings &gt; Offline "last full save", run logs. Dates and
+  "3 min ago" stay as they are.</p>
+  <div class="mocks">
+    <div class="phone"><strong>Main room, phone, before</strong>
+      <pre>Lead · 02:11 AM
+1.0.3 is deployed
+
+You · 02:14 PM
+Waiting to send
+
+Not delivered: question settled
+[Discard]  (51 x 14 px)</pre></div>
+    <div class="phone"><strong>Main room, phone, after</strong>
+      <pre>Lead · 02:11
+1.0.3 is deployed
+
+You · 14:14
+Waiting to send
+
+Not delivered: question settled
+[  Discard  ]  (44 x 44 px or more)</pre></div>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S7a</td><td>A message at 02:11 shows <code>02:11</code>, one at 14:14 shows <code>14:14</code>, in an en-US and an en-GB browser.</td><td>test/page-render.test.mjs with both locales; a scratch engine in a browser with each locale.</td><td>0 AM or PM on the page</td></tr>
+      <tr><td>S7b</td><td>Every time listed above follows it (the offline strip, Settings &gt; Offline, remarks, run logs).</td><td>Look at each in en-US.</td><td>All 24-hour</td></tr>
+      <tr><td>S7c</td><td>Discard in a "Not delivered" outbox row is at least 44 px wide and 44 px high at 390 px window width, and keeps its look on desktop.</td><td>Measure the button's box in a 390 x 844 window.</td><td>44 x 44 px or more</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s8">S8 Back online while typing</h2>
+  <p>Today the page holds its redraw while an input or text area has focus, so the offline pill and the disabled Save stay
+  until a click outside. After 1.1.0 the online state (the pill, Save and every button that needs the engine) follows the
+  engine whatever has focus; the field being typed in is not redrawn, so nothing typed, the cursor position and the focus
+  are lost.</p>
+  <div class="mocks">
+    <div class="desk"><strong>Home &gt; Projects &gt; Alpha &gt; Edit, engine back</strong>
+      <pre>t = 0 s    engine answers again
+           [Offline]  Name [ Alpha Dev|     ]   [Save] disabled
+t &lt;= 10 s  pill gone  Name [ Alpha Dev|     ]   [Save] enabled
+           cursor still after "Dev", focus still in the field</pre></div>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S8a</td><td>Engine away, cursor in home &gt; Projects &gt; Alpha &gt; Edit &gt; Name, text typed; start the engine: the pill goes and Save enables while focus stays in the field.</td><td>Scratch engine, browser script as /tmp/a35-g/scripts/of7-home-back-typed.mjs did (a new copy if gone); time from the engine's first answer.</td><td>10 s gate; 5 s target</td></tr>
+      <tr><td>S8b</td><td>The typed text, the cursor position and the focus are the same before and after; Save then saves what was typed.</td><td>Same script: value, selectionStart, document.activeElement.</td><td>Same</td></tr>
+      <tr><td>S8c</td><td>The same in the main room's message box and in home Settings fields; and going offline with focus shows the pill within 10 s.</td><td>Same script on those fields.</td><td>10 s</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s9">S9 One progress message between page and service worker</h2>
+  <p>Settings &gt; Offline "Save everything now" shows "Saving N of M projects". web/sw.js sends its progress as one message
+  shape; whatever reads it (web/settings.js, and <code>swAsk</code> in web/app.js if it is kept) reads that same shape. If nothing
+  uses <code>swAsk</code>'s progress, it is removed. The shapes are written in docs/offline.html, as a table of message, sender,
+  fields.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S9a</td><td>docs/offline.html lists every message between the page and web/sw.js (orch:usage, orch:save-all, orch:clear-media, orch:keep and the progress message) with its fields, matching web/sw.js.</td><td>Read both side by side.</td><td>Matches</td></tr>
+      <tr><td>S9b</td><td>A test sends the progress message as web/sw.js sends it and the reader reports progress; Save everything now still counts "Saving 0 of 2 projects" to done on a scratch engine with Alpha and Beta.</td><td>test/outbox.test.mjs; the browser.</td><td>Pass</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s10">S10 docs/offline.html says what is counted</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S10a</td><td>The size section says: text and documents are counted from the service worker's own tally of what it saved; media from the orch-media entries; Clear saved media lowers the total by what was cleared, also after a reload. It names <code>storage.estimate()</code> nowhere as the source of these numbers.</td><td>Read docs/offline.html beside web/sw.js usage().</td><td>0 mentions as the source</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

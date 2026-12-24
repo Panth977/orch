@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine and CLI · 1.1.0 Safe and clean 1.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-cli.html" class="on">Engine and CLI</a><a href="the-page.html">The page</a></nav>
+<main class="doc">
+  <h1>Engine and CLI</h1>
+  <p class="sub">1.1.0 · rows S1 to S6: tests, commits, the owner's actor kind, file links, task paths, jo flags</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.1.0 Engine and CLI" src="assets/engine-and-cli.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Each of the six fixes: what goes wrong today, the rule, the exact texts and the check.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Today</th><th>After 1.1.0</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>An agent's npm test writes repo.zip, voice-1.m4a, login_screen.png into the live inbox; test/room.test.mjs fails.</td><td>Tests write only into their own temp folders and pass.</td></tr>
+      <tr><td>S2</td><td>Author and committer <code>&lt;login&gt;@&lt;machine&gt;.local</code>.</td><td><code>orch &lt;orch@noreply.invalid&gt;</code>, or the repository's own git identity.</td></tr>
+      <tr><td>S3</td><td>Actor kind <code>panth</code> in 47 lines.</td><td>Actor kind <code>owner</code>; old data migrated once.</td></tr>
+      <tr><td>S4</td><td>Symlink served; bad name answers 500.</td><td>404 and 400.</td></tr>
+      <tr><td>S5</td><td>A prefix such as <code>test/page</code> accepted, then silently left out of the commit.</td><td>Refused at <code>jo task add</code>; a thread note at commit.</td></tr>
+      <tr><td>S6</td><td><code>--ship</code> alone stores <code>"true"</code>.</td><td>Refused with a text.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s1">S1 Tests never touch live data</h2>
+  <p>An agent runs with <code>JO_STATE_DIR</code>, <code>JO_MEMORY_DIR</code>, <code>JO_URL</code>, <code>JO_TOKEN</code> set to its live project.
+  Today <code>loadConfig</code> lets <code>JO_STATE_DIR</code> win over the <code>stateDir</code> a test passes. After 1.1.0: what a caller passes to
+  <code>loadConfig</code> wins over the environment, and every test that starts an engine or a jo command gives it its own
+  temp folders and ports. Running the tests from an agent's shell is the same as from a clean shell.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S1a</td><td>With a sentinel folder <code>S</code> (empty <code>S/state/inbox</code>, <code>S/memory</code>, <code>S/home</code>) and <code>JO_STATE_DIR=S/state JO_MEMORY_DIR=S/memory ORCH_HOME=S/home JO_URL=http://127.0.0.1:9 JO_TOKEN=x JO_PROJECT=proja</code>, npm test writes no file under <code>S</code>.</td><td>Run npm test with these set; <code>find S -type f | wc -l</code>.</td><td>0 files</td></tr>
+      <tr><td>S1b</td><td>The same run passes, test/room.test.mjs included.</td><td>npm test exit code and summary.</td><td>0 failures</td></tr>
+      <tr><td>S1c</td><td>A test (test/test-env.test.mjs) proves the rule: <code>loadConfig({ stateDir })</code> with <code>JO_STATE_DIR</code> set returns the passed <code>stateDir</code>; same for <code>memoryDir</code> and <code>home</code>.</td><td>Read the test; it runs in npm test.</td><td>Passes</td></tr>
+    </tbody>
+  </table>
+  <p>Never check S1 against <code>~/.orch</code> or the live ports: the sentinel folder stands for live data.</p>
+
+  <h2 id="s2">S2 Commits carry no host name</h2>
+  <p>Who signs a commit the lead makes (build commit, Product Knowledge commit, a patch), in every project:</p>
+  <pre>1. git config user.email gives a value (repository, global or system, set by a person)
+     -> git's own user.name and user.email, unchanged
+2. otherwise
+     -> the orch-wide setting commitAuthor, for author AND committer
+        default: orch &lt;orch@noreply.invalid&gt;
+never: the identity git makes up from the login and the machine name</pre>
+  <p>The setting is orch-wide (stored in <code>ORCH_HOME/config.json</code>), set only by the owner: on home Settings as a text
+  field labelled "Commit author" under Bell, or <code>jo settings set commitAuthor "Name &lt;email&gt;"</code>. Agents read it with
+  <code>jo settings</code>. A change applies from the next commit, without a restart once 1.1.0 runs.</p>
+
+  <div class="mocks">
+    <div class="desk"><strong>Home &gt; Settings</strong>
+      <pre>Bell            [on]
+Commit author   [ orch &lt;orch@noreply.invalid&gt;      ]
+                Used when a repository has no git email of its own.
+                ------------------------------------------------
+                Commit author must look like: Name &lt;email&gt;   (red, on a wrong value)</pre></div>
+  </div>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S2a</td><td>Scratch repository with no git email anywhere (<code>GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1</code>): the lead's commit has author and committer <code>orch &lt;orch@noreply.invalid&gt;</code>.</td><td>test/commit-author.test.mjs; <code>git log -1 --format='%an %ae %cn %ce'</code>.</td><td>Exact match</td></tr>
+      <tr><td>S2b</td><td>The setting takes <code>Name &lt;email&gt;</code>: a name of 1 to 100 characters without <code>&lt;</code> or <code>&gt;</code>, an email with one <code>@</code> and no spaces, 200 characters in all at most. Anything else is refused with <code>Commit author must look like: Name &lt;email&gt;</code>, on the page under the field and from jo (exit 1); the old value stays. <code>''</code> sets the default again.</td><td>Set <code>orch</code>, <code>&lt;a@b&gt;</code>, <code>orch &lt;ab&gt;</code>, a 201-character value: each refused; <code>''</code>: default.</td><td>4 of 4 refused</td></tr>
+      <tr><td>S2c</td><td>Set <code>Alpha Dev &lt;dev@example.com&gt;</code>: the next commit uses it, no restart.</td><td>Scratch engine; commit; git log.</td><td>Exact match</td></tr>
+      <tr><td>S2d</td><td>A repository with its own <code>user.email</code> keeps it: the commit is signed by that identity, not the setting.</td><td>Scratch repository with <code>git config --local user.email</code>; commit.</td><td>Exact match</td></tr>
+      <tr><td>S2e</td><td>Only the owner sets it: an agent token gets the usual owner-only refusal through the engine, on <code>/api/cmd</code> and <code>/p/proja/api/cmd</code>.</td><td>HTTP with a real agent token on a scratch engine.</td><td>Refused twice</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s3">S3 The owner's actor kind is <code>owner</code></h2>
+  <p>Every place the engine, the page, the service worker and jo name the owner as an actor uses the kind <code>owner</code>.
+  Old data says <code>panth</code>: the engine's state files, the page's offline copies, outbox items queued by a 1.0.3 page.
+  Those keep working. The literal <code>panth</code> may stay in exactly two places, each with the comment
+  <code>// actor kind before 1.1.0</code>: the engine's migration (lib) and the page's reader of old data (web), plus their tests.</p>
+  <pre>stored before 1.1.0        after the restart (once)        the page reads
+{ kind: 'panth' }    -->   { kind: 'owner' }               'panth' or 'owner' -> "You"
+state.json                 state.pre-1.1.0.json kept       offline copies, outbox items</pre>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S3a</td><td>No other line in lib/, web/ (vendor excluded), bin/, test/, docs/, README.md, roles/, skills/, templates/ holds <code>panth</code> as a word.</td><td><code>grep -rnwi panth</code> over these on the build commit; every hit carries the comment above or is in test/actor-migration.test.mjs.</td><td>0 other hits</td></tr>
+      <tr><td>S3b</td><td>New items (a message, an answer, a remark the owner writes) store kind <code>owner</code>; every owner-only command still accepts the owner and refuses the rest, with the same texts as 1.0.3.</td><td>npm test; a scratch engine: send a message, read state.json.</td><td>All pass</td></tr>
+      <tr><td>S3c</td><td>The page shows an item of kind <code>panth</code> and of kind <code>owner</code> the same: as "You", same place, same look.</td><td>test/page-render.test.mjs renders both.</td><td>Same output</td></tr>
+      <tr><td>S3d</td><td>A 1.0.3 page's offline copy and a queued outbox item (kind <code>panth</code>) still show after the new web/ loads, and the item is sent once and accepted by a 1.1.0 engine; also by a 1.0.3 engine before the restart (web/ is read live first).</td><td>Scratch engine: queue offline with 1.0.3 web/, switch web/, reconnect; then the same against 1.0.3 lib/.</td><td>Sent once; 0 lost</td></tr>
+      <tr><td>S3e</td><td>On its first load, the engine copies each scope's <code>state.json</code> to <code>state.pre-1.1.0.json</code> (only if that file does not exist), rewrites every stored kind <code>panth</code> to <code>owner</code>, saves, and logs <code>actor kind owner: N items migrated</code> for that scope. A second load migrates 0 and logs 0.</td><td>test/actor-migration.test.mjs on a 1.0.3-shaped state; a scratch ORCH_HOME with two projects.</td><td>Count matches; second run 0</td></tr>
+      <tr><td>S3f</td><td><code>jo show</code> and the docs name the owner <code>owner</code> (docs/api.html Actors list).</td><td>Read docs/api.html; jo show on a scratch engine.</td><td>Matches</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s4">S4 File links refuse symlinks and bad names</h2>
+  <p>Applies to <code>/file/</code> and <code>/media/</code> on the root and on <code>/p/&lt;id&gt;/</code>.</p>
+  <table>
+    <thead><tr><th>Request</th><th>Answer</th><th>Body</th></tr></thead>
+    <tbody>
+      <tr><td>A file that exists, a plain file inside its folder</td><td>200, as 1.0.3</td><td>the file</td></tr>
+      <tr><td>No such file</td><td>404</td><td><code>Not found</code></td></tr>
+      <tr><td>A symlink, or a name whose real path leaves the folder</td><td>404 (it is not told apart from missing)</td><td><code>Not found</code></td></tr>
+      <tr><td>Malformed: bad percent-encoding (<code>%E0%A4%A</code>), a NUL byte, a <code>..</code> part, a backslash, empty</td><td>400</td><td><code>Bad file name</code></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S4a</td><td>Inbox symlink <code>4-link.png -&gt; state.json</code>: 404, the body holds nothing of state.json.</td><td>test/file-route.test.mjs; curl on a scratch engine.</td><td>404</td></tr>
+      <tr><td>S4b</td><td><code>/file/%E0%A4%A</code>, <code>/file/..%2Fstate.json</code>, <code>/file/a%00.png</code>, <code>/file/a%5Cb.png</code>: 400 each.</td><td>Same test; curl.</td><td>4 of 4</td></tr>
+      <tr><td>S4c</td><td>No name of 200 random byte strings gives 500.</td><td>A loop in the test.</td><td>0 of 200</td></tr>
+      <tr><td>S4d</td><td>Pictures, voice notes and videos in threads still open, offline copies included.</td><td>Scratch engine: open a picture and a video.</td><td>All open</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s5">S5 Task paths that match nothing are refused</h2>
+  <p>In <code>jo task add</code> and <code>jo task update --paths</code> (checked in the engine command, so the API refuses too), each path must be one of:</p>
+  <table>
+    <thead><tr><th>Path</th><th>Accepted?</th><th>Refusal text</th></tr></thead>
+    <tbody>
+      <tr><td>An existing file or folder in the repository (<code>lib/git.mjs</code>, <code>docs/</code>, <code>docs</code>)</td><td>Yes</td><td>-</td></tr>
+      <tr><td>A new file whose last part has an extension (<code>test/task-paths.test.mjs</code>)</td><td>Yes</td><td>-</td></tr>
+      <tr><td>A new folder written with a trailing <code>/</code> (<code>web/fonts/</code>)</td><td>Yes</td><td>-</td></tr>
+      <tr><td>Anything else (<code>test/page</code>, <code>web/icon</code>)</td><td>No</td><td><code>Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /</code></td></tr>
+      <tr><td>Absolute, or with a <code>..</code> part</td><td>No</td><td><code>Path "/x/y" must be inside the repository</code></td></tr>
+      <tr><td>With <code>*</code>, <code>?</code> or <code>[</code></td><td>No</td><td><code>Path "web/*.png" has a wildcard: name each file</code></td></tr>
+    </tbody>
+  </table>
+  <p>One bad path refuses the whole command (exit 1, no task made or changed), and the text names the first bad path.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S5a</td><td>Every row of the table above, through the engine with a real task manager token.</td><td>test/task-paths.test.mjs.</td><td>Every case</td></tr>
+      <tr><td>S5b</td><td>An existing name with no extension (<code>web/vendor</code>, <code>bin/jo</code>) is accepted because it exists; a new name whose only dot is in a folder part (<code>a.b/c</code>) is refused.</td><td>Same test.</td><td>Accepted</td></tr>
+      <tr><td>S5c</td><td>At commit, for each owned path that matches no file (an old task, a deleted file), the lead posts one thread note: <code>Commit: T3 owns test/page, which matches nothing; nothing from it was committed.</code> The commit goes on.</td><td>Scratch engine e2e: a task with such a path; read the thread.</td><td>1 note per path</td></tr>
+      <tr><td>S5d</td><td>docs/cli.html and the bin/jo.mjs header state the rule.</td><td>Read both.</td><td>Matches</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="s6">S6 Value flags need a value</h2>
+  <p>Every jo flag that <code>jo help</code> shows with a value (<code>--ship &lt;value&gt;</code>, <code>--major</code>, <code>--commit</code>, <code>--knowledge</code>,
+  <code>--name</code>, <code>--repo</code>, <code>--paths</code>, <code>--title</code>, ...) given with no value, or followed straight by another flag, is refused
+  before anything is sent:</p>
+  <pre>$ jo project update proja --ship
+--ship needs a value (use --ship '' to remove it)
+$ echo $?
+1
+$ jo project update proja --ship ''     # still removes the project setting
+</pre>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S6a</td><td><code>--ship</code> alone and <code>--ship --commit x</code>: exit 1, the text above (with the flag's own name), no request reaches the engine.</td><td>test/jo-flags.test.mjs against a scratch engine; its state unchanged.</td><td>0 stored "true"</td></tr>
+      <tr><td>S6b</td><td>Flags the help shows with no value (such as <code>--all</code>) still work alone; <code>--ship ''</code> removes.</td><td>Same test.</td><td>Pass</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

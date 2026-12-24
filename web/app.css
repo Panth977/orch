@@ -935,6 +935,12 @@ img.plogo { background: none; border: 0; }
 .pics .mph, .audios .mph { max-width: 360px; }
 .obwait { color: var(--warn); }
 .obbad { color: var(--bad); }
+/* Discard in a "Not delivered" row: a link-like word on desktop, a 44 x 44 px target on a phone (it measured
+   51 x 14 px at 390 px wide, 1.1.0 S7c). The box grows; the word and its line stay where they were. */
+@media (max-width: 820px) {
+  button.obdrop { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; vertical-align: middle; }
+  .bm button.obdrop { margin: -15px 0; } /* in a bubble's meta line the line keeps its height; under a form it takes its room */
+}
 .qlock { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; margin-top: 8px; }
 .qsend.qlock { justify-content: flex-end; }
 .qform.locked .qopt { cursor: default; opacity: .75; }

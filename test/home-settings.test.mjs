@@ -35,6 +35,7 @@ test('every field of the table, with its label, control and default', () => {
     ['buildCache', 'Shared build caches', 'switch', true], ['rndClones', 'R&D clones', 'text', '<repo>-rnd'],
     ['tsvgPlayer', 'TSVG player', 'path', ''], ['whisperBin', 'whisper', 'path', ''], ['whisperModel', 'whisper model', 'path', ''],
     ['ffmpegBin', 'ffmpeg', 'path', ''], ['bell', 'Ring when the owner is needed', 'switch', true], ['bellEveryMin', 'Ring again every, minutes', 'number', 60],
+    ['commitAuthor', 'Commit author', 'text', 'orch <orch@noreply.invalid>'],
   ];
   assert.deepEqual(plain(T.FIELDS.map((f) => f.slice(0, 4))), want);
   const html = S.view({});
@@ -271,4 +272,55 @@ test('P7: the 445 MB case: clear, text does not grow, no "Text alone is over 500
   assert.equal(next.mediaItems, 1);
   assert.equal(next.textOver, false);
   assert.equal(await run(`caches.open('orch-media').then((c) => c.match('/p/projA/file/9-new.png')).then(Boolean)`), true);
+});
+
+// ── 1.1.0 S2: Commit author under Bell ──
+test('S2: Commit author is the last field of Bell, with its hint and a red line under it for a refusal', () => {
+  const bell = T.SECTIONS.find((x) => x[0] === 'bell')[3];
+  assert.deepEqual(plain(bell.map((f) => f[0])), ['bell', 'bellEveryMin', 'commitAuthor']);
+  const html = S.view({});
+  const sec = html.slice(html.indexOf('id="settings-bell"'), html.indexOf('id="settings-offline"'));
+  assert.match(sec, /<label for="os-commitAuthor">Commit author<\/label><div class="oin"><input type="text" id="os-commitAuthor" data-oskey="commitAuthor" value="orch &lt;orch@noreply.invalid&gt;"/);
+  assert.match(sec, /<small>Used when a repository has no git email of its own\.<\/small><small class="orule" data-osrefused="commitAuthor" role="status"><\/small>/);
+  assert.ok(sec.indexOf('os-bellEveryMin') < sec.indexOf('os-commitAuthor'), 'under Bell');
+  assert.doesNotMatch(sec, /maxlength/, 'a 201-character value can be typed, and the engine refuses it');
+});
+
+/** A field of the page, as save() and setStatus() touch it. */
+function fieldRoot(key) {
+  const el = (cls = '') => ({ className: cls, textContent: '', value: '', disabled: false, classList: { set: new Set(), toggle(c, on) { if (on) this.set.add(c); else this.set.delete(c); }, contains(c) { return this.set.has(c); } } });
+  const parts = { [`[data-osst="${key}"]`]: el('ost'), [`[data-osrefused="${key}"]`]: el('orule'), [`[data-oskey="${key}"]`]: el() };
+  return { parts, querySelector: (q) => parts[q] ?? null };
+}
+
+test('S2: each refused commit author shows the engine\'s text in red under the field, and the old value stays', async () => {
+  const RULE = 'Commit author must look like: Name <email>';
+  const ctx = vm.createContext({ URL, URLSearchParams, setTimeout, clearTimeout, calls: [] });
+  ctx.fetch = async (url, o) => { const b = JSON.parse(o.body); ctx.calls.push(b); const ok = b.args.value === '' || (/^[^<>]{1,100} <[^\s@<>]+@[^\s@<>]+>$/.test(b.args.value) && b.args.value.length <= 200); return { ok, json: async () => (ok ? { result: { value: b.args.value || 'orch <orch@noreply.invalid>' } } : { error: RULE }) }; };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8'), ctx);
+  const t = ctx.orchSettings._t;
+  const stored = 'orch <orch@noreply.invalid>';
+  const page = { offline: false, data: { orch: { settings: { commitAuthor: stored } } } };
+  for (const bad of ['orch', '<a@b>', 'orch <ab>', `${'n'.repeat(192)} <a@b.cd>`]) {
+    const root = fieldRoot('commitAuthor');
+    root.parts['[data-oskey="commitAuthor"]'].value = bad;
+    await t.save(root, page, 'commitAuthor', bad);
+    const under = root.parts['[data-osrefused="commitAuthor"]'];
+    assert.equal(under.textContent, RULE, bad);
+    assert.equal(root.parts['[data-osst="commitAuthor"]'].textContent, '', 'the text is under the field, not beside it');
+    assert.ok(root.parts['[data-oskey="commitAuthor"]'].classList.contains('bad'), 'the field is marked red');
+    assert.equal(root.parts['[data-oskey="commitAuthor"]'].value, bad, 'what was typed stays, to be fixed');
+    assert.equal(!('commitAuthor' in t.st.shown) || t.st.shown.commitAuthor === stored, true, 'the stored value is still the old one');
+  }
+  assert.equal(`${'n'.repeat(192)} <a@b.cd>`.length, 201);
+  assert.equal(ctx.calls.length, 4);
+  const root = fieldRoot('commitAuthor');
+  await t.save(root, page, 'commitAuthor', 'Alpha Dev <dev@example.com>');
+  assert.equal(root.parts['[data-osrefused="commitAuthor"]'].textContent, '', 'a good value clears the red line');
+  assert.equal(root.parts['[data-osst="commitAuthor"]'].textContent, 'Saved');
+  const empty = fieldRoot('commitAuthor');
+  await t.save(empty, page, 'commitAuthor', '');
+  assert.equal(empty.parts['[data-oskey="commitAuthor"]'].value, 'orch <orch@noreply.invalid>', "'' sets the default again, and the field shows it");
+  const css = fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8');
+  assert.match(css, /\.oset \.ofl small\.orule \{ color: var\(--bad\); \}/, 'the line under is red');
 });

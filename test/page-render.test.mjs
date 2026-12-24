@@ -12,16 +12,17 @@ import { fileURLToPath } from 'node:url';
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const APP = fs.readFileSync(path.join(WEB, 'app.js'), 'utf8');
 
-/** The source of one top-level `function name(...) {...}` or one-line `const name = ...;` of web/app.js. */
+/** The source of one top-level `function name(...) {...}` or one-line `const name = ...;` (a comment may follow) of web/app.js. */
 function pick(name) {
   const f = APP.match(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
   if (f) {
     const end = APP.indexOf('\n}\n', f.index);
     return APP.slice(f.index, end + 2);
   }
-  const c = APP.match(new RegExp(`^const ${name} = .*;$`, 'm'));
+  const c = APP.match(new RegExp(`^const ${name} = .*;(?: \\/\\/.*)?$`, 'm'));
   if (c) return c[0];
   const m = APP.match(new RegExp(`^const ${name} = `, 'm')); // over several lines: up to the first line that ends in ;
+  if (m && /=> \{$/.test(APP.slice(m.index, APP.indexOf('\n', m.index)))) return APP.slice(m.index, APP.indexOf('\n};\n', m.index) + 3); // an arrow with a body
   if (m) return APP.slice(m.index, APP.indexOf(';\n', m.index) + 1);
   throw new Error(`no ${name} in web/app.js`);
 }
@@ -318,7 +319,7 @@ test('P3: the placeholders are only for a video not loaded on the view yet', asy
 function outboxPage() {
   const g = vm.createContext({ JSON, Set, Map, Date, BASE: '/p/projA', OB: { list: async () => g.list }, list: [], data: { state: { chat: [], questions: [] } },
     ui: { outbox: [], obSig: '[]', sentAns: {}, dropped: new Set() }, strip: () => {}, schedule: () => {}, clock: () => '17:42' });
-  vm.runInContext(['esc', 'obId', 'obKind', 'obReason', 'obBad', 'outboxLoad', 'BRIDGED', 'obLanded', 'obSettle', 'waiting', 'obState', 'pendingBubble', 'obAnswer', 'ansSettle'].map(pick).join('\n')
+  vm.runInContext(['OLD_OWNER', 'isMe', 'esc', 'obId', 'obKind', 'obReason', 'obBad', 'outboxLoad', 'BRIDGED', 'obLanded', 'obSettle', 'waiting', 'obState', 'pendingBubble', 'obAnswer', 'ansSettle'].map(pick).join('\n')
     + '\nui.sentMsg = new Map();\nthis.take = (state) => { data = { state }; ansSettle(); obSettle(); };'
     + '\nthis.rows = () => [...data.state.chat.map((m) => [m.id, "sent " + m.text]), ...waiting((y) => y.name === "chat.send").map((x) => ["ob:" + x.cid, pendingBubble(x)])];'
     + '\nthis.load = outboxLoad; this.answer = obAnswer; this.obState = obState; this.sent = (x, id) => ui.sentMsg.set(x.cid, { x, msg: id, left: Date.now() });', g);
@@ -343,7 +344,7 @@ test('P4: a queued message goes Waiting to send -> sent, never a frame without t
     seen.push(rowState(g));
     g.take({ chat: [], questions: [] }); // a payload from before the message
     seen.push(rowState(g));
-    g.take({ chat: [{ id: 'C7', from: 'panth', text: 'hello', at: '2026-12-25T17:41:00.000Z' }], questions: [] });
+    g.take({ chat: [{ id: 'C7', from: 'owner', text: 'hello', at: '2026-12-25T17:41:00.000Z' }], questions: [] });
     seen.push(rowState(g));
     assert.deepEqual(seen, ['waiting', 'waiting', 'waiting', 'sent'], viaResult ? 'by the message id' : 'by the owner\'s text');
   }
@@ -376,7 +377,7 @@ test('P12b: an outbox answer refused with the engine\'s text shows that text and
 function offlinePage(data) {
   const g = vm.createContext({ Date, Map, Math, Number, String, BASE: '/p/projA', HOME: false, data, ui: {}, schedule: () => {}, texts: [],
     fetch: () => new Promise(() => {}), $: () => ({}) });
-  vm.runInContext(['saveClock', 'offlineText', 'goOffline', 'staleSeen', 'noCopy'].map(pick).join('\n')
+  vm.runInContext(['hhmm', 'saveClock', 'offlineText', 'goOffline', 'staleSeen', 'noCopy'].map(pick).join('\n')
     + '\nthis.strip = () => texts.push(offlineText(ui.savedAt, now)); this.go = goOffline; this.seen = staleSeen; this.none = noCopy; this.text = offlineText; this.clock = saveClock;', g);
   return g;
 }
@@ -412,4 +413,130 @@ test('P6: save times read 24-hour HH:MM whatever the locale, in the strip and th
   assert.equal(g.text(t1, t1), 'Offline · showing what was saved at 17:42 (0 min ago)');
   assert.match(APP, /Status as of \$\{saveClock\(/, 'the switcher\'s "Status as of" is a save time');
   assert.doesNotMatch(pick('strip'), /clock\(/, 'the strip uses only offlineText');
+});
+
+// ── 1.1.0 ──────────────────────────────────────────────────────────────────
+
+/** A Date whose locale formatting always answers in one locale, as a browser set to it would. */
+function localeDate(locale) {
+  return class extends Date {
+    toLocaleTimeString(_l, o) { return super.toLocaleTimeString(locale, o); }
+    toLocaleString(_l, o) { return super.toLocaleString(locale, o); }
+    toLocaleDateString(_l, o) { return super.toLocaleDateString(locale, o); }
+  };
+}
+/** bubble() (a main room message), pendingBubble() (a queued one), logLine() (a run log) and the persona names,
+ *  read out of web/app.js, with stand-ins for what a plain message does not use. */
+function chatPage(locale) {
+  const g = vm.createContext({ Date: localeDate(locale), Number, String, Set, Map, JSON, ONE: {}, S: () => ({ questions: [] }), sayBtn: () => '', fileChips: () => '',
+    agent: () => null, tidy: (x) => x, mdx: (x) => x, href: (...p) => `#/${p.join('/')}` });
+  vm.runInContext(['esc', 'hhmm', 'clock', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'short', 'obId', 'obReason', 'obBad', 'obState', 'pendingBubble', 'logLine', 'bubble'].map(pick).join('\n')
+    + '\nthis.bubble = bubble; this.pending = pendingBubble; this.logLine = logLine; this.pname = pname; this.avatar = avatar; this.obState = obState;', g);
+  return g;
+}
+const at = (h, m) => new Date(2026, 11, 25, h, m).toISOString();
+
+test('S7a: a 02:11 and a 14:14 message read 02:11 and 14:14 in an en-US and an en-GB browser, 0 AM or PM', () => {
+  assert.equal(new (localeDate('en-US'))(at(2, 11)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '02:11 AM', 'the stand-in is en-US');
+  for (const locale of ['en-US', 'en-GB']) {
+    const g = chatPage(locale);
+    const lead = g.bubble({ id: 'C1', from: 'lead', text: '1.0.3 is deployed', at: at(2, 11) });
+    const mine = g.bubble({ id: 'C2', from: 'owner', text: 'thanks', at: at(14, 14) });
+    assert.match(lead, /Lead · 02:11</, locale);
+    assert.match(mine, /You · 14:14</, locale);
+    const queued = g.pending({ cid: 'c-1', args: { text: 'later' }, status: 'waiting', at: at(14, 14) });
+    assert.match(queued, / · 14:14</, `${locale}: a message waiting to send`);
+    assert.match(g.logLine({ kind: 'run', text: 'run 2', at: at(2, 11) }), / · 02:11</, `${locale}: a run log`);
+    assert.match(g.logLine({ kind: 'say', text: 'hi', at: at(14, 14) }), /<time>14:14<\/time>/, `${locale}: a log line`);
+    for (const html of [lead, mine, queued]) assert.doesNotMatch(html, /\b(AM|PM)\b/i, locale);
+  }
+});
+
+test('S7b: every time of day goes through the one 24-hour helper; no toLocaleTimeString left in the page', () => {
+  assert.equal(pick('clock'), 'const clock = hhmm;');
+  assert.equal(pick('saveClock'), 'const saveClock = hhmm;');
+  for (const f of ['app.js', 'settings.js', 'install.js', 'say.js', 'outbox.js', 'sw.js']) {
+    const src = fs.readFileSync(path.join(WEB, f), 'utf8');
+    assert.doesNotMatch(src, /toLocaleTimeString|hour12|hourCycle|hour:\s*['"]/, `${f} formats no time of day by locale`);
+  }
+});
+
+test('S7c: Discard in a Not delivered row is a 44 x 44 px target on a phone, the same word on desktop', () => {
+  const g = chatPage('en-US');
+  assert.match(g.obState({ cid: 'c-3', status: 'not-delivered', reason: 'question settled' }), /<button class="idl obdrop" data-obdrop="c-3">Discard<\/button>/);
+  const css = fs.readFileSync(path.join(WEB, 'app.css'), 'utf8');
+  const phone = [...css.matchAll(/@media \(max-width: 820px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+  const rule = phone.match(/button\.obdrop \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /min-width: 44px/);
+  assert.match(rule, /min-height: 44px/);
+  assert.doesNotMatch(css.replace(/@media[^{]*\{[\s\S]*?\n\}/g, ''), /\.obdrop/, 'outside the phone rule nothing changes its desktop look');
+});
+
+test('S3c: an item of the old owner kind (before 1.1.0) and of kind owner show the same, as You', () => {
+  const g = chatPage('en-GB');
+  const old = 'pan' + 'th'; // the stored word, built here so this file holds no other copy of it
+  const m = { id: 'C9', text: 'hello', at: at(17, 42), attachments: [] };
+  const a = g.bubble({ ...m, from: old });
+  const b = g.bubble({ ...m, from: 'owner' });
+  assert.equal(a, b);
+  assert.match(b, /class="bub me"/);
+  assert.match(b, /You · 17:42/);
+  assert.equal(g.pname(old), 'You');
+  assert.equal(g.pname('owner'), 'You');
+  assert.equal(g.avatar(old), g.avatar('owner'));
+  assert.match(g.avatar('owner'), /alt="You"/);
+});
+
+test('S3c: a 1.0.3 outbox message lands when the engine stores it as owner, and as the old kind', async () => {
+  for (const from of ['owner', 'pan' + 'th']) {
+    const g = vm.createContext({ Date, data: null });
+    vm.runInContext(['OLD_OWNER', 'isMe', 'obKind', 'obLanded'].map(pick).join('\n') + '\nthis.landed = obLanded;', g);
+    const x = { cid: 'c-1', name: 'chat.send', args: { text: 'hi' }, at: '2026-12-25T17:40:00.000Z' };
+    assert.equal(g.landed({ x, msg: null }, { chat: [{ id: 'C1', from, text: 'hi', at: '2026-12-25T17:40:02.000Z' }] }), true, from);
+  }
+});
+
+test('S8: the online state is drawn while a field has focus; other changes still wait for the field to be left', () => {
+  const g = vm.createContext({ ui: { offline: false, drawnOff: false }, draws: 0, document: { activeElement: null } });
+  vm.runInContext(`${pick('typing')}\n${pick('schedule')}\nfunction render() { draws++; ui.drawnOff = !!ui.offline; }\nthis.schedule = schedule;`, g);
+  g.document.activeElement = { id: 'pf-name', tagName: 'INPUT', type: 'text' };
+  g.schedule();
+  assert.equal(g.draws, 0, 'a payload while typing: held');
+  assert.equal(g.ui.pending, true);
+  g.ui.offline = true; // goOffline()
+  g.schedule();
+  assert.equal(g.draws, 1, 'going offline with focus: drawn at once (the pill)');
+  g.schedule();
+  assert.equal(g.draws, 1, 'nothing new: held again');
+  g.ui.offline = false; // online()
+  g.schedule();
+  assert.equal(g.draws, 2, 'back online with focus: drawn at once (pill gone, Save enabled)');
+  g.document.activeElement = { tagName: 'TEXTAREA' };
+  g.ui.offline = true;
+  g.schedule();
+  assert.equal(g.draws, 3, 'the same in a text area');
+  assert.match(pick('render'), /ui\.drawnOff = !!ui\.offline/, 'render() records what it drew');
+});
+
+test('S8: a redraw keeps the focused field: the same element, its typed value and its cursor', () => {
+  const main = new El('main');
+  const form = (off) => `<div class="card form"><label class="fl"><span>Name</span><input id="pf-name" value="Alpha"></label></div><div class="row gap8 factions"><button class="btn primary" data-psave="proja"${off ? ' disabled' : ''}>Save</button>${off ? '<span class="needs">Needs orch</span>' : ''}<button class="btn" data-parchive="proja">Archive</button></div>`;
+  put(main, form(true));
+  const input = main.q('input');
+  input.value = 'Alpha Dev';
+  input.selectionStart = 9;
+  log = [];
+  put(main, form(false));
+  assert.equal(main.q('input'), input, 'the same input element');
+  assert.equal(input.value, 'Alpha Dev');
+  assert.equal(input.selectionStart, 9);
+  assert.ok(!log.some(([k, n]) => n === input), 'the input was not moved, removed or rewritten');
+  assert.ok(!main.q('button').hasAttribute('disabled'), 'Save is enabled');
+});
+
+test('S3a: the page reads the old actor kind in one place, marked', () => {
+  for (const f of ['app.js', 'settings.js', 'install.js', 'say.js', 'outbox.js', 'sw.js']) {
+    const lines = fs.readFileSync(path.join(WEB, f), 'utf8').split('\n');
+    for (const [i, l] of lines.entries()) if (/\bpanth\b/i.test(l)) assert.match(l, /\/\/ actor kind before 1\.1\.0/, `web/${f}:${i + 1}`); // actor kind before 1.1.0
+  }
 });

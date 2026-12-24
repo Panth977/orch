@@ -91,7 +91,7 @@ test('P11: an empty value removes a project setting (its default again); a key n
 test('P12c: settings.show is read by the owner, the Main agent and every agent; the command checks who', () => {
   const settings = { model: 'sonnet', maxDevs: 4 };
   const run = homeApply({ cfg: { home }, registry: null, orch: { settings: () => settings } });
-  for (const actor of [{ kind: 'panth' }, { kind: 'main' }, { kind: 'agent', id: 'A1', role: 'developer' }, { kind: 'rnd', id: 'R1' }]) assert.deepEqual(run(newState(), 'settings.show', {}, actor), settings, actor.kind);
+  for (const actor of [{ kind: 'owner' }, { kind: 'main' }, { kind: 'agent', id: 'A1', role: 'developer' }, { kind: 'rnd', id: 'R1' }]) assert.deepEqual(run(newState(), 'settings.show', {}, actor), settings, actor.kind);
   assert.throws(() => run(newState(), 'settings.show', {}, { kind: 'lead', id: null }), /only the owner or an agent reads the orch-wide settings/);
 });
 
@@ -114,7 +114,7 @@ test('import: an engine that ran on its own comes in paused, with its memory and
 
 test('thread folders: make, move into, rename, delete (the threads stay)', () => {
   const s = newState();
-  const me = { kind: 'panth' };
+  const me = { kind: 'owner' };
   const a = apply(s, 'rnd.new', { title: 'one' }, me);
   apply(s, 'rnd.folder.new', { name: 'Ideas' }, me);
   assert.throws(() => apply(s, 'rnd.folder.new', { name: 'Ideas' }, me), /exists/);
@@ -130,7 +130,7 @@ test('thread folders: make, move into, rename, delete (the threads stay)', () =>
 
 test('the outbox sends again until it gets an answer: one client id, one message', () => {
   const s = newState();
-  const send = () => once(s, 'c-1', () => apply(s, 'rnd.send', { text: 'hi' }, { kind: 'panth' }));
+  const send = () => once(s, 'c-1', () => apply(s, 'rnd.send', { text: 'hi' }, { kind: 'owner' }));
   const first = send();
   const again = send();
   assert.equal(s.rnd.sessions.length, 1);
@@ -142,7 +142,7 @@ test('the outbox sends again until it gets an answer: one client id, one message
 
 test('a fresh project: the Setup Agent thread, its key marks the setup done and picks the major', () => {
   const s = newState({ major: 1 });
-  const OWNER = { kind: 'panth' };
+  const OWNER = { kind: 'owner' };
   const a = apply(s, 'rnd.send', { text: 'set it up', setup: true }, OWNER);
   const b = apply(s, 'rnd.send', { text: 'and the branch?', setup: true }, OWNER);
   assert.equal(a.session, b.session, 'one Setup Agent thread per project');

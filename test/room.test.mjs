@@ -13,7 +13,7 @@ import { flagFile, syncFlags, take } from '../lib/room.mjs';
 import { createServer } from '../lib/server.mjs';
 import { makeRelease, newState, openStore } from '../lib/store.mjs';
 
-const OWNER = { kind: 'panth' };
+const OWNER = { kind: 'owner' };
 const as = (a) => ({ kind: 'agent', id: a.id, role: a.role });
 const cfg = loadConfig({ maxAgents: 2, maxDevs: 1 });
 function world() {
@@ -156,6 +156,6 @@ test('the standing request returns the moment the owner writes; only the agent i
     fs.writeFileSync(path.join(dir, 'inbox', '1-a.zip'), 'zip');
     assert.equal((await fetch(`${base}/file/1-a.png`)).status, 200);
     assert.equal((await fetch(`${base}/file/1-a.zip`)).status, 404);
-    assert.equal((await fetch(`${base}/file/..%2Fstate.json`)).status, 404);
+    assert.equal((await fetch(`${base}/file/..%2Fstate.json`)).status, 400); // a bad name (1.1.0 S4b)
   } finally { server.close(); }
 });

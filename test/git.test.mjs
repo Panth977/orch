@@ -44,6 +44,7 @@ test('build commit takes the release paths only; staged work of others stays sta
   assert.deepEqual(files, ['core/a.rs', 'knowledge/releases/5.0.0/index.html']);
   assert.match(git(repo, 'status', '--porcelain'), /^A {2}other\.txt/m);
   assert.match(r.thread.at(-1).text, /Build committed/);
+  assert.deepEqual(r.thread.filter((m) => /matches nothing/.test(m.text)).map((m) => m.text), ['Commit: T1 owns missing/, which matches nothing; nothing from it was committed.']);
   // ship with ship: false -> tag only
   r.notes = 'works';
   r.git.ship = { status: 'due' };
@@ -74,6 +75,45 @@ test('an owned name that is not a path takes the new files it starts; others sta
   assert.deepEqual(files, ['lib/a.mjs', 'test/outbox.test.mjs', 'web/icon-maskable-192.png', 'web/icon-maskable.svg']);
   const left = git(repo, 'ls-files', '--others', '--exclude-standard').split('\n').sort();
   assert.deepEqual(left, ['.gitignore', 'gone-not/x', 'stray.txt', 'test/other.test.mjs', 'test/outbox-dir/deep.mjs']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('S5c: an owned path that matches nothing gets one thread note at commit; the commit goes on', () => {
+  const { dir, repo } = scratch();
+  const cfg = loadConfig({ repo, commit: true, ship: false });
+  const s = newState({ major: 5 });
+  apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
+  const r = s.releases[0];
+  r.tasks = [
+    { id: 'T1', title: 'core', deps: [], paths: ['core/'], status: 'done' },
+    { id: 'T2', title: 'other', deps: [], paths: ['lib/a.mjs'], status: 'done' },
+    { id: 'T3', title: 'commit', deps: [], paths: ['test/page', 'README.md', 'web/icon'], status: 'done' },
+    { id: 'T4', title: 'again', deps: [], paths: ['test/page'], status: 'done' }, // the same path: one note, for the first task
+  ];
+  for (const d of ['core', 'lib', 'test', 'web']) fs.mkdirSync(path.join(repo, d));
+  fs.writeFileSync(path.join(repo, 'core/a.rs'), 'x\n');
+  fs.writeFileSync(path.join(repo, 'lib/a.mjs'), 'x\n');
+  fs.writeFileSync(path.join(repo, 'test/page-render.test.mjs'), 'x\n'); // test/page starts it: matches
+  const missing = [];
+  releasePaths(cfg, r, missing);
+  assert.deepEqual(missing, [{ task: 'T3', path: 'web/icon' }]);
+  fs.rmSync(path.join(repo, 'test/page-render.test.mjs')); // now test/page matches nothing
+  r.git = { build: { status: 'due' } };
+  const [did] = syncGit(cfg, s);
+  assert.equal(did.status, 'done');
+  const notes = r.thread.filter((m) => m.by === 'lead' && /matches nothing/.test(m.text)).map((m) => m.text);
+  assert.deepEqual(notes, [
+    'Commit: T3 owns test/page, which matches nothing; nothing from it was committed.',
+    'Commit: T3 owns web/icon, which matches nothing; nothing from it was committed.',
+  ]);
+  assert.deepEqual(git(repo, 'show', '--name-only', '--format=', r.git.build.sha).split('\n').sort(), ['core/a.rs', 'lib/a.mjs'], 'the commit went on');
+  assert.match(r.thread.at(-1).text, /^Build committed/);
+  // The ship commit does not say it again.
+  r.notes = 'works';
+  r.git.ship = { status: 'due' };
+  syncGit(cfg, s);
+  assert.equal(r.git.ship.status, 'done');
+  assert.equal(r.thread.filter((m) => /matches nothing/.test(m.text)).length, 2);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

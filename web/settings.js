@@ -6,7 +6,8 @@
 //   bind   called after every render; fills each part in place and touches only what changed: a field's value is
 //          set only when the stored value changed and the field is not being typed in
 //
-// Sections, in order, each with its anchor: Agents, Voice, Voice notes, Bell, Offline, Address (#/settings/<id>).
+// Sections, in order, each with its anchor: Agents, Voice, Voice notes, Bell (and Commit author), Offline, Address
+// (#/settings/<id>).
 // A field saves on blur, on Enter, and at once for a switch or a choice, through the home command settings.set;
 // "Saved" shows for 2 s; a refusal shows the engine's rule in red ("Between 1 and 16. Not saved.") and the stored
 // value stays. Offline (the engine away) every field is read only with "Needs orch to be running".
@@ -44,11 +45,15 @@
     ['bell', 'Bell', 'This Mac rings when a form or an agent in the main room waits for you.', [
       ['bell', 'Ring when the owner is needed', 'switch', true, ''],
       ['bellEveryMin', 'Ring again every, minutes', 'number', 60, '5 to 1440.'],
+      // Who signs the lead's commits in a repository with no git email (1.1.0 S2): the engine checks Name <email>.
+      ['commitAuthor', 'Commit author', 'text', 'orch <orch@noreply.invalid>', 'Used when a repository has no git email of its own.'],
     ]],
     ['offline', 'Offline', 'What this device keeps so orch opens with the engine away.', []],
     ['address', 'Address', 'Where orch is reached. Set in config.json; shown here.', []],
   ];
   const FIELDS = SECTIONS.flatMap(([, , , f]) => f);
+  // Fields whose refusal shows in red on its own line under the hint (a long rule), not beside the field.
+  const REFUSED_UNDER = new Set(['commitAuthor']);
   const NEEDS_ORCH = new Set(['agents', 'voice-notes', 'bell', 'address']);
   const SAVED_MS = 2000;
 
@@ -194,7 +199,7 @@
     else if (type === 'choice') input = `<select id="${id}" data-oskey="${key}"${dis}>${MODES.map((m) => `<option${m === value ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
     else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis}>`;
     else input = `<input type="text" id="${id}" data-oskey="${key}" value="${esc(value)}" spellcheck="false" autocomplete="off"${type === 'path' ? ' class="path"' : ''}${key === 'model' || key === 'rndModel' ? ` list="os-models" maxlength="80"${key === 'rndModel' ? ' placeholder="(same as Model)"' : ''}` : ''}${dis}>`;
-    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}</div>`;
+    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}${REFUSED_UNDER.has(key) ? `<small class="orule" data-osrefused="${key}" role="status"></small>` : ''}</div>`;
   };
 
   /** The page's skeleton: constant, so a re-render never replaces it. bind() fills it. */
@@ -226,7 +231,10 @@
   function setStatus(root, key, kind, text) {
     st.status[key] = kind ? { kind, text } : null;
     const el = root.querySelector(`[data-osst="${key}"]`);
-    if (el) { el.className = `ost${kind ? ` ${kind}` : ''}`; el.textContent = text ?? ''; }
+    const under = root.querySelector(`[data-osrefused="${key}"]`);
+    const beside = under && kind === 'bad' ? '' : text ?? '';
+    if (el) { el.className = `ost${kind && beside ? ` ${kind}` : ''}`; el.textContent = beside; }
+    if (under) { const t = kind === 'bad' ? text ?? '' : ''; if (under.textContent !== t) under.textContent = t; }
     root.querySelector(`[data-oskey="${key}"]`)?.classList.toggle('bad', kind === 'bad');
     clearTimeout(st.timers[key]);
     if (kind === 'ok') st.timers[key] = setTimeout(() => setStatus(root, key, null), SAVED_MS);
@@ -252,6 +260,10 @@
     } else {
       // Saved: keep the value as the stored one until the payload brings it, so a re-render does not flip it back.
       st.shown[key] = body.result?.value !== undefined ? (body.result.value ?? '') : value;
+      // The engine stored something else than what was typed ('' sets the default again): the field shows it at once.
+      // Not when the owner typed on after pressing Enter: what they type is never overwritten.
+      const el = root.querySelector(`[data-oskey="${key}"]`);
+      if (!isSwitch && !same(st.shown[key], value) && el && same(el.value, value)) syncField(root, key, st.shown[key], c.offline, true);
       for (const [k, v] of Object.entries(body.result?.also ?? {})) { st.shown[k] = v; syncField(root, k, v, c.offline, true); }
       setStatus(root, key, 'ok', 'Saved');
     }
@@ -268,7 +280,10 @@
   function syncField(root, key, value, ro, force = false) {
     const el = root.querySelector(`[data-oskey="${key}"]`);
     if (!el) return;
-    if (el.disabled !== !!ro) {
+    // The field being typed in is never disabled: that would take the focus and the cursor away when the engine goes
+    // (1.1.0 S8). It stays open; leaving it while offline says "Needs orch to be running. Not saved.", then it locks.
+    const typingHere = typeof document !== 'undefined' && document.activeElement === el && el.tagName === 'INPUT';
+    if (el.disabled !== !!ro && !(ro && typingHere)) {
       // The engine went away with an edit not saved: it stays in the field, marked, to be saved when orch is back.
       if (ro && !el.classList.contains('osw') && el.__osv !== undefined && el.value !== el.__osv && st.status[key]?.kind !== 'bad') setStatus(root, key, 'bad', 'Needs orch to be running. Not saved.');
       el.disabled = !!ro;
@@ -282,10 +297,11 @@
     if (el.value !== v) el.value = v;
   }
 
-  /** Is a message from the service worker a progress note (not the final answer)? web/sw.js marks them saving: true. */
-  const isProgress = (m) => m.saving === true || m.type === 'progress' || m.type === 'orch:progress';
+  /** The progress a message from the service worker carries ({ done, of }), else null (the final answer). The one
+   *  reader of the shape web/sw.js sends: OrchOutbox.sw in web/outbox.js (1.1.0 S9; docs/offline.html). */
+  const progressOf = (m) => (globalThis.OrchOutbox?.sw?.progressOf ?? ((x) => (x && x.saving === true ? { done: x.done, of: x.of } : null)))(m);
   // The service worker (web/sw.js): a request on its own channel; progress notes before the final answer.
-  // Its own messenger, not ctx.sw, so the progress notes are read the one way this page needs.
+  // The page's only messenger to the service worker (app.js has none since 1.1.0).
   async function ask(ctx, type, onProgress) {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !globalThis.isSecureContext) throw new Error('off');
     const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('off')), 4000))]);
@@ -298,7 +314,8 @@
       const arm = () => { clearTimeout(timer); timer = setTimeout(() => { ch.port1.close(); no(new Error('no answer')); }, type === 'orch:save-all' ? 120000 : 8000); };
       ch.port1.onmessage = (e) => {
         const m = e.data ?? {};
-        if (isProgress(m)) { arm(); onProgress?.(m); return; }
+        const p = progressOf(m);
+        if (p) { arm(); onProgress?.(p); return; }
         clearTimeout(timer); ch.port1.close();
         if (m.error) no(new Error(m.error)); else ok(m);
       };
@@ -423,7 +440,11 @@
         save(box, c, key, value);
       };
       box.addEventListener('change', (e) => { if (e.target.matches?.('select[data-oskey]')) send(e.target); });
-      box.addEventListener('focusout', (e) => { if (e.target.matches?.('input[data-oskey]')) send(e.target); });
+      box.addEventListener('focusout', (e) => {
+        if (!e.target.matches?.('input[data-oskey]')) return;
+        send(e.target);
+        if (box.__osCtx?.offline) e.target.disabled = true; // kept open while typed in offline (syncField), locked once left
+      });
       box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('input[data-oskey]')) { e.preventDefault(); send(e.target); } });
       box.addEventListener('input', (e) => { const k = e.target.dataset?.oskey; if (k && st.status[k]?.kind === 'bad') setStatus(box, k, null); });
       box.addEventListener('click', (e) => {
@@ -439,7 +460,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 // jo: the one command everybody uses to talk to the engine.
 //
+// A flag shown with a value needs one: given alone or followed straight by another flag it is refused before anything
+// is sent (--ship needs a value (use --ship '' to remove it)), exit 1. '' is a value: --ship '' removes the setting.
+// Flags shown without a value (--all, --fix, --product) never take one.
+//
 // Agents (JO_URL, JO_AGENT, JO_TOKEN are set for them):
 //   jo show [5.0.0]                               the release: stage, document, thread, tasks, QAQC
 //   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
@@ -28,6 +32,11 @@
 //                   jo engine done --why "..."
 //   task manager:   jo task add --title --desc --accept --deps T1,T2 --paths dir1,dir2
 //                   jo task update T3 [--desc --accept --deps --paths]  |  jo qaqc plan --file aspects.json
+//                   each --paths entry: an existing file or folder, a new file with its extension, or a new folder
+//                   ending in /; one bad path refuses the whole command, naming the first:
+//                     Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /
+//                     Path "/x/y" must be inside the repository
+//                     Path "web/*.png" has a wildcard: name each file
 //                   jo ops plan --file ops.json ([{ title, what, verify }]) | jo ops plan --none "why nothing changes in production"
 //   developer:      jo task reject --why "..."  |  jo task remark "what I built"
 //                   deploy job only: jo ops done O1 --text "what I did, how I checked" | jo ops fail O1 --text "why"
@@ -59,7 +68,7 @@
 // The owner and the main orch:
 //   jo chat "text" [--kind feature|bug] [--file x.zip]   write to the lead (what the page's chat does)
 //   jo say A28 "text" [--file x.png]          write to an agent in the main room  |  jo room close A28 ends the talk
-//   jo answer Q1 "text" | --json '{"id":"choice"}' [--note]   answer a question's form (what the page's Send does)
+//   jo answer Q1 "text" | --json '{"id":"choice"}' [--note "..."]   answer a question's form (what the page's Send does)
 //   jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]   withdraw questions; the asking agent resumes
 //   jo up | down | status | url              run the engine (detached) / stop it / how it is; url: the secure name
 //                                            (https://<tailscaleCert>:<httpsPort>/) first when there is one
@@ -81,17 +90,33 @@ import { MOVED_KEYS } from '../lib/settings.mjs';
 
 const cfg = loadConfig();
 const [, , ...argv] = process.argv;
-const flags = {};
-const pos = [];
-for (let i = 0; i < argv.length; i++) {
-  const a = argv[i];
-  if (a.startsWith('--')) {
-    const k = a.slice(2);
-    if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) flags[k] = argv[++i];
-    else flags[k] = true;
-  } else pos.push(a);
-}
 const die = (m) => { console.error(m); process.exit(1); };
+// Flags that take a value. One given alone or followed straight by another flag is refused before anything is sent:
+// `jo project update proja --ship` once stored the project's ship command as "true". '' is a value (--ship '' removes).
+const VALUE_FLAGS = ['accept', 'blocker', 'brief-file', 'chat', 'color', 'commit', 'deps', 'desc', 'doc', 'enabled',
+  'failures-file', 'file', 'form', 'from', 'goal', 'html', 'id', 'items', 'json', 'kind', 'knowledge', 'log', 'logo', 'major',
+  'max', 'metrics-file', 'min', 'must-answer', 'n', 'name', 'none', 'note', 'options', 'pages', 'paths', 'pid', 'project',
+  'prompt', 'prompt-file', 'refs', 'release', 'repo', 'role', 'say', 'ship', 'summary', 'tail', 'task', 'text', 'title', 'to',
+  'topic', 'until', 'value', 'verdict', 'video', 'why'];
+// Flags that never take a value (jo show --all 1.1.0 keeps 1.1.0 as the release).
+const BARE_FLAGS = ['all', 'fix', 'product'];
+function parseArgs(args) {
+  const flags = {};
+  const pos = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (!a.startsWith('--')) { pos.push(a); continue; }
+    const k = a.slice(2);
+    const has = args[i + 1] !== undefined && !args[i + 1].startsWith('--');
+    if (VALUE_FLAGS.includes(k) && !has) return { error: `--${k} needs a value (use --${k} '' to remove it)` };
+    if (has && !BARE_FLAGS.includes(k)) flags[k] = args[++i];
+    else flags[k] = true;
+  }
+  return { flags, pos };
+}
+const parsed = parseArgs(argv);
+if (parsed.error) die(parsed.error);
+const { flags, pos } = parsed;
 const HOME = homeUrl(cfg);
 // Which project a command is for: agents have JO_URL; the owner names it (--project, JO_PROJECT) or stands in its
 // repository. Home commands (jo project ..., jo up, jo status) need none.
@@ -164,7 +189,7 @@ async function settings(sub) {
 }
 async function project(sub, id) {
   const show = (p) => console.log(`${p.id.padEnd(16)} ${p.archived ? 'archived' : p.enabled ? (p.paused ? 'paused' : p.live ? 'running' : 'off') : 'disabled'}  ${p.name}  ${p.repo}${p.release ? `  ${p.release.id} ${p.release.stage}` : ''}${p.asks ? `  ${p.asks} waiting for you` : ''}`);
-  const fields = () => ({ name: flags.name, repo: flags.repo, desc: flags.desc, logo: flags.logo != null ? (flags.logo === true ? '' : path.isAbsolute(String(flags.logo)) || !fs.existsSync(String(flags.logo)) ? flags.logo : path.resolve(String(flags.logo))) : undefined, color: flags.color, brief: flags['brief-file'] ? fs.readFileSync(path.resolve(flags['brief-file']), 'utf8') : undefined, settings: settingsOf() });
+  const fields = () => ({ name: flags.name, repo: flags.repo, desc: flags.desc, logo: flags.logo != null ? (path.isAbsolute(String(flags.logo)) || !fs.existsSync(String(flags.logo)) ? flags.logo : path.resolve(String(flags.logo))) : undefined, color: flags.color, brief: flags['brief-file'] ? fs.readFileSync(path.resolve(flags['brief-file']), 'utf8') : undefined, settings: settingsOf() });
   switch (sub) {
     case undefined: case 'list': { const l = await homeCmd('project.list', {}); if (!l.length) console.log('No projects yet: jo project create --name "X" --repo /path/to/repo'); return l.forEach(show); }
     case 'show': return console.log(JSON.stringify(await homeCmd('project.show', { id: id ?? die('jo project show <id>') }), null, 2));

@@ -156,7 +156,10 @@ start:</p>
   <code>test/outbox.test.mjs</code>, <code>web/icon</code> takes <code>web/icon-maskable-192.png</code>), never files in
   other folders, ignored files or a name with a trailing <code>/</code>. Untracked files outside every owned path stay out:
   the working tree is shared with other agents and the owner, and their staged work stays staged. Message:
-  <code>&lt;project&gt; &lt;version&gt;: &lt;title&gt;</code>.</li>
+  <code>&lt;project&gt; &lt;version&gt;: &lt;title&gt;</code>. A task's paths are checked when it is made
+  (<a href="cli.html#agents">the path rule</a>); an owned path that still matches nothing at commit (an old task, a
+  deleted file) gets one thread note from the lead, and the commit goes on:
+  <code>Commit: T3 owns test/page, which matches nothing; nothing from it was committed.</code></li>
   <li><b>Achieved</b>: commits the Product Knowledge and the release's paths, makes an annotated tag
   <code>v&lt;version&gt;</code>, then runs <code>ship</code> in the repository with <code>JO_VERSION</code>,
   <code>JO_TAG</code> and <code>JO_SHA</code> set (10 minute limit). The default ship is

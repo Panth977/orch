@@ -15,13 +15,13 @@ const fake = () => ({ ok: true, python: process.execPath, models: '/nowhere', wh
 test('tts.set: The owner picks the voice; agents may not; a new provider drops the old voice', () => {
   const s = newState({ major: 5 });
   assert.deepEqual(settingsOf(s), { provider: 'browser', voice: null, rate: 1 });
-  apply(s, 'tts.set', { provider: 'kokoro', voice: 'af_heart', rate: 1.2 }, { kind: 'panth' });
+  apply(s, 'tts.set', { provider: 'kokoro', voice: 'af_heart', rate: 1.2 }, { kind: 'owner' });
   assert.deepEqual(s.tts, { provider: 'kokoro', voice: 'af_heart', rate: 1.2 });
-  apply(s, 'tts.set', { provider: 'voca' }, { kind: 'panth' });
+  apply(s, 'tts.set', { provider: 'voca' }, { kind: 'owner' });
   assert.deepEqual(s.tts, { provider: 'voca', voice: null, rate: 1.2 });
   apply(s, 'tts.set', { rate: 9 }, { kind: 'main' });
   assert.equal(s.tts.rate, 2);
-  assert.throws(() => apply(s, 'tts.set', { provider: 'sarvam' }, { kind: 'panth' }), /provider is one of/);
+  assert.throws(() => apply(s, 'tts.set', { provider: 'sarvam' }, { kind: 'owner' }), /provider is one of/);
   s.agents.push({ id: 'A1', role: 'developer', token: 't' });
   assert.throws(() => apply(s, 'tts.set', { provider: 'kokoro' }, { kind: 'agent', id: 'A1', role: 'developer' }), /only the owner/);
 });

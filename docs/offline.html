@@ -122,9 +122,14 @@ caches other than these two. A project that is archived or removed loses its sav
 
 <h2 id="cap">The 500 MB cap</h2>
 <ul>
-  <li>It counts everything orch saves in the browser for this address: shell, text, documents, pictures, media, the
-  outbox. The number is the browser's own (<code>navigator.storage.estimate()</code>); text is that total minus the
-  media.</li>
+  <li>It counts what orch itself saves for this address, from its own records, never from the browser's estimate
+  (that one lags behind a removal). <b>Text and documents</b> (the shell, every payload, document page, picture and
+  logo in the <code>orch-v1</code> cache) are counted from the service worker's own tally: the size it recorded for
+  each entry when it saved it (in IndexedDB <code>orch-store</code>), an entry it has no size for measured once; the
+  open page's payload is always measured, since the page may write it too. <b>Media</b> is the sum of the sizes
+  recorded for the <code>orch-media</code> entries, one record per item saved.</li>
+  <li><b>Clear saved media</b> removes every <code>orch-media</code> entry and its record, so the total drops by what
+  was cleared at once, and stays lower after a reload (the records are gone, not hidden). Text does not grow.</li>
   <li>Over 500 MB, media opened longest ago is removed until the total is at most 450 MB. Opening a saved item again
   (online or offline) makes it recent.</li>
   <li>Text is never removed. If text alone is over 500 MB (not expected: a few MB per project), every media item is
@@ -137,18 +142,26 @@ time of the last full save. <b>Save everything now</b> saves the text of every s
 while it runs; disabled offline). <b>Clear saved media</b> removes every media item; text stays. On an address with no
 service worker the section says "Offline is off on this address." and links to Settings &gt; Address.</p>
 <p>The page talks to the service worker with messages <code>{ type, id }</code>. With a <code>MessageChannel</code> port the
-answers come on the port, else back to the page; each carries the same <code>type</code> and <code>id</code>:</p>
+answers come on the port, else back to the page; each answer carries the same <code>type</code>, and the
+<code>id</code> sent (<code>null</code> when none was). web/settings.js asks for usage, a full save and clearing media,
+web/outbox.js sends the tick; since 1.1.0 web/app.js has no messenger of its own:</p>
 <div class="tbl"><table>
-<tr><th>Message</th><th>Answer</th></tr>
-<tr><td><code>orch:usage</code></td><td><code>{ textBytes, mediaBytes, mediaItems, lastFullSave, cap, textOver }</code></td></tr>
-<tr><td><code>orch:save-all</code></td><td><code>{ done, of, saving: true }</code> as each project is saved (<code>of</code> counts
-projects, not home), then <code>{ done, of, lastFullSave, saving: false }</code></td></tr>
-<tr><td><code>orch:clear-media</code></td><td>The usage after every media item is removed</td></tr>
-<tr><td><code>orch:keep { base, payload }</code></td><td>None: the payload of that scope is saved within 5 s</td></tr>
-<tr><td><code>orch:tick { why }</code></td><td>None: a full save when one is due (<code>open</code>: not twice in 30 s;
-<code>online</code>: at once; <code>shown</code>, <code>interval</code>: when the last full save is 10 min old).
-<code>outbox.js</code> sends it from every page, since a service worker keeps no timer.</td></tr>
+<tr><th>Message</th><th>Sender</th><th>Fields</th><th>Answer</th></tr>
+<tr><td><code>orch:usage</code></td><td>Page (Settings &gt; Offline)</td><td><code>type</code> (<code>id</code> optional)</td><td><code>{ textBytes, mediaBytes, mediaItems, lastFullSave, cap, textOver }</code></td></tr>
+<tr><td><code>orch:save-all</code></td><td>Page (Save everything now)</td><td><code>type</code> (<code>id</code> optional)</td><td>Progress messages (below), then
+<code>{ done, of, lastFullSave, saving: false }</code>; on a failure <code>{ saving: false, error }</code></td></tr>
+<tr><td>Progress of <code>orch:save-all</code></td><td>Service worker</td><td><code>type: 'orch:save-all', id, done, of, saving: true</code>:
+<code>done</code> projects saved of <code>of</code> (projects that are not archived, not home), first with <code>done: 0</code></td><td>None. The page shows "Saving <i>done</i> of <i>of</i> projects".</td></tr>
+<tr><td><code>orch:clear-media</code></td><td>Page (Clear saved media)</td><td><code>type</code> (<code>id</code> optional)</td><td>The usage (as <code>orch:usage</code>) after every media item is removed</td></tr>
+<tr><td><code>orch:keep</code></td><td>No page sends it today (web/app.js writes its payload into <code>orch-v1</code> itself); web/sw.js still takes it</td><td><code>type, base, payload</code></td><td>None: the payload of that scope is saved within 5 s</td></tr>
+<tr><td><code>orch:tick</code></td><td>Page (web/outbox.js)</td><td><code>type, why</code></td><td>None: a full save when one is due (<code>open</code>: not twice in 30 s;
+<code>online</code>: at once; <code>shown</code>, <code>interval</code>: when the last full save is 10 min old). Sent from every page, since a
+service worker keeps no timer.</td></tr>
 </table></div>
+<p>A message is progress only when it has <code>saving: true</code> and whole numbers <code>done</code> and
+<code>of</code>. Both sides use one helper, <code>OrchOutbox.sw</code> in web/outbox.js (loaded by the page and by the service
+worker): <code>saveNote(done, of)</code> and <code>saveDone(done, of, lastFullSave)</code> make the messages,
+<code>progressOf(message)</code> reads them.</p>
 
 <h2 id="outbox">The outbox</h2>
 <p>Every message you send from the main room (<code>chat.send</code>), from a thread with R&amp;D or the Main agent

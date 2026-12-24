@@ -270,3 +270,49 @@ test('flush asked during a flush resolves only after the round that sends the ne
   assert.deepEqual(e.applied.map((x) => x.args.text), ['late']);
   assert.deepEqual(await box.list(), []);
 });
+
+// ── 1.1.0 S9: one progress message between web/sw.js and the page ──
+const SW = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'sw.js'), 'utf8');
+const SETTINGS = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'settings.js'), 'utf8');
+
+test('S9: web/sw.js makes its save progress with OrchOutbox.sw and replies { type, id, ...note }', () => {
+  assert.match(SW, /const reply = \(x\) => \{ const to = e\.ports\?\.\[0\] \?\? e\.source; try \{ to\?\.postMessage\(\{ type: m\.type, id: m\.id \?\? null, \.\.\.x \}\); \} catch \{\} \};/);
+  assert.match(SW, /tell\(note\.saveNote\(0, of\)\);/);
+  assert.match(SW, /tell\(note\.saveNote\(done, of\)\);/);
+  assert.match(SW, /tell\(note\.saveDone\(done, of, at\)\);/);
+  assert.match(SW, /const note = self\.OrchOutbox\?\.sw \?\?/);
+  const { sw } = load().OrchOutbox;
+  assert.deepEqual(plain(sw.saveNote(1, 2)), { done: 1, of: 2, saving: true });
+  assert.deepEqual(plain(sw.saveDone(2, 2, 'T')), { done: 2, of: 2, lastFullSave: 'T', saving: false });
+  assert.deepEqual(plain(sw.progressOf({ type: 'orch:save-all', id: null, ...sw.saveNote(0, 2) })), { done: 0, of: 2 });
+  assert.equal(sw.progressOf({ type: 'orch:save-all', id: null, ...sw.saveDone(2, 2, 'T') }), null, 'the last answer is not progress');
+  assert.equal(sw.progressOf({ type: 'progress', done: 1, of: 2 }), null, 'the shape 1.0.x swAsk waited for is not one sw.js sends');
+  assert.equal(sw.progressOf({ saving: true, done: '1', of: 2 }), null, 'counts are whole numbers');
+  assert.equal(sw.progressOf(null), null);
+});
+
+test('S9b: Save everything now reads the progress as sw.js sends it: Saving 0 of 2, 1 of 2, 2 of 2, then done', async () => {
+  const g = load({ MessageChannel, isSecureContext: true });
+  const note = g.OrchOutbox.sw;
+  const at = '2026-12-25T17:42:00.000Z';
+  // The service worker's side, as web/sw.js does it: saveAll() tells every watcher, reply() adds type and id.
+  const worker = {
+    postMessage(m, [port]) {
+      const reply = (x) => port.postMessage({ type: m.type, id: m.id ?? null, ...x });
+      if (m.type === 'orch:usage') return reply({ textBytes: 0, mediaBytes: 0, mediaItems: 0, lastFullSave: at, cap: 500 * 1048576 });
+      if (m.type === 'orch:save-all') { const of = 2; reply(note.saveNote(0, of)); reply(note.saveNote(1, of)); reply(note.saveNote(2, of)); reply(note.saveDone(2, of, at)); }
+    },
+  };
+  g.navigator = { serviceWorker: { controller: worker, ready: Promise.resolve({ active: worker }) } };
+  vm.runInContext(SETTINGS, g);
+  const t = g.orchSettings._t;
+  const seen = [];
+  const box = { querySelector: (q) => (q === '[data-osoffline]' ? {} : null) };
+  const ctx = { offline: false, put: () => { seen.push(t.st.busy); } };
+  await t.act(box, ctx, 'save-all');
+  await new Promise((ok) => setTimeout(ok, 50));
+  const busy = seen.filter((x, i) => x !== seen[i - 1]);
+  assert.deepEqual(busy, ['Saving...', 'Saving 0 of 2 projects', 'Saving 1 of 2 projects', 'Saving 2 of 2 projects', '']);
+  assert.equal(t.st.usage.lastFullSave, at);
+  assert.equal(t.st.swErr, '');
+});

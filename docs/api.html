@@ -49,7 +49,7 @@ The engine answers on http (<code>port</code>, 4790) and, when it can, on https 
 <tr><td>An agent</td><td><code>Authorization: Bearer &lt;its token&gt;</code> (<code>JO_TOKEN</code>, made when it starts)</td><td><code>agent</code>, with its role</td></tr>
 <tr><td>An R&amp;D or Main agent thread</td><td>Bearer token of its session</td><td><code>rnd</code>: in a project only <code>todo.*</code>; at home also <code>project.*</code> except delete and import</td></tr>
 <tr><td>The main orch</td><td>no token, a trusted address, header <code>x-jo-actor: main</code></td><td><code>main</code></td></tr>
-<tr><td>The owner</td><td>no token, a trusted address: 127.0.0.1 / ::1, or the Tailscale range 100.64.0.0/10</td><td>the owner</td></tr>
+<tr><td>The owner</td><td>no token, a trusted address: 127.0.0.1 / ::1, or the Tailscale range 100.64.0.0/10</td><td><code>owner</code>: what the owner writes (a message, an answer, a remark) is stored with this kind and <code>jo show</code> names it <code>owner</code>. State from before 1.1.0 used another name; the engine rewrites it once at its first load (a copy stays in <code>state.pre-1.1.0.json</code>, the log says <code>actor kind owner: N items migrated</code> per scope)</td></tr>
 <tr><td>Anyone else</td><td>-</td><td>reads only: writes answer 403 "read only from this network"</td></tr>
 </table></div>
 <p>An unknown token answers 401. Reads (<code>GET</code>) need nothing: anyone who reaches the port can read the state and
@@ -74,8 +74,8 @@ logs (tokens are removed from the state first). Set <code>host</code> to <code>1
 <tr><th>Route</th><th>What</th></tr>
 <tr><td><code>POST /api/upload?name=&lt;file&gt;</code></td><td>Trusted addresses only. The raw body is saved to <code>state/inbox/&lt;ms&gt;-&lt;name&gt;</code>; answers <code>{ path, size }</code>. A recording (webm, ogg, m4a, mp3, wav, aac, opus) also gets <code>{ transcript, sttError }</code> from whisper.cpp on this machine.</td></tr>
 <tr><td><code>POST /api/upload/rename</code></td><td>Trusted only. <code>{ path, name }</code> → <code>{ path }</code>: name an attachment before sending it; its kind (extension) stays.</td></tr>
-<tr><td><code>GET /file/&lt;name&gt;</code></td><td>A picture or a recording attached in a chat (<code>state/inbox</code>). Other files are not served.</td></tr>
-<tr><td><code>GET /media/&lt;name&gt;.html</code></td><td>A question's or a story's video page, sandboxed (<code>Content-Security-Policy: sandbox allow-scripts ...</code>).</td></tr>
+<tr><td><code>GET /file/&lt;name&gt;</code></td><td>A picture or a recording attached in a chat (<code>state/inbox</code>). Other files are not served. Answers below.</td></tr>
+<tr><td><code>GET /media/&lt;name&gt;.html</code></td><td>A question's or a story's video page, sandboxed (<code>Content-Security-Policy: sandbox allow-scripts ...</code>). Answers below.</td></tr>
 <tr><td><code>GET /doc/&lt;path&gt;</code></td><td>A document file under the Product Knowledge folder of the repository (pages, assets, videos), sandboxed. A folder serves its <code>index.html</code>. Anything outside the folder answers 403.</td></tr>
 <tr><td><code>GET /api/docs?dir=&lt;path&gt;</code></td><td>The HTML pages of a document folder, index first. For the Product Knowledge itself <code>releases/</code> and <code>assets/</code> are left out.</td></tr>
 <tr><td><code>GET /api/persona?persona=&lt;p&gt;</code></td><td>A persona's starter context: <code>{ persona, memory, role, skills }</code>, placeholders filled.</td></tr>
@@ -83,6 +83,14 @@ logs (tokens are removed from the state first). Set <code>host</code> to <code>1
 <tr><td><code>GET /logo/&lt;id&gt;</code></td><td>A project's logo picture (engine level, not under <code>/p/</code>).</td></tr>
 <tr><td><code>GET /tls/cert.pem</code></td><td>orch's own certificate, to trust on a device.</td></tr>
 <tr><td><code>GET /docs/...</code></td><td>These docs (static files from <code>docs/</code>).</td></tr>
+</table></div>
+<p id="files"><code>/file/</code> and <code>/media/</code>, on the root and on <code>/p/&lt;id&gt;/</code>, answer:</p>
+<div class="tbl"><table>
+<tr><th>Request</th><th>Status</th><th>Body</th></tr>
+<tr><td>A plain file that exists in its folder</td><td>200</td><td>the file</td></tr>
+<tr><td>No such file, or a name the route does not serve (another extension)</td><td>404</td><td><code>Not found</code></td></tr>
+<tr><td>A symlink, or a name whose real path leaves the folder (not told apart from missing)</td><td>404</td><td><code>Not found</code></td></tr>
+<tr><td>Malformed: bad percent-encoding (<code>%E0%A4%A</code>), a NUL byte, a <code>..</code> part, a slash or backslash, empty</td><td>400</td><td><code>Bad file name</code></td></tr>
 </table></div>
 
 <h3>Read-aloud</h3>
@@ -126,7 +134,7 @@ commands of their role.</p>
 <tr><td>Owner or main orch: threads</td><td><code>rnd.new</code>, <code>rnd.send</code> (<code>session, text, attachments</code>), <code>rnd.rename</code>, <code>rnd.pin</code>, <code>rnd.order</code>, <code>rnd.move</code>, <code>rnd.stop</code>, <code>rnd.delete</code>, <code>rnd.folder.new</code>, <code>rnd.folder.rename</code>, <code>rnd.folder.delete</code>, <code>rnd.folder.open</code></td></tr>
 <tr><td>Every agent (and R&amp;D: <code>todo.*</code> only)</td><td><code>todo.set</code>, <code>todo.mark</code>, <code>thread.post</code>, <code>remark</code>, <code>remark.resolve</code>, <code>ask</code>, <code>room.join</code>, <code>room.say</code>, <code>room.leave</code></td></tr>
 <tr><td>Product owner</td><td><code>roadmap.set</code>, <code>release.start</code>, <code>release.update</code>, <code>engine.done</code>, <code>later.add</code></td></tr>
-<tr><td>Task manager</td><td><code>task.add</code>, <code>task.update</code>, <code>qaqc.plan</code>, <code>ops.plan</code>, <code>release.story</code>, <code>later.add</code></td></tr>
+<tr><td>Task manager</td><td><code>task.add</code>, <code>task.update</code> (each of <code>paths</code> must be an existing file or folder of the repository, a new file with its extension, or a new folder ending in <code>/</code>; never absolute, with a <code>..</code> part or a wildcard. One bad path refuses the command, naming it: <a href="cli.html">the texts</a>), <code>qaqc.plan</code>, <code>ops.plan</code>, <code>release.story</code>, <code>later.add</code></td></tr>
 <tr><td>Developer</td><td><code>task.reject</code>, <code>task.remark</code>, <code>ops.done</code>, <code>ops.fail</code> (deploy job only), <code>thread.post</code> with <code>kind: decision</code>, <code>later.add</code></td></tr>
 <tr><td>QAQC</td><td><code>qaqc.verdict</code>, <code>bug.confirm</code>, <code>later.add</code></td></tr>
 </table></div>

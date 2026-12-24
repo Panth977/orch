@@ -56,16 +56,23 @@ function dur(ms) {
   if (h < 48) return `${h} h${m % 60 ? ` ${m % 60} min` : ''}`;
   return `${Math.floor(h / 24)} d ${h % 24} h`;
 }
-const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-// A save time: 24-hour HH:MM whatever the browser's language (17:42, 01:32), the same text as Settings > Offline's
-// "last full save" (web/settings.js hhmm). en-US once showed "01:32 AM" in the strip and "01:32" in Settings (1.0.0 F15).
-const saveClock = (t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// Every time of day on the page: 24-hour HH:MM whatever the browser's language (17:42, 02:11), one helper for
+// messages, remarks, questions, form answers, run logs, the offline strip and Settings > Offline (web/settings.js
+// hhmm, the same rule). The browser's locale time once showed "02:11 AM" in en-US beside "saved at 17:42" (1.0.0 F15, 1.1.0 S7).
+const hhmm = (t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const clock = hhmm;
+const saveClock = hhmm;
 const day = (t) => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 const usd = (n) => `$${(n ?? 0).toFixed(n >= 100 ? 0 : 2)}`;
 const href = (...parts) => `#/${parts.map((p) => encodeURIComponent(p)).join('/')}`;
 
+// The owner as an actor: kind owner from 1.1.0; an engine before it, a saved offline copy and a 1.0.3 page's outbox
+// say the old kind. Both are the owner and show as You (1.1.0 S3). The only place the page reads the old word.
+const OLD_OWNER = 'panth'; // actor kind before 1.1.0
+const isMe = (who) => who === 'owner' || who === OLD_OWNER;
+const actorOf = (r) => (r === OLD_OWNER ? 'owner' : r);
 const P = {
-  panth: { ab: 'Y', name: 'You' },
+  owner: { ab: 'Y', name: 'You', pic: OLD_OWNER }, // its picture keeps its 1.0 file name
   lead: { ab: 'LD', name: 'Lead', note: 'script' },
   'product-owner': { ab: 'PO', name: 'Product owner' },
   'task-manager': { ab: 'TM', name: 'Task manager' },
@@ -75,9 +82,9 @@ const P = {
   rnd: { ab: 'RD', name: 'R&D' },
 };
 const PERSONAS = ['lead', 'product-owner', 'task-manager', 'developer', 'qaqc'];
-const pname = (r) => P[r]?.name ?? r;
+const pname = (r) => P[actorOf(r)]?.name ?? r;
 // Every persona has its own picture (web/avatars/<persona>.svg): in the tree, the threads, the chat, the agents.
-const avatar = (r, small = false) => `<img class="av${small ? ' sm' : ''}" src="avatars/${P[r] ? esc(r) : 'lead'}.svg" alt="${esc(pname(r))}" title="${esc(pname(r))}" draggable="false">`;
+const avatar = (r, small = false) => `<img class="av${small ? ' sm' : ''}" src="avatars/${P[actorOf(r)] ? esc(P[actorOf(r)].pic ?? actorOf(r)) : 'lead'}.svg" alt="${esc(pname(r))}" title="${esc(pname(r))}" draggable="false">`;
 const STEPS = ['planning', 'tasking', 'build', 'qaqc', 'deploy', 'knowledge', 'achieved'];
 const SHORT = { queued: 'Queued', planning: 'Planning', tasking: 'Tasking', build: 'Build', qaqc: 'QAQC', deploy: 'Deploy', knowledge: 'Knowledge', achieved: 'Achieved', patched: 'Patched' };
 const stageChip = (st) => `<span class="chip st" data-st="${esc(st)}">${esc(SHORT[st] ?? st)}</span>`;
@@ -293,7 +300,7 @@ function obLanded(b, st) {
     : (st?.chat ?? []);
   if (b.msg) return mine.some((m) => m.id === b.msg);
   const made = Date.parse(b.x.at ?? 0) - 60_000;
-  return mine.some((m) => m.from === 'panth' && m.text === b.x.args?.text && Date.parse(m.at) >= made);
+  return mine.some((m) => isMe(m.from) && m.text === b.x.args?.text && Date.parse(m.at) >= made);
 }
 /** Drops the bridge rows whose message is in the state (or that waited 2 min: a stream that far behind is broken). */
 function obSettle() {
@@ -303,7 +310,7 @@ function obSettle() {
 /** What waits to send, and what was sent but is not in the state yet (shown the same: one change, to sent). */
 const waiting = (pred) => [...(ui.outbox ?? []), ...[...(ui.sentMsg?.values() ?? [])].map((b) => b.x).filter((x) => !(ui.outbox ?? []).some((y) => obId(y) === obId(x)))].filter((x) => pred(x));
 const obState = (x) => (obBad(x)
-  ? `<span class="obbad">Not delivered: ${esc(obReason(x))}</span> <button class="idl" data-obdrop="${esc(obId(x))}">Discard</button>`
+  ? `<span class="obbad">Not delivered: ${esc(obReason(x))}</span> <button class="idl obdrop" data-obdrop="${esc(obId(x))}">Discard</button>`
   : '<span class="obwait"><span class="clockic">◷</span> Waiting to send</span>');
 /** A message of the owner's that has not reached the engine yet. */
 const pendingBubble = (x) => `<div class="bub me pend${obBad(x) ? ' bad' : ''}"><div class="bb"><div class="bt">${esc(x.args?.text ?? '')}</div>${x.files?.length ? `<div class="fchips">${x.files.map((f) => `<span class="fchip">${esc(f.name)}</span>`).join('')}</div>` : ''}<div class="bm">${obState(x)}${x.at ? ` · ${clock(x.at)}` : ''}</div></div></div>`;
@@ -552,13 +559,18 @@ function ansSettle() {
   for (const q of Object.keys(ui.sentAns)) if (data.state.questions?.find((x) => x.id === q)?.status !== 'open') delete ui.sentAns[q];
 }
 
-// Never redraw under someone typing.
+// Never redraw under someone typing, except for the online state: the pill, Save and every button that needs the
+// engine follow it whatever has focus. put() keeps the field being typed in (its id keeps the element; a typed
+// input's value and a textarea are never rewritten), so the text, the cursor and the focus stay. Held until a click
+// outside, the offline pill and a disabled Save once stayed 39 s after the engine was back (1.1.0 S8).
 function schedule() {
   const a = document.activeElement;
   if (a?.id === 'chatText') return render(); // the main room keeps the text and the cursor, so a reply shows while they type
-  if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && a.type !== 'file') { ui.pending = true; return; }
+  if (typing(a) && ui.drawnOff === !!ui.offline) { ui.pending = true; return; }
   render();
 }
+/** Is el a field the owner may be typing in (any input but a file picker, or a textarea)? */
+const typing = (el) => !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') && el.type !== 'file';
 document.addEventListener('focusout', () => setTimeout(() => { if (ui.pending) { ui.pending = false; schedule(); } }, 60));
 
 function openRelease(id) {
@@ -593,6 +605,7 @@ const TLPHONE = matchMedia('(max-width: 900px)'); // R&D's threads are a drawer 
 if (localStorage.getItem('orch.side') === 'closed') document.body.classList.add('side-closed');
 function render() {
   if (!data) return;
+  ui.drawnOff = !!ui.offline; // the online state on screen (schedule() draws a change of it even while a field has focus)
   const s = S();
   // the sidebar head: brand (a project: the switcher's button), live or demo, the engine, Start
   const es = engineState();
@@ -1378,7 +1391,7 @@ function bubble(m, mini = false) {
   if (['roadmap', 'release'].includes(m.kind)) {
     return `<div class="sys">${m.release ? `<a href="${href('r', m.release)}">${esc(m.text)}</a>` : esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`;
   }
-  const me = m.from === 'panth';
+  const me = isMe(m.from);
   const q = m.kind === 'question' ? S().questions.find((x) => x.id === m.question) : null;
   let extra = '';
   let text = m.text;
@@ -1396,7 +1409,7 @@ function bubble(m, mini = false) {
     ? `<span class="tag" data-k="${m.kind}">${m.kind}</span>${m.status ? `<span class="tag st" data-s="${esc(m.status)}">${esc({ new: 'sent', working: 'being worked on', done: 'handled' }[m.status] ?? m.status)}</span>` : ''}`
     : m.kind === 'question' ? `<span class="tag" data-k="question">${q?.form ? `${q.form.length} decision${q.form.length > 1 ? 's' : ''} for you from` : 'question from'} ${esc(pname(q?.from ?? 'product-owner'))}</span>` : '';
   if (q?.form && q.status !== 'withdrawn') text = q.text;
-  const by = m.from === 'agent' ? m.role : me ? 'panth' : q && q.agent ? q.from : 'lead';
+  const by = m.from === 'agent' ? m.role : me ? 'owner' : q && q.agent ? q.from : 'lead';
   const to = me && m.to?.length ? ` to ${m.to.map((id) => esc(short(agent(id)?.role, id))).join(', ')}` : '';
   return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${(q?.form && q.status !== 'withdrawn') || m.video ? ' wide' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
     ${tag ? `<div class="tags">${tag}</div>` : ''}<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video: ${esc(text)}`)}</div>` : ''}${fileChips(m.attachments)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
@@ -1513,7 +1526,7 @@ function roomSys(m) { // an agent comes in, an agent leaves with what was settle
   const r = a?.release && rel(a.release);
   const name = `<a class="idl" href="${href('a', m.agent)}">${esc(short(m.role, m.agent))}</a>`;
   if (m.kind === 'join') return `<div class="sys join2">${avatar(m.role, true)}<span>${name} came in${a?.task ? ` from ${esc(a.task)}` : ''}: ${esc(m.text)}</span><span class="faint">${clock(m.at)}</span></div>`;
-  return `<div class="sys left2" data-by="${esc(m.by)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${name} left${m.text ? `: ${m.by === 'panth' ? 'you ended the talk' : rich(m.text, r)}` : ''}</span><span class="faint">${clock(m.at)}</span></div>`;
+  return `<div class="sys left2" data-by="${esc(m.by)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${name} left${m.text ? `: ${isMe(m.by) ? 'you ended the talk' : rich(m.text, r)}` : ''}</span><span class="faint">${clock(m.at)}</span></div>`;
 }
 const isPic = (f) => /\.(png|jpe?g|webp|gif)$/i.test(f);
 const isSound = (f) => /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(f);
@@ -1818,7 +1831,7 @@ function rndItems(s) {
   const mine = waiting((x) => x.name === 'rnd.send' && (s ? x.args.session === s.id : !x.args.session)).map((x) => [`ob:${x.cid}`, pendingBubble(x)]);
   if (!s) return mine;
   return [...s.messages.map((m) => [m.id, m.from === 'sys' ? `<div class="sys">${esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`
-    : m.from === 'panth' ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(m.attachments)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`
+    : isMe(m.from) ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(m.attachments)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`
       : `<div class="bub ag wide" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`]), ...mine];
 }
 // R&D threads on the right, like chat threads: bookmarked ones on top in the owner's order (drag to reorder), then the
@@ -2317,19 +2330,10 @@ function settingsView() {
   if (S7?.view) { try { return S7.view(ctx()); } catch (e) { console.error(e); } }
   return `<div class="page tts">${ttsBody()}</div>`;
 }
-/** Asks the service worker (web/sw.js): usage, save everything, clear media. onProgress gets { type: 'progress', done, of }. */
-function swAsk(type, onProgress) {
-  return new Promise((ok, no) => {
-    const c = navigator.serviceWorker?.controller;
-    if (!c) return no(new Error('Offline is off on this address.'));
-    const ch = new MessageChannel();
-    const t = setTimeout(() => no(new Error('The offline store did not answer.')), type === 'orch:save-all' ? 900_000 : 15_000);
-    ch.port1.onmessage = (e) => { const d = e.data ?? {}; if (d.type === 'progress') return onProgress?.(d); clearTimeout(t); ok(d); };
-    c.postMessage({ type }, [ch.port2]);
-  });
-}
+// The service worker's messages (usage, save everything, clear media) are asked by web/settings.js alone: app.js's
+// own swAsk read a progress shape web/sw.js never sent, and nothing called it (removed in 1.1.0, S9).
 function ctx() {
-  return { data, cmd, homeCall, offline: !!ui.offline, voiceSection: ttsBody, sw: swAsk, put, schedule, route: ui.route };
+  return { data, cmd, homeCall, offline: !!ui.offline, voiceSection: ttsBody, put, schedule, route: ui.route };
 }
 /** After every render: the settings page binds to what it drew; the banner and the Install button go in their places. */
 function mounts() {

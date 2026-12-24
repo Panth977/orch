@@ -41,7 +41,12 @@ file's header comment.</p>
   inside the project's repository (the deepest matching repository wins). Agents have <code>JO_URL</code> set, which wins.</li>
   <li><b>Who you are</b>: an agent sends its <code>JO_TOKEN</code>; the main orch sends <code>x-jo-actor: main</code>
   (<code>JO_MAIN=1</code>); everyone else is the owner, which works only from this machine or the tailnet.</li>
-  <li>Flags take a value unless the next word starts with <code>--</code>. Errors print <code>error: ...</code> and exit 1.</li>
+  <li>A flag shown with a value needs one. Given alone, or followed straight by another flag, it is refused before
+  anything is sent, with exit 1: <code>--ship needs a value (use --ship '' to remove it)</code> (the same sentence with
+  the flag's own name for <code>--major</code>, <code>--commit</code>, <code>--title</code>, <code>--paths</code>, ...).
+  <code>''</code> is a value: <code>--ship ''</code> removes the setting. Flags shown without a value
+  (<code>--all</code>, <code>--fix</code>, <code>--product</code>) never take one. Errors print <code>error: ...</code>
+  and exit 1.</li>
 </ul>
 
 <h2 id="projects">Projects (home: the owner and the Main agent)</h2>
@@ -120,6 +125,10 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <div class="tbl"><table>
 <tr><td class="wrap"><code>jo task add --title --desc --accept --deps T1,T2 --paths dir1,dir2 [--blocker "row and why"]</code></td><td>A task. While building only with <code>--blocker</code> (3 per release).</td></tr>
 <tr><td><code>jo task update T3 [--title --desc --accept --deps --paths]</code></td><td>Rework a task; a rejected or failed one goes back to todo.</td></tr>
+<tr><td class="wrap">The path rule for <code>--paths</code></td><td>Each path is an existing file or folder in the repository, a new file with its extension, or a new folder ending in <code>/</code>. One bad path refuses the whole command (exit 1, no task made or changed), naming the first:
+<code>Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /</code>,
+<code>Path "/x/y" must be inside the repository</code>,
+<code>Path "web/*.png" has a wildcard: name each file</code>. The engine checks it, so the API refuses too.</td></tr>
 <tr><td><code>jo qaqc plan --file aspects.json</code></td><td><code>[{ id, title, why }]</code>, one QAQC agent each.</td></tr>
 <tr><td><code>jo ops plan --file ops.json</code> | <code>--none "why"</code></td><td>Release operations <code>[{ title, what, verify }]</code>, or why production does not change.</td></tr>
 <tr><td><code>jo story facts [v]</code></td><td>The numbers for the release story (JSON).</td></tr>

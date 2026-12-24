@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.0.3</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.0.3</h1>
+  <p class="sub">1.0.3 "Patch of 1.0.2" · achieved · on GitHub as v1.0.3</p>
+
+  <iframe class="video" title="Video: what happened in 1.0.3" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in four and a half minutes: the last real names gone, the plan held, what still went wrong and how each thing is fixed.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 0 added while building, 4 done, each on its first attempt, 0 rejected, no dependencies</td></tr>
+    <tr><td>Time</td><td>46 min: planning 4, tasking 2, build 8, QAQC 11, deploy 8, Product Knowledge 13</td></tr>
+    <tr><td>Cost</td><td>$30.99: Product Knowledge $12.34 (1 run), QAQC $6.85 (3 runs), build $6.51 (4 runs), deploy $1.38, planning $1.27, tasking $1.26, remarks $1.38</td></tr>
+    <tr><td>QAQC</td><td>3 aspects, 3 pass on the first try, 0 failures</td></tr>
+    <tr><td>1.0.2 failures</td><td>F41, F42, F43 fixed on build commit 80269e9 (54765a7 after the rewrite); npm test 147 of 147</td></tr>
+    <tr><td>Thread</td><td>34 items: 1 remark to the task manager, 4 developer decisions (all accepted), 5 lessons to the product owner, 2 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 1 talk (restart due)</td></tr>
+    <tr><td>Deploy</td><td>O1 to O4 done: secure name works, answer rules in 118 memory files, restart due told, 5 local commits rewritten</td></tr>
+    <tr><td>Persona Memory</td><td>product-owner +36 lines, developer +17, qaqc +17, task-manager +15; main, rnd, setup +12 each (the answer rules section from O2)</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.0.3 set out to remove the last real names QAQC found in 1.0.2: one name in the project-switcher video
+  (screen, captions and voice), 6 screenshots packed inside QAQC video pages, and 2 demo videos. All three are clean,
+  QAQC passed every aspect on the first try, the 5 local commits were rewritten so the private data never reaches
+  GitHub, and main with tag v1.0.3 is on GitHub.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>0 real names: 47 video packs decoded, 197 pictures viewed and OCR'd, 117 voice clips transcribed.</li>
+    <li>The rebaked voices say the placeholders: "Gamma has two waiting" and "set out to install Alpha".</li>
+    <li>The plan held: 4 tasks, 0 added while building (1.0.2: 2 of 5), each on its first try; build in 8 minutes.</li>
+    <li>The history rewrite (O4): 0 of the 69 private screenshots and 0 names in any commit, same final tree.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>One privacy rule took 1.0.0 and three patches</td><td>3 patch releases (1.0.2 alone $35.43)</td><td>Each scan looked where the last failure was: text, then screenshots, then video text, then voice and pack pictures. 1.0.3 was the first to list every hiding place up front.</td></tr>
+    <tr><td>The first push failed</td><td>1 ship failure</td><td>The remote end hung up during the push; a later push went through. The ship step does not retry by itself.</td></tr>
+    <tr><td>Product Knowledge lagged the whole patch chain</td><td>$12.34, 40% of the release</td><td>The knowledge job runs only when a release is achieved, so after 3 patches it still stood at the 0.1.0 baseline; one job rewrote all 9 pages.</td></tr>
+    <tr><td>Smaller</td><td>1 unowned file, 4 decisions</td><td>The video page of 1.0.2's story page was owned by no task; a developer caught it before the commit (M139). Developers chose the card's look, the new tile letter, how much to rebake and a private scratch folder; all accepted.</td></tr>
+  </table>
+
+  <h2>QAQC in one picture</h2>
+  <figure>
+    <div class="mock" style="display:flex;flex-wrap:wrap;gap:8px">
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Security: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Product expectation: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Code review: pass</span>
+    </div>
+    <figcaption>3 aspects on the build commit 80269e9: all pass, 0 failures; 1 later item (commit author email).</figcaption>
+  </figure>
+
+  <h2>How each is fixed for next time</h2>
+  <table>
+    <tr><th>Wrong</th><th>Persona Memory line</th></tr>
+    <tr><td>Names kept hiding</td><td>Product owner: a privacy row lists each part of a video pack (screen text, say lines, captions, baked voice, pictures), every folder, and every derived form of a name (tile initials, ids in file names). Task manager: one scan of every hiding place at tasking. Developer: how to swap a picture in a pack and rebake one changed line. QAQC: hear voices with whisper-cli; sha1 every picture against the last build.</td></tr>
+    <tr><td>Unowned file</td><td>Task manager and product owner: own the parent release's edited files by exact path, each page together with its <code>assets/</code> video page.</td></tr>
+    <tr><td>Developer decisions</td><td>Product owner: a replacement picture's look, the rebake scope and a private scratch folder per task go in the row.</td></tr>
+    <tr><td>Knowledge lag</td><td>Product owner: the knowledge job covers the whole patch chain; one subagent per page or two.</td></tr>
+  </table>
+  <p>Still not fixed: the ship step has no retry of its own; every commit's author email names the machine's host
+  (later L1, the rewrite did not change it); <code>docs/offline.html</code> lags the code (later L2); the live engine
+  still needs the owner's restart to load <code>lib/</code> of 1.0.0 to 1.0.2.</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: written once at planning (4 minutes), unchanged during the build.</li>
+    <li>Product Knowledge: brought from the 0.1.0 baseline to 1.0.3 in one job: all 9 pages rewritten, each with its own new video.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>The owner restarts the engine to load the new <code>lib/</code>.</li>
+    <li>Fix the commit author email (L1) and the offline doc (L2).</li>
+    <li>The product owner picks the next release.</li>
+  </ul>
+</main>
+</body>
+</html>

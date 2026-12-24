@@ -11,7 +11,7 @@ import { createServer } from '../lib/server.mjs';
 import { newState, openStore } from '../lib/store.mjs';
 import { sttReady, transcribe } from '../lib/stt.mjs';
 
-const OWNER = { kind: 'panth' };
+const OWNER = { kind: 'owner' };
 
 test('R&D threads: bookmarked ones keep the order the owner drags them into; unbookmarked ones leave it', () => {
   const s = newState({ major: 5 });

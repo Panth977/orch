@@ -168,7 +168,7 @@ test('waiting on a question, then the answer resumes it', async () => {
   const st = plan(); st.question = q.id; fs.writeFileSync(process.env.FAKE_PLAN, JSON.stringify(st));
   await settle(cfg, state, a);
   assert.equal(a.status, 'waiting');
-  apply(state, 'question.answer', { question: q.id, answers: { which: 'This one' } }, { kind: 'panth' });
+  apply(state, 'question.answer', { question: q.id, answers: { which: 'This one' } }, { kind: 'owner' });
   const [j] = decide(state, cfg);
   resumeAgent(cfg, state, state.agents.find((x) => x.id === j.resume));
   await settle(cfg, state, a);

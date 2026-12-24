@@ -71,7 +71,17 @@ saved.</code>) and nothing changes. An agent gets <code>Only the owner changes o
 <tr><td><code>tts</code></td><td>the read-aloud voice <code>{ provider: browser|voca|kokoro, voice, rate }</code>, rate 0.5 to 2, a value outside is set to the nearest end (0 or not a number: 1); a part given keeps the rest</td><td>browser, rate 1</td></tr>
 <tr><td><code>tsvgPlayer</code>, <code>whisperBin</code>, <code>whisperModel</code>, <code>ffmpegBin</code></td><td>a full path, starting with <code>/</code></td><td>as below</td></tr>
 <tr><td><code>bellEveryMin</code> <span class="pill">orch-wide</span></td><td>5 to 1440</td><td><code>60</code></td></tr>
+<tr><td><code>commitAuthor</code></td><td><code>Name &lt;email&gt;</code>: a name of 1 to 100 characters without <code>&lt;</code> or <code>&gt;</code> and not only punctuation git drops (<code>.</code>, <code>,</code>, quotes, ...), one space, an email with one <code>@</code> and no spaces in <code>&lt;&gt;</code>, 200 characters in all at most, no control character. Anything else is refused with exactly <code>Commit author must look like: Name &lt;email&gt;</code> (on home Settings in red under the field; <code>jo settings set</code> exits 1) and the old value stays. Empty sets the default again (the key leaves <code>config.json</code>). A stored value that does not fit (written by hand) is not used: the lead commits with the default.</td><td><code>orch &lt;orch@noreply.invalid&gt;</code></td></tr>
 </table></div>
+<p><b>Who signs a commit.</b> Every commit and tag the lead makes (build commit, Product Knowledge commit, patches),
+in every project, follows one rule (<code>lib/git.mjs</code> <code>identityEnv</code>):</p>
+<div class="tbl"><table>
+<tr><th>The repository</th><th>Author and committer</th></tr>
+<tr><td><code>git config user.email</code> gives a value (repository, global or system, set by a person)</td><td>git's own <code>user.name</code> and <code>user.email</code>, unchanged</td></tr>
+<tr><td>no git email anywhere</td><td><code>commitAuthor</code> for author and committer (and the tagger), default <code>orch &lt;orch@noreply.invalid&gt;</code></td></tr>
+</table></div>
+<p>Never the identity git makes up from the login and the machine name. <code>commitAuthor</code> is read at each
+commit, so a change applies from the next commit without a restart.</p>
 <p><b>Old values.</b> Before 1.0.0 a project could set <code>model</code>, <code>maxDevs</code>, <code>bell</code>, ... for
 itself. At engine start those keys are removed from each <code>project.json</code>, with one line per project in
 <code>engine.log</code> (<code>projA: dropped model, bell (now orch-wide)</code>); the orch-wide value applies. The
@@ -127,6 +137,7 @@ read-aloud voice was each scope's own: home's becomes the orch-wide <code>tts</c
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>bell</code> <span class="pill">orch-wide</span></td><td><code>true</code></td><td>Ring on this machine when a form or an agent in the main room waits for the owner.</td></tr>
 <tr><td><code>bellEveryMin</code> <span class="pill">orch-wide</span></td><td><code>60</code></td><td>Ring again this often until they answer.</td></tr>
+<tr><td><code>commitAuthor</code> <span class="pill">orch-wide</span></td><td><code>orch &lt;orch@noreply.invalid&gt;</code></td><td>Who signs the lead's commits when a repository has no git email of its own (home Settings: Commit author, under Bell).</td></tr>
 <tr><td><code>bellCmd</code></td><td>macOS: play a sound twice and show a notification; elsewhere empty</td><td>A shell command. <code>$BELL_TEXT</code> holds what waits (as data, never as script).</td></tr>
 <tr><td><code>whisperBin</code> <span class="pill">orch-wide</span></td><td><code>/opt/homebrew/bin/whisper-cli</code></td><td>whisper.cpp, to write out voice notes.</td></tr>
 <tr><td><code>whisperModel</code> <span class="pill">orch-wide</span></td><td>a <code>ggml-small.en.bin</code> under <code>~/.cache</code></td><td>The whisper model file.</td></tr>
@@ -153,10 +164,15 @@ exist; otherwise a voice note goes as a file without text.</p>
 <tr><td><code>JO_AGENT</code></td><td>The agent's id (A12): <code>jo show</code> shows its own task and list.</td></tr>
 <tr><td><code>JO_MAIN</code></td><td>Set for the main orch: <code>jo</code> sends <code>x-jo-actor: main</code>.</td></tr>
 <tr><td><code>JO_FLAG</code></td><td>The agent's room flag file, tested by its PostToolUse hook.</td></tr>
-<tr><td><code>JO_STATE_DIR</code>, <code>JO_REPO</code>, <code>JO_MEMORY_DIR</code></td><td>Point a lone engine (one state folder, one repository, no projects) at scratch folders. The tests use them; agents get the first and last for <code>jo story facts</code>.</td></tr>
-<tr><td><code>JO_COMMIT</code></td><td><code>1</code> or <code>0</code>: override <code>commit</code> for a lone engine.</td></tr>
+<tr><td><code>JO_STATE_DIR</code>, <code>JO_REPO</code>, <code>JO_MEMORY_DIR</code></td><td>Point a lone engine (one state folder, one repository, no projects) at scratch folders. Agents get the first and last for <code>jo story facts</code>. What a caller passes to <code>loadConfig</code> (<code>home</code>, <code>stateDir</code>, <code>memoryDir</code>, <code>repo</code>) wins over them and over <code>ORCH_HOME</code>; a passed <code>stateDir</code> keeps its memory beside it (<code>&lt;stateDir&gt;/memory</code>).</td></tr>
+<tr><td><code>JO_COMMIT</code></td><td><code>1</code> or <code>0</code>: override <code>commit</code> for a lone engine (a passed <code>commit</code> wins).</td></tr>
 <tr><td><code>JO_KOKORO_PYTHON</code>, <code>JO_KOKORO_DIR</code></td><td>The Python with <code>kokoro_onnx</code> and the folder with the Kokoro model files. Otherwise looked up under <code>TSVG_CACHE</code> (<code>~/.cache/tsvg</code>).</td></tr>
 </table></div>
+
+<p><b>The tests.</b> <code>npm test</code> loads <code>test/test-env.mjs</code> before every test file: it removes every
+<code>JO_</code> variable and points <code>ORCH_HOME</code> at a temp folder of its own (removed when the run ends), so
+running the tests from an agent's shell, where these point at a live project, writes nothing there. Each test that
+starts an engine or a <code>jo</code> command gives it its own folders and ports.</p>
 
 <h2 id="launchd">launchd (macOS)</h2>
 <p><code>jo install</code> writes and loads two LaunchAgents in <code>~/Library/LaunchAgents/</code>, with your

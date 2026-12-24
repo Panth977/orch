@@ -22,7 +22,7 @@ function start(state, job) {
 const as = (a) => ({ kind: 'agent', id: a.id, role: a.role });
 const done = (state, a) => finish(state, a, { status: 'done', summary: 'ok' }, cfg);
 const only = (jobs, role, job) => { const j = jobs.filter((x) => x.role === role && x.job === job); assert.ok(j.length, `expected ${role} ${job}, got ${JSON.stringify(jobs)}`); return j; };
-const OWNER = { kind: 'panth' };
+const OWNER = { kind: 'owner' };
 const lastChat = (s) => s.chat.at(-1).text;
 
 function fresh() {

@@ -16,6 +16,10 @@
 <h2>Known gaps today</h2>
   <table>
     <tr><th>Gap</th><th>Where</th><th>From</th></tr>
+    <tr><td>The page looks plain: few motions (dropdowns, the menu button), the thread leaves the side space empty, files show as big blocks, forms look rough. Planned: 1.2.0 redesign.</td><td><code>web/app.js</code>, <code>web/app.css</code></td><td>owner C38</td></tr>
+    <tr><td>Some pages show two top bars; DEPLOY is a flat page while DEV and QAQC open as sidebar groups. Planned: 1.2.0.</td><td><code>web/app.js</code></td><td>owner C38</td></tr>
+    <tr><td>The project switcher lists projects in another order than home and shows no starred / not starred divider. Running agents and Pause engine take sidebar space instead of a badge on the project logo and Settings. Planned: 1.2.0.</td><td><code>web/app.js</code></td><td>owner C38</td></tr>
+    <tr><td>An R&amp;D agent cannot send a message to a project's Lead room. Planned for 1.2.0: it sends one, the owner approves it on the page, only then it is delivered.</td><td><code>lib/commands.mjs</code>, <code>bin/jo.mjs</code>, <code>web/app.js</code></td><td>owner C38</td></tr>
     <tr><td>Every commit's author email is <code>&lt;login&gt;@&lt;machine&gt;.local</code>: the machine's host name goes public with each push.</td><td>git author of the lead's commits (no <code>user.email</code> set for the repository)</td><td>1.0.3 later L1</td></tr>
     <tr><td>A real project name stays in the GitHub history of the two demo videos since <code>f35badb</code>; orch never force-pushes.</td><td><code>demo/docs/media/story-500.html</code>, <code>demo/docs/knowledge/releases/5.1.0/assets/walkthrough.html</code> (history only; the tree says Alpha)</td><td>1.0.3 out of this patch</td></tr>
     <tr><td>The owner's actor kind is the literal <code>'panth'</code> in code (47 lines): a first name in public code.</td><td><code>lib/*.mjs</code>, <code>web/app.js</code>, <code>web/sw.js</code>, a test, the stored state</td><td>1.0.2 later L2</td></tr>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.0 Safe and clean 1.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="engine-and-cli.html">Engine and CLI</a><a href="the-page.html">The page</a></nav>
+<main class="doc">
+  <h1>1.1.0 Safe and clean 1.0</h1>
+  <p class="sub">Minor release · version <code>1.1.0</code> in <code>package.json</code> · closes what 1.0.0 to 1.0.3 put in <code>jo later</code></p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.1.0 Safe and clean 1.0, what it delivers" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The 10 fixes, how QAQC proves each, and what happens at the owner's restart.</p>
+
+  <h2>What this release delivers</h2>
+  <p>Nothing new to learn: orch 1.0 as it should be. Tests stay away from live data, commits stop naming the machine,
+  the owner's actor kind stops being a first name, file links refuse tricks, task paths that match nothing are refused,
+  and four rough edges of the page are smoothed. The detail of each row is on its area page.</p>
+
+  <table>
+    <thead><tr><th>#</th><th>Fix</th><th>What the owner gets</th><th>Area page</th><th>From</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>Tests never touch live data</td><td><code>npm test</code> run by an agent writes nothing outside its own temp folders, whatever <code>JO_*</code> and <code>ORCH_HOME</code> say.</td><td><a href="engine-and-cli.html#s1">Engine and CLI</a></td><td>1.0.0 L1</td></tr>
+      <tr><td>S2</td><td>Commits carry no host name</td><td>Every commit the lead makes has a set author and committer; never the automatic <code>&lt;login&gt;@&lt;machine&gt;.local</code>.</td><td><a href="engine-and-cli.html#s2">Engine and CLI</a></td><td>1.0.1 L5, 1.0.2 L3, L4, 1.0.3 L1</td></tr>
+      <tr><td>S3</td><td>The owner's actor kind is <code>owner</code></td><td>No first name in public code; old stored data and offline copies still show and send.</td><td><a href="engine-and-cli.html#s3">Engine and CLI</a></td><td>1.0.2 L2</td></tr>
+      <tr><td>S4</td><td>File links refuse symlinks and bad names</td><td><code>/file/</code> and <code>/media/</code> answer 404 for a symlink and 400 for a malformed name; never 500.</td><td><a href="engine-and-cli.html#s4">Engine and CLI</a></td><td>1.0.1 L4</td></tr>
+      <tr><td>S5</td><td>Task paths that match nothing are refused</td><td><code>jo task add</code> refuses a path that is no file, no folder and no new file name; the lead says in the thread when an owned path matched nothing.</td><td><a href="engine-and-cli.html#s5">Engine and CLI</a></td><td>1.0.0 L3</td></tr>
+      <tr><td>S6</td><td>Value flags need a value</td><td><code>jo project update proja --ship</code> with no value is refused instead of storing <code>"true"</code>.</td><td><a href="engine-and-cli.html#s6">Engine and CLI</a></td><td>1.0.1 L1</td></tr>
+      <tr><td>S7</td><td>24-hour message times; a Discard you can tap</td><td>Every time on the page is <code>HH:MM</code> 24-hour; Discard is at least 44 x 44 px on a phone.</td><td><a href="the-page.html#s7">The page</a></td><td>1.0.1 L2</td></tr>
+      <tr><td>S8</td><td>Back online while typing</td><td>With the cursor in a field, the page leaves offline within 10 s of the engine answering; the text, the cursor and the focus stay.</td><td><a href="the-page.html#s8">The page</a></td><td>1.0.1 L3</td></tr>
+      <tr><td>S9</td><td>One progress message between page and service worker</td><td><code>swAsk</code> in <code>web/app.js</code> reads the progress message <code>web/sw.js</code> really sends, or is removed.</td><td><a href="the-page.html#s9">The page</a></td><td>1.0.0 L2</td></tr>
+      <tr><td>S10</td><td>docs/offline.html says what is counted</td><td>The user doc says the text size is the service worker's own tally, as the page does.</td><td><a href="the-page.html#s10">The page</a></td><td>1.0.3 L2</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>Each row is a gate: a person feels it (lost or leaked data, a crash, a hang, a wrong time) or it is a rule of the
+  public repository. Checked on <code>git archive</code> of the build commit and on scratch engines with their own
+  <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code> (never <code>~/.orch</code>, never ports 4790/4791),
+  projects Alpha / Beta (ids <code>proja</code>, <code>projb</code>), owner "Owner". The detailed rows (S1a, S1b, ...) are on the area pages.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>npm test with every agent variable pointed at a sentinel folder writes nothing there and passes.</td><td>Engine and CLI, S1a-S1c.</td><td>0 new files; 0 failures</td></tr>
+      <tr><td>S2</td><td>A commit by the lead in a repository with no git email set carries the commit author setting; one with its own git email keeps it.</td><td>Engine and CLI, S2a-S2e.</td><td>0 commits with a host name</td></tr>
+      <tr><td>S3</td><td>No actor kind <code>panth</code> in code outside the two marked migration places; old data migrates once; old offline copies still show.</td><td>Engine and CLI, S3a-S3f.</td><td>0 other hits; 0 lost items</td></tr>
+      <tr><td>S4</td><td>Symlink 404, malformed name 400, normal files 200, never 500.</td><td>Engine and CLI, S4a-S4d.</td><td>0 answers of 500</td></tr>
+      <tr><td>S5</td><td>A prefix, wildcard, absolute or outside path is refused with its text; a matching-nothing owned path gets one thread note at commit.</td><td>Engine and CLI, S5a-S5d.</td><td>Every case refused</td></tr>
+      <tr><td>S6</td><td>A value flag with no value exits 1 with its text and sends nothing; <code>--ship ''</code> still removes.</td><td>Engine and CLI, S6a-S6b.</td><td>0 stored "true"</td></tr>
+      <tr><td>S7</td><td>Times 24-hour in en-US and en-GB; Discard 44 x 44 px or more at 390 px wide.</td><td>The page, S7a-S7c.</td><td>0 AM/PM; size measured</td></tr>
+      <tr><td>S8</td><td>Focus in a field when the engine comes back: online within 10 s, text and caret kept.</td><td>The page, S8a-S8c.</td><td>10 s gate, 5 s target</td></tr>
+      <tr><td>S9</td><td>One progress shape; Save everything now still counts projects.</td><td>The page, S9a-S9b.</td><td>Test passes</td></tr>
+      <tr><td>S10</td><td>docs/offline.html matches web/sw.js on what the sizes count.</td><td>The page, S10a.</td><td>0 mentions of estimate() as the text source</td></tr>
+      <tr><td>P1</td><td>Whole tree: no real project name, owner name or login, host name, LAN IP, email, domain or home folder path in any committed file (text, pictures, video packs decoded), as 1.0.3 V-D. Not a hit: the public repository Panth977/orch, the TSVG player's github and jsr links, LICENSE, the placeholder <code>{{OWNER}}</code>, and the old actor kind <code>panth</code> only where S3 allows it (the two marked migration places, test/actor-migration.test.mjs) and in this release document, which names it to remove it.</td><td>git archive the build commit; decode every video page; grep with QAQC's names file; look at new pictures.</td><td>0 hits</td></tr>
+      <tr><td>V1</td><td><code>package.json</code> "version" is <code>1.1.0</code>. npm test passes on a clean copy of the build commit, with <code>JO_*</code> and <code>ORCH_HOME</code> left set as an agent has them (S1). Every test that asserts the version (<code>test/answer-rules.test.mjs</code>) passes with 1.1.0. Every new file this document names is in the build commit.</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; npm test there; <code>git ls-tree</code> for each new file.</td><td>0 failures; at least 152 tests</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Files each fix touches: read this before splitting the tasks</h2>
+  <p>The live lead commits only the paths a task owns, by exact name. These are the files each row changes (from the
+  Product Knowledge and the 1.0.x QAQC reports), and the new files by full name. A file in two rows belongs to one
+  task; the other row's change goes into that task, or the second task waits for the first (same files only).</p>
+  <table>
+    <thead><tr><th>Row</th><th>Exact paths</th><th>New files</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>lib/config.mjs, package.json (scripts.test, if the fix is there)</td><td>test/test-env.test.mjs</td></tr>
+      <tr><td>S2</td><td>lib/git.mjs, lib/settings.mjs, lib/config.mjs, web/settings.js, docs/config.html, test/git.test.mjs</td><td>test/commit-author.test.mjs</td></tr>
+      <tr><td>S3</td><td>lib/rnd.mjs, lib/flow.mjs, lib/room.mjs, lib/commands.mjs, lib/engine.mjs, lib/server.mjs, lib/home.mjs, lib/store.mjs, web/app.js, web/sw.js, web/outbox.js, docs/api.html, docs/architecture.html, test/tts.test.mjs, test/page-render.test.mjs, test/chat.test.mjs, test/room.test.mjs, test/projects.test.mjs, test/rnd.test.mjs, test/runner.test.mjs, test/flow.test.mjs, test/settings-routing.test.mjs</td><td>test/actor-migration.test.mjs</td></tr>
+      <tr><td>S4</td><td>lib/server.mjs, docs/api.html, test/server.test.mjs</td><td>test/file-route.test.mjs</td></tr>
+      <tr><td>S5</td><td>lib/commands.mjs, lib/git.mjs, lib/lead.mjs, bin/jo.mjs (header), docs/cli.html, docs/release-flow.html</td><td>test/task-paths.test.mjs</td></tr>
+      <tr><td>S6</td><td>bin/jo.mjs, docs/cli.html</td><td>test/jo-flags.test.mjs</td></tr>
+      <tr><td>S7</td><td>web/app.js, web/app.css, test/page-render.test.mjs</td><td>none</td></tr>
+      <tr><td>S8</td><td>web/app.js, test/page-render.test.mjs</td><td>none</td></tr>
+      <tr><td>S9</td><td>web/app.js, web/sw.js, web/settings.js, test/outbox.test.mjs</td><td>none</td></tr>
+      <tr><td>S10</td><td>docs/offline.html</td><td>none</td></tr>
+      <tr><td>V1</td><td>package.json, test/answer-rules.test.mjs</td><td>none</td></tr>
+      <tr><td>Doc</td><td>knowledge/releases/1.1.0/ (the lead commits this folder itself)</td><td>this document</td></tr>
+    </tbody>
+  </table>
+  <p>Shared docs, one owner each: <code>docs/api.html</code> goes with S3 (it also writes S4's status lines, texts on the
+  Engine and CLI page); <code>docs/cli.html</code> goes with S6 (it also writes S5's rule); <code>docs/config.html</code> with S2;
+  <code>docs/offline.html</code> with S10; <code>README.md</code> with S3 if it names the actor kind. <code>web/app.js</code> is in S3, S7, S8 and S9:
+  one task should own it for all four.</p>
+
+  <h2>Inner interfaces</h2>
+  <table>
+    <thead><tr><th>Interface</th><th>Written by</th><th>Read by</th><th>What must hold</th></tr></thead>
+    <tbody>
+      <tr><td>Actor kind <code>owner</code></td><td>lib/commands.mjs, lib/home.mjs (the actor the engine builds for a request with no token)</td><td>every <code>allow(actor, ...)</code>, web/app.js, web/sw.js, web/outbox.js, jo show</td><td>New items store <code>owner</code>; readers treat a stored <code>panth</code> as <code>owner</code> (S3c, S3d).</td></tr>
+      <tr><td>Setting <code>commitAuthor</code></td><td>lib/settings.mjs (validation), home Settings (web/settings.js), jo settings set</td><td>lib/git.mjs, every commit the lead makes, in every project</td><td>Form <code>Name &lt;email&gt;</code>; texts in S2b.</td></tr>
+      <tr><td>Progress message from web/sw.js</td><td>web/sw.js</td><td>web/settings.js, swAsk in web/app.js (if kept)</td><td>One shape, written in docs/offline.html (S9a).</td></tr>
+      <tr><td>Thread note "matches nothing"</td><td>the lead at commit (lib/git.mjs or lib/lead.mjs)</td><td>the release thread, the task manager</td><td>Exact text in S5c.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Release operations (after QAQC passes)</h2>
+  <p>A developer runs them in order. None touches <code>~/.orch</code> by hand; the engine's own migration (S3) runs at the owner's restart.</p>
+  <table>
+    <thead><tr><th>Operation</th><th>What</th><th>How it is checked</th></tr></thead>
+    <tbody>
+      <tr><td>O1 Restart due</td><td>Tell the owner, in the main room, one line: "1.1.0 changes lib/: restart orch to use it." Then what happens once at that restart: every scope's <code>state.json</code> is copied once to <code>state.pre-1.1.0.json</code> beside it, then the stored actor kind <code>panth</code> becomes <code>owner</code> (S3e), and the log says per scope <code>actor kind owner: N items migrated</code>; from then on every commit uses the commit author (S2). Never restart it yourself.</td><td>The message in the room; after the owner restarts, the log lines (counted, no names); a second restart logs 0 items.</td></tr>
+      <tr><td>O2 This repository's identity</td><td>In this repository only: <code>git config --local user.name orch</code> and <code>git config --local user.email orch@noreply.invalid</code>, so the lead commits with it even before the restart.</td><td><code>git config --local --get user.email</code> prints <code>orch@noreply.invalid</code>; no global or system config changed.</td></tr>
+      <tr><td>O3 Local commits before the push</td><td>Rewrite author and committer (name and email) of every commit in <code>origin/main..main</code> (now 6, then the 1.1.0 build commit: 7) to <code>orch &lt;orch@noreply.invalid&gt;</code>; dates, messages and trees stay. First a dry run that prints each commit and its old and new identity, counted. Backup ref <code>refs/orch-backup/pre-1.1.0</code> to the old main, written first; if it exists the operation stops (it ran already). Every local tag not on origin that points into the rewritten range (v1.0.3) moves to its rewritten commit. Untouched: origin/main, pushed tags, the working tree, other refs; never a force push. Timeout 300 s.</td><td><code>git log origin/main..main --format='%an %ae %cn %ce'</code>: only the commit author; <code>git diff refs/orch-backup/pre-1.1.0 main</code> is empty; npm test on a clean copy of the new main passes; the count (7) in the thread.</td></tr>
+    </tbody>
+  </table>
+  <p>The Product Knowledge commit and the v1.1.0 tag come after O2, so they carry the new identity too. Commits already on
+  GitHub (d4f069a and older) keep their old author: orch never force pushes.</p>
+
+  <h2>Out of this release</h2>
+  <ul>
+    <li>A login or read limits on the page; Linux or Windows; the version shown in the page; a public name; push notifications.</li>
+    <li>The old author and the demo name in commits already on GitHub (history stays).</li>
+    <li>Splitting web/app.js; lint, type checks or CI.</li>
+    <li>The QAQC small things not named above: the rndClones red rule after Enter, <code>--project</code> ignored with <code>JO_URL</code>, the "min ago" lag, the 20 min default text, Star offline, the Main orch brief's answer rules.</li>
+    <li>1.0.2 L1 (grep decoded video data): done in 1.0.3 V-D; P1 keeps checking it.</li>
+  </ul>
+
+  <h2>Decided by the owner (Q4)</h2>
+  <ul>
+    <li>Commits the lead makes are signed by a neutral identity, <code>orch &lt;orch@noreply.invalid&gt;</code> (S2, O2).</li>
+    <li>The local commits not yet on GitHub get that author once before the first push, with a backup ref, like 1.0.3 (O3).</li>
+  </ul>
+
+  <h2>Decided by the product owner</h2>
+  <ul>
+    <li>Commit author default <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>.invalid</code> can never be anyone's address); a repository with its own git email keeps it, so the owner's other projects are not changed.</li>
+    <li>The stored data migrates in the engine at the restart, with a copy kept, instead of a separate script.</li>
+    <li>S4 also covers <code>/media/</code>: it serves files from the same folders by name.</li>
+    <li>Discard's size: 44 x 44 px, the usual smallest touch target.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -16,7 +16,7 @@ import { defaultAnswers } from '../lib/flow.mjs';
 import { createProject } from '../lib/projects.mjs';
 import { createServer } from '../lib/server.mjs';
 import { clonesDir } from '../lib/rnd.mjs';
-import { dropMoved, FIELDS, orchPayload, orchSettings, RND_RULE, saveSetting, secureName, usableRndClones } from '../lib/settings.mjs';
+import { dropMoved, FIELDS, orchPayload, orchSettings, parseAuthor, RND_RULE, saveSetting, secureName, usableAuthor, usableRndClones } from '../lib/settings.mjs';
 import { newState, openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -74,6 +74,40 @@ test('rndClones (1.0.2 R5a, F39): <repo> plus a name ending, refused with the ru
   assert.equal(W.storedRule('rndClones', '<repo>/..<repo>'), RND_RULE);
   assert.equal(W.storedRule('rndClones', '<repo>-rnd'), '');
   assert.equal(W.storedRule('model', '<repo>/..'), '');
+});
+
+test('commitAuthor (1.1.0 S2b): Name <email>, refused with the rule text and the old value kept; empty sets the default again', () => {
+  const home = path.join(tmp, 'author');
+  fs.mkdirSync(home, { recursive: true });
+  const file = path.join(home, 'config.json');
+  fs.writeFileSync(file, JSON.stringify({ owner: 'Owner', model: 'opus' }));
+  const cur = () => orchSettings(loadConfig({ home }));
+  assert.equal(cur().commitAuthor, 'orch <orch@noreply.invalid>', 'the default');
+  assert.deepEqual(saveSetting(home, 'commitAuthor', 'Alpha Dev <dev@example.com>', cur()), { key: 'commitAuthor', value: 'Alpha Dev <dev@example.com>' });
+  assert.equal(cur().commitAuthor, 'Alpha Dev <dev@example.com>');
+  const before = fs.readFileSync(file, 'utf8');
+  const refused = ['orch', '<a@b>', 'orch <ab>', `${'n'.repeat(100)} <${'e'.repeat(94)}@b.c>`, 'x <a b@c>', 'x <a@b@c>', 'a<b <a@b>', `${'n'.repeat(101)} <a@b>`, '   <a@b>', 'x <@b>', 'x <a@>', 'x a@b', '. <a@b>', '"" <a@b>', ", <a@b>", "'\\ <a@b>", 'x\u0000y <a@b>', 'n <a\u0000@b>', 'x\u0001 <a@b>', 'x\ny <a@b>'];
+  assert.equal(refused[3].length, 201);
+  for (const bad of refused) assert.throws(() => saveSetting(home, 'commitAuthor', bad, cur()), { message: 'Commit author must look like: Name <email>' }, bad);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'the old value stays');
+  // The edges: a name of 100 characters, 200 characters in all.
+  const n100 = `${'n'.repeat(100)} <a@b>`;
+  assert.equal(saveSetting(home, 'commitAuthor', n100, cur()).value, n100);
+  const all200 = `n <${'e'.repeat(194)}@b>`;
+  assert.equal(all200.length, 200);
+  assert.equal(saveSetting(home, 'commitAuthor', all200, cur()).value, all200);
+  assert.equal(saveSetting(home, 'commitAuthor', '  Alpha Dev   <dev@example.com>  ', cur()).value, 'Alpha Dev <dev@example.com>', 'spaces around are cut');
+  // '' and spaces: the default again, and the key leaves config.json.
+  assert.equal(saveSetting(home, 'commitAuthor', '', cur()).value, 'orch <orch@noreply.invalid>');
+  assert.equal('commitAuthor' in JSON.parse(fs.readFileSync(file, 'utf8')), false);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).model, 'opus', 'the other keys stay');
+  assert.equal(cur().commitAuthor, 'orch <orch@noreply.invalid>');
+  saveSetting(home, 'commitAuthor', 'Alpha Dev <dev@example.com>', cur());
+  assert.equal(saveSetting(home, 'commitAuthor', '  ', cur()).value, 'orch <orch@noreply.invalid>');
+  // A value written by hand that does not fit is never committed with.
+  assert.deepEqual(parseAuthor('Alpha Dev <dev@example.com>'), { name: 'Alpha Dev', email: 'dev@example.com' });
+  assert.deepEqual(usableAuthor('nobody'), { name: 'orch', email: 'orch@noreply.invalid' });
+  assert.deepEqual(usableAuthor(null), { name: 'orch', email: 'orch@noreply.invalid' });
 });
 
 test('settings.set rules: saved with the other keys kept; refused with the rule text and nothing changes', () => {
@@ -167,7 +201,7 @@ test('the secure name: none when unset, the name while its certificate is valid,
   assert.equal(secureName({ ...base, tailscaleCert: 'mac.example.ts.net', httpsPort: 0 }), null, 'https off');
   const pay = orchPayload({ ...loadConfig(), ...base, tailscaleCert: 'mac.example.ts.net' });
   assert.deepEqual(Object.keys(pay).sort(), ['found', 'httpPort', 'httpsPort', 'secure', 'settings']);
-  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
+  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'commitAuthor', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
   assert.equal(pay.httpPort, 4790);
 });
 
