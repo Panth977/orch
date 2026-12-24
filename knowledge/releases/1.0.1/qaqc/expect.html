@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> · checked 2026-12-25 from <code>git archive</code> copies in /tmp, on scratch engines with their own ORCH_HOME and ports, agent env vars unset, never the live engine</p>
+
+  <iframe class="video" title="Video: 1.0.1 product expectation" src="assets/expect.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How it was checked, the numbers, the verdict.</p>
+
+  <h2>Result: pass</h2>
+  <p>Every gate row of this aspect met its budget, and the 1.0.0 gates these rows fix (V1, IN4, SE7, SE3, SE6, SE8, OF7) pass again. One minor thing seen beside OF7 is outside the rows and went to <code>jo later</code>.</p>
+
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P1a: 9 files in the commit</td><td>9 of 9; 0 missing</td><td><code>git cat-file -e c49ee1059:&lt;f&gt;</code> for the 6 tests and 3 maskable icons: 9 of 9. Every path in manifest.webmanifest icons (5) and sw.js SHELL (11 files + 8 avatars) exists in the archive.</td><td>Yes</td></tr>
+    <tr><td>P1b: npm test on a clean copy</td><td>0 failures; at least 122 tests</td><td><code>git archive c49ee1059 | tar -x -C /tmp/a35-qaqc/build</code>, <code>npm test</code> with JO_* unset: <code># tests 144 # pass 144 # fail 0</code>. Same with the agent's env left set: 144 / 144 (room.test.mjs:155 now passes both ways).</td><td>Yes</td></tr>
+    <tr><td>P1c: owned prefix takes new files</td><td>Test passes</td><td>test/git.test.mjs:57 (test/outbox and web/icon prefixes, trailing-slash folder, ignored and stray files stay out) passes in the 144.</td><td>Yes</td></tr>
+    <tr><td>P1d: maskable icons served</td><td>200 image/png, both, http and https</td><td>Scratch engine :49361/:49362: <code>/icon-maskable-192.png 200 image/png 5274</code>, <code>-512 200 image/png 15115</code> on http://127.0.0.1 and https://localhost; <code>file</code>: PNG 512 x 512.</td><td>Yes</td></tr>
+    <tr><td>P2: home voice everywhere</td><td>4 of 4 reads; 0 restarts</td><td>ORCH_HOME made by the dc2acd6 engine (home Kokoro 1.2x, beta Browser 0.8x), then the build engine. Reads in beta and alpha: Kokoro 1.2x (POST /p/&lt;id&gt;/api/tts speed 1.2). Home Voice: clicked Browser, 1.5x. Reads in beta and alpha, page left open, no engine restart: Browser 1.5x (u.rate 1.5). Fresh browser context: Browser checked, 1.5x on. beta's old state.tts (0.8) stays in state.json but is never used.</td><td>Yes</td></tr>
+    <tr><td>P11: empty clears a setting</td><td>3 of 3</td><td>projA ship "npm run ship": <code>jo project update proja --knowledge kb2</code> keeps ship; <code>--ship ''</code> removes it; page project Settings, Ship field emptied, Save: project.json settings <code>{knowledge: 'kb2', commit: true}</code>, no ship.</td><td>Yes</td></tr>
+    <tr><td>P12a: rndClones rule</td><td>4 refused, 1 saved</td><td><code>jo settings set rndClones</code>: <code>&lt;repo&gt;/..rnd</code>, <code>&lt;repo&gt;/../..</code>, <code>rnd/&lt;repo&gt;</code>, <code>&lt;repo&gt;</code> (also <code>&lt;repo&gt;/sub</code>, <code>&lt;repo&gt;/../shared</code>) refused with "rndClones must be an absolute folder beside the repository, not inside or above it. Not saved."; <code>&lt;repo&gt;-rnd</code> saved.</td><td>Yes</td></tr>
+    <tr><td>P12b: refusal text</td><td>Exact text</td><td>test/settings.test.mjs:161-180: answered, and changed, questions answered again from the outbox give <code>this question was already answered at HH:MM.</code> (24-hour, the earlier answer's time); docs/api.html lists it; test/page-render.test.mjs:367 shows the text and a Discard button.</td><td>Yes</td></tr>
+    <tr><td>P12c: settings.show who</td><td>Test passes</td><td>lib/home.mjs:71-74 checks the actor; test/projects.test.mjs:91 (owner, main, agent, rnd read; lead refused). Engine: owner and x-jo-actor main get the settings; unknown token refused. docs/api.html:116 lists it.</td><td>Yes</td></tr>
+    <tr><td>P13: docs match code</td><td>3 of 3</td><td>docs/config.html: bellEveryMin has the orch-wide pill; tts rate "0.5 to 2, a value outside is set to the nearest end" and the engine clamps (rate 5 saved as 2, 0.1 as 0.5, 0 and abc as 1); rndClones line quotes the P12a rule word for word.</td><td>Yes</td></tr>
+    <tr><td>V1: version and tests</td><td>1.0.1; npm test passes</td><td>package.json <code>"version": "1.0.1"</code>; 144 / 144 on the clean copy, with tests for P3 to P9 in page-render, outbox, install, settings tests.</td><td>Yes</td></tr>
+  </table>
+
+  <h2>The 1.0.0 gates, again</h2>
+  <table>
+    <tr><th>1.0.0 gate</th><th>Measured on 1.0.1</th><th>Pass</th></tr>
+    <tr><td>V1</td><td>As V1 above: the commit carries the new tests; 144 / 144.</td><td>Yes</td></tr>
+    <tr><td>IN4</td><td>Manifest 200, 5 icons with real sizes, no installability errors. Google Chrome (scratch profile, CDP PWA.install, user display mode standalone) opens orch in its own window on home, then Alpha and Beta inside the same window.</td><td>Yes</td></tr>
+    <tr><td>SE7</td><td>As P2: the voice picked on home reads in 2 projects and shows after a reload and in a fresh browser.</td><td>Yes</td></tr>
+    <tr><td>SE3</td><td>3 projects, stand-in claude records its arguments: 15 calls <code>--model stand-in-0</code>; <code>jo settings set model stand-in-x</code>, same engine pid; next 15 calls <code>--model stand-in-x</code> in all 3.</td><td>Yes</td></tr>
+    <tr><td>SE6</td><td><code>jo settings</code> lists, <code>jo settings set maxDevs 3</code> saves; x-jo-actor main gets "Only the owner changes orch-wide settings."; <code>--model</code> on update and <code>--max-devs</code> on create refused with the moved-flag line; agent refusal in test/settings.test.mjs:313.</td><td>Yes</td></tr>
+    <tr><td>SE8</td><td>docs/config.html, docs/cli.html:64, docs/api.html:115-117 and the jo header (bin/jo.mjs:50-56) list the orch-wide settings and settings.set.</td><td>Yes</td></tr>
+    <tr><td>OF7</td><td>Engine stopped for real: Start, Pause, all 16 home Settings fields and project edit Save disabled with "Needs orch to be running"; text typed in the main room and a project description is still there after the restart.</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Screens</h2>
+  <img src="shots/expect-P2-home-voice-fresh.png" alt="Home Settings Voice in a fresh browser: Browser voice and 1.5x selected">
+  <p class="caption">P2: home Voice in a fresh browser context, Browser and 1.5x selected.</p>
+  <img src="shots/expect-P11-ship-emptied.png" alt="Project settings after Save with Ship emptied: placeholder default">
+  <p class="caption">P11: Ship emptied and saved; the field shows "default" and project.json has no ship.</p>
+  <img src="shots/expect-OF7-settings.png" alt="Home Settings offline: fields read only with Needs orch to be running">
+  <p class="caption">OF7: home Settings with the engine stopped.</p>
+
+  <h2>Notes</h2>
+  <ul>
+    <li>Sent to <code>jo later</code> (not a gate row): with the cursor in a form field when the engine comes back, home &gt; Projects &gt; Alpha &gt; Edit keeps the offline pill and Save disabled for 39 s and more, until a click outside the field (web/app.js:559, schedule() waits for focus to leave). Nothing typed is lost.</li>
+    <li>Kokoro was not played headless; P2 counts the provider and rate the page's reader sent (POST /api/tts speed, or speechSynthesis rate).</li>
+    <li>Live-engine slip during this check: one scratch <code>jo project create</code> without JO_PORT made a paused project on the live engine; it was archived and deleted within 2 minutes, nothing ran. The lesson is in QAQC memory.</li>
+  </ul>
+</main>
+</body>
+</html>

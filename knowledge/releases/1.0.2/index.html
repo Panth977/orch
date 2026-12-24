@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.2 Patch of 1.0.1: agents read the settings, nothing private goes public</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<main class="doc">
+  <h1>1.0.2 Patch of 1.0.1: agents read the settings, nothing private goes public</h1>
+  <p class="sub">Patch release · version <code>1.0.2</code> in <code>package.json</code> · fixes the 5 QAQC findings on 1.0.1 (build commit c49ee1059): F35, F36, F37, F38, F39</p>
+
+  <iframe class="video" title="Video: 1.0.2 patch, what must be true after the fix" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The 4 fixes, the release operation that keeps the screenshots off GitHub, and how QAQC proves each.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.0.1 as it was meant to be: nothing new. The 1.0.0 and 1.0.1 release documents stay the reference for everything
+  not named here; where a row here says something different, this page wins.</p>
+  <table>
+    <thead><tr><th>#</th><th>Fix</th><th>What the owner gets</th><th>Findings</th><th>1.0.1 row</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>Every agent reads the orch-wide settings</td><td><code>jo settings</code> works for every developer, QAQC, product owner, task manager and R&amp;D session, not only for the owner.</td><td>F36, F38</td><td>P12c</td></tr>
+      <tr><td>R2</td><td>The fixed pages are in the commit</td><td>The two 1.0.0 release pages ship with placeholders, not the owner's domain or a real project name.</td><td>F35</td><td>P14</td></tr>
+      <tr><td>R3</td><td>No private picture in the repository</td><td>The 69 screenshots that show real project names, the owner's login or home folder are gone; every image left is clean.</td><td>F37</td><td>P14</td></tr>
+      <tr><td>R4</td><td>QAQC shoots on placeholder projects</td><td>Future screenshots are taken with projA, projB and owner "Owner", so this does not come back.</td><td>F37</td><td>P14</td></tr>
+      <tr><td>R5</td><td>R&amp;D clones always land beside the repository</td><td>rndClones takes only <code>&lt;repo&gt;</code> plus a name ending (<code>&lt;repo&gt;-rnd</code>), so no value can land on, inside or above any repository.</td><td>F39</td><td>P12a</td></tr>
+      <tr><td>O4</td><td>The screenshots never reach GitHub</td><td>Before the first push, the 3 local commits that hold them are rewritten once without them (see Release operations).</td><td>F37, F35</td><td>P14</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What an agent sees, before and after</h2>
+  <figure>
+    <div class="mocks">
+      <div><strong>1.0.1, a developer's token</strong>
+        <pre>$ jo settings
+error: unknown command settings.show</pre></div>
+      <div><strong>1.0.2, the same token</strong>
+        <pre>$ jo settings
+model            stand-in-0
+maxDevs          3
+rndClones        &lt;repo&gt;-rnd
+... (every orch-wide setting)</pre></div>
+    </div>
+    <figcaption>R1: the same command, before and after. settings set stays refused for every agent.</figcaption>
+  </figure>
+
+  <h2>Gates</h2>
+  <p>All rows are gates: each is something a person feels (a command that fails) or a rule of the public repository.
+  Checked as QAQC checked 1.0.1: a scratch engine from <code>git archive</code> of the build commit, its own
+  ORCH_HOME and ports, agent env vars unset, never the live engine.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>R1a</td><td><code>settings.show</code> returns the orch-wide settings (the same keys and values the owner gets) to: the owner (no token), the Main agent, a home agent, every project agent (product owner, task manager, developer, QAQC, main orch) by its own token, and an R&amp;D session by its token. It works whether the request goes to the root <code>/api/cmd</code> or to <code>/p/&lt;id&gt;/api/cmd</code>. The lead stays refused, as in 1.0.1.</td><td>Scratch engine with project projA, one agent of each persona and one R&amp;D session. <code>JO_TOKEN=&lt;token&gt; jo settings</code> with JO_URL on the root and on /p/proja, and <code>curl -X POST .../api/cmd -H 'authorization: Bearer &lt;token&gt;' -d '{"name":"settings.show"}'</code> on both.</td><td>Every token in the list: 200 with the settings, on both URLs; 0 "unknown command"</td></tr>
+      <tr><td>R1b</td><td><code>settings.set</code> stays the owner's only: every agent, R&amp;D and Main token is refused with "Only the owner changes orch-wide settings." on both URLs, and config.json is not changed.</td><td>Same engine: <code>jo settings set maxDevs 3</code> with each token; read config.json before and after.</td><td>All refused with that text; file unchanged</td></tr>
+      <tr><td>R1c</td><td>A test goes through the engine's routing with real tokens, not actor objects: an engine started as test/e2e.test.mjs starts one, a project agent token, an R&amp;D token and no token each call settings.show on the root and on /p/&lt;id&gt;/api/cmd; an agent token calls settings.set and is refused. The test file is <code>test/settings-routing.test.mjs</code> (new).</td><td>Read the test; it is in the build commit and passes.</td><td>Test passes</td></tr>
+      <tr><td>R2</td><td>The build commit holds knowledge/releases/1.0.0/index.html and knowledge/releases/1.0.0/orch-wide-settings.html with the placeholders already in the working tree (orch.example.com, projA). No text file in the build commit holds a real project name, the owner's domain, host name, LAN IP, email, login or home folder path (base64 data inside video pages included: decode the caption and narration text).</td><td><code>git archive &lt;build commit&gt;</code>, then grep -rniE for the names F24 and F37 list (QAQC has them; they are not written here) over the whole tree.</td><td>0 hits</td></tr>
+      <tr><td>R3a</td><td>The 69 screenshots listed in knowledge/releases/1.0.1/qaqc/security.html (section F1, under knowledge/releases/1.0.0/qaqc/shots/) are deleted from the tree. In the 1.0.0 QAQC pages, each image line that showed one is replaced by one line: "Screenshot removed: it showed a real project name." The measured text of the page stays.</td><td><code>git ls-tree -r --name-only &lt;build commit&gt;</code>: none of the 69 paths. <code>jo doc check knowledge/releases/1.0.0</code>: no broken image.</td><td>0 of 69 left; 0 broken images</td></tr>
+      <tr><td>R3b</td><td>Every image left in the build commit (every .png, .jpg, .webp, .gif under knowledge/, docs/, web/, and any other folder) shows no real project name, owner login or first name, home folder path, host name, LAN IP, email or domain. This includes the 1.0.1 QAQC screenshots (knowledge/releases/1.0.1/qaqc/shots/, 65 files) if the build commit holds them: a shot with a hit is deleted the same way, its image line replaced with the same sentence.</td><td>View every image in the build commit (OCR as a cross-check, as F37 did).</td><td>0 images with a hit</td></tr>
+      <tr><td>R4</td><td>The QAQC starter skill skills/qaqc.md says: screenshots are taken only on a scratch engine whose projects are named projA, projB (shown as Alpha, Beta), with owner set to "Owner", repositories under a temp folder, and tool paths (whisper, ffmpeg, TSVG player) pointed at a temp folder; before a shot is saved, look for any real name or home path in it.</td><td>Read the skill.</td><td>The rule is there</td></tr>
+      <tr><td>R5a</td><td>rndClones accepts exactly one form: <code>&lt;repo&gt;</code> at the start, once, followed by a name ending of 1 to 64 characters, each a letter, digit, <code>-</code>, <code>_</code> or <code>.</code>; the ending is not <code>.</code> or <code>..</code> alone and holds no <code>/</code>. The clone folder is then the repository's path with the ending added (repository /a/b/orch and <code>&lt;repo&gt;-rnd</code>: /a/b/orch-rnd), beside the repository at every depth, /r and /u/r included. Anything else is refused with: "rndClones must be &lt;repo&gt; followed by a name ending (letters, digits, - _ .), for example &lt;repo&gt;-rnd." and not saved.</td><td>A test in test/settings.test.mjs: refused: <code>&lt;repo&gt;/..rnd</code>, <code>&lt;repo&gt;/../..</code>, <code>rnd/&lt;repo&gt;</code>, <code>&lt;repo&gt;</code>, <code>&lt;repo&gt;/sub</code>, <code>&lt;repo&gt;/../shared</code>, <code>/abs/clones</code>, <code>&lt;repo&gt;/..&lt;repo&gt;</code>, <code>&lt;repo&gt;/../../..&lt;repo&gt;-rnd</code>, <code>&lt;repo&gt;/../../a&lt;repo&gt;</code>, <code>&lt;repo&gt;&lt;repo&gt;</code>, <code>&lt;repo&gt;..</code>, an ending of 65 characters. Saved: <code>&lt;repo&gt;-rnd</code>, <code>&lt;repo&gt;.rnd</code>, <code>&lt;repo&gt;_clones</code>. For each saved value, the clone folder of repositories /r, /u/r and /a/b/c/r is the parent folder of the repository.</td><td>13 refused with the exact text, 3 saved, 9 of 9 folders beside</td></tr>
+      <tr><td>R5b</td><td>A stored rndClones value that does not fit R5a (written by hand into config.json) is never used: the engine uses <code>&lt;repo&gt;-rnd</code> and writes one engine.log line "rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd." at start. Home Settings shows the field with the stored value and the refusal text under it.</td><td>Scratch ORCH_HOME with rndClones <code>&lt;repo&gt;/..&lt;repo&gt;</code>, start the engine, start an R&amp;D thread: it clones into &lt;repo&gt;-rnd; engine.log has the line once.</td><td>Clone beside; 1 line</td></tr>
+      <tr><td>R5c</td><td>docs/config.html's rndClones line quotes the R5a rule and the refusal text word for word.</td><td>Read the line against the code.</td><td>Same text</td></tr>
+      <tr><td>V1</td><td>package.json "version" is 1.0.2. npm test passes on a clean copy of the build commit (git archive into a temp folder), with test/settings-routing.test.mjs in it. Every file this release adds or deletes is in the commit by its full path.</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; npm test there; git ls-tree for the new test.</td><td>0 failures; at least 145 tests</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Owned paths: read this before splitting the tasks</h2>
+  <p>The live lead that commits 1.0.2 still runs 1.0.0's <code>lib/git.mjs</code> until the owner restarts the engine:
+  it commits only paths a task owns by exact name. F35 happened because the fixed pages were owned by no task. So every
+  task owns <strong>exact file paths</strong>, a deleted file counts as a changed path the task must own, and the
+  task that owns R2 also owns the Product Knowledge pages already changed in the working tree, so they ship too.</p>
+  <table>
+    <thead><tr><th>Fix</th><th>Exact paths the task owns</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>lib/engine.mjs, lib/home.mjs, lib/commands.mjs, bin/jo.mjs (only if it changes), docs/api.html, test/settings-routing.test.mjs, package.json</td></tr>
+      <tr><td>R2</td><td>knowledge/releases/1.0.0/index.html, knowledge/releases/1.0.0/orch-wide-settings.html, and the Product Knowledge pages changed or new in the working tree: knowledge/index.html, knowledge/agents-at-runtime.html, knowledge/build-test-and-ship.html, knowledge/cli-and-api.html, knowledge/engine-and-projects.html, knowledge/known-gaps.html, knowledge/release-team-and-flow.html, knowledge/the-page.html, knowledge/voice-and-offline.html, knowledge/releases/1.0.1/index.html, and knowledge/assets/&lt;same names&gt;.html (9 video pages)</td></tr>
+      <tr><td>R3</td><td>The 69 PNG paths of knowledge/releases/1.0.1/qaqc/security.html section F1 (each by full path), the knowledge/releases/1.0.0/qaqc/*.html pages that show them (each by full path), and any 1.0.1 QAQC shot or page it changes under R3b</td></tr>
+      <tr><td>R4</td><td>skills/qaqc.md</td></tr>
+      <tr><td>R5</td><td>lib/settings.mjs, lib/rnd.mjs (only if it changes), test/settings.test.mjs, docs/config.html</td></tr>
+    </tbody>
+  </table>
+  <p>The product owner does not change these files while the build runs; the R2 task takes them as they are.
+  skills/ is read live by the running team: keep the file valid at every save.</p>
+
+  <h2>Release operations (after QAQC passes)</h2>
+  <p>The 1.0.0 operations never ran; they run once, for 1.0.2, and O4 runs before anything is pushed.</p>
+  <table>
+    <thead><tr><th>Operation</th><th>What</th><th>How it is checked</th></tr></thead>
+    <tbody>
+      <tr><td>O1 Secure name check</td><td>As 1.0.0 O1: read only, request the Tailscale name on the https port, report trusted or the exact steps. Write "the secure name" in the thread, never the host name.</td><td>One line in the thread and to the owner.</td></tr>
+      <tr><td>O2 Answer rules into every project's memory</td><td>As 1.0.0 O2: <code>node bin/answer-rules.mjs --dry-run</code> first, then the run, explicit ORCH_HOME, timeout 120. Append only.</td><td>Count of files changed; a second run changes 0.</td></tr>
+      <tr><td>O3 Restart due</td><td>As 1.0.1 O3, now for lib/ of 1.0.0 to 1.0.2: tell the owner in the main room the live engine must be restarted. At that start: home's old voice becomes the orch-wide tts key, old project overrides and rndClones values are dropped, a stored rndClones that does not fit R5a falls back to &lt;repo&gt;-rnd (R5b), and the lead commits new files under owned prefixes (P1c). The owner restarts; the team never does.</td><td>The message to the owner.</td></tr>
+      <tr><td>O4 Keep the screenshots off GitHub</td><td>Decided by the owner (Q3, 2026-12-25: rewrite the 3 local commits once before the first push). Nothing has been pushed past d4f069a: dc2acd6, 9415b80 and c49ee10 and the 1.0.2 build commit exist only on this machine. Before the first push, those commits are rewritten once so that no commit in <code>origin/main..main</code> holds any of the 69 screenshots, the owner's domain or a real project name. Each rewritten commit keeps its message, author and date; the final tree is the same as the 1.0.2 build commit's tree. Steps: a dry run first that lists, per commit, the paths and lines it would drop and changes nothing; a backup ref <code>refs/orch-backup/pre-1.0.2</code> to the old main; then the rewrite; then the check. It runs only while no task or agent writes to the repository. origin/main and the v0.1.0 tag are not touched; no force push is ever needed.</td><td>For every commit in <code>origin/main..main</code>: git ls-tree holds none of the 69 paths and grep over its tree for the F24/F37 names gives 0 hits; <code>git diff &lt;old build commit&gt; main</code> is empty; npm test on a clean copy of the new main passes. The count of commits rewritten (4) in the thread.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <ul>
+    <li>The 69 screenshots are deleted, not retaken: the QAQC pages keep their measured text, which is the proof; retaking 69 shots of a past release adds nothing the owner feels.</li>
+    <li>rndClones narrows to <code>&lt;repo&gt;</code> plus a name ending. Every value 1.0.1 meant to allow is still allowed; the values F39 found are the only ones that go, and the rule now holds at every repository depth.</li>
+    <li>settings.show stays open to every agent: it is read only and holds no secret (1.0.1). The lead stays refused.</li>
+    <li>The Product Knowledge pages already changed in the working tree ship in this patch, owned by the R2 task, so they are not left out a third time.</li>
+  </ul>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>Anything new beyond the 1.0.0 items. Other findings that come up while building go to <code>jo later</code>.</li>
+    <li>Retaking the removed screenshots; videos for other projects' Knowledge pages; a public or Cloudflare name.</li>
+  </ul>
+</main>
+</body>
+</html>

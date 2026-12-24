@@ -11,6 +11,7 @@
 <main class="doc">
   <h1>Engine and projects</h1>
   <p class="sub">Orch · Engine and projects</p>
+  <iframe class="video" title="Video: Engine and projects" src="assets/engine-and-projects.html"></iframe>
 
 <h2>One process, three scopes</h2>
   <p><code>lib/engine.mjs</code> is the process. It routes each request to one handler per scope
@@ -67,6 +68,7 @@
   <p>The engine listens on <code>0.0.0.0</code> (setting <code>host</code>). Anyone who reaches the port can read pages and
   state. Writes come only from agents (their own bearer token), 127.0.0.1 and the Tailscale range 100.64.0.0/10
   (<code>lib/engine.mjs</code>, <code>lib/server.mjs</code>).</p>
+  <p>orch is reached only from the owner's Tailscale devices, at the Mac's free Tailscale name (<code>&lt;mac&gt;.&lt;tailnet&gt;.ts.net</code>, its certificate from <code>tailscale cert</code>). It has no public or Cloudflare name and no sign-in; the owner decided this (chat C16).</p>
 </main>
 </body>
 </html>

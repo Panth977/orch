@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> · checked 2026-12-25 on a scratch engine from <code>git archive c49ee1059</code> (own ORCH_HOME, ports 48431/48432), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.1 security check" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the failure that matters, the verdict.</p>
+
+  <h2>Result: fail, 2 major and 1 minor</h2>
+  <table>
+    <tr><th>Row</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P1b</td><td><code>/file/</code> serves only pictures and recordings from the inbox; 404 for .zip and ../state.json; npm test passes on the commit</td><td>14 requests: .png and .wav 200 with nosniff; .zip, <code>..%2Fstate.json</code>, <code>%2e%2e%2f</code>, double-encoded, NUL, <code>..png</code> all 404; raw <code>/file/../state.json</code> is normalised to the app page. npm test on a clean copy: 144 of 144 pass</td><td>Yes</td></tr>
+    <tr><td>P8</td><td>The banner never hides where the service worker is refused; hidden only on plain http on loopback</td><td>28 of 28 browser cases (Chromium and WebKit, 1440x900 and 390x844, 7 addresses); 20 of 20 cases on <code>decide()</code> with and without a secure name</td><td>Yes</td></tr>
+    <tr><td>P12a</td><td>rndClones accepts only an absolute folder beside the repository, refused with the rule text</td><td>The 6 listed cases pass. A template with a second <code>&lt;repo&gt;</code> after <code>..</code> is saved but lands outside the repository's folder</td><td>No (minor)</td></tr>
+    <tr><td>P12c</td><td>settings.show is read only, holds no secret, and every agent token gets it</td><td>Read only and no secret: yes. Owner, main and home agents: 200. Every project agent: 400 <code>unknown command settings.show</code></td><td>No (major)</td></tr>
+    <tr><td>P14</td><td>No real project name, host name or domain in code, docs, tests or documents</td><td>Text grep: 0 hits for every name. Screenshots: 69 of the 150 committed PNGs show real project names, the owner's home folder path or login</td><td>No (major)</td></tr>
+  </table>
+
+  <h2>F1 (major) P14: real project names in committed screenshots</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>knowledge/releases/1.0.0/qaqc/shots/</code>, for example <code>expect-PS2-open-list.png</code> (switcher list) and <code>uiux/settings-voice-notes-phone.png</code> (Settings &gt; Voice notes &gt; whisper model)</td></tr>
+    <tr><td>Proof</td><td>All 150 PNGs in the commit viewed one by one, with an OCR cross-check. 52 show real project names (sidebar, switcher, cards, titles, <code>/tmp/.../repos/&lt;name&gt;</code> paths), 2 show the owner's home folder path, 17 the owner's login label in the header, 1 the owner's first name in a chat line. No LAN IP, email, host name or the owner's domain.</td></tr>
+    <tr><td>Expected</td><td>Placeholders (projA, projB, Owner) in every document of the public repository</td></tr>
+    <tr><td>Actual</td><td>The text was cleaned for F24, but the pictures were not; the tag push publishes them</td></tr>
+    <tr><td>Fix</td><td>Retake the shots on a scratch engine with placeholder projects and <code>owner</code> set to Owner, or leave them out of the commit</td></tr>
+  </table>
+  <p>The names are not repeated here; open any file below to see them.</p>
+  <table>
+    <tr><th>Screenshot (under knowledge/releases/1.0.0/qaqc/shots/)</th><th>What it shows</th></tr>
+    <tr><td><code>a11y/desk-arrow.png</code></td><td>real project names</td></tr>
+<tr><td><code>a11y/desk-banner-close-focused.png</code></td><td>real project names, owner login label</td></tr>
+<tr><td><code>a11y/desk-open-focus.png</code></td><td>real project names</td></tr>
+<tr><td><code>a11y/desk-ps4-early-open.png</code></td><td>real project names</td></tr>
+<tr><td><code>a11y/desk-settings-refused.png</code></td><td>real project names, owner login label</td></tr>
+<tr><td><code>a11y/ios-sheet.png</code></td><td>real project names</td></tr>
+<tr><td><code>a11y/phone-banner-home.png</code></td><td>real project names</td></tr>
+<tr><td><code>a11y/phone-filtered.png</code></td><td>real project names</td></tr>
+<tr><td><code>a11y/phone-open.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-IN2-go-chromium-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-IN3-iphone-sheet.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-OF1-desktop-cold-home.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-OF6-not-delivered.png</code></td><td>owner first name in a chat line</td></tr>
+<tr><td><code>expect-OF8-after-clear.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-PS2-open-list.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-PS6-phone-open.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-SE1-desktop-agents.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-SE4-project-settings-projc.png</code></td><td>real project names</td></tr>
+<tr><td><code>expect-SE7-home-voice-after-reload.png</code></td><td>real project names</td></tr>
+<tr><td><code>install/in2-certerr-home.png</code></td><td>owner login label</td></tr>
+<tr><td><code>install/in3-chrome-127-go.png</code></td><td>owner login label</td></tr>
+<tr><td><code>install/in3-chrome-secure-button.png</code></td><td>owner login label</td></tr>
+<tr><td><code>install/in3-wk-iphone-secure-sheet.png</code></td><td>owner login label</td></tr>
+<tr><td><code>install/in3-wk-macsafari-secure-sheet.png</code></td><td>owner login label</td></tr>
+<tr><td><code>install/in4-app-home.png</code></td><td>owner login label</td></tr>
+<tr><td><code>perf-of10-button-2-1440.png</code></td><td>owner login label</td></tr>
+<tr><td><code>review-mixed-home.png</code></td><td>owner login label</td></tr>
+<tr><td><code>review-mixed-http-home.png</code></td><td>owner login label</td></tr>
+<tr><td><code>review-mixed-http-projects.png</code></td><td>owner login label</td></tr>
+<tr><td><code>review-mixed-http-settings.png</code></td><td>owner login label</td></tr>
+<tr><td><code>review-mixed-projects.png</code></td><td>owner login label</td></tr>
+<tr><td><code>review-mixed-settings.png</code></td><td>owner login label</td></tr>
+<tr><td><code>se7-home-voice.png</code></td><td>owner login label</td></tr>
+<tr><td><code>se7-tts-redirect.png</code></td><td>owner login label</td></tr>
+<tr><td><code>uiux/back-online-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/back-online-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/back-online-sending-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/install-button-go-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/install-button-go-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/install-button-iphone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/install-button-mac-safari.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/install-sheet-iphone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/install-sheet-mac-safari.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-cold-project-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-cold-project-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-form-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-form-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-message-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-message-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-settings-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-strip-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/offline-strip-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-address-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-agents-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-bell-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-offline-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-refused-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-refused-model-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-saved-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-top-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/settings-voice-notes-desktop.png</code></td><td>real project names, home folder path</td></tr>
+<tr><td><code>uiux/settings-voice-notes-phone.png</code></td><td>home folder path</td></tr>
+<tr><td><code>uiux/settings-voice-view-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/switcher-filter-dai-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/switcher-filter-dai-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/switcher-offline-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/switcher-offline-phone.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/switcher-open-desktop.png</code></td><td>real project names</td></tr>
+<tr><td><code>uiux/switcher-open-phone.png</code></td><td>real project names</td></tr>
+
+  </table>
+
+  <h2>F2 (major) P12c: a project agent cannot read the settings</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>lib/engine.mjs:244</code> sends any root <code>/api</code> call with a project agent's token to that project; <code>settings.show</code> exists only at home (<code>lib/home.mjs:71</code>); <code>jo settings</code> posts to the root (<code>bin/jo.mjs:162</code>)</td></tr>
+    <tr><td>Proof</td><td><code>JO_TOKEN=tok-proj-agent JO_URL=http://127.0.0.1:48431/p/proja node bin/jo.mjs settings</code> prints <code>error: unknown command settings.show</code>. The test (<code>test/projects.test.mjs:91</code>) calls home <code>apply()</code> directly, so it never goes through the routing.</td></tr>
+    <tr><td>Expected</td><td>The owner and every agent get the orch-wide settings</td></tr>
+    <tr><td>Actual</td><td>Only the owner, main and home agents do</td></tr>
+  </table>
+  <table>
+    <tr><th>Caller</th><th>Request</th><th>Answer</th></tr>
+    <tr><td>Owner (localhost, no token)</td><td>POST /api/cmd settings.show</td><td>200, the settings</td></tr>
+    <tr><td>x-jo-actor: main</td><td>POST /api/cmd settings.show</td><td>200</td></tr>
+    <tr><td>Home agent token</td><td>POST /api/cmd settings.show</td><td>200</td></tr>
+    <tr><td>Project agent token</td><td>POST /api/cmd settings.show</td><td>400 unknown command settings.show</td></tr>
+    <tr><td>Project agent token, project scope</td><td>POST /p/proja/api/cmd settings.show</td><td>400 unknown command settings.show</td></tr>
+    <tr><td>Unknown token</td><td>POST /api/cmd settings.show</td><td>401 unknown agent token</td></tr>
+    <tr><td>LAN address, no token</td><td>POST /api/cmd settings.show</td><td>403 read only from this network</td></tr>
+    <tr><td>Home agent token / main</td><td>POST /api/cmd settings.set</td><td>400 Only the owner changes orch-wide settings.</td></tr>
+  </table>
+  <p>No secret: the answer holds models, numbers, on/off values, the voice and tool paths.</p>
+
+  <h2>F3 (minor) P12a: a second &lt;repo&gt; escapes "beside"</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>lib/settings.mjs:78-81</code> checks two stand-in repositories 3 folders deep (<code>STAND_INS</code>, line 30); <code>lib/rnd.mjs:22</code> resolves with the real repository</td></tr>
+    <tr><td>Proof</td><td>Fuzz of 2,932,371 templates, 188,436 saved, each resolved for 8 repository depths. For a repository 3 or more folders deep, no saved value reaches the repository, inside it or above it, and none is shared. But values like those below are saved and land outside the repository's folder; for a repository at <code>/r</code>, 12,871 saved values land on, inside or above it.</td></tr>
+    <tr><td>Expected</td><td>Only an absolute folder beside the repository is saved</td></tr>
+    <tr><td>Actual</td><td>Templates with a second <code>&lt;repo&gt;</code> are saved; harmless at real depths, outside the rule</td></tr>
+  </table>
+  <table>
+    <tr><th>Value</th><th>Result</th><th>Resolves to (repository /Users/me/Dev/PROJECTS/Orch)</th></tr>
+    <tr><td><code>&lt;repo&gt;/..rnd</code>, <code>&lt;repo&gt;/../..</code>, <code>rnd/&lt;repo&gt;</code>, <code>&lt;repo&gt;</code>, <code>&lt;repo&gt;/../shared</code></td><td>Refused, rule text</td><td>-</td></tr>
+    <tr><td><code>&lt;repo&gt;-rnd</code></td><td>Saved</td><td>/Users/me/Dev/PROJECTS/Orch-rnd</td></tr>
+    <tr><td><code>&lt;repo&gt;/../../..&lt;repo&gt;-rnd</code></td><td>Saved</td><td>/Users/me/Users/me/Dev/PROJECTS/Orch-rnd</td></tr>
+    <tr><td><code>&lt;repo&gt;/../../a&lt;repo&gt;</code></td><td>Saved</td><td>/Users/me/Dev/a/Users/me/Dev/PROJECTS/Orch</td></tr>
+    <tr><td><code>&lt;repo&gt;/..&lt;repo&gt;</code> (repository at /r)</td><td>Saved</td><td>/r, the repository itself</td></tr>
+  </table>
+  <p>Fix: refuse a value with more than one <code>&lt;repo&gt;</code>, or check it again with the real repository in <code>clonesDir</code>.</p>
+
+  <h2>P8: the banner by address</h2>
+  <img src="shots/security-p8-https-ip-banner.png" alt="https://127.0.0.1 with orch's own certificate: the no secure name banner at the top" style="max-width:100%">
+  <table>
+    <tr><th>Address (no secure name)</th><th>Banner, 4 runs each (2 browsers x 2 sizes)</th><th>isSecureContext</th></tr>
+    <tr><td>https LAN IP, orch's own certificate</td><td>Shown 4 of 4</td><td>true (certificate accepted)</td></tr>
+    <tr><td>https LAN IP, project page</td><td>Shown 4 of 4</td><td>true</td></tr>
+    <tr><td>http LAN IP</td><td>Shown 4 of 4</td><td>false</td></tr>
+    <tr><td>https 127.0.0.1, own certificate</td><td>Shown 4 of 4</td><td>true</td></tr>
+    <tr><td>https localhost, own certificate</td><td>Shown 4 of 4</td><td>true</td></tr>
+    <tr><td>http localhost</td><td>Hidden 4 of 4</td><td>true</td></tr>
+    <tr><td>http 127.0.0.1</td><td>Hidden 4 of 4</td><td>true</td></tr>
+  </table>
+  <p>The banner text was "Install and offline are off on this address: orch has no secure name yet. How to turn it on". With a secure name set, every other address gets "go" in <code>decide()</code>, and only the secure name hides it.</p>
+
+  <h2>Notes, not failures</h2>
+  <table>
+    <tr><th>Note</th><th>Why not a failure</th></tr>
+    <tr><td><code>/file/</code> follows a symlink in the inbox (<code>4-link.png -&gt; ../state.json</code> served state.json)</td><td>Only something already writing in the state folder can plant one; uploads cannot. Hardening for later.</td></tr>
+    <tr><td><code>/file/%E0%A4%A</code> answers 500 "URI malformed"</td><td>The engine keeps serving; it should be a 404</td></tr>
+    <tr><td>Commit author and committer carry the Mac's host name (git falls back to user@host with no user.email)</td><td>True of every commit since the first; outside P14's code/docs/tests/documents; the owner's git setup</td></tr>
+  </table>
+</main>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> against <code>9415b80d2</code> · reviewed 2026-12-25 from a clean <code>git archive</code> copy in a temp folder, agent env vars unset, never the live engine</p>
+
+  <iframe class="video" title="Video: 1.0.1 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What was reviewed, the one failing gate (P14), the verdict.</p>
+
+  <h2>Result: fail, 1 major</h2>
+  <p>The code, the tests and the docs meet every rule. One gate fails: P14. The commit still holds the owner's public
+  domain and a real project name in two 1.0.0 release pages. The product owner fixed both in the working tree, but no
+  task owned those two files, so the lead left the fix out of the commit.</p>
+
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1: version</td><td>package.json 1.0.1, the only place</td><td><code>"version": "1.0.1"</code>; no other file changed a version</td><td>Yes</td></tr>
+    <tr><td>P1b / V1: npm test on a clean copy</td><td>0 failures, at least 122 tests</td><td><code>git archive c49ee1059</code> to /tmp, <code>npm test</code>: 144 tests, 144 pass, 0 fail (room.test.mjs:155 passes)</td><td>Yes</td></tr>
+    <tr><td>P1a: the 9 files in the commit</td><td>9 of 9</td><td><code>git ls-tree -r c49ee1059</code>: 6 tests and 3 maskable icons present (192x192 and 512x512 PNG)</td><td>Yes</td></tr>
+    <tr><td>P1a: every manifest and sw.js precache path in the tree</td><td>0 missing</td><td>All 12 web paths in manifest.webmanifest icons and sw.js SHELL exist in the archive</td><td>Yes</td></tr>
+    <tr><td>P1c: prefix paths in releasePaths, with a test</td><td>Test passes</td><td>lib/git.mjs:24-44 takes new or changed files that start with an owned name in the same folder, never a trailing-slash name; test/git.test.mjs:57</td><td>Yes</td></tr>
+    <tr><td>No dependency, no build step</td><td>Standard library only</td><td>package.json changes only the version; no new import outside node: and relative</td><td>Yes</td></tr>
+    <tr><td><code>node --check</code></td><td>Every changed .mjs/.js</td><td>19 files (bin, lib, test, web): no error</td><td>Yes</td></tr>
+    <tr><td>A test for every behaviour</td><td>P2-P12, V1 in test/</td><td>P2, P3, P4, P5, P6, P7, P10, P11, P12b, P12c, V1 named tests; P8, P9 in test/install.test.mjs:55, 249-287; P12a in test/settings.test.mjs:64 (9 refused, exact text); P1c in test/git.test.mjs:57</td><td>Yes</td></tr>
+    <tr><td>P12c: actor check on settings.show</td><td>An explicit check: owner and every agent</td><td>lib/home.mjs:71-74 allows the owner, main, agent, rnd; others refused; test/projects.test.mjs:91-95 (lead refused)</td><td>Yes</td></tr>
+    <tr><td>P12b: refusal text</td><td>"this question was already answered at HH:MM." (24-hour), in docs/api.html</td><td>lib/commands.mjs:90 (changed: the owner's earlier time), :311 (cid path); hhmm is 24-hour (:85); docs/api.html lists the exact text; tests settings.test.mjs:168-180</td><td>Yes</td></tr>
+    <tr><td>P13: docs/config.html 3 lines</td><td>bellEveryMin pill; rate clamped text; rndClones rule quoted</td><td>config.html:73 and :129 pill; tts row "0.5 to 2, a value outside is set to the nearest end" (code clamps); rndClones row quotes RND_RULE (lib/settings.mjs:29)</td><td>Yes</td></tr>
+    <tr><td>Docs move with behaviour</td><td>api, cli, offline, release-flow, jo header</td><td>docs/api.html (project.update empty, settings.show, P12b), docs/cli.html and bin/jo.mjs header (--ship ''), docs/offline.html (banner by address, 3 s highlight, drawer), docs/release-flow.html (prefix paths)</td><td>Yes</td></tr>
+    <tr><td>State has one writer; flow.mjs pure</td><td>No new state.json writer</td><td>lib/flow.mjs not changed; projects.mjs writes project.json inside the engine as before</td><td>Yes</td></tr>
+    <tr><td>P14: real names over lib docs web test roles skills templates knowledge README.md</td><td>0 hits</td><td>On the commit: 2 hits (below). Hits inside base64 video data (random runs inside assets/*.html that happen to spell a name) are not names</td><td><b>No (major F1)</b></td></tr>
+    <tr><td>No untracked leftovers of the tasks</td><td>Every file a task made is in the commit</td><td>All T1-T5 files committed. Untracked or modified now: 11 knowledge/ pages and 11 knowledge/assets videos, written by the product owner (00:13-02:01, before the commit at 02:20), owned by no task</td><td>Yes for tasks; see F1</td></tr>
+  </table>
+
+  <h2>F1 [major] P14: the build commit still holds the owner's domain and a real project name</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>c49ee1059:knowledge/releases/1.0.0/index.html:106</code> (the owner's public domain, as an example of a public name) and <code>c49ee1059:knowledge/releases/1.0.0/orch-wide-settings.html:107</code> (a real project name in the log-line example)</td></tr>
+    <tr><td>Proof</td><td><code>git archive c49ee1059 | tar -x -C /tmp/a41-arch</code>, then <code>grep -rnoiE '&lt;the real project names&gt;|&lt;the domain&gt;' lib docs web test roles skills templates knowledge README.md</code>: 2 hits outside base64, the two lines above. <code>git status</code>: both files are <code>M</code> in the working tree, with the names replaced (<code>git diff --stat</code>: 4 lines). The tasks' owned paths (<code>jo show 1.0.1</code>, T1-T5) name neither file; T5 owns only how-agents-answer.html, project-switcher.html and qaqc/ of 1.0.0.</td></tr>
+    <tr><td>Expected</td><td>P14: 0 hits of the real names and domain over the listed folders, in the build.</td></tr>
+    <tr><td>Actual</td><td>2 hits in the commit; the tag would publish the owner's domain and a project name on the public GitHub repository.</td></tr>
+    <tr><td>Fix</td><td>A patch task that owns <code>knowledge/releases/1.0.0/index.html</code> and <code>knowledge/releases/1.0.0/orch-wide-settings.html</code> by exact path, so the lead commits the product owner's replaced lines.</td></tr>
+  </table>
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>The product owner's Product Knowledge edits (knowledge/*.html and the new knowledge/assets/*.html videos) are not owned by any release task, so no release commit takes them. Same cause as F1; a note for the product owner and the lead.</li>
+    <li>web/sw.js textTally (sw.js:323) rewrites the /api/state record with <code>sum: null</code>, so the next full save rewrites that one entry. One small file; no visible effect.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: Offline end to end</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: Offline end to end</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> · checked 2026-12-25 on a scratch engine run from <code>git archive c49ee1059</code> (own ORCH_HOME, port 47737, 19 projects from the demo) · headless Chromium, persistent profile, locale en-US, time zone Europe/Berlin · never the live engine</p>
+
+  <iframe class="video" title="Video: 1.0.1 offline end to end" src="assets/offline.html" allowfullscreen></iframe>
+  <p class="caption">Cold start offline: the strip shows the save time at once; one 24-hour time in 3 places; Clear saved media lowers the total.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <p>P5, P6 and P7 pass on the build commit. 1.0.0 findings F31, F17, F13 (strip on a cold start), F15 (clock format) and F32 (Clear saved media) are fixed.</p>
+
+  <table>
+    <tr><th>Gate</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P5</td><td>Full save, engine stopped, new browser on the same profile, 21 OF1 routes each loaded cold in a fresh tab, strip read every 50 ms for 3 s, desktop 1440 x 900</td><td>Save time within 1 s of the saved copy; never "nothing saved"</td><td>21 of 21. Right text at 73 to 361 ms after navigation, never later than the saved copy (0 ms lag at most); "nothing saved" seen 0 times</td><td>Yes</td></tr>
+    <tr><td>P5</td><td>Same, phone 390 x 844 (mobile, touch)</td><td>Same</td><td>21 of 21. Right text at 78 to 1,092 ms, never later than the saved copy; "nothing saved" 0 times</td><td>Yes</td></tr>
+    <tr><td>P5</td><td>A project opened from the switcher offline (from /p/p07/#/chat: p09, then p12), both sizes</td><td>Save time as soon as the project shows</td><td>4 of 4: desktop 208 and 173 ms, phone 167 and 473 ms after the click</td><td>Yes</td></tr>
+    <tr><td>P5</td><td>A scope never saved: all 31 saved entries under /p/p05/ removed from the cache, then /p/p05/#/chat and /p/p05/#/r/5.1.0 opened cold, both sizes</td><td>"Offline · nothing saved on this device yet"</td><td>4 of 4 at 77 to 80 ms, with "Not saved offline yet. It opens when orch is back."</td><td>Yes</td></tr>
+    <tr><td>P6</td><td>One save, en-US locale (12-hour by default), 21:52 local: strip, switcher "Status as of", Settings &gt; Offline "last full save"</td><td>Same 24-hour HH:MM in 3 of 3</td><td>Desktop: "saved at 21:52", "Status as of 21:52", "last full save 21:52". Phone: 21:55 in all 3. No AM/PM anywhere</td><td>Yes</td></tr>
+    <tr><td>P7</td><td>3 media opened (p05 question video, story video, picture), Settings &gt; Offline, Clear saved media</td><td>Within 1 s: total = before minus media (0.5 MB), text same, media 0 MB (0 items)</td><td>Before 4.8 MB (text 2.9, media 1.9, 3 items). Line updated 247 ms after Clear: 2.9 MB (text 2.9, media 0, 0 items)</td><td>Yes</td></tr>
+    <tr><td>P7</td><td>Same numbers after a reload 5 s later, and after a browser restart</td><td>Unchanged</td><td>2.9 / 2.9 / 0 MB / 0 items both times (the browser's own estimate still said 5.65 MB until the restart; orch no longer reads it)</td><td>Yes</td></tr>
+    <tr><td>P7</td><td>The 445 MB case: 9 stand-in videos of 50 MB opened in p04 (455 MB saved, 452 MB media, 11 items), Clear</td><td>Text did not grow; no "Text alone is over 500 MB"; nothing evicted wrongly</td><td>After 1 s and after a reload: total 2.9 MB, text 2.9 MB (was 2.9), textOver false, no warning. A 50 MB video opened after the Clear was kept (1 item)</td><td>Yes</td></tr>
+    <tr><td>P7</td><td>The cap still works while filling: 12 x 50 MB opened</td><td>Total kept at most 450 MB after each trim</td><td>Peaks 453.7 MB, trimmed to 400 to 403 MB; text 2.93 MB all along</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How it was measured</h2>
+  <ul>
+    <li>Engine: <code>git archive c49ee1059</code> into a temp folder, <code>lib/engine.mjs</code> started with its own ORCH_HOME and JO_PORT 47737 (port checked free, listener pid checked). Stopped and started for real by its own pid.</li>
+    <li>Full save: home opened online in a fresh persistent profile until <code>lastFullSave</code> was set (551 text entries), browser closed, engine stopped, a new browser opened on the same profile.</li>
+    <li>Each route was loaded in a new tab (a real cold load, not a hash change). "Saved copy showing" = <code>#main</code> has real content or a document frame. Strip = <code>.ostrip</code> text.</li>
+    <li>Numbers for P7: the Settings &gt; Offline line and the service worker's <code>orch:usage</code> reply, both recorded.</li>
+    <li>Scripts and raw results: <code>/tmp/a37-off/p5.mjs</code>, <code>p7.mjs</code>, <code>p7b.mjs</code>, <code>p5-desk.json</code>, <code>p5-phone.json</code>, <code>p7.json</code>, <code>p7-9.json</code>.</li>
+  </ul>
+
+  <h2>Screens</h2>
+  <p>Phone, /p/p07/#/chat cold offline: the strip reads the save time.</p>
+  <img src="shots/p5-phone-_p_p07_chat.png" alt="Phone, project chat opened cold offline, strip: Offline, showing what was saved at 21:55 (0 min ago)" width="390">
+  <p>Desktop, never-saved scope.</p>
+  <img src="shots/p5-desk-never-saved.png" alt="Desktop, never-saved project: Offline, nothing saved on this device yet" width="720">
+  <p>Settings &gt; Offline offline: last full save 21:52, the same time as the strip.</p>
+  <img src="shots/p6-desk-settings-offline.png" alt="Settings Offline: last full save 21:52" width="720">
+  <p>After Clear saved media in the 450 MB case: 2.9 MB, media 0 MB, no warning.</p>
+  <img src="shots/p7-450-after-clear.png" alt="Settings Offline after clearing 452 MB of media: 2.9 MB total" width="720">
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>Media opened while Settings &gt; Offline is on screen does not update its line until the next redraw; the service worker number is right. Not a P7 expectation.</li>
+    <li>Chat message times still use the browser's 12-hour clock ("09:51 PM"); P6 covers save times only.</li>
+    <li>Checked in Chromium only; WebKit was not run for this aspect.</li>
+  </ul>
+</main>
+</body>
+</html>

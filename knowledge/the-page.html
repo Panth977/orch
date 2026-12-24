@@ -11,12 +11,23 @@
 <main class="doc">
   <h1>The page</h1>
   <p class="sub">Orch · The page</p>
+  <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
 
 <h2>One page for everything</h2>
   <p><code>web/index.html</code> + <code>web/app.js</code> (about 2,250 lines, no framework) draw home, every project and the
   demo. The state comes live over server-sent events (<code>/api/stream</code>); the left is a sidebar tree, the right the
   selected view; routes live in the hash. Look: <code>web/app.css</code> (dark ink, one warm accent, a colour per stage
   and persona); persona pictures in <code>web/avatars/</code>.</p>
+
+  <figure>
+    <div class="desk mock" style="display:flex;gap:10px">
+      <div style="width:120px;border-right:1px solid #2a2f3d;padding-right:8px">
+        <b>orch</b><br><br>Projects<br>&nbsp;Orch<br>&nbsp;projA<br><br>Main agent<br>&nbsp;threads<br><br>Settings: TTS</div>
+      <div style="flex:1"><b>Project: Orch</b><br>Roadmap bar: one cell per release, coloured by stage<br><br>
+        Main room (#/chat): messages, forms, agents that joined<br><br>Release #/r/&lt;v&gt;: doc, thread, tasks, QAQC, deploy</div>
+    </div>
+    <figcaption>The page on a desktop: the sidebar tree on the left, the selected view on the right.</figcaption>
+  </figure>
 
   <h2>Home (<code>/</code>)</h2>
   <table>

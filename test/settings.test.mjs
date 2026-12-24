@@ -8,13 +8,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { apply } from '../lib/commands.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { defaultAnswers } from '../lib/flow.mjs';
 import { createProject } from '../lib/projects.mjs';
 import { createServer } from '../lib/server.mjs';
-import { dropMoved, FIELDS, orchPayload, orchSettings, saveSetting, secureName } from '../lib/settings.mjs';
+import { clonesDir } from '../lib/rnd.mjs';
+import { dropMoved, FIELDS, orchPayload, orchSettings, RND_RULE, saveSetting, secureName, usableRndClones } from '../lib/settings.mjs';
 import { newState, openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -32,6 +34,47 @@ function cert(dir, name, days = 2) {
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', String(days), '-keyout', key, '-out', crt, '-subj', `/CN=${name}`, '-addext', `subjectAltName=DNS:${name}`], { stdio: 'ignore' });
   return { key, crt };
 }
+
+test('rndClones (1.0.2 R5a, F39): <repo> plus a name ending, refused with the rule text otherwise; beside the repository at every depth', () => {
+  const home = path.join(tmp, 'rnd-rule');
+  fs.mkdirSync(home, { recursive: true });
+  const file = path.join(home, 'config.json');
+  fs.writeFileSync(file, JSON.stringify({ owner: 'Owner', rndClones: '<repo>-rnd' }));
+  const cur = () => orchSettings(loadConfig({ ...JSON.parse(fs.readFileSync(file, 'utf8')) }));
+  const before = fs.readFileSync(file, 'utf8');
+  const refused = ['<repo>/..rnd', '<repo>/../..', 'rnd/<repo>', '<repo>', '<repo>/sub', '<repo>/../shared', '/abs/clones', '<repo>/..<repo>', '<repo>/../../..<repo>-rnd', '<repo>/../../a<repo>', '<repo><repo>', '<repo>..', `<repo>${'a'.repeat(65)}`];
+  assert.equal(refused.length, 13);
+  for (const bad of refused) assert.throws(() => saveSetting(home, 'rndClones', bad, cur()), { message: 'rndClones must be <repo> followed by a name ending (letters, digits, - _ .), for example <repo>-rnd. Not saved.' }, bad);
+  for (const bad of ['<repo>.', '', '  ', '<repo>-a b', '<repo>-\0', null]) assert.throws(() => saveSetting(home, 'rndClones', bad, cur()), /rndClones must be <repo> followed by a name ending/, String(bad));
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'a refused value is not saved');
+  assert.equal(saveSetting(home, 'rndClones', `<repo>${'a'.repeat(64)}`, cur()).value, `<repo>${'a'.repeat(64)}`, '64 characters is the edge');
+  let beside = 0;
+  for (const good of ['<repo>-rnd', '<repo>.rnd', '<repo>_clones']) {
+    assert.equal(saveSetting(home, 'rndClones', good, cur()).value, good);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).rndClones, good);
+    for (const repo of ['/r', '/u/r', '/a/b/c/r']) {
+      const dir = clonesDir({ repo, rndClones: good });
+      assert.equal(dir, repo + good.slice(6));
+      if (path.dirname(dir) === path.dirname(repo) && dir !== repo) beside++;
+    }
+  }
+  assert.equal(beside, 9, '9 of 9 clone folders beside the repository');
+  // Every refused value, if it reached clonesDir anyway (a hand edit), lands on <repo>-rnd, never on the repository.
+  for (const bad of refused.filter((v) => v.includes('<repo>'))) for (const repo of ['/r', '/u/r', '/a/b/c/r']) assert.equal(clonesDir({ repo, rndClones: bad }), `${repo}-rnd`, `${bad} at ${repo}`);
+  assert.equal(usableRndClones('<repo>/..<repo>'), '<repo>-rnd');
+  assert.equal(usableRndClones('/abs/clones'), '<repo>-rnd', 'a stored folder without <repo> is not used either');
+  assert.equal(usableRndClones('<repo>.rnd'), '<repo>.rnd');
+  // The page checks the same rule (web/settings.js), for a stored value the engine does not use.
+  const ctx = vm.createContext({ URL, URLSearchParams, setTimeout, clearTimeout });
+  vm.runInContext(fs.readFileSync(path.join(HERE, '../web/settings.js'), 'utf8'), ctx);
+  const W = ctx.orchSettings._t;
+  assert.equal(W.RND_RULE, RND_RULE);
+  for (const v of refused) assert.equal(W.rndFits(v), false, v);
+  for (const v of ['<repo>-rnd', '<repo>.rnd', '<repo>_clones']) assert.equal(W.rndFits(v), true, v);
+  assert.equal(W.storedRule('rndClones', '<repo>/..<repo>'), RND_RULE);
+  assert.equal(W.storedRule('rndClones', '<repo>-rnd'), '');
+  assert.equal(W.storedRule('model', '<repo>/..'), '');
+});
 
 test('settings.set rules: saved with the other keys kept; refused with the rule text and nothing changes', () => {
   const home = path.join(tmp, 'rules');
@@ -60,8 +103,8 @@ test('settings.set rules: saved with the other keys kept; refused with the rule 
   assert.throws(() => saveSetting(home, 'permissionMode', 'yolo', cur()), { message: 'One of acceptEdits, auto, bypassPermissions, default, dontAsk, plan. Not saved.' });
   assert.throws(() => saveSetting(home, 'bell', 'maybe', cur()), { message: 'On or off. Not saved.' });
   assert.throws(() => saveSetting(home, 'whisperBin', 'whisper', cur()), { message: 'A full path, starting with /. Not saved.' });
-  // P12a: only an absolute folder beside the repository (inside, above, relative, the repository: refused)
-  for (const bad of ['/tmp/clones', '<repo>', '<repo>/clones', '<repo>/..', '<repo>/../..', '<repo>/..rnd', 'rel-<repo>', '<repo>/../shared', '~/<repo>-rnd']) assert.throws(() => saveSetting(home, 'rndClones', bad, cur()), { message: 'rndClones must be an absolute folder beside the repository, not inside or above it. Not saved.' }, bad);
+  // P12a, 1.0.2 R5a: only <repo> plus a name ending (the full list is in its own test below)
+  for (const bad of ['/tmp/clones', '<repo>', '<repo>/clones', '<repo>/..', '<repo>/../..', '<repo>/..rnd', 'rel-<repo>', '<repo>/../shared', '~/<repo>-rnd']) assert.throws(() => saveSetting(home, 'rndClones', bad, cur()), { message: 'rndClones must be <repo> followed by a name ending (letters, digits, - _ .), for example <repo>-rnd. Not saved.' }, bad);
   assert.throws(() => saveSetting(home, 'tts', { provider: 'nope' }, cur()), /Provider is one of browser, voca, kokoro\. Not saved\./);
   assert.throws(() => saveSetting(home, 'port', 1, cur()), /unknown orch-wide setting port/);
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'a refused value changes nothing');
@@ -74,7 +117,7 @@ test('settings.set rules: saved with the other keys kept; refused with the rule 
   assert.equal(saveSetting(home, 'buildCache', true, cur()).value, true);
   assert.equal(saveSetting(home, 'permissionMode', 'acceptEdits', cur()).value, 'acceptEdits');
   assert.equal(saveSetting(home, 'rndClones', '<repo>-rnd', cur()).value, '<repo>-rnd');
-  assert.equal(saveSetting(home, 'rndClones', '<repo>-rnd/clones', cur()).value, '<repo>-rnd/clones', 'a folder inside one beside it');
+  assert.throws(() => saveSetting(home, 'rndClones', '<repo>-rnd/clones', cur()), /rndClones must be <repo> followed by a name ending/, 'no / in the ending (1.0.2 R5a)');
   assert.equal(saveSetting(home, 'rndModel', '', cur()).value, null);
   assert.ok(!('rndModel' in JSON.parse(fs.readFileSync(file, 'utf8'))), 'empty R&D model: the same as model');
   // lowering the agents under the developers takes the developers down with it

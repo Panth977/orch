@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: Orch-wide settings behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: Orch-wide settings behaviour</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> · checked 2026-12-25 on a scratch engine run from <code>git archive c49ee1059</code> (own ORCH_HOME, port 47941), upgraded from a <code>dc2acd6</code> engine's data · never the live engine</p>
+
+  <iframe class="video" title="Video: 1.0.1 settings behaviour" src="assets/settings.html" allowfullscreen></iframe>
+  <p class="caption">One voice in every project, empty clears, the rndClones rule, and the one failure: agents cannot run settings.show.</p>
+
+  <h2>Result: fail, 1 major</h2>
+  <p>P2, P11 and P12a pass, measured on the running build. P12c fails: the command's actor check is right, but an
+  agent's token never reaches it. The engine sends every request that carries a project agent's token to that
+  project's handler, which has no <code>settings.show</code>. Every agent gets <code>unknown command settings.show</code>.</p>
+
+  <table>
+    <tr><th>Gate</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P2</td><td>Upgrade from dc2acd6: home Kokoro af_heart 1.2x, beta Browser 0.8x</td><td>orch-wide tts = home voice</td><td>config.json <code>tts kokoro/af_heart/1.2</code>; <code>/p/alpha</code> and <code>/p/beta</code> payload <code>orch.settings.tts</code> kokoro 1.2 (beta <code>state.tts</code> still browser 0.8, unused)</td><td>Yes</td></tr>
+    <tr><td>P2</td><td>Read aloud the lead's answer in beta and alpha; log what <code>createReader</code> is given (say.js <code>cur.cfg</code>, patched by a Playwright route)</td><td>Kokoro 1.2x in both</td><td>beta <code>{kokoro, af_heart, 1.2}</code>; alpha <code>{kokoro, af_heart, 1.2}</code></td><td>Yes</td></tr>
+    <tr><td>P2</td><td>Pick Browser 1.5x on home Settings &gt; Voice (click), read again in beta and alpha, no engine restart</td><td>Browser 1.5x in both</td><td>reader given <code>{browser, null, 1.5}</code> in both; speechSynthesis.speak rate 1.5 on all 3 parts; engine pid 61780 unchanged</td><td>Yes</td></tr>
+    <tr><td>P2</td><td>A beta page left open while home changes to Browser 1.2x</td><td>Next read uses 1.2x</td><td>open beta page reader given rate 1.2; home Try it rate 1.2</td><td>Yes</td></tr>
+    <tr><td>P2</td><td>Home Voice in a new browser profile</td><td>Browser 1.5x selected</td><td><code>.prov.on</code> = browser, <code>[data-ttsrate].on</code> = 1.5 (shot below)</td><td>Yes</td></tr>
+    <tr><td>P11</td><td>Project Settings page: Ship "npm run ship" emptied, Save</td><td>project.json has no ship</td><td>settings <code>{knowledge: "docs/kb", commit: true}</code>; field empty after reload; Knowledge kept</td><td>Yes</td></tr>
+    <tr><td>P11</td><td><code>jo project update beta --ship ''</code></td><td>ship removed</td><td><code>{major:3, commit:false, knowledge:"docs/kb"}</code></td><td>Yes</td></tr>
+    <tr><td>P11</td><td><code>jo project update beta --knowledge kb2</code> only</td><td>ship kept</td><td><code>ship: "npm run ship"</code> kept</td><td>Yes</td></tr>
+    <tr><td>P11</td><td>Empty knowledge, commit, major (jo and page)</td><td>removed</td><td>all three removed; page Save with Knowledge emptied leaves <code>{commit: true}</code></td><td>Yes</td></tr>
+    <tr><td>P12a</td><td><code>settings.set rndClones</code> on the engine: <code>&lt;repo&gt;/..rnd</code>, <code>&lt;repo&gt;/../..</code>, <code>rnd/&lt;repo&gt;</code>, <code>&lt;repo&gt;</code>, <code>&lt;repo&gt;/../shared</code>, <code>../&lt;repo&gt;-rnd</code>, <code>&lt;repo&gt;/sub</code>, <code>&lt;repo&gt;-rnd/../&lt;repo&gt;-x/..</code></td><td>Refused with the rule</td><td>8 of 8: "rndClones must be an absolute folder beside the repository, not inside or above it. Not saved."</td><td>Yes</td></tr>
+    <tr><td>P12a</td><td><code>&lt;repo&gt;-rnd</code>, <code>&lt;repo&gt;.rnd</code></td><td>Saved</td><td>both saved; test/settings.test.mjs:64-77 covers 9 refused, 2 saved</td><td>Yes</td></tr>
+    <tr><td>P12c</td><td>Owner: <code>settings.show</code> on home, and <code>jo settings</code></td><td>The settings</td><td>all 17 settings returned</td><td>Yes</td></tr>
+    <tr><td>P12c</td><td>Agent token (A1 product-owner, R1 R&amp;D of beta): home <code>/api/cmd</code>, <code>/p/beta/api/cmd</code>, <code>jo settings</code></td><td>The settings</td><td><code>{"error":"unknown command settings.show"}</code> on all 6 calls</td><td><b>No (major F1)</b></td></tr>
+    <tr><td>P12c</td><td>docs/api.html lists it</td><td>Listed with who</td><td>docs/api.html:116 "the owner, main, the Main agent and every agent (by its token)"</td><td>Yes (but not true, F1)</td></tr>
+    <tr><td>V1</td><td><code>npm test</code> on the clean archive (agent env unset)</td><td>0 failures</td><td>144 tests, 144 pass</td><td>Yes</td></tr>
+  </table>
+
+  <h2>F1 (major): no agent can run settings.show; its token routes it to the project</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>lib/engine.mjs:240-246</code> (a request with a project agent's or R&amp;D session's token goes to that project's <code>e.handle</code>) and <code>lib/commands.mjs:729</code> (project scope: <code>unknown command settings.show</code>). The allow-list in <code>lib/home.mjs:71-74</code> is never reached for an agent.</td></tr>
+    <tr><td>Proof</td><td>Scratch engine from <code>git archive c49ee1059</code>, project beta started, agent A1 (product-owner) with its token from state.json: <code>curl -X POST :47941/api/cmd -H "authorization: Bearer &lt;A1&gt;" -d '{"name":"settings.show"}'</code> &rarr; <code>{"error":"unknown command settings.show"}</code>; same on <code>/p/beta/api/cmd</code>, and for R&amp;D session R1's token; <code>JO_TOKEN=&lt;A1&gt; jo settings</code> &rarr; <code>error: unknown command settings.show</code>. Without a token (the owner): all 17 settings. test/projects.test.mjs:91-95 calls the command with actor objects only, never through a token.</td></tr>
+    <tr><td>Expected</td><td>P12c: "settings.show says who may run it: the owner and every agent ... a test that an agent token and the owner both get the settings."</td></tr>
+    <tr><td>Actual</td><td>The owner gets the settings; every agent token (agent and R&amp;D) is refused with "unknown command settings.show".</td></tr>
+    <tr><td>Fix hint</td><td>Answer <code>settings.show</code> (read only) in the project scope too, or keep token requests for home-only commands on home; add an e2e or server test that sends a real agent token.</td></tr>
+  </table>
+
+  <h2>Screens</h2>
+  <p>Home Settings &gt; Voice in a new browser profile after picking Browser 1.5x: Browser and 1.5x selected.</p>
+  <p>Screenshot removed: it showed a real project name.</p>
+  <p>Project beta Settings after Ship was emptied and saved, then reloaded: Ship shows "default", Knowledge kept.</p>
+  <img src="shots/settings-P11-ship-emptied.png" alt="Project settings, Ship empty after save">
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li><code>jo project update beta --ship</code> with no value stores <code>ship: "true"</code> (a flag with no value is true in bin/jo.mjs:90). Not a P11 case; for <code>jo later</code>.</li>
+  </ul>
+</main>
+</body>
+</html>

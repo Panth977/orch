@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.0.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="steady-thread.html">Steady thread</a><a href="project-switcher.html">Project switcher</a><a href="install-and-secure-address.html">Install and secure address</a><a href="offline.html">Offline</a><a href="orch-wide-settings.html">Orch-wide settings</a><a href="how-agents-answer.html">How agents answer</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.0.0</h1>
+  <p class="sub">1.0.0 "Steady, installable, offline orch" · ended patched · 1.0.1 fixes it</p>
+
+  <iframe class="video" title="Video: what happened in 1.0.0" src="assets/what-happened.html" allowfullscreen></iframe>
+  <p class="caption">The release in four minutes: the outcome, what went right, the four patterns that went wrong, and how each is fixed.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>5 planned, 1 added while building (T6), 6 done, each on its first attempt, 0 reworked, 0 rejected</td></tr>
+    <tr><td>Time</td><td>1.6 h: planning 0.4, tasking 0.1, build 0.5, QAQC 0.6</td></tr>
+    <tr><td>Cost</td><td>$107.50: QAQC $57.89, build $36.52, planning $9.98, tasking $1.61, remarks $1.50</td></tr>
+    <tr><td>QAQC</td><td>10 aspects: 3 pass (security, accessibility, performance), 7 fail; 34 findings, 14 major, 20 minor; 6 distinct major problems</td></tr>
+    <tr><td>Thread</td><td>52 items: 10 developer decisions, 13 lessons to the product owner, 0 rejected tasks</td></tr>
+    <tr><td>Questions to the owner</td><td>0 questions, 0 talks during the release</td></tr>
+    <tr><td>Persona Memory</td><td>qaqc +32 lines, developer +25, product-owner +17, task-manager +5</td></tr>
+    <tr><td>Outcome</td><td>Patched: 1.0.1 opened with 26 rows to fix; release operations O1-O3 not run yet</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.0.0 set out to stop the 10 s thread blink, add a project switcher, an Install button on the secure name, the
+  whole app offline, settings once on home, and agents that answer with videos, tables and playgrounds. All six tasks
+  were built in half an hour. QAQC failed 7 of 10 aspects, so 1.0.1 was opened to fix 26 rows.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>The split: 5 planned tasks, no dependencies, all built at once, each on its first attempt.</li>
+    <li>The blink is gone: 0 rebuilds or reloads on 12 idle runs of 120 s (ST1); a video plays 60 s in 60 s (ST2).</li>
+    <li>Every performance target met: worst project switch 204 ms (budget 1 s), worst input during a full save 224 ms (budget 1 s).</li>
+    <li>Security and accessibility passed, with minor findings only.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>Commit gap: the build commit left out 6 new test files and 3 maskable icons</td><td>5 major findings from 4 aspects; npm test 71 at the commit vs 122 in the tree</td><td>Tasks owned prefix paths (<code>test/page</code>, <code>web/icon</code>); the lead commits only owned paths that exist (<code>lib/git.mjs</code> releasePaths), so the new files stayed untracked.</td></tr>
+    <tr><td>Transitions untested: the steady states worked, the switch between them did not</td><td>3 problems, 7 major findings: going offline reloads every video (ST4), a cold start offline says "nothing saved" for 20 s (OF1), read-aloud ignores the orch-wide voice (SE7)</td><td>Developers tested each state, not the move from online to offline or from the old setting to the new one.</td></tr>
+    <tr><td>Interfaces left to developers</td><td>10 decisions, 13 lessons to the product owner, 1 blocker task (T6); all accepted as built</td><td>The release document named interfaces by item, not by the task and file that write and read them; docs lines for new files were owned by tasks already done.</td></tr>
+    <tr><td>Agents tripping on a shared machine</td><td>19 test projects landed in another QAQC agent's scratch engine (one port, 47811); 3 agents hit a failing test</td><td>No free-port check; npm test inside an agent lets the agent's JO_STATE_DIR win and writes into the live data folder.</td></tr>
+  </table>
+
+  <h2>How each is fixed for next time</h2>
+  <table>
+    <tr><th>Pattern</th><th>Persona Memory lines added</th><th>Still open</th></tr>
+    <tr><td>Commit gap</td><td>qaqc: run the build commit, not the tree; compare <code>git status</code> with <code>git show --stat</code>. task-manager: <code>--paths</code> are exact folders or files, never a prefix.</td><td><code>lib/git.mjs</code> releasePaths still drops prefix paths (a 1.0.1 row).</td></tr>
+    <tr><td>Transitions</td><td>qaqc: test a live page losing the engine and a cold start; read a strip for 30 s; check what the page uses after a moved setting.</td><td>task-manager now names the switches in every acceptance; no developer line yet.</td></tr>
+    <tr><td>Interfaces</td><td>product-owner: name each interface by task and file; a payload field for every label; exact refusal texts; every one-time change at restart in the ops rows. task-manager: give the task that adds a file its docs lines.</td><td>Nothing open.</td></tr>
+    <tr><td>Shared machine</td><td>qaqc and developer: check the port is free with <code>lsof</code>; run <code>env -u JO_STATE_DIR -u JO_MEMORY_DIR npm test</code>.</td><td>The code still lets JO_STATE_DIR win in tests (later L1).</td></tr>
+  </table>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: no change during the build. The product owner accepted every developer choice as built (M42).</li>
+    <li>Product Knowledge: each of its 9 pages got its own video (rule R2 of this release), a note that orch is reached only
+    at the free Tailscale name, and a mockup of the page. The 1.0.0 features go in after the patch deploys.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>1.0.1 fixes the 26 rows, the commit gap first.</li>
+    <li>Then the release operations: O1 secure name check, O2 answer rules into every project's memory, O3 the owner restarts the engine.</li>
+    <li>Two items wait in later: tests ignoring the agent's JO_STATE_DIR (L1), the swAsk progress type mismatch (L2).</li>
+  </ul>
+</main>
+</body>
+</html>

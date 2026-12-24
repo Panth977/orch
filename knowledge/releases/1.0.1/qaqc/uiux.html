@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: UI and UX, desktop and phone</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: UI and UX, desktop and phone</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> · checked 2026-12-25 on a scratch engine run from <code>git archive c49ee1059</code> (own ORCH_HOME, ports 48741/48742, 4 projects, stand-in secure name https://localhost), Chromium and WebKit (Playwright), 1440 x 900 and 390 x 844, locale en-US. Never the live engine.</p>
+
+  <iframe class="video" title="Video: 1.0.1 UI and UX check" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">The four checks, the numbers, the verdict.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Row</th><th>Expected (release document)</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P10 one heading</td><td>Section holds one h3 named Voice; no second Voice heading</td><td>h3 in #settings-voice: "Voice", "Try it"; headings named Voice on the page: 1 (desktop and phone)</td><td>Yes</td></tr>
+    <tr><td>P10 order</td><td>Provider and rate, TSVG player field, Try it, voice list</td><td>Desktop tops (px from page top): heading 109, provider cards 172, speed bar 455, TSVG field 525, Try it 627, voice chips below. Phone: 163, 226, 772, 866, 996</td><td>Yes</td></tr>
+    <tr><td>P10 distance</td><td>TSVG field top within 600 px of the Voice heading at 1440 x 900</td><td>416 px (1.0.0: 5,005 px). Phone: 703 px (no budget)</td><td>Yes</td></tr>
+    <tr><td>P5 cold start</td><td>"Offline · showing what was saved at HH:MM (N min ago)" within 1 s of the saved copy showing</td><td>16 of 16 cold loads (8 routes x 2 sizes) show it on the first read where the copy is on screen; slowest 620 ms after navigation. Before the copy arrives the strip reads only "Offline", never "nothing saved"</td><td>Yes</td></tr>
+    <tr><td>P5 from the switcher</td><td>Project opened from the switcher offline: same strip</td><td>projB &gt; switcher &gt; projC: right text at the first read (381 ms desktop, 369 ms phone), every read for 2.2 s</td><td>Yes</td></tr>
+    <tr><td>P5 never saved</td><td>"nothing saved on this device yet" only for a scope with nothing saved</td><td>projD's 8 saved entries deleted from cache orch-v1, then opened: "Offline · nothing saved on this device yet" on every read, both sizes</td><td>Yes</td></tr>
+    <tr><td>P6 clock</td><td>24-hour HH:MM in the strip, the switcher's "Status as of" and Settings &gt; Offline, locale en-US</td><td>Desktop: strip 02:25, "Status as of 02:25", "last full save 02:25". Phone: 02:26 / 02:26 / 02:25 (home's saved copy was written a minute after the full save). Refusal time 17:42. No AM/PM anywhere</td><td>Yes</td></tr>
+    <tr><td>P9 phone highlight</td><td>3.0 s (2.7 to 3.3), drawer opens by itself, button inside 0..390, drawer stays open</td><td>15 of 15 phone runs: 2.95 to 3.03 s; drawer open during the highlight and still open at 7 s; button x 22..307 after the 0.2 s drawer slide</td><td>Yes</td></tr>
+    <tr><td>P12b refusal</td><td>"this question was already answered at HH:MM." (answer time, 24-hour) and Discard in the outbox row</td><td>"Not delivered: this question was already answered at 17:42." with a Discard button, desktop and phone; Discard (confirm) removes the row (0 left)</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How each was measured</h2>
+  <h3>P10 Voice section</h3>
+  <p>Home <code>#/settings/voice</code>, 3.5 s after load; <code>getBoundingClientRect().top + scrollY</code> of the Voice h3, <code>[data-osvoice]</code>, <code>.ttsbar</code>, <code>#os-tsvgPlayer</code> and the Try it heading.</p>
+  <figure><span>Screenshot removed: it showed a real project name.</span><figcaption>1440 x 900: the TSVG player field 416 px under the one Voice heading.</figcaption></figure>
+  <img src="shots/uiux/p10-voice-phone.png" alt="Home Settings Voice at 390 x 844">
+
+  <h3>P5 and P6 offline strip and clock</h3>
+  <p>Persistent Chromium profile per size: home, projA and projB opened online, full save, Settings &gt; Offline read. Engine stopped (own pid). A new browser on the same profile opened each route; <code>.ostrip</code> and <code>#main</code> read every 250 ms for 3 s.</p>
+  <table>
+    <tr><th>Route</th><th>Desktop: right text at</th><th>Phone: right text at</th></tr>
+    <tr><td>/</td><td>180 ms</td><td>340 ms</td></tr>
+    <tr><td>/#/projects</td><td>537 ms</td><td>310 ms</td></tr>
+    <tr><td>/#/settings/offline</td><td>620 ms</td><td>369 ms</td></tr>
+    <tr><td>/p/proja/#/chat</td><td>315 ms</td><td>417 ms</td></tr>
+    <tr><td>/p/proja/#/r/5.1.0</td><td>313 ms</td><td>373 ms</td></tr>
+    <tr><td>/p/projb/#/chat</td><td>321 ms</td><td>387 ms</td></tr>
+    <tr><td>/p/projc/#/chat</td><td>353 ms</td><td>367 ms</td></tr>
+    <tr><td>/p/projd/#/chat</td><td>310 ms</td><td>481 ms</td></tr>
+  </table>
+  <p>Each time is also the first read with the saved copy on screen: the strip and the copy arrive together.</p>
+  <img src="shots/uiux/p5-cold-proja-chat-desktop.png" alt="Cold start offline, projA chat at 1440 x 900: strip Offline showing what was saved at 02:25 (0 min ago)">
+  <img src="shots/uiux/p5-cold-proja-chat-phone.png" alt="Cold start offline, projA chat at 390 x 844">
+  <img src="shots/uiux/p5-never-saved-desktop.png" alt="projD with its saved copy removed: Offline nothing saved on this device yet">
+  <img src="shots/uiux/p6-switcher-desktop.png" alt="Switcher offline: Status as of 02:25">
+  <img src="shots/uiux/p6-settings-offline-cold-desktop.png" alt="Settings Offline: last full save 02:25">
+
+  <h3>P9 Install highlight on a phone</h3>
+  <p><code>https://localhost:48742/?install=1</code>. WebKit iPhone 13 at 390 x 844 (button drawn at once), 3 runs; Chromium phone 390 x 844 with a stand-in <code>beforeinstallprompt</code> at 200, 600, 1000 and 2500 ms, 3 runs each. Button class, <code>body.side-open</code> and the button box sampled every 50 ms for 7 s.</p>
+  <table>
+    <tr><th>Runs</th><th>Highlight</th><th>Drawer open during it</th><th>Out of view</th><th>Drawer at 7 s</th></tr>
+    <tr><td>WebKit iPhone x 3</td><td>2988 to 3023 ms</td><td>all but the first sample</td><td>first 150 ms (0.2 s slide in)</td><td>open</td></tr>
+    <tr><td>Chromium phone, event 200 ms x 3</td><td>2981 to 3031 ms</td><td>all</td><td>first 150 ms</td><td>open</td></tr>
+    <tr><td>Chromium phone, event 600 ms x 3</td><td>2990 to 3032 ms</td><td>all</td><td>first 150 ms</td><td>open</td></tr>
+    <tr><td>Chromium phone, event 1000 ms x 3</td><td>2951 to 3019 ms</td><td>all</td><td>first 150 ms</td><td>open</td></tr>
+    <tr><td>Chromium phone, event 2500 ms x 3</td><td>2983 to 3034 ms</td><td>all</td><td>first 150 ms</td><td>open</td></tr>
+    <tr><td>Chromium desktop, event 1000 ms</td><td>2991 ms</td><td>no drawer (x 22..295)</td><td>none</td><td>-</td></tr>
+  </table>
+  <p>A stand-in event at 0 ms fired before web/install.js listened (an init-script timing of the probe), so no button came: not counted. The full Chromium timing matrix is the install aspect's.</p>
+  <img src="shots/uiux/p9-webkit-iphone-raw.png" alt="iPhone size: drawer open, Install orch highlighted at the bottom">
+
+  <h3>P12b refused answer</h3>
+  <p>projA open on both sizes, engine stopped, Q1 answered on desktop and Q2 on phone (queued: "Answer waiting to send"). The stopped engine's state.json set both questions answered at 17:42 local; engine started, outbox flushed.</p>
+  <img src="shots/uiux/p12b-refused-desktop.png" alt="Desktop: Not delivered: this question was already answered at 17:42. Discard">
+  <img src="shots/uiux/p12b-refused-phone.png" alt="Phone: Not delivered: this question was already answered at 17:42. Discard">
+
+  <h2>Notes, not failures</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>Message times use the browser's 12-hour clock ("Lead · 02:11 AM") while save times are 24-hour</td><td>web/app.js:59 <code>clock()</code> in the message meta</td><td>P6 covers save times only</td></tr>
+    <tr><td>Discard in the refused row is 51 x 14 px on the phone</td><td>projA chat &gt; refused question &gt; Discard (box 27,554 51x14)</td><td>P12b asks that it shows; no size is named</td></tr>
+  </table>
+</main>
+</body>
+</html>

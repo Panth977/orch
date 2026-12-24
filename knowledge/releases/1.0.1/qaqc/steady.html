@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: Steady render, desktop and phone</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: Steady render, desktop and phone</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> · checked 2026-12-25 on a scratch engine run from <code>git archive c49ee1059</code> (own ORCH_HOME, port 47961, fake claude, 4 projects from the demo state) · headless Chromium and WebKit (playwright-core) · never the live engine</p>
+
+  <iframe class="video" title="Video: 1.0.1 steady render check" src="assets/steady.html" allowfullscreen></iframe>
+  <p class="caption">How it was measured, P3 and P4 numbers, and the 1.0.0 control that shows the counters catch the old blink.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <p>P3 and P4 pass on every page of every run, in both browsers and both sizes. 1.0.0 findings F30, F25 (offline reloads every video) and F26 (sent message absent for about 0.28 s) are fixed. The same harness on the 1.0.0 build (<code>9415b80d2</code>) fails 4 of 4 P3 pages and shows a 215 ms gap on P4, so the counters do catch the old faults.</p>
+
+  <table>
+    <tr><th>Gate</th><th>Expected (release document)</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P3</td><td>Play a TSVG in #/chat (the Lead agent room) of p3 and p4, stop the engine, wait 30 s, start it: 0 iframe removals, 0 loads, mark on the player window kept, time grows. Desktop and phone.</td><td>24 of 24 pages (3 runs x 2 browsers x 2 sizes x 2 projects): 0 removals, 0 loads, 0 placeholders, 2 of 2 original iframes still connected, mark kept, time grew on every sample (for example 0:06 &gt; 0:44 &gt; 1:20), still playing. Offline spell 48 to 62 s.</td><td>Yes</td></tr>
+    <tr><td>P4</td><td>A message queued offline changes twice: "Waiting to send", then the sent row, never absent. Same for a form answer. Sampled every animation frame, 3 runs each, desktop and phone.</td><td>12 of 12 messages: waiting &gt; sent, 0 ms absent. 12 of 12 form answers: "Answer waiting to send" &gt; answered, 0 ms absent. Sent row 0 to 1.6 s after "Back online".</td><td>Yes</td></tr>
+    <tr><td>Control</td><td>The same harness on 1.0.0 must fail (proves the counters work)</td><td>4 of 4 P3 pages: 2 removed, 2 loads, mark lost, video back at 0:00 paused. P4 phone: waiting &gt; absent (215 ms) &gt; sent.</td><td>Caught</td></tr>
+  </table>
+
+  <h2>How it was measured</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Engine</td><td><code>node lib/engine.mjs</code> from <code>git archive c49ee1059</code>, ORCH_HOME in /tmp, JO_PORT 47961 (checked free and owned by this run with <code>lsof</code>), JO_HTTPS_PORT 0, fake claude. Reseeded before each run.</td></tr>
+    <tr><td>Data</td><td>4 projects from <code>demo/make.mjs</code>, engine paused, agents idle. In p3 and p4 the Lead agent room message with a video plays a 1:53 TSVG (<code>st.html</code>). p1 and p2 get two extra open forms (Q5, Q6, 3 decisions each, with a video).</td></tr>
+    <tr><td>Pages per run</td><td>12, each in its own browser context: for each of Chromium and WebKit, at 1440 x 900 and 390 x 844 (mobile, touch): p3 #/chat and p4 #/chat (P3, video playing, <code>window.__mark</code> set in the player frame) and one P4 page (Chromium p1, WebKit p2; desktop answers Q5, phone Q6).</td></tr>
+    <tr><td>Steps</td><td>Pages load, video played, probes installed, 3 s. Engine stopped (its own pid only). 10 s later every P4 page picks 3 options, presses Send answers (confirm accepted) and sends a message. Engine started about 30 s after the stop (the page's own offline spell, strip to strip, was 48 to 62 s because the machine was loaded). 20 s more, then read.</td></tr>
+    <tr><td>Counters</td><td>A MutationObserver on the body logs every iframe removed (and whether it was one of the original ones) and every "Looking for the saved copy" / "not saved offline" placeholder; a capture <code>load</code> listener logs every iframe load; the strip text is logged on change. Video time, mark and play state read from the player's shadow root: before the stop, 15 s offline, 20 s after the restart.</td></tr>
+    <tr><td>Row sampling</td><td>A <code>requestAnimationFrame</code> loop on the P4 page reads the message row (absent, waiting = <code>.bub.pend</code>, sent) and the form (open, waiting = locked, answered) every frame and logs each change.</td></tr>
+    <tr><td>Load</td><td>Other agents were running on the same Mac: load average 14 to 198 during the runs (198 during run 2). Results were the same in every run.</td></tr>
+  </table>
+
+  <h2>P3: videos across stop and start</h2>
+  <table>
+    <tr><th>Run</th><th>Browser</th><th>Size</th><th>View</th><th>Offline spell</th><th>iframes removed</th><th>Loads</th><th>Placeholders</th><th>Originals left</th><th>Mark</th><th>Video time (before &gt; offline &gt; after)</th><th>Pass</th></tr>
+<tr><td>1</td><td>Chromium</td><td>1440 x 900</td><td>p3 #/chat</td><td>48.8 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:06 > 0:44 > 1:20</td><td>Yes</td></tr>
+<tr><td>1</td><td>Chromium</td><td>1440 x 900</td><td>p4 #/chat</td><td>48.8 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:44 > 1:20</td><td>Yes</td></tr>
+<tr><td>1</td><td>Chromium</td><td>390 x 844</td><td>p3 #/chat</td><td>48.6 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:43 > 1:19</td><td>Yes</td></tr>
+<tr><td>1</td><td>Chromium</td><td>390 x 844</td><td>p4 #/chat</td><td>48.5 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:43 > 1:19</td><td>Yes</td></tr>
+<tr><td>1</td><td>WebKit</td><td>1440 x 900</td><td>p3 #/chat</td><td>48.2 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:43 > 1:19</td><td>Yes</td></tr>
+<tr><td>1</td><td>WebKit</td><td>1440 x 900</td><td>p4 #/chat</td><td>48.6 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:06 > 0:42 > 1:19</td><td>Yes</td></tr>
+<tr><td>1</td><td>WebKit</td><td>390 x 844</td><td>p3 #/chat</td><td>48.5 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:09 > 0:42 > 1:19</td><td>Yes</td></tr>
+<tr><td>1</td><td>WebKit</td><td>390 x 844</td><td>p4 #/chat</td><td>48.3 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:10 > 0:42 > 1:19</td><td>Yes</td></tr>
+<tr><td>2</td><td>Chromium</td><td>1440 x 900</td><td>p3 #/chat</td><td>61.7 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:06 > 0:49 > 1:31</td><td>Yes</td></tr>
+<tr><td>2</td><td>Chromium</td><td>1440 x 900</td><td>p4 #/chat</td><td>61.9 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:06 > 0:49 > 1:32</td><td>Yes</td></tr>
+<tr><td>2</td><td>Chromium</td><td>390 x 844</td><td>p3 #/chat</td><td>61.8 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:49 > 1:32</td><td>Yes</td></tr>
+<tr><td>2</td><td>Chromium</td><td>390 x 844</td><td>p4 #/chat</td><td>61.7 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:48 > 1:34</td><td>Yes</td></tr>
+<tr><td>2</td><td>WebKit</td><td>1440 x 900</td><td>p3 #/chat</td><td>61.0 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:48 > 1:36</td><td>Yes</td></tr>
+<tr><td>2</td><td>WebKit</td><td>1440 x 900</td><td>p4 #/chat</td><td>61.1 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:06 > 0:47 > 1:37</td><td>Yes</td></tr>
+<tr><td>2</td><td>WebKit</td><td>390 x 844</td><td>p3 #/chat</td><td>60.9 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:09 > 0:47 > 1:36</td><td>Yes</td></tr>
+<tr><td>2</td><td>WebKit</td><td>390 x 844</td><td>p4 #/chat</td><td>60.9 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:08 > 0:47 > 1:36</td><td>Yes</td></tr>
+<tr><td>3</td><td>Chromium</td><td>1440 x 900</td><td>p3 #/chat</td><td>48.4 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:43 > 1:33</td><td>Yes</td></tr>
+<tr><td>3</td><td>Chromium</td><td>1440 x 900</td><td>p4 #/chat</td><td>48.6 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:43 > 1:32</td><td>Yes</td></tr>
+<tr><td>3</td><td>Chromium</td><td>390 x 844</td><td>p3 #/chat</td><td>60.0 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:42 > 1:32</td><td>Yes</td></tr>
+<tr><td>3</td><td>Chromium</td><td>390 x 844</td><td>p4 #/chat</td><td>48.4 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:04 > 0:42 > 1:32</td><td>Yes</td></tr>
+<tr><td>3</td><td>WebKit</td><td>1440 x 900</td><td>p3 #/chat</td><td>48.4 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:05 > 0:42 > 1:37</td><td>Yes</td></tr>
+<tr><td>3</td><td>WebKit</td><td>1440 x 900</td><td>p4 #/chat</td><td>48.4 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:10 > 0:42 > 1:37</td><td>Yes</td></tr>
+<tr><td>3</td><td>WebKit</td><td>390 x 844</td><td>p3 #/chat</td><td>48.4 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:09 > 0:41 > 1:37</td><td>Yes</td></tr>
+<tr><td>3</td><td>WebKit</td><td>390 x 844</td><td>p4 #/chat</td><td>48.1 s</td><td>0</td><td>0</td><td>0</td><td>2/2</td><td>kept</td><td>0:09 > 0:41 > 1:36</td><td>Yes</td></tr>
+  </table>
+  <figure><img src="shots/steady-r1-chromium-desktop-p3-after.png" alt="Chromium desktop, p3 Lead agent room 20 s after the engine came back: the video still playing at 1:20"><figcaption>Chromium 1440 x 900, p3 Lead agent room 20 s after the engine came back: the same iframe, still playing.</figcaption></figure>
+  <figure><img src="shots/steady-r3-webkit-phone-p3-after.png" alt="WebKit phone, p3 Lead agent room after the restart" style="max-width:390px"><figcaption>WebKit 390 x 844, p3 after the restart.</figcaption></figure>
+
+  <h2>P4: a message and a form answer queued offline</h2>
+  <table>
+    <tr><th>Run</th><th>Browser</th><th>Size</th><th>View</th><th>Message states</th><th>Message absent (ms)</th><th>Form states</th><th>Form absent (ms)</th><th>Sent / answered after "Back online" (ms)</th><th>Pass</th></tr>
+<tr><td>1</td><td>Chromium</td><td>1440 x 900</td><td>p1 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>467 / 467</td><td>Yes</td></tr>
+<tr><td>1</td><td>Chromium</td><td>390 x 844</td><td>p1 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>1071 / 661</td><td>Yes</td></tr>
+<tr><td>1</td><td>WebKit</td><td>1440 x 900</td><td>p2 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>297 / 297</td><td>Yes</td></tr>
+<tr><td>1</td><td>WebKit</td><td>390 x 844</td><td>p2 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>424 / 424</td><td>Yes</td></tr>
+<tr><td>2</td><td>Chromium</td><td>1440 x 900</td><td>p1 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>1567 / 1567</td><td>Yes</td></tr>
+<tr><td>2</td><td>Chromium</td><td>390 x 844</td><td>p1 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>0 / 0</td><td>Yes</td></tr>
+<tr><td>2</td><td>WebKit</td><td>1440 x 900</td><td>p2 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>1090 / 1090</td><td>Yes</td></tr>
+<tr><td>2</td><td>WebKit</td><td>390 x 844</td><td>p2 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>0 / 0</td><td>Yes</td></tr>
+<tr><td>3</td><td>Chromium</td><td>1440 x 900</td><td>p1 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>499 / 499</td><td>Yes</td></tr>
+<tr><td>3</td><td>Chromium</td><td>390 x 844</td><td>p1 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>884 / 399</td><td>Yes</td></tr>
+<tr><td>3</td><td>WebKit</td><td>1440 x 900</td><td>p2 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>442 / 442</td><td>Yes</td></tr>
+<tr><td>3</td><td>WebKit</td><td>390 x 844</td><td>p2 #/chat</td><td>waiting > sent</td><td>0</td><td>waiting > answered</td><td>0</td><td>295 / 295</td><td>Yes</td></tr>
+  </table>
+  <figure><img src="shots/steady-r1-webkit-phone-p4-offline.png" alt="WebKit phone offline: the form locked with Answer waiting to send and the message Waiting to send" style="max-width:390px"><figcaption>WebKit 390 x 844 offline: the form locked ("Answer waiting to send") and the message "Waiting to send".</figcaption></figure>
+  <figure><img src="shots/steady-r1-webkit-phone-p4-after.png" alt="WebKit phone after the engine came back: the answers shown and the message sent" style="max-width:390px"><figcaption>The same page after the engine came back: answers shown, message sent.</figcaption></figure>
+  <figure><img src="shots/steady-r2-chromium-desktop-p4-after.png" alt="Chromium desktop after the engine came back"><figcaption>Chromium 1440 x 900, run 2, after the engine came back.</figcaption></figure>
+  <p>Note: when the form turns to "Your answers", its own explainer video (q-sync.html) leaves the bubble. That is the row's own change on answering (the answered form has no video, as in 1.0.0), not a reload; it happens after "Back online", never on going offline. On the P3 pages no iframe was removed at all.</p>
+
+  <h2>Control: the same harness on 1.0.0 (<code>9415b80d2</code>)</h2>
+  <table>
+    <tr><th>Gate</th><th>Size</th><th>View</th><th>Measured (Chromium)</th></tr>
+<tr><td>P3</td><td>1440 x 900</td><td>p3</td><td>2 removed, 2 loads, 2 placeholders, 0/2 originals left; mark lost; 0:04 > 0:00 > 0:00, playing false</td></tr>
+<tr><td>P3</td><td>1440 x 900</td><td>p4</td><td>2 removed, 2 loads, 2 placeholders, 0/2 originals left; mark lost; 0:03 > 0:00 > 0:00, playing false</td></tr>
+<tr><td>P3</td><td>390 x 844</td><td>p3</td><td>2 removed, 2 loads, 2 placeholders, 0/2 originals left; mark lost; 0:03 > 0:00 > 0:00, playing false</td></tr>
+<tr><td>P3</td><td>390 x 844</td><td>p4</td><td>2 removed, 2 loads, 2 placeholders, 0/2 originals left; mark lost; 0:03 > 0:00 > 0:00, playing false</td></tr>
+<tr><td>P4</td><td>1440 x 900</td><td>p1</td><td>message waiting > sent (0 ms absent); form waiting > answered</td></tr>
+<tr><td>P4</td><td>390 x 844</td><td>p1</td><td>message waiting > absent > sent (215 ms absent); form waiting > answered</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>Not covered</h2>
+  <ul>
+    <li>A paused video keeping its time across stop and start (in the P3 expectation, not in its check): every measured video was playing.</li>
+    <li>Real Safari and a real phone: WebKit is Playwright's headless build; the phone size is emulated.</li>
+  </ul>
+  <p class="faint small">Scripts and raw logs: /tmp/a36 (run.mjs, sum.mjs, run1-3-chromium-webkit.json, run9-chromium.json for the control).</p>
+</main>
+</body>
+</html>

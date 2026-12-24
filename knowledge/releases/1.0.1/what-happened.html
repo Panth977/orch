@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.0.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.0.1</h1>
+  <p class="sub">1.0.1 "Patch of 1.0.0" · ended patched · 1.0.2 fixes it</p>
+
+  <iframe class="video" title="Video: what happened in 1.0.1" src="assets/what-happened.html" allowfullscreen></iframe>
+  <p class="caption">The release in four minutes: all 26 old failures fixed, the three patterns behind the 5 new ones, and how each is fixed.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>5 planned, 0 added while building, 5 done, each on its first attempt, 0 reworked, 0 rejected</td></tr>
+    <tr><td>Time</td><td>0.7 h: planning 0.1, tasking 0.1, build 0.2, QAQC 0.3</td></tr>
+    <tr><td>Cost</td><td>$45.02: QAQC $29.65 (8 runs), build $10.34 (5 runs), tasking $2.01, planning $1.69, remarks $1.33</td></tr>
+    <tr><td>QAQC</td><td>8 aspects: 5 pass (product expectation, steady render, offline, install, UI and UX), 3 fail (settings, code review, security); 5 findings, 4 major, 1 minor</td></tr>
+    <tr><td>1.0.0 failures</td><td>26 of 26 pass on the build commit c49ee1059; npm test 144 of 144 on a clean copy</td></tr>
+    <tr><td>Thread</td><td>31 items: 5 developer decisions (all accepted), 5 lessons to the product owner, 1 remark to the product owner</td></tr>
+    <tr><td>Questions to the owner</td><td>0 questions, 0 talks, 0 forms</td></tr>
+    <tr><td>Persona Memory</td><td>product-owner +31 lines, developer +17, qaqc +10, task-manager +4</td></tr>
+    <tr><td>Outcome</td><td>Patched: 1.0.2 opened with 5 failures to fix; release operations O1-O3 not run yet</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.0.1 set out to fix the 26 failures QAQC found on 1.0.0: files left out of the commit, the orch-wide voice,
+  videos reloading offline, the offline strip, install banner and highlight, settings rules. All 26 pass now. QAQC
+  found 5 new failures in 3 of 8 aspects, so 1.0.2 was opened.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>The plan held: 5 tasks planned, 5 built, 0 added during the build, no dependencies, each on its first attempt.</li>
+    <li>The build took 15 minutes; the whole release 45 minutes.</li>
+    <li>The fixes are measured on a clean copy: videos kept on 24 of 24 pages across an engine stop, sent rows with a 0 ms gap on 12 of 12, the strip's save time within 1 s on 42 of 42 cold loads, the install highlight 3 s on 15 of 15.</li>
+    <li>No question went to the owner.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Why</th></tr>
+    <tr><td>Work done but left out of the commit, again</td><td>2 major (F35, F37)</td><td>The product owner replaced real names in the 1.0.0 pages at planning, but no task owned those files, so the lead did not commit them. 69 of 150 committed 1.0.0 screenshots also show real project names or the home folder path; nobody checks pictures.</td></tr>
+    <tr><td>A command that passes its test but fails for every real agent</td><td>2 major (F36, F38)</td><td><code>settings.show</code> was tested with an actor object; a real agent token is routed to its project (<code>lib/engine.mjs:240</code>), where the command is unknown.</td></tr>
+    <tr><td>Rule edges</td><td>1 minor (F39)</td><td>An rndClones template with two <code>&lt;repo&gt;</code> marks lands outside the folder. Developers also decided 5 open edges themselves (all accepted).</td></tr>
+  </table>
+  <p>Cost: QAQC was $29.65 of $45.02. Five failures mean another patch and another full QAQC round. One QAQC agent also made a scratch project on the live engine (no <code>JO_PORT</code>); it was removed within 2 minutes.</p>
+
+  <h2>QAQC in one picture</h2>
+  <figure>
+    <div class="mock" style="display:flex;flex-wrap:wrap;gap:8px">
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Product expectation: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Steady render: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Offline: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">Install: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#1f7a3a;color:#fff">UI and UX: pass</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#9b2c2c;color:#fff">Settings: fail (settings.show for agents)</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#9b2c2c;color:#fff">Code review: fail (real names in the commit)</span>
+      <span style="padding:4px 10px;border-radius:12px;background:#9b2c2c;color:#fff">Security: fail (screenshots, settings.show, rndClones)</span>
+    </div>
+    <figcaption>8 aspects on the build commit c49ee1059: 5 pass, 3 fail, with 2 kinds of major failure.</figcaption>
+  </figure>
+
+  <h2>How each is fixed for next time</h2>
+  <table>
+    <tr><th>Wrong</th><th>Persona Memory line</th></tr>
+    <tr><td>Left out of the commit</td><td>Task manager: own every file the release changes by full name, the product owner's planning edits too. Product owner: grep for real names before handing over. QAQC: grep gates on <code>git archive</code>, never the tree. Developer: <code>git status</code>, every new file under an owned path.</td></tr>
+    <tr><td>Agent command fails for real agents</td><td>Task manager: accept "agents may run" with a real agent token. QAQC: send a real agent token through the engine.</td></tr>
+    <tr><td>Rule edges</td><td>Product owner: write the matching rule and its empty, absent and ignored cases in the row. Task manager: list a rule row's edge cases as product questions at tasking.</td></tr>
+    <tr><td>Live engine touched</td><td>QAQC: always set <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code> and check <code>jo project list</code> first.</td></tr>
+  </table>
+  <p>Still not fixed: no check reads screenshots for real names (the 69 wait for 1.0.2), and the lead's commits carry the machine's host name as author email (on the later list).</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: rule P12a now also refuses one folder every repository would share (<code>&lt;repo&gt;/../shared</code>); a developer built it and the product owner confirmed it.</li>
+    <li>Product Knowledge: every area page got its own video, the page area a desktop picture, and real names left the 1.0.0 pages.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>1.0.2 fixes the 5 failures: real names in the commit and screenshots, <code>settings.show</code> for agents, rndClones with two repo marks.</li>
+    <li>The engine restart is still due to load 1.0.0 and 1.0.1; the owner is asked in the deploy stage.</li>
+    <li>5 items wait on the later list (a valueless <code>--ship</code> flag, 12-hour message times, focus delaying the online redraw, <code>/file/</code> symlinks, the commit author email).</li>
+  </ul>
+</main>
+</body>
+</html>

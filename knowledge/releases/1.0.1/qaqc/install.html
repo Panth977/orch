@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0.1 QAQC: Install and secure address across browsers</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.0.1 QAQC: Install and secure address across browsers</h1>
+  <p class="sub">Build commit <code>c49ee1059</code> · checked 2026-12-25 on two scratch engines run from <code>git archive c49ee1059</code> (own ORCH_HOME, ports 5490-5493), never the live one</p>
+
+  <iframe class="video" title="Video: 1.0.1 install and secure address check" src="assets/install.html" allowfullscreen></iframe>
+  <p class="caption">P8 banner by address, P9 highlight timing and the phone drawer, the verdict.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Gate</th><th>Pass condition (release document)</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P8 banner by address</td><td>Every case as listed, Chromium and WebKit, desktop and phone</td><td>24 of 24 graded cases right (6 addresses x 4 browser sizes), plus 8 info loads</td><td>Yes</td></tr>
+    <tr><td>P9 highlight length</td><td>3.0 s (2.7 to 3.3) in 15 of 15, event at 0, 200, 600, 1000, 2500 ms</td><td>15 of 15, 2.927 to 3.020 s, no gap inside a run</td><td>Yes</td></tr>
+    <tr><td>P9 no button within 10 s</td><td>Nothing highlighted</td><td>Event at load + 11 s, 3 runs: button drawn, never highlighted</td><td>Yes</td></tr>
+    <tr><td>P9 phone: drawer opens, button in view</td><td>x between 0 and 390 while highlighted</td><td>Drawer opens at once; button x 22 to 307 px from 0.15-0.17 s on (the drawer's 0.2 s slide-in); drawer still open 5 s later</td><td>Yes (note)</td></tr>
+  </table>
+
+  <h2>How it was set up</h2>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Code</td><td><code>git archive c49ee1059</code> into /tmp; <code>node lib/engine.mjs</code> with agent env vars unset, fake claude</td></tr>
+    <tr><td>Engine A: no secure name</td><td>tailscaleCert unset, http 5490, https 5491 (orch's own certificate)</td></tr>
+    <tr><td>Engine B: stand-in secure name</td><td>tailscaleCert "localhost", tlsCert an openssl certificate with SAN DNS:localhost; payload <code>orch.secure</code> = https://localhost:5493</td></tr>
+    <tr><td>Browsers</td><td>Playwright Chromium headless shell and WebKit; desktop 1440x900; phone: WebKit iPhone 13 (390x844), Chromium 390x844 mobile</td></tr>
+    <tr><td>Clicked-through certificate</td><td>ignoreHTTPSErrors (the page then reports isSecureContext true, as after a click-through in real Chrome, 1.0.0 F10)</td></tr>
+    <tr><td>LAN address</td><td>This Mac's LAN IPv4, written here as &lt;LAN-IP&gt;</td></tr>
+  </table>
+
+  <h2>P8: the banner by address</h2>
+  <p>Each row was loaded in all 4 browser sizes (Chromium desktop, Chromium phone, WebKit desktop, WebKit phone); the result was the same in all 4. Read 2.5 s after load: <code>.oibanner</code> present and its text.</p>
+  <table>
+    <tr><th>Engine</th><th>Address</th><th>Expected</th><th>Measured (all 4)</th><th>isSecureContext</th><th>Pass</th></tr>
+    <tr><td>A, unset</td><td>https://&lt;LAN-IP&gt;:5491/</td><td>"no secure name yet" banner</td><td>"Install and offline are off on this address: orch has no secure name yet." + "How to turn it on" (href /#/settings/address)</td><td>true</td><td>Yes</td></tr>
+    <tr><td>A, unset</td><td>http://&lt;LAN-IP&gt;:5490/</td><td>same banner</td><td>same text and link</td><td>false</td><td>Yes</td></tr>
+    <tr><td>A, unset</td><td>http://localhost:5490/</td><td>none</td><td>none</td><td>true</td><td>Yes</td></tr>
+    <tr><td>A, unset</td><td>http://127.0.0.1:5490/</td><td>none (loopback http)</td><td>none</td><td>true</td><td>Yes</td></tr>
+    <tr><td>B, set</td><td>http://127.0.0.1:5492/</td><td>"You are on ..." banner</td><td>"You are on 127.0.0.1:5492. Install and offline work on orch's secure name." + Open secure name</td><td>true</td><td>Yes</td></tr>
+    <tr><td>B, set</td><td>https://localhost:5493/ (the secure name)</td><td>none</td><td>none</td><td>true</td><td>Yes</td></tr>
+    <tr><td>B, set</td><td>https://&lt;LAN-IP&gt;:5493/</td><td>"You are on ..." banner (not the secure name)</td><td>shown</td><td>true</td><td>Yes</td></tr>
+    <tr><td>B, set</td><td>http://localhost:5492/ (info)</td><td>not listed; rule: every address that is not the secure name</td><td>"You are on localhost:5492 ..." banner</td><td>true</td><td>Info</td></tr>
+  </table>
+  <figure><img src="shots/install/p8-chromium-desktop-unset-https_LANIP_5491_.png" alt="Chromium desktop, https on the LAN IP with no secure name: the banner at the top"><figcaption>Chromium 1440x900, https://&lt;LAN-IP&gt;:5491/, no secure name: the banner (hidden in 1.0.0, F10 and F33).</figcaption></figure>
+  <figure><img src="shots/install/p8-webkit-phone-unset-https_LANIP_5491_.png" alt="WebKit iPhone, the same banner" style="max-width:320px"><figcaption>WebKit iPhone 13, same address.</figcaption></figure>
+  <figure><img src="shots/install/p8-chromium-desktop-unset-http_localhost_5490_.png" alt="http localhost, no banner"><figcaption>http://localhost:5490/: no banner.</figcaption></figure>
+
+  <h2>P9: the highlight after "Install orch"</h2>
+  <p>Each run: open http://127.0.0.1:5492/ (engine B), click "Install orch" (kind go), land on https://localhost:5493/?install=1. In Chromium a stand-in <code>beforeinstallprompt</code> (with prompt() and userChoice) is dispatched N ms after the page's load event. An init script samples <code>[data-oiinstall]</code> on every animation frame: class <code>oihl</code>, its box, and <code>body.side-open</code>. Duration = last highlighted frame minus first. Machine shared with other agents; frame gaps were 5-70 ms.</p>
+  <table>
+    <tr><th>Browser, size</th><th>Event at (ms after load)</th><th>Button drawn (ms)</th><th>Highlight (ms)</th><th>Duration (s), 3 runs</th><th>Pass</th></tr>
+    <tr><td>Chromium desktop</td><td>0</td><td>135, 125, 152</td><td>135-3062, 125-3056, 152-3100</td><td>2.927, 2.931, 2.948</td><td>Yes</td></tr>
+    <tr><td>Chromium desktop</td><td>200</td><td>239, 264, 279</td><td>239-3252, 264-3281, 279-3299</td><td>3.013, 3.017, 3.020</td><td>Yes</td></tr>
+    <tr><td>Chromium desktop</td><td>600</td><td>706, 674, 720</td><td>706-3664, 674-3648, 720-3692</td><td>2.958, 2.974, 2.972</td><td>Yes</td></tr>
+    <tr><td>Chromium desktop</td><td>1000</td><td>1063, 1042, 1134</td><td>1063-4018, 1042-4042, 1134-4073</td><td>2.955, 3.000, 2.939</td><td>Yes</td></tr>
+    <tr><td>Chromium desktop</td><td>2500</td><td>2594, 2543, 2634</td><td>2594-5577, 2543-5549, 2634-5603</td><td>2.983, 3.006, 2.969</td><td>Yes</td></tr>
+    <tr><td>Chromium desktop</td><td>11000 (past the 10 s wait)</td><td>11054, 11092, 11110</td><td>none</td><td>0, 0, 0 (expected none)</td><td>Yes</td></tr>
+    <tr><td>Chromium phone 390x844</td><td>600</td><td>686, 653, 692</td><td>686-3687, 653-3617, 692-3657</td><td>3.001, 2.964, 2.965</td><td>Yes</td></tr>
+    <tr><td>WebKit desktop</td><td>none (button on first render)</td><td>116, 245, 140</td><td>116-3097, 245-3229, 140-3125</td><td>2.981, 2.984, 2.985</td><td>Yes</td></tr>
+    <tr><td>WebKit iPhone 13</td><td>none (kind ios)</td><td>187, 140, 156</td><td>187-3180, 140-3129, 156-3141</td><td>2.993, 2.989, 2.985</td><td>Yes</td></tr>
+  </table>
+  <figure><svg viewBox="0 0 640 220" width="100%" style="max-width:640px" role="img" aria-label="15 highlight durations, all inside 2.7 to 3.3 s"><rect x="128" y="20" width="405" height="160" fill="#2e7d32" opacity=".12"/><line x1="128" x2="128" y1="20" y2="180" stroke="#888" stroke-dasharray="3 3"/><text x="128" y="198" font-size="12" text-anchor="middle" fill="currentColor">2.7 s</text><line x1="330" x2="330" y1="20" y2="180" stroke="#888" stroke-dasharray="3 3"/><text x="330" y="198" font-size="12" text-anchor="middle" fill="currentColor">3.0 s</text><line x1="532" x2="532" y1="20" y2="180" stroke="#888" stroke-dasharray="3 3"/><text x="532" y="198" font-size="12" text-anchor="middle" fill="currentColor">3.3 s</text><text x="52" y="44" font-size="12" text-anchor="end" fill="currentColor">0 ms</text><text x="52" y="76" font-size="12" text-anchor="end" fill="currentColor">200 ms</text><text x="52" y="108" font-size="12" text-anchor="end" fill="currentColor">600 ms</text><text x="52" y="140" font-size="12" text-anchor="end" fill="currentColor">1000 ms</text><text x="52" y="172" font-size="12" text-anchor="end" fill="currentColor">2500 ms</text><circle cx="280.7" cy="40" r="5" fill="#1565c0"/><circle cx="283.4" cy="40" r="5" fill="#1565c0"/><circle cx="294.9" cy="40" r="5" fill="#1565c0"/><circle cx="338.8" cy="72" r="5" fill="#1565c0"/><circle cx="341.5" cy="72" r="5" fill="#1565c0"/><circle cx="343.5" cy="72" r="5" fill="#1565c0"/><circle cx="301.7" cy="104" r="5" fill="#1565c0"/><circle cx="312.5" cy="104" r="5" fill="#1565c0"/><circle cx="311.1" cy="104" r="5" fill="#1565c0"/><circle cx="299.6" cy="136" r="5" fill="#1565c0"/><circle cx="330.0" cy="136" r="5" fill="#1565c0"/><circle cx="288.8" cy="136" r="5" fill="#1565c0"/><circle cx="318.5" cy="168" r="5" fill="#1565c0"/><circle cx="334.0" cy="168" r="5" fill="#1565c0"/><circle cx="309.1" cy="168" r="5" fill="#1565c0"/></svg><figcaption>Highlight length per run, Chromium desktop, by when the install event came (rows). Green band: 2.7 to 3.3 s. 15 of 15 inside.</figcaption></figure>
+  <p>Gate count: Chromium desktop with the event at 0, 200, 600, 1000, 2500 ms: 15 of 15 inside 2.7-3.3 s, no frame inside a run without the class (1.0.0 F34: 0.1-0.4 s at 200 and 1000 ms).</p>
+
+  <h3>The phone: the drawer and the button box</h3>
+  <table>
+    <tr><th>Browser</th><th>Drawer open while highlighted</th><th>Button x while highlighted</th><th>Off screen while highlighted</th><th>Drawer open 5 s after the start</th><th>Pass</th></tr>
+    <tr><td>WebKit iPhone 13 (2 sampled runs)</td><td>Yes, from the first or second frame</td><td>22 to 307 px (width 285, viewport 390)</td><td>first 0.13-0.15 s: x -315 to -3, sliding in</td><td>Yes (3 of 3)</td><td>Yes</td></tr>
+    <tr><td>Chromium 390x844 (2 sampled runs)</td><td>Yes</td><td>22 to 307 px</td><td>first 0.11-0.17 s: x -315 to -3, sliding in</td><td>Yes (3 of 3)</td><td>Yes</td></tr>
+  </table>
+  <p>Note for the product owner, not a failure: the drawer's CSS slide-in (<code>web/app.css:529</code>, <code>transition: transform .2s</code>) means the lit button reaches the screen 0.11-0.17 s after the highlight starts, so it is in view for about 2.83 s of the 3 s. The row asks for the drawer to open with the button in view; that is the opening itself. In 1.0.0 the button stayed at x -315 for the whole 3 s (F12).</p>
+  <figure><img src="shots/install/p9-webkit-phone-hl.png" alt="WebKit iPhone: drawer open, Install orch highlighted at the bottom" style="max-width:320px"><figcaption>WebKit iPhone 13, 0.7 s after the highlight began: drawer open, button lit at the bottom.</figcaption></figure>
+  <figure><img src="shots/install/p9-webkit-phone-after5s.png" alt="WebKit iPhone after the highlight: drawer still open" style="max-width:320px"><figcaption>Same run after the highlight ended: the drawer stays open.</figcaption></figure>
+  <figure><img src="shots/install/p9-chromium-desktop-hl.png" alt="Chromium desktop: Install orch highlighted in the sidebar foot"><figcaption>Chromium 1440x900, highlight on.</figcaption></figure>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>Not covered here</h2>
+  <ul>
+    <li>The real Chrome install dialog: a stand-in event was used; headless Chromium does not fire <code>beforeinstallprompt</code>. Pressing the dialog needs a person.</li>
+    <li>Real iPhone Safari: WebKit with the iPhone 13 profile stands in.</li>
+  </ul>
+</main>
+</body>
+</html>

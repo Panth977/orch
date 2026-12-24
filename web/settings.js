@@ -77,6 +77,8 @@
 .oset .ost { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .oset .ost.ok { color: var(--ok); }
 .oset .ost.bad { color: var(--bad); white-space: normal; }
+.oset .ofl small.orule { color: var(--bad); }
+.oset .ofl small.orule:empty { display: none; }
 .oset .ofound { font-size: 12px; font-weight: 600; }
 .oset .ofound.y { color: var(--ok); } .oset .ofound.n { color: var(--warn); }
 .oset .osw { position: relative; width: 44px; height: 26px; border-radius: 999px; border: 1px solid var(--line2); background: var(--bg2); cursor: pointer; padding: 0; flex: none; }
@@ -111,6 +113,16 @@
   }
 
   // ── pure parts (tested in test/home-settings.test.mjs) ──
+  // The rndClones rule, the same as the engine's (lib/settings.mjs rndEnding, RND_RULE). Checked here too, so a stored
+  // value written by hand into config.json shows the refusal under the field on any engine (the engine uses
+  // <repo>-rnd instead of it, 1.0.2 R5b).
+  const RND_RULE = 'rndClones must be <repo> followed by a name ending (letters, digits, - _ .), for example <repo>-rnd.';
+  function rndFits(v) {
+    const m = /^<repo>([A-Za-z0-9._-]{1,64})$/.exec(String(v ?? '').trim());
+    return !!m && m[1] !== '.' && m[1] !== '..';
+  }
+  /** The text under a field for its stored value: the rule it breaks, or '' (only rndClones has one). */
+  const storedRule = (key, v) => (key === 'rndClones' && v != null && v !== '' && !rndFits(v) ? RND_RULE : '');
   /** The stored value of a field, or its default when the payload has none. */
   function valueOf(orch, key) {
     const v = orch?.settings?.[key];
@@ -182,7 +194,7 @@
     else if (type === 'choice') input = `<select id="${id}" data-oskey="${key}"${dis}>${MODES.map((m) => `<option${m === value ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
     else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis}>`;
     else input = `<input type="text" id="${id}" data-oskey="${key}" value="${esc(value)}" spellcheck="false" autocomplete="off"${type === 'path' ? ' class="path"' : ''}${key === 'model' || key === 'rndModel' ? ` list="os-models" maxlength="80"${key === 'rndModel' ? ' placeholder="(same as Model)"' : ''}` : ''}${dis}>`;
-    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`;
+    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}</div>`;
   };
 
   /** The page's skeleton: constant, so a re-render never replaces it. bind() fills it. */
@@ -385,6 +397,8 @@
         // A value just saved shows until the payload has it.
         if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], ro);
         else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, ro); }
+        const rule = box.querySelector(`[data-osrule="${key}"]`);
+        if (rule) { const t = storedRule(key, orch.settings?.[key]); if (rule.textContent !== t) rule.textContent = t; }
         if (key in (orch.found ?? {})) {
           const el = box.querySelector(`[data-osfound="${key}"]`);
           const t = orch.found[key] ? 'Found' : 'Not found';
@@ -425,7 +439,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

@@ -80,8 +80,8 @@
     <tr><td>Cannot install / not secure</td><td>Firefox user agent in WebKit and Chromium; http://&lt;LAN-IP&gt; unset</td><td>hidden</td><td>-</td><td>Yes</td></tr>
   </table>
   <p>The real Chrome install dialog is browser UI that an automated run cannot press. Accepted and cancelled were driven with a stand-in event carrying <code>prompt()</code> and <code>userChoice</code>; that Chrome really offers install on the secure name was measured (real event, no installability errors). Pressing the dialog itself needs a person.</p>
-  <p><img src="shots/install/in3-chrome-secure-button.png" alt="Install orch at the bottom of the home sidebar, Chrome" width="720"></p>
-  <p><img src="shots/install/in3-wk-iphone-secure-sheet.png" alt="iPhone steps sheet" width="260"> <img src="shots/install/in3-wk-macsafari-secure-sheet.png" alt="Mac Safari Dock sheet" width="440"></p>
+  <p>Screenshot removed: it showed a real project name.</p>
+  <p>Screenshot removed: it showed a real project name.</p>
 
   <h2>IN4: the installed app</h2>
   <table>
@@ -90,7 +90,7 @@
     <tr><td>Opens on</td><td><code>http://localhost:5390/#/projects</code> (home); Install button hidden; no banner</td><td>Yes</td></tr>
     <tr><td>Alpha, then Beta from the sidebar</td><td><code>/p/alpha/#/setup</code>, title "Alpha · orch"; <code>/p/beta/#/setup</code>, "Beta · orch"; still standalone; 2 windows before and after (no new tab)</td><td>Yes</td></tr>
   </table>
-  <p><img src="shots/install/in4-app-home.png" alt="Installed app on home" width="440"> <img src="shots/install/in4-app-alpha.png" alt="Installed app on Alpha" width="440"></p>
+  <p><span>Screenshot removed: it showed a real project name.</span> <img src="shots/install/in4-app-alpha.png" alt="Installed app on Alpha" width="440"></p>
 
   <h2>Failures</h2>
 
@@ -103,7 +103,7 @@
     <tr><td>Expected</td><td>Release page, banner: shown when the address is not the secure name; hidden only where install and offline work (http://localhost). Edge case: plain http on the IP gets "the same banner as the bare IP on https".</td></tr>
     <tr><td>Actual</td><td>No banner, no Install button, and offline is off: the owner's own case ("The problem" row) gets no hint. A page with a bypassed certificate error still reports <code>isSecureContext</code> true.</td></tr>
   </table>
-  <p><img src="shots/install/in2-certerr-home.png" alt="https by IP address, no banner" width="720"></p>
+  <p>Screenshot removed: it showed a real project name.</p>
 
   <h3>2. Major: the maskable icons are not in the build commit</h3>
   <table>

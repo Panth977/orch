@@ -21,6 +21,19 @@
    failure with its proof and screenshot. `jo doc check`.
 6. `jo qaqc verdict --verdict pass|fail --summary ... --doc ... --failures-file f.json`.
 
+## Screenshots show no real name
+
+Screenshots go into the repository and out with the release, so they show placeholders only (orch 1.0.1 F37: 69
+shots showed real project names, the owner's login and home folder, and had to be deleted).
+
+- Take screenshots only on a scratch engine: its own `ORCH_HOME`, `JO_PORT`, `JO_HTTPS_PORT` and `JO_STATE_DIR`
+  in a temp folder, never the live engine or the owner's data.
+- Its projects are named `projA`, `projB` (shown as Alpha, Beta), and the `owner` setting is `Owner`.
+- Their repositories live under a temp folder (`/tmp/<you>/repos/projA`), never under a home folder.
+- Tool paths (whisper model, ffmpeg, TSVG player) point at a temp folder too, so no settings field shows a home path.
+- Before a shot is saved, look at it for any real name, login, home folder path, host name, LAN IP, email or domain
+  (view it, and OCR it as a cross-check: `tesseract shot.png -`). A shot with one is retaken, never saved.
+
 ## Measuring px on a web screen
 
 ```js
