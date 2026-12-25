@@ -628,7 +628,7 @@ function readHash() {
   }
   if (HOME && !ui.route.length) { ui.route = ['projects']; history.replaceState(null, '', '#/projects'); }
   if (!HOME && (!ui.route.length || ui.route[0] === 'agents')) { ui.route = ['chat']; history.replaceState(null, '', '#/chat'); }
-  if (!HOME && data && ui.route[0] === 'chat' && !ui.route[1] && fresh()) { ui.route = ['setup']; history.replaceState(null, '', '#/setup'); } // a fresh project starts with the Setup Agent // no Overview or Agents page: the main room is home
+  if (!HOME && data && ui.route[0] === 'chat' && !ui.route[1] && fresh()) { ui.route = ['setup']; history.replaceState(null, '', '#/setup'); } // while setup is open #/chat opens the Setup Agent // no Overview or Agents page: the main room is home
   const [a, b, c] = ui.route;
   if (data && a === 'r' && b) {
     openRelease(b);
@@ -2455,8 +2455,11 @@ function chatView() {
     <div class="composer" id="composer" data-own></div></div>`);
 }
 // ── R&D: the owner's own agent, in sessions (lib/rnd.mjs) ────────────────────
-// A fresh project (no release, no roadmap, setup not done) shows the Setup Agent instead of the lead.
-const fresh = () => !HOME && !DEMO && !S().releases?.length && !S().roadmap?.n && !S().roadmap?.set_at && !S().setup?.done;
+// Setup open (1.2.7 S5): the one place the page decides it. While open the Setup Agent stands in the Lead room's place.
+// The engine says it in the payload's setupOpen (from state.setup.done alone, saved with the payload for offline). An
+// older lib/ sends none: then the 1.2.6 guess (no release, no roadmap, setup not done), so no project switches to the
+// Setup Agent before the restart (W1).
+const fresh = () => !HOME && !DEMO && (typeof data.setupOpen === 'boolean' ? data.setupOpen : !S().releases?.length && !S().roadmap?.n && !S().roadmap?.set_at && !S().setup?.done);
 const setupSession = () => (S().rnd?.sessions ?? []).find((x) => x.role === 'setup' && !x.deleting) ?? null;
 const SETUP = () => ui.route[0] === 'setup';
 const rndSessions = () => [...(S().rnd?.sessions ?? [])].filter((x) => !x.deleting && x.role !== 'setup').sort((a, b) => b.updated_at.localeCompare(a.updated_at));
@@ -2476,8 +2479,11 @@ function rndView() {
     <div class="composer" id="composer" data-own></div></div>`);
 }
 const AGV = () => (HOME ? 'main' : 'rnd'); // the avatar of this scope's own agent
+// G4: a Lead room message the engine refused while setup is open (queued offline, sent when orch came back) shows in
+// the Setup Agent's place too, since #/chat opens #/setup then: its text, the refusal and Discard, never lost from view.
+const setupRefused = () => (SETUP() ? waiting((x) => obKind(x) === 'chat.send' && obBad(x)).flatMap((x) => [[`obh:${obId(x)}`, '<div class="sys">To the Lead room · refused</div>'], [`ob:${obId(x)}`, pendingBubble(x)]]) : []);
 function rndItems(s) {
-  const mine = waiting((x) => x.name === 'rnd.send' && (s ? x.args.session === s.id : !x.args.session)).map((x) => [`ob:${x.cid}`, pendingBubble(x)]);
+  const mine = [...waiting((x) => x.name === 'rnd.send' && (s ? x.args.session === s.id : !x.args.session)).map((x) => [`ob:${x.cid}`, pendingBubble(x)]), ...setupRefused()];
   if (!s) return mine;
   const msgs = s.messages.map((m) => ({ at: m.at, row: [m.id, m.from === 'sys' ? `<div class="sys">${esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`
     : isMe(m.from) ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(attsOf(m), m.id)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`

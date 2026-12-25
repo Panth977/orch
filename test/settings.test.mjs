@@ -403,11 +403,11 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
     assert.match(url[1], new RegExp(`^${HOME}/ +demo:`));
     assert.equal(jo(['project', 'open', 'pa']).trim(), `https://localhost:${httpsPort}/p/pa/`);
     // SE3: a job starts with the model of now; a change reaches the next job of every project, no restart
-    for (const id of ['pa']) { jo(['start'], { JO_PROJECT: id }); jo(['chat', 'Build the first thing'], { JO_PROJECT: id }); }
+    for (const id of ['pa']) { jo(['start'], { JO_PROJECT: id }); jo(['setup', 'done', '--summary', 'set up'], { JO_PROJECT: id }); jo(['chat', 'Build the first thing'], { JO_PROJECT: id }); }
     await until('pa runs its first job', () => calls().length === 1);
     assert.equal(modelOf(calls()[0]), 'stand-in-1');
     jo(['settings', 'set', 'model', 'stand-in-2']);
-    for (const id of ['pb', 'pc']) { jo(['start'], { JO_PROJECT: id }); jo(['chat', 'Build the next thing'], { JO_PROJECT: id }); }
+    for (const id of ['pb', 'pc']) { jo(['start'], { JO_PROJECT: id }); jo(['setup', 'done', '--summary', 'set up'], { JO_PROJECT: id }); jo(['chat', 'Build the next thing'], { JO_PROJECT: id }); }
     await until('pb and pc run a job', () => calls().length === 3);
     await fetch(`${HOME}/p/pa/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'rnd.send', args: { text: 'look into it' } }) }); // pa's next job
     await until('pa runs its next job', () => calls().length === 4);

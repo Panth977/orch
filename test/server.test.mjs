@@ -15,6 +15,7 @@ test('api: tokens, sanitizing, demo read-only, files, upload', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-srv-'));
   const cfg = loadConfig({ stateDir: dir });
   const store = openStore(dir);
+  store.state.setup = { done: true }; // set up: the owner's feature is taken (1.2.7 G1)
   store.state.agents.push({ id: 'A1', role: 'product-owner', release: null, token: 'secret-token', status: 'running' });
   const demo = { state: demoState(), save() {}, onChange() {} };
   const server = createServer({ cfg, store, demo });

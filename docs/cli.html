@@ -72,14 +72,14 @@ file's header comment.</p>
 <h2 id="owner">The owner and the main orch</h2>
 <div class="tbl"><table>
 <tr><th>Command</th><th>What</th></tr>
-<tr><td><code>jo chat "text" [--kind feature|bug] [--file x.zip]</code></td><td>Write to the lead (what the page's chat does).</td></tr>
+<tr><td><code>jo chat "text" [--kind feature|bug] [--file x.zip]</code></td><td>Write to the lead (what the page's chat does). While the project's setup is open (1.2.7) it exits 1, stores nothing and prints <code>Setup isn't done yet. Finish it in the Setup thread, then send this again.</code></td></tr>
 <tr><td><code>jo say A28 "text" [--file x.png]</code></td><td>Write to an agent in the main room.</td></tr>
 <tr><td><code>jo room close A28</code></td><td>End that agent's talk; its open forms are withdrawn.</td></tr>
 <tr><td><code>jo answer Q1 "text"</code> or <code>--json '{"id":"choice"}' [--note "..."]</code></td><td>Answer a question's form (what the page's Send does). Every decision is required.</td></tr>
 <tr><td><code>jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]</code></td><td>Withdraw questions; the asking agent resumes with the prompt.</td></tr>
-<tr><td><code>jo start</code> | <code>jo pause</code></td><td>Let the project's engine start work / stop starting new work (running agents finish).</td></tr>
-<tr><td><code>jo setup done --major 2 --summary "..."</code></td><td>Finish the Setup Agent (it or the owner): sets the project's major and opens the Lead Agent.</td></tr>
-<tr><td><code>jo setup reopen</code></td><td>Owner only: show the Setup Agent again.</td></tr>
+<tr><td><code>jo start</code> | <code>jo pause</code></td><td>Let the project's engine start work / stop starting new work (running agents finish). While setup is open, <code>jo start</code> prints <code>{ "paused": false }</code> and on the next line <code>Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done.</code></td></tr>
+<tr><td><code>jo setup done --major 2 --summary "..."</code></td><td>Finish the Setup Agent (it or the owner): sets the project's major and opens the Lead Agent. The major must match the project's releases: when a planned or achieved release has another major it exits 1, changes nothing and names the newest one: <code>Major &lt;n&gt; does not match planned release &lt;version&gt;. Use --major &lt;m&gt;.</code></td></tr>
+<tr><td><code>jo setup reopen</code></td><td>Owner only: show the Setup Agent again. Setup is open until <code>jo setup done</code>: the lead refuses new features and bugs (<code>jo chat</code> above) meanwhile.</td></tr>
 <tr><td><code>jo escalation close E1 [--text "..."]</code></td><td>Close an escalation, saying what fixed it.</td></tr>
 <tr><td><code>jo agent retry A12 [--text "..."]</code></td><td>Resume a failed agent, with a better prompt.</td></tr>
 <tr><td class="wrap"><code>jo agent spawn --role &lt;persona&gt; [--release v] [--doc &lt;folder&gt;] --prompt "..." | --prompt-file f.md</code></td><td>A one-off job for a persona. With <code>--doc</code>: done only when every page has its video.</td></tr>

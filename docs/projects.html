@@ -96,16 +96,16 @@ tree, and the selected view on the right.</p>
   logo with its status badge (amber with the count while something waits for the owner, green with the count of
   agents running, grey with a pause mark when paused; a count over 99 reads 99+), the name and a status line. The current
   project has a check mark. A row is a link to that project's main room (<code>#/chat</code>, or <code>#/setup</code>
-  while it is fresh): Cmd or Ctrl click opens it in a new tab. Two more rows: <b>All projects</b> and
+  while its setup is open): Cmd or Ctrl click opens it in a new tab. Two more rows: <b>All projects</b> and
   <b>New project</b>. Above 8 projects a filter field comes first, focused on open: it matches any part of a name, any
   case; Enter opens the first match; "No project matches." when none. Escape, a click outside or a pick close it; Up and
   Down move between rows; focus returns to the button. Under 700 px wide it is a sheet from the top. The list is read
   from home's <code>/api/state</code> and, while open, kept live from home's stream (a row whose status did not change
   is not redrawn); offline it is the saved copy with "Status as of &lt;time&gt;".</li>
-  <li><b>Status lines.</b> Off (turned off), Setting up (fresh, the Setup Agent), Paused, "&lt;version&gt; ·
+  <li><b>Status lines.</b> Off (turned off), Setting up (setup open, the Setup Agent), Paused, "&lt;version&gt; ·
   &lt;stage&gt;" for a release in flight, "Last: &lt;version&gt; achieved", or "No release yet".</li>
   <li><b>Steady views.</b> A view changes only where something changed: a new message adds its row, a video that
-  plays keeps playing, the scroll position and a draft with its cursor stay. A view is drawn fresh only when the owner
+  plays keeps playing, the scroll position and a draft with its cursor stay. A view is drawn anew only when the owner
   opens another route.</li>
   <li><b>Offline.</b> With the engine away, a strip at the top of every view says "Offline · showing what was saved
   at HH:MM (N min ago)"; messages and form answers wait on the device, once each with its target
@@ -129,7 +129,8 @@ tree, and the selected view on the right.</p>
 </ul>
 
 <h2 id="setup">The Setup Agent</h2>
-<p>A project that has had no release, no roadmap and no finished setup is <b>fresh</b>. Its page opens on the
+<p>A project's setup is <b>open</b> until <code>jo setup done</code> marks it done (<code>state.setup.done</code>),
+whatever releases or roadmap it has (1.2.7: releases and a roadmap no longer count). While setup is open its page opens on the
 <b>Setup Agent</b> (<code>#/setup</code>) instead of the Lead Agent. The Setup Agent is one R&amp;D thread with the role
 <code>setup</code> (brief: <code>roles/setup.md</code>) that works in the repository itself and asks the owner before
 every decision:</p>
@@ -140,8 +141,26 @@ every decision:</p>
   <li><b>Rules</b>: proposes the project brief and a <code>CLAUDE.md</code>, and a baseline commit with the owner's yes.</li>
 </ol>
 <p>It ends with <code>jo setup done --major &lt;N1&gt; --summary "..."</code>: the project's <code>major</code> setting is
-updated and the page opens on the Lead Agent. The owner can run <code>jo setup reopen</code> to bring it back. A Setup
-Agent may run only <code>setup.done</code> and the todo commands.</p>
+updated and the page opens on the Lead Agent. A Setup Agent may run only <code>setup.done</code> and the todo commands.</p>
+<ul>
+  <li><b>No work for the lead while setup is open</b> (1.2.7). A feature or bug to the lead is refused, never queued,
+  from the page, <code>jo chat</code>, the outbox and the API alike, and no product owner intake starts:
+  <code>Setup isn't done yet. Finish it in the Setup thread, then send this again.</code> An R&amp;D message to such a
+  project waits on its card; Approve is refused with <code>Setup isn't done yet in &lt;target name&gt;. Approve this
+  again once it is.</code> <code>jo start</code> still starts the engine and adds the line <code>Setup isn't done yet:
+  the Setup Agent runs first, the lead takes features once it is done.</code></li>
+  <li><b>The major must match the releases.</b> <code>jo setup done --major &lt;n&gt;</code> is refused when a planned
+  or achieved release of the project has another major, naming the newest one:
+  <code>Major &lt;n&gt; does not match planned release &lt;version&gt;. Use --major &lt;m&gt;.</code> Nothing changes
+  (setup stays open). With no release, any major from 0 to 999 is taken.</li>
+  <li><b>Old projects.</b> At the 1.2.7 restart every project with no setup record and a release or a set roadmap was
+  marked set up once (its major unchanged); the engine log has one line for each:
+  <code>setup migration: project &lt;id&gt; marked set up (it had releases or a roadmap)</code>. It runs at every load
+  and changes nothing the second time.</li>
+  <li><b>Reopen.</b> The owner can run <code>jo setup reopen</code> to bring the Setup Agent back: setup is open
+  again, the lead refuses new features and bugs with the text above until <code>jo setup done</code>; a job that was
+  running goes on.</li>
+</ul>
 
 <h2 id="brief">brief.md: the project's own rules</h2>
 <p><code>ORCH_HOME/projects/&lt;id&gt;/brief.md</code> is optional. When it has text, it is added to every agent's

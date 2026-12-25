@@ -71,6 +71,7 @@ function scratch() {
   createProject(home, { id: 'projb', name: 'Beta', repo: repo('projb') });
   createProject(home, { id: 'projc', name: 'Gamma', repo: repo('projc') });
   updateProject(home, 'projc', { archived: true });
+  for (const id of ['proja', 'projb']) { const st = openStore(path.join(home, 'projects', id, 'state')); st.state.setup = { done: true }; st.save(); } // set up: an approve delivers (1.2.7 G5)
   // R1's clone (<repo>-rnd/R1): a picture, a 31 MB file, a link that leaves it, a folder; and a file outside it.
   const clone = path.join(dir, 'repos', 'proja-rnd', 'R1');
   fs.mkdirSync(path.join(clone, 'sub'), { recursive: true });

@@ -9,7 +9,10 @@
 //   jo show [5.0.0]                               the release: stage, document, thread, tasks, QAQC
 //   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
 //   jo todo doing 2 | jo todo done 2 | jo todo skip 2   tick it as you go (done starts the next one)
-//   jo setup done --major N --summary "..."   the Setup Agent: the project is set up; the lead takes over
+//   jo setup done --major N --summary "..."   the Setup Agent: the project is set up; the lead takes over. --major must
+//                                            match every release the project has, else exit 1: "Major <n> does not
+//                                            match planned release <version>. Use --major <m>."
+//   jo setup reopen                          the owner: setup is open again; the lead takes no new feature or bug until done
 //   jo lead-message --to projB|. [--kind feature|bug] "text" [--file shot.png]...   a project's R&D thread only: a
 //                                                 message to a project's Lead room (--to . = this project). It waits
 //                                                 until the owner approves it on the page; you are told the outcome.
@@ -86,13 +89,17 @@
 //   Any project command takes --project <id> (or JO_PROJECT), or runs inside the project's repository.
 //
 // The owner and the main orch:
-//   jo chat "text" [--kind feature|bug] [--file x.zip]   write to the lead (what the page's chat does)
+//   jo chat "text" [--kind feature|bug] [--file x.zip]   write to the lead (what the page's chat does); while setup is
+//                                            open it is refused, exit 1: "Setup isn't done yet. Finish it in the
+//                                            Setup thread, then send this again."
 //   jo say A28 "text" [--file x.png]          write to an agent in the main room  |  jo room close A28 ends the talk
 //   jo answer Q1 "text" | --json '{"id":"choice"}' [--note "..."]   answer a question's form (what the page's Send does)
 //   jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]   withdraw questions; the asking agent resumes
 //   jo up | down | status | url              run the engine (detached) / stop it / how it is; url: the secure name
 //                                            (https://<tailscaleCert>:<httpsPort>/) first when there is one
-//   jo start | pause                         let the engine start work / stop starting new work
+//   jo start | pause                         let the engine start work / stop starting new work; jo start on a
+//                                            project whose setup is open prints one more line: "Setup isn't done
+//                                            yet: the Setup Agent runs first, the lead takes features once it is done."
 //   jo logs [A12]                            the engine log, or what an agent did
 //   jo doctor [--fix]                        is everything alive? --fix restarts and wakes the main orch
 //   jo escalation close E1 [--text "..."]  |  jo agent retry A12  |  jo release stage 5.0.0 build
@@ -298,7 +305,13 @@ async function main() {
     case 'read': return docRead(pos[1], flags);
     case 'answer': return cmd('question.answer', { question: pos[1], text: flags.text ?? pos.slice(2).join(' '), answers: flags.json ? JSON.parse(flags.json) : undefined, note: flags.note });
     case 'withdraw': return cmd('question.withdraw', { ids: pos.slice(1).join(','), why: flags.why, prompt: flags.prompt, say: flags.say });
-    case 'start': return cmd('engine.start', {});
+    case 'start': { // the result as today; while setup is open its note on the next line (1.2.7 J1)
+      const r = await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name: 'engine.start', args: {} }) });
+      const { note, ...rest } = r.result ?? {};
+      console.log(JSON.stringify(rest, null, 2));
+      if (note) console.log(note);
+      return;
+    }
     case 'pause': return cmd('engine.pause', {});
     case 'show': return show(pos[1], !!flags.all);
     case 'status': return BASE ? status() : project('list');

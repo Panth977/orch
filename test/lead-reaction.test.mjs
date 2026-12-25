@@ -23,7 +23,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-reaction-'));
 const cfg = loadConfig({ home: dir, stateDir: dir, maxAgents: 20, maxDevs: 3 });
 const acks = (s) => s.chat.filter((m) => m.from === 'lead' && (m.text === OLD_FEATURE || m.text === OLD_BUG || /noted\./i.test(m.text)));
 const thumbs = (m) => (m.reactions ?? []).map((r) => [r.by, r.kind, typeof r.at]);
-const fresh = () => { const s = newState(); s.engine.paused = false; return s; };
+const fresh = () => { const s = newState(); s.engine.paused = false; s.setup = { done: true }; return s; }; // set up: the lead takes work (1.2.7 G1)
 
 test('an owner feature and an owner bug: a thumbs-up, no acknowledgement message (L1, L2)', () => {
   const s = fresh();
@@ -77,6 +77,13 @@ test('A5 gets it when written into the session; A6 when routed (L1)', () => {
   const late = apply(s, 'chat.send', { text: 'one more', kind: 'feature', to: 'A1' }, OWNER);
   assert.deepEqual([late.rerouted, late.status, late.added, late.to], ['A1', 'new', undefined, undefined]);
   assert.deepEqual(thumbs(late), [['lead', 'thumbsup', 'number']]);
+  // Setup open again (jo setup reopen): a message to the ended request would reach the lead as a feature, so it is
+  // refused like any feature, nothing stored (1.2.7 G1, S4).
+  s.setup = { done: false, reopened_at: new Date().toISOString() };
+  const count = s.chat.length;
+  assert.throws(() => apply(s, 'chat.send', { text: 'while reopened', kind: 'feature', to: 'A1' }, OWNER), (e) => e.message === "Setup isn't done yet. Finish it in the Setup thread, then send this again.");
+  assert.equal(s.chat.length, count);
+  s.setup = { done: true };
   // The request's outcome covers the added message (one summary, one product owner).
   a.pid = null;
   finish(s, a, { status: 'done', summary: 'written into Product Knowledge' }, cfg);

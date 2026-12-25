@@ -28,7 +28,7 @@ No dependencies: plain Node.js, its own UI, no build step.
   sets up projects and answers across them. Threads can be starred, foldered, renamed and deleted. An R&D thread
   writes to any project's Lead room with `jo lead-message`; it waits in the thread as a card until you approve, edit
   or reject it; approved, it counts as your own feature or bug.
-- **Setup Agent.** A fresh project opens on a Setup Agent instead of the lead: it agrees the branches, finds the
+- **Setup Agent.** A project opens on a Setup Agent until its setup is done; the lead takes no work before that. It agrees the branches, finds the
   current version and writes the first Product Knowledge, asking before every decision.
 - **A better-looking page.** A refined dark look from one set of tokens, one top bar on every page, micro animations
   on menus, groups, chips, the lightbox and forms; reduced motion respected. A thread uses the side space with a right

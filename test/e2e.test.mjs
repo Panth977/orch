@@ -82,6 +82,7 @@ test('engine end to end', { timeout: 180_000 }, async (t) => {
   try {
     await until('engine', () => true);
     jo('start');
+    jo('setup', 'done', '--summary', 'set up for the test'); // the lead takes work once setup is done (1.2.7 G1)
     const zip = path.join(dir, 'repo.zip');
     fs.writeFileSync(zip, 'PK fake zip');
     jo('chat', 'Build me this product', '--file', zip);

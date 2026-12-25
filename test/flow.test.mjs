@@ -28,6 +28,7 @@ const lastChat = (s) => s.chat.at(-1).text;
 function fresh() {
   const s = newState({ major: 5 });
   s.engine.paused = false;
+  s.setup = { done: true }; // set up: the lead takes features and bugs (1.2.7 G1)
   return s;
 }
 
@@ -616,4 +617,51 @@ test('jo agent spawn: a one-off job for a persona, done only when its document h
   a.status = 'running';
   done(s, a);
   assert.equal(s.spawns[0].status, 'done');
+});
+
+// 1.2.7 G3, I1 (F150): while setup is open no owner or R&D chat item is routed and it stays new; once setup is done
+// a bug before any release becomes product input and waits for a running intake like a feature does.
+test('setup open routes nothing; a bug before any release waits for the running intake (1.2.7 G3, I1)', () => {
+  const s = newState({ major: 5 });
+  s.engine.paused = false; // no setup record: open
+  s.chat.push({ id: 'C1', at: new Date().toISOString(), from: 'owner', kind: 'feature', text: 'Build me the product', status: 'new', attachments: [] },
+    { id: 'C2', at: new Date().toISOString(), from: 'rnd', kind: 'bug', text: 'The splash is wrong', status: 'new', attachments: [] });
+  s.seq.chat = 2;
+  for (let i = 0; i < 3; i++) assert.deepEqual(decide(s, cfg).filter((j) => j.role === 'product-owner'), [], 'no intake while setup is open');
+  assert.deepEqual(s.chat.map((m) => [m.id, m.kind, m.status]), [['C1', 'feature', 'new'], ['C2', 'bug', 'new']], 'both stay as they were');
+  s.setup = { done: false, reopened_at: new Date().toISOString() };
+  assert.deepEqual(decide(s, cfg).filter((j) => j.role === 'product-owner'), [], 'a reopened setup is open too');
+
+  s.setup = { done: true };
+  const jobs = decide(s, cfg).filter((j) => j.role === 'product-owner');
+  assert.deepEqual(jobs.map((j) => [j.job, j.chat]), [['intake', 'C1']], 'one intake, for C1; C2 in the same tick waits');
+  const a1 = start(s, jobs[0]);
+  assert.equal(s.chat.find((m) => m.id === 'C2').kind, 'feature', 'C2 is product input');
+  for (let i = 0; i < 3; i++) assert.deepEqual(decide(s, cfg).filter((j) => j.role === 'product-owner'), [], 'C2 waits while A1 runs');
+  // The bug branch alone (F150): a bug that arrives while A1 runs never starts a second intake.
+  s.chat.push({ id: 'C3', at: new Date().toISOString(), from: 'owner', kind: 'bug', text: 'Another one', status: 'new', attachments: [] });
+  assert.deepEqual(decide(s, cfg).filter((j) => j.role === 'product-owner'), [], 'a bug before any release waits for A1');
+  assert.equal(s.agents.filter((a) => a.job === 'intake' && a.status === 'running').length, 1);
+  a1.status = 'done';
+  s.chat.find((m) => m.id === 'C1').status = 'routed';
+  const next = decide(s, cfg).filter((j) => j.role === 'product-owner');
+  assert.deepEqual(next.map((j) => [j.job, j.chat]), [['intake', 'C2']], 'C2 is taken by the next intake once A1 ends');
+});
+
+test('chat.send refuses while setup is open; setup.done refuses a major that does not match a release (1.2.7 G1, M1, J1)', () => {
+  const R1 = "Setup isn't done yet. Finish it in the Setup thread, then send this again.";
+  const s = newState({ major: 0 });
+  for (const kind of ['feature', 'bug']) assert.throws(() => apply(s, 'chat.send', { text: 'Build me the product', kind }, OWNER), (e) => e.message === R1 && e.exact === true);
+  assert.equal(s.chat.length, 0, 'nothing stored');
+  assert.deepEqual(apply(s, 'engine.start', {}, OWNER), { paused: false, note: "Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done." });
+  s.releases.push({ id: '0.14.3', stage: 'achieved' }, { id: '0.14.4', stage: 'planning' });
+  assert.throws(() => apply(s, 'setup.done', { major: 1, summary: 's' }, OWNER), (e) => e.message === 'Major 1 does not match planned release 0.14.4. Use --major 0.');
+  assert.equal(s.setup, undefined, 'still open');
+  assert.equal(s.major, 0);
+  apply(s, 'setup.done', { major: 0, summary: 's' }, OWNER);
+  assert.equal(s.setup.done, true);
+  assert.deepEqual(apply(s, 'engine.start', {}, OWNER), { paused: false });
+  assert.equal(apply(s, 'chat.send', { text: 'Build me the product' }, OWNER).status, 'new');
+  const t = newState({ major: 1 });
+  assert.equal(apply(t, 'setup.done', { major: 5 }, OWNER).major, 5, 'no releases: any major 0-999');
 });

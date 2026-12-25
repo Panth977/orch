@@ -5,13 +5,18 @@
 //               like Claude Code does with --input-format stream-json (the engine ends it)
 //   "livetool"  the same, and at FAKE_TOOL_MS (default 1 s) it calls a tool: it runs the PostToolUse hook of its
 //               --settings, as Claude Code would, and records what the hook gave
-// A step may be an object: { do: "live", ms: 5000, toolMs: 2000, status: "waiting" }. The plan's "by" lists steps per
-// session (<project or home>-<A1 | R1>) ahead of the shared "steps".
+// A step may be an object: { do: "live", ms: 5000, toolMs: 2000, status: "waiting", jo: [["roadmap", "set", "--n", "1"]] }
+// (jo: commands it runs with its own token just before its result, as an agent does its job). The plan's "by" lists
+// steps per session (<project or home>-<A1 | R1>) ahead of the shared "steps".
+// A stand-in that waits ("live", "livetool", "hang") exits once the engine that started it is gone (its parent
+// changed): engine shutdown leaves sessions running to adopt them, so none may outlive its test (1.3.1 T7).
 // Every input line it reads (the prompt too) is appended with its time to <FAKE_PLAN>.<session>.inputs.jsonl, so a
 // test sees what reached the session and when (1.3.0 A1-A3).
 // Started with --input-format stream-json (every session since 1.3.0), its prompt is the first line of its stdin.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 const plan = process.env.FAKE_PLAN;
 const args = process.argv.slice(2);
 const streamed = args[args.indexOf('--input-format') + 1] === 'stream-json';
@@ -43,7 +48,11 @@ st.calls.push({ args, prompt, agent: process.env.JO_AGENT ?? process.env.JO_RND,
 fs.writeFileSync(plan, JSON.stringify(st));
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 out({ type: 'assistant', message: { content: [{ type: 'text', text: `fake ${step}` }] } });
-const result = (status = spec.status ?? 'done') => out({ type: 'result', is_error: false, total_cost_usd: 0.5, result: `fake ${status}`, structured_output: { status, summary: `fake ${status}`, ...(status === 'waiting' && spec.question ? { question_id: spec.question } : {}) } });
+const JO = path.join(path.dirname(fileURLToPath(import.meta.url)), '../bin/jo.mjs');
+const runJo = () => { for (const a of spec.jo ?? []) { try { execFileSync(process.execPath, [JO, ...a], { env: process.env, stdio: 'ignore', timeout: 30_000 }); } catch {} } };
+const parent = process.ppid;
+const orphanWatch = () => setInterval(() => { if (process.ppid !== parent) process.exit(0); }, 500);
+const result = (status = spec.status ?? 'done') => runJo() ?? out({ type: 'result', is_error: false, total_cost_usd: 0.5, result: `fake ${status}`, structured_output: { status, summary: `fake ${status}`, ...(status === 'waiting' && spec.question ? { question_id: spec.question } : {}) } });
 
 if (step === 'live' || step === 'livetool') {
   // Every later input line, as it comes (a thread of the pool, so the timers below still run).
@@ -65,11 +74,11 @@ if (step === 'live' || step === 'livetool') {
     }
   }, Number(spec.toolMs ?? process.env.FAKE_TOOL_MS ?? 1000));
   setTimeout(() => result(), Number(spec.ms ?? process.env.FAKE_LIVE_MS ?? 30_000));
-  setInterval(() => {}, 1000); // waits for input until the engine ends it
-} else if (step === 'hang') setInterval(() => {}, 1000);
+  orphanWatch(); // waits for input until the engine ends it
+} else if (step === 'hang') orphanWatch();
 else if (step === 'crash') process.exit(3);
 else if (step === 'crash429') { out({ type: 'system', subtype: 'api_retry', uuid: '8569e04c-034a-429d-a184-92a01b45ecb7' }); process.exit(3); }
 else if (step === 'billing') { out({ type: 'result', is_error: true, api_error_status: 403, result: "Claude Code can't use your Claude subscription, usually because a payment is past due" }); process.exit(1); }
 else if (step === 'expired') { out({ type: 'result', is_error: true, result: 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again' }); process.exit(1); }
 else if (step === 'rate') { out({ type: 'result', is_error: true, result: 'Claude usage limit reached' }); process.exit(1); }
-else out({ type: 'result', is_error: false, total_cost_usd: 0.5, structured_output: { status: step, summary: `fake ${step}`, ...(step === 'waiting' ? { question_id: st.question ?? 'Q1' } : {}) } });
+else runJo() ?? out({ type: 'result', is_error: false, total_cost_usd: 0.5, structured_output: { status: step, summary: `fake ${step}`, ...(step === 'waiting' ? { question_id: st.question ?? 'Q1' } : {}) } });

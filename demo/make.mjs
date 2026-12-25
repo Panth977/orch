@@ -325,6 +325,7 @@ export function demoState(now = Date.now()) {
     version: 2,
     engine: { paused: false, stopped: null, pid: 4242, started_at: at(4470), heartbeat_at: at(0), rate_limited_until: null, error: null },
     roadmap: { n: 6, set_at: at(4335), note: null },
+    setup: { done: true, at: at(4480), by: 'owner', summary: null }, // set up before its first release: the Lead room shows (1.2.7 S1)
     talks: [
       { id: 'K1', agent: 'A42', role: 'developer', release: '5.1.0', task: 'T4', topic: 'Try the permission sheet on your Pixel', status: 'closed', at: at(152), asks_at: null, closed_at: at(139), closed_by: 'agent', outcome: 'Allow button sits 12 px higher.' },
       { id: 'K2', agent: 'A45', role: 'product-owner', release: null, task: null, topic: 'How 5.2.0 Sync behaves', status: 'open', at: at(25), asks_at: at(25) },

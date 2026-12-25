@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.6</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.6</h1>
+  <p class="sub">1.2.6 "Patch of 1.2.5" · achieved · QAQC 2 of 2 aspects passed · F148 fixed · 0 failures · tag v1.2.6</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.6" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in five minutes: a swipe now steps on every kind of file on a phone; the knowledge job was the costly part.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, 0 rejected</td></tr>
+    <tr><td>Time</td><td>3.4 h plan to achieved: planning 4 min, tasking 2 min, build 1.0 h, QAQC 1.0 h, deploy under 1 min, knowledge 1.3 h</td></tr>
+    <tr><td>Cost</td><td>$38.53: QAQC $14.02 (2 runs), knowledge $12.51 (2 runs), developers $6.22 (2 runs), product owner plan and remarks $3.11, task manager $1.93, deploy $0.75</td></tr>
+    <tr><td>QAQC</td><td>Code review pass, product expectation pass (325 of 334 checks, 0 fail)</td></tr>
+    <tr><td>Thread</td><td>23 items: 3 developer decisions (accepted), 3 lessons, 1 non-blocking confirm, 1 later item</td></tr>
+    <tr><td>Owner</td><td>0 questions, 1 talk (reload the tabs; restart still due)</td></tr>
+    <tr><td>Persona Memory</td><td>Product owner +7, QAQC +3, task manager +3 (1 merged), main orch +2, developer +2</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>F148 is fixed. At 390 px with real touch, a swipe on the viewer's top bar steps once and wraps on the picture, the PDF and the page,
+  from every chip. Under a page or PDF a 48 px strip "2 of 3 · swipe to step" takes a swipe too; inside the frame touches stay with it.
+  Taps, 39 px and vertical drags never step. 1.2.6 is deployed and on GitHub as v1.2.6; the full-screen viewer work of 1.2.4 to 1.2.6 is closed.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Plan</td><td>2 tasks, 0 added, both on the first attempt; planning and tasking 6 minutes</td></tr>
+    <tr><td>Acceptance</td><td>Every input the rows name, swipe included, was in T1's acceptance (the 1.2.5 lesson)</td></tr>
+    <tr><td>QAQC</td><td>Passed first time, 0 failures; the new swipe test fails 8 of 10 on the 1.2.5 page; no regression in 1.2.4 and 1.2.5 rows</td></tr>
+    <tr><td>Restart notes</td><td>5 carried copies replaced by 1 message, sent to the owner (O1)</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>Knowledge job ended mid-bake</td><td>1 failed run; knowledge 1.3 h and $12.51, a third of the release</td><td>The first agent ended its run while 5 video bakes ran in the background; 1 bake died, a second agent finished (M606)</td></tr>
+    <tr><td>Machine load near 300</td><td>20 and 4 false test failures; QAQC 1 h, $14.02</td><td>Engine-timing tests fail under load; QAQC reran them in a clean session on build and parent side by side</td></tr>
+    <tr><td>A rule widened past its row</td><td>1 confirm remark, 0 rework</td><td>The developer made the 40 px swipe rule hold on desktop too, where the row said no change; the product owner kept it (M596)</td></tr>
+    <tr><td>Video seek bar drag steps the file</td><td>1 later item (L1)</td><td>A video stage is a swipe area; the document lists only picture, text and Download</td></tr>
+  </table>
+
+  <h2>How each is fixed next time</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>Knowledge ended mid-bake</td><td>Product owner: never end a knowledge job while a bake runs; wait for every make and every pack, then jo doc check; after a dead job, let its queue finish and pack each video. Main orch: check whether a newer agent already holds the job before remarking.</td></tr>
+    <tr><td>Load-time test failures</td><td>QAQC: rerun just the failing files in a clean session, build and parent side by side; identical failures are load. Run voice bakes in the background with a long limit.</td></tr>
+    <tr><td>Rule widened to desktop</td><td>Task manager: when a row says one rule everywhere next to a "desktop no change" row, the acceptance says whether the new number holds at 820 px and wider.</td></tr>
+    <tr><td>Gestures on frames (the 1.2.5 cause, kept)</td><td>Product owner and developer: a gesture row names where it lands on every kind of content; test it with real touch on each.</td></tr>
+  </table>
+  <p>Not fixed yet: the video seek bar (L1) and the restart for lib/ changes since 1.2.0.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document turned F148 into rows S1 to S4, T1, W1, V1, DOC and O1. It changed once, during the build: the desktop row and
+  the 1440 px row now say one 40 px rule at every width (M596). The docs got one README sentence and one test row; the version stays 1.3.1.
+  The Product Knowledge got the "Swipe on every file" row and now says plainly that 1.3.0 and 1.3.1 are built, not achieved.</p>
+
+  <h2>What is next</h2>
+  <p>In the owner's order: patch 1.2.7 (the setup gate, now planning), then 1.4.0, then the queued 1.3.2, then 1.5.0. The restart is still due.</p>
+</main>
+</body>
+</html>

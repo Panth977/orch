@@ -304,6 +304,7 @@ test('G1b: a lookup that fails or takes over 1 s is refused; other tokenless com
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-origin-'));
   const cfg = { ...loadConfig({ stateDir: dir }), stateDir: dir };
   const store = openStore(dir);
+  store.state.setup = { done: true }; // set up: chat.send is taken (1.2.7 G1)
   store.state.leadMessages = [{ id: 'RM1', thread: 'R1', agent: 'R1', to: 'projb', kind: 'feature', text: 'x', files: [], status: 'waiting', at: new Date().toISOString(), decidedAt: null }];
   const before = JSON.stringify(store.state.leadMessages);
   let mode = 'throw';
@@ -343,6 +344,7 @@ function scratch(dir) {
   const repo = (id) => { const r = path.join(dir, 'repos', id); fs.mkdirSync(r, { recursive: true }); return r; };
   createProject(home, { id: 'proja', name: 'Alpha', repo: repo('proja') });
   createProject(home, { id: 'projb', name: 'Beta', repo: repo('projb') });
+  for (const id of ['proja', 'projb']) { const st = openStore(path.join(home, 'projects', id, 'state')); st.state.setup = { done: true }; st.save(); } // set up: an approve delivers (1.2.7 G5)
   fs.mkdirSync(path.join(dir, 'repos', 'proja-rnd', 'R1'), { recursive: true });
   return home;
 }
