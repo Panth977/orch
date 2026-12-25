@@ -60,7 +60,8 @@
 //   jo settings                              every orch-wide setting: model, rndModel, permissionMode, maxAgents,
 //                                            maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache,
 //                                            rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin,
-//                                            whisperModel, ffmpegBin, bell, bellEveryMin (the owner and every agent)
+//                                            whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor (the owner and
+//                                            every agent)
 //   jo settings set <key> <value>            the owner only; a value outside the rule is refused and nothing changes
 //                                            (jo settings set maxDevs 3 | jo settings set tts '{"provider":"kokoro"}')
 //   Any project command takes --project <id> (or JO_PROJECT), or runs inside the project's repository.

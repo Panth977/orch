@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.0 QAQC: Build and version (V1)</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.0 QAQC: Build and version (V1)</h1>
+  <p class="sub">Build commit <code>bbf3e04cd</code> · checked 2026-12-25 on <code>git archive bbf3e04cd</code> in a temp folder, agent variables set</p>
+
+  <iframe class="video" title="Video: 1.1.0 build and version" src="assets/build.html" allowfullscreen></iframe>
+  <p class="caption">The clean copy, the test run with every agent variable set, the version and the 6 new files.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1 version</td><td>package.json "version" is 1.1.0</td><td><code>git show bbf3e04cd:package.json</code>: <code>"version": "1.1.0"</code></td><td>Yes</td></tr>
+    <tr><td>V1 tests, agent variables set</td><td>npm test on a clean copy, JO_* and ORCH_HOME left set: 0 failures, at least 152 tests</td><td>tests 178, pass 178, fail 0, cancelled 0, skipped 0; 19.6 s; exit 0</td><td>Yes</td></tr>
+    <tr><td>Nothing written to agent folders</td><td>The run leaves the folders the variables point at untouched (S1)</td><td>Sentinel folders for JO_STATE_DIR, JO_MEMORY_DIR, ORCH_HOME after the run: 0 files (<code>find sent -mindepth 2</code>)</td><td>Yes</td></tr>
+    <tr><td>Version test</td><td>test/answer-rules.test.mjs passes with 1.1.0</td><td>'V1: the version is 1.1.0' (line 112) ok; file alone: tests 8, pass 8, fail 0</td><td>Yes</td></tr>
+    <tr><td>New files in the commit</td><td>The 6 new test files the document names are in bbf3e04cd</td><td><code>git ls-tree bbf3e04cd</code> gives a blob for each (table below); the preload test/test-env.mjs is in too</td><td>Yes</td></tr>
+    <tr><td>Test count</td><td>Test files in the archive equal those in the commit</td><td>26 <code>*.test.mjs</code> in the archive, 26 in <code>git ls-tree -r</code></td><td>Yes</td></tr>
+  </table>
+
+  <h2>New files in the build commit</h2>
+  <table>
+    <tr><th>File</th><th>Blob</th><th>Lines</th></tr>
+    <tr><td>test/test-env.test.mjs</td><td><code>f16c331</code></td><td>74</td></tr>
+    <tr><td>test/commit-author.test.mjs</td><td><code>5c12d66</code></td><td>153</td></tr>
+    <tr><td>test/actor-migration.test.mjs</td><td><code>c0339ea</code></td><td>145</td></tr>
+    <tr><td>test/file-route.test.mjs</td><td><code>fb0dc00</code></td><td>127</td></tr>
+    <tr><td>test/task-paths.test.mjs</td><td><code>c60c19f</code></td><td>125</td></tr>
+    <tr><td>test/jo-flags.test.mjs</td><td><code>a0049bd</code></td><td>129</td></tr>
+    <tr><td>test/test-env.mjs (preload)</td><td><code>a93e9c7</code></td><td>-</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Step</th><th>Command</th></tr>
+    <tr><td>Clean copy</td><td><code>git archive bbf3e04cd | tar -x -C /tmp/a92-v1/src</code></td></tr>
+    <tr><td>Agent variables</td><td>Set as an agent has them, pointed at sentinels so a leak can be seen and never reaches live data: JO_STATE_DIR, JO_MEMORY_DIR, ORCH_HOME (empty sentinel folders), JO_URL (a closed port), JO_TOKEN, JO_AGENT, JO_FLAG, JO_PROJECT, JO_REPO, JO_COMMIT</td></tr>
+    <tr><td>Tests</td><td><code>npm test</code> in the copy (scripts.test: <code>node --import ./test/test-env.mjs --test test/*.test.mjs</code>)</td></tr>
+    <tr><td>Version test alone</td><td><code>node --import ./test/test-env.mjs --test test/answer-rules.test.mjs</code></td></tr>
+    <tr><td>Files</td><td><code>git ls-tree bbf3e04cd -- &lt;file&gt;</code> for each named file</td></tr>
+  </table>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Detail</th></tr>
+    <tr><td>Sentinels, not live folders</td><td>The run used sentinel values instead of this agent's live state folder, so a failing preload could not write into live data; the expect and security aspects cover S1a in depth.</td></tr>
+  </table>
+</main>
+</body>
+</html>

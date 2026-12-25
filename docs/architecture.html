@@ -218,6 +218,7 @@ older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor 
 <tr><td><code>test-env.test.mjs</code></td><td>What a caller passes to <code>loadConfig</code> wins over an agent's <code>JO_*</code> variables; the tests never touch live data.</td></tr>
 <tr><td><code>commit-author.test.mjs</code></td><td>Who signs the lead's commits: git's own identity, else the <code>commitAuthor</code> setting.</td></tr>
 <tr><td><code>jo-flags.test.mjs</code></td><td>Value flags of <code>jo</code> need a value; flags without one still work alone.</td></tr>
+<tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
 </table></div>
 

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.0 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.0 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>bbf3e04cd</code> (56 files) · checked 2026-12-25 on <code>git archive bbf3e04cd</code> and <code>git archive ac5be57</code> (1.0.3) in a temp folder</p>
+
+  <iframe class="video" title="Video: 1.1.0 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the one migration key missing, and the two doc gaps.</p>
+
+  <h2>Result: fail, 1 major, 2 minor</h2>
+  <table>
+    <tr><th>Id</th><th>Severity</th><th>Failure</th><th>Where</th></tr>
+    <tr><td>F1</td><td>major</td><td>S3e migration leaves <code>resolved_by: 'panth'</code> in every remark the owner resolved before 1.1.0</td><td><code>lib/store.mjs:46</code></td></tr>
+    <tr><td>F2</td><td>minor</td><td><code>commitAuthor</code> missing from the three lists that name every orch-wide setting</td><td><code>bin/jo.mjs:60-63</code>, <code>docs/cli.html:68</code>, <code>docs/api.html:62</code></td></tr>
+    <tr><td>F3</td><td>minor</td><td>The new test preload <code>test/test-env.mjs</code> is not in the test file table</td><td><code>docs/architecture.html:215-221</code></td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Tests, clean env</td><td>All pass</td><td><code>npm test</code> on the archive with JO_* unset: 178 of 178, exit 0</td><td>Yes</td></tr>
+    <tr><td>Tests, agent env</td><td>All pass with JO_URL, JO_TOKEN, JO_STATE_DIR, JO_MEMORY_DIR, JO_PROJECT set</td><td>178 of 178, exit 0</td><td>Yes</td></tr>
+    <tr><td>Syntax</td><td><code>node --check</code> every changed .mjs/.js</td><td>All changed lib, bin, web, test files pass</td><td>Yes</td></tr>
+    <tr><td>Standard library only</td><td>No import outside <code>node:</code> and relative</td><td>Every added import in the diff: node: or relative</td><td>Yes</td></tr>
+    <tr><td>Comment style</td><td>Plain short sentences, no banners or JSDoc noise</td><td>New comments match; one-line <code>/** */</code> as already in store.mjs and git.mjs</td><td>Yes</td></tr>
+    <tr><td>lib/flow.mjs pure</td><td>No side effects added</td><td>One string changed (flow.mjs:120, kind owner)</td><td>Yes</td></tr>
+    <tr><td>One writer of state.json</td><td>Only the engine's store writes it</td><td>New writes only in lib/store.mjs openStore (pre copy, save on change)</td><td>Yes</td></tr>
+    <tr><td>S3e copy before rewrite</td><td>state.pre-1.1.0.json written once, before the save, COPYFILE_EXCL</td><td>Script on a 1.0.3-shaped state: pre equals the original; written only when missing</td><td>Yes</td></tr>
+    <tr><td>S3e idempotent</td><td>Second load migrates 0</td><td>first migrated 6, second migrated 0, pre unchanged</td><td>Yes</td></tr>
+    <tr><td>S3e every stored kind</td><td>Every stored old kind becomes owner</td><td><code>resolved_by</code> not rewritten (F1)</td><td>No</td></tr>
+    <tr><td>S3a panth in lib, bin</td><td>Only marked lines</td><td>1 hit, lib/store.mjs:45, marked</td><td>Yes</td></tr>
+    <tr><td>S3 page reader</td><td>Old and new kind shown as the owner</td><td>One <code>isMe()</code> (web/app.js:72) accepts both; 5 old comparisons moved to it</td><td>Yes</td></tr>
+    <tr><td>S4 code</td><td>Symlink 404, malformed 400, never 500, no fd leak</td><td>Real http server: 12 cases as expected; fds 17 before, 20 after 600 requests, 17 after 50 cut downloads</td><td>Yes</td></tr>
+    <tr><td>S5 checkPaths and note</td><td>Order inside, wildcard, matches nothing; note at build commit</td><td>Every table row; note text exact before "Build committed"</td><td>Yes</td></tr>
+    <tr><td>S2 identity</td><td>Setting only when git has no user.email; validation per S2b</td><td>Boundaries 100/101 name, 200 total, '' resets; repo email keeps git's identity</td><td>Yes</td></tr>
+    <tr><td>S6 flags</td><td>Refused exit 1 before any request; bare flags unchanged</td><td><code>--ship</code>, <code>--title --desc x</code>, <code>--note</code>: exit 1 with the text; <code>--ship ''</code> sent</td><td>Yes</td></tr>
+    <tr><td>S1 loadConfig</td><td>Caller wins over env; engine unchanged</td><td>Script: passed home, stateDir, repo, commit win; no-arg path as before</td><td>Yes</td></tr>
+    <tr><td>S7, S8, S9 web code</td><td>One hhmm(); redraw on online change only; one progress shape</td><td>No locale time formatting left; no loop; no <code>type: 'progress'</code> in code</td><td>Yes</td></tr>
+    <tr><td>Docs moved</td><td>api S3/S4, cli S5/S6, config S2, offline S9/S10, release-flow S5c, architecture new tests, jo header</td><td>All present and match the code strings, except F2, F3</td><td>Partly</td></tr>
+    <tr><td>Tests with stand-ins</td><td>Every new behaviour tested, no real claude</td><td>S1-S9 each covered; only brain.mjs, fake-claude.mjs, local stubs</td><td>Yes</td></tr>
+  </table>
+
+  <h2>F1 major: the migration misses resolved_by</h2>
+  <p><b>Where:</b> <code>lib/store.mjs:46</code> <code>ACTOR_KEYS = new Set(['kind', 'from', 'by', 'closed_by', 'aspect'])</code>.</p>
+  <p><b>Why:</b> 1.0.3 <code>lib/commands.mjs:251</code> (remark.resolve, open to the owner) stored <code>m.resolved_by = actor.id ?? actor.kind</code>. The owner's actor has no id, so every remark the owner resolved holds <code>resolved_by: 'panth'</code>. The build still writes the same key (<code>lib/commands.mjs:271</code>), now with owner.</p>
+  <p><b>Proof:</b></p>
+  <pre>$ node mig2.mjs   # imports migrateOwnerKind from git archive bbf3e04cd
+migrated 1 {"releases":[{"thread":[{"id":"M1","by":"owner","status":"resolved","resolved_by":"panth"}]}]}
+openStore on a 1.0.3-shaped state: first migrated 6, second migrated 0; state.json still holds "resolved_by": "panth"</pre>
+  <p><b>Expected (S3e):</b> every stored kind panth is rewritten to owner; a second load migrates 0.<br>
+  <b>Actual:</b> <code>resolved_by: 'panth'</code> survives and is never migrated (the second load counts 0). The page shows it as the text "panth" with a link to <code>#/a/panth</code> (<code>web/app.js:1172</code>, <code>:1181</code>); S3a expects no panth outside the marked places.<br>
+  <b>Fix:</b> add <code>'resolved_by'</code> to ACTOR_KEYS and a case to <code>test/actor-migration.test.mjs</code>. Every other key 1.0.3 wrote was checked and is covered.</p>
+
+  <h2>F2 minor: commitAuthor missing from the settings lists</h2>
+  <p><b>Where:</b> <code>bin/jo.mjs:60-63</code> (the <code>jo help</code> header: "every orch-wide setting: model, ... bell, bellEveryMin"), <code>docs/cli.html:68</code>, <code>docs/api.html:62</code> (<code>orch.settings</code> "every orch-wide setting").</p>
+  <p><b>Proof:</b> <code>grep -n commitAuthor bin/jo.mjs docs/cli.html docs/api.html</code> on the archive: no line. The key is in <code>lib/settings.mjs:22</code> ORCH_KEYS and <code>test/commit-author.test.mjs:135</code> checks <code>jo settings</code> prints it.</p>
+  <p><b>Expected:</b> docs move with behaviour (CLAUDE.md); the lists say "every". <b>Actual:</b> 17 of 18 keys named.</p>
+
+  <h2>F3 minor: test/test-env.mjs not in the architecture test table</h2>
+  <p><b>Where:</b> <code>docs/architecture.html:215-221</code>. The table lists the 6 new test files and the helpers (<code>brain.mjs</code>, <code>fake-claude.mjs</code>, line 221), but not <code>test/test-env.mjs</code>, which <code>npm test</code> loads before every file.</p>
+  <p><b>Proof:</b> <code>grep -n 'test-env' docs/architecture.html</code>: only <code>test-env.test.mjs</code> (line 218). It is described only in <code>docs/config.html:172</code>.</p>
+  <p><b>Expected:</b> files in <code>docs/architecture.html</code> (CLAUDE.md). <b>Actual:</b> the preload file is missing.</p>
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>The S6 hint "(use --X '' to remove it)" is shown also for flags with nothing to remove (<code>--title</code>, <code>--text</code>). The release document asks for that text with the flag's own name, so it is not a failure: a later wording item.</li>
+    <li>A third marked panth line, <code>web/sw.js:48</code> (the picture <code>avatars/panth.svg</code>), was accepted by the task manager (M193, L2).</li>
+    <li>The S5c note is tested as a unit on the commit step (<code>test/git.test.mjs:81-107</code>), not end to end on an engine.</li>
+  </ul>
+</main>
+</body>
+</html>

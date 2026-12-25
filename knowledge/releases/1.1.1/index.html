@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.1 Patch of 1.1.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.1.1 Patch of 1.1.0</h1>
+  <p class="sub">Patch · version <code>1.1.1</code> in <code>package.json</code> · fixes the 5 QAQC findings of 1.1.0 (F44 to F48)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.1.1 Patch of 1.1.0, the five fixes" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The five fixes, how QAQC checks each, and what happens at the owner's restart.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.1.0 as its document meant it. The old actor kind (the owner's first name, used before 1.1.0; this page
+  never writes it, the 1.1.0 release document names it) leaves the demo and the documents, the restart migration
+  also rewrites who resolved a remark, and the docs list every orch-wide setting and every test helper.
+  Nothing new to learn; nothing on the page changes except a resolved remark now saying "You".</p>
+
+  <table>
+    <thead><tr><th>#</th><th>Fix</th><th>What must be true</th><th>From</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>Migration rewrites <code>resolved_by</code></td><td>Every remark the owner resolved before 1.1.0 says resolved by the owner after the restart; the page shows "You".</td><td>F44 (major)</td><td>0 old values left</td></tr>
+      <tr><td>P1a</td><td>The demo names the owner <code>owner</code></td><td><code>demo/make.mjs</code> holds the old kind in 0 lines; <code>/demo/</code> looks as before.</td><td>F47 (major)</td><td>0 hits</td></tr>
+      <tr><td>P1b</td><td>Documents say "the old actor kind"</td><td>The 4 documents and 1 video pack QAQC found describe the gap without writing the old kind.</td><td>F48 (minor)</td><td>0 hits</td></tr>
+      <tr><td>D1</td><td><code>commitAuthor</code> in every list of orch-wide settings</td><td><code>jo help</code>, <code>docs/cli.html</code>, <code>docs/api.html</code> list all 18 keys.</td><td>F45 (minor)</td><td>18 of 18</td></tr>
+      <tr><td>D2</td><td><code>test/test-env.mjs</code> in the test table</td><td><code>docs/architecture.html</code> names the preload <code>npm test</code> loads before every file.</td><td>F46 (minor)</td><td>1 row</td></tr>
+      <tr><td>V1</td><td>Version and clean build</td><td><code>package.json</code> is <code>1.1.1</code>; <code>npm test</code> passes on a clean copy of the build commit.</td><td>patch rule</td><td>0 failures</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every row below holds on <code>git archive &lt;build commit&gt;</code>. All of
+  1.1.0's gates stay as written in <code>knowledge/releases/1.1.0/index.html</code>, except P1's allowed list,
+  which this page replaces (P1 below).</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>Whole tree, as 1.1.0 P1 (text, pictures, decoded video packs). The old actor kind is allowed only in: the marked lines (<code>// actor kind before 1.1.0</code>) in <code>lib/store.mjs</code>, <code>web/app.js</code>, <code>web/sw.js</code>; <code>test/actor-migration.test.mjs</code>; the file name <code>web/avatars/&lt;old kind&gt;.svg</code> (stays, marked by the <code>web/sw.js</code> line; its rename is in <code>jo later</code>); and the folder <code>knowledge/releases/1.1.0/</code> (its release document and QAQC documents name it to remove it). Nothing else, <code>demo/</code> and every other document and pack included.</td><td><code>grep -rnwi</code> over the whole archive (vendor excluded) and over every decoded pack (<code>main.tsvg</code>, <code>source.tsvg</code>, captions); <code>git ls-tree -r --name-only</code> for file names.</td><td>0 other hits</td></tr>
+      <tr><td>S3</td><td>1.1.0 S3a to S3f hold, and S3a's grep now covers the whole tree (vendor excluded), <code>demo/</code> included.</td><td>As 1.1.0, over the whole tree.</td><td>0 other hits</td></tr>
+      <tr><td>V1</td><td><code>package.json</code> <code>"version"</code> is <code>1.1.1</code>. <code>npm test</code> passes on a clean copy of the build commit with <code>JO_*</code> and <code>ORCH_HOME</code> left set as an agent has them. <code>test/answer-rules.test.mjs</code> asserts <code>1.1.1</code> and passes. The new R1 test cases are among the passing tests.</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; <code>npm test</code> there.</td><td>0 failures; at least 179 tests</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="r1">R1 The migration rewrites who resolved a remark (F44)</h2>
+  <p>Before 1.1.0, a remark the owner resolved stored the old kind in <code>resolved_by</code> (the owner has no
+  agent id). The 1.1.0 migration rewrote <code>by</code>, <code>from</code> and the other actor fields but not
+  <code>resolved_by</code>, so the page showed the old kind with a link to <code>#/a/&lt;old kind&gt;</code>.
+  The live engine has not restarted onto 1.1.0 yet (O1 never ran), so the fixed migration runs once, at the owner's
+  restart, on the real data.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>R1a</td><td>The migration (<code>migrateOwnerKind</code> in <code>lib/store.mjs</code>) rewrites <code>resolved_by</code> holding the old kind to <code>owner</code>, in every item that has it (thread items of every release, and any other list the migration already walks). It counts each rewritten field like the others.</td><td><code>test/actor-migration.test.mjs</code>: a remark with <code>by</code> and <code>resolved_by</code> both the old kind gives <code>by: "owner"</code>, <code>resolved_by: "owner"</code>, count 2.</td><td>Exact match</td></tr>
+      <tr><td>R1b</td><td><code>resolved_by</code> holding an agent id (<code>A12</code>), a persona (<code>lead</code>) or <code>owner</code> is left as it is; a text that contains the old kind as a word (a message body) is never rewritten.</td><td>Same test file, three cases.</td><td>Unchanged</td></tr>
+      <tr><td>R1c</td><td>A store that already ran the 1.1.0 migration (state.pre-1.1.0.json exists, <code>resolved_by</code> still old) is fixed on the next load: the remaining <code>resolved_by</code> fields become <code>owner</code>, the log says <code>actor kind owner: N items migrated</code> with that N, <code>state.pre-1.1.0.json</code> is not overwritten. A load after that migrates 0.</td><td><code>test/actor-migration.test.mjs</code> on a 1.0.3-shaped state with a resolved remark: load with the 1.1.0 rule, then with the fixed rule, then once more.</td><td>N matches; then 0; copy unchanged</td></tr>
+      <tr><td>R1d</td><td>The page shows a remark resolved by the owner as resolved by "You", without a link to an agent page, whether it stores <code>owner</code> or the old kind (offline copies made by a 1.0.3 or 1.1.0 page keep the old kind). Resolved by an agent shows as before.</td><td><code>test/page-render.test.mjs</code> renders a resolved remark with each of the two values: same output, the text "You", no <code>#/a/</code> link.</td><td>Same output</td></tr>
+      <tr><td>R1e</td><td>A remark the owner resolves from now on stores <code>resolved_by: "owner"</code>.</td><td>Scratch engine: the owner resolves a remark; read <code>state.json</code>.</td><td>Exact match</td></tr>
+    </tbody>
+  </table>
+  <pre>before restart (stored)                    after restart (once)
+{ id: "M12", by: "&lt;old kind&gt;",             { id: "M12", by: "owner",
+  status: "resolved",                  --&gt;    status: "resolved",
+  resolved_by: "&lt;old kind&gt;" }                resolved_by: "owner" }
+page: "resolved by You"                    page: "resolved by You"</pre>
+  <figure>
+    <div class="desk mock" style="max-width:640px;padding:16px">
+      <div style="border:1px solid #ccc;border-radius:8px;padding:12px">
+        <p style="margin:0"><b>M12</b> remark from <b>You</b> to task manager: "Name the owning task in the answer."</p>
+        <p style="margin:8px 0 0;color:#2a7a3a">Resolved by <b>You</b> · 17:42</p>
+      </div>
+    </div>
+    <figcaption>The release thread after the fix: a remark the owner resolved says "Resolved by You" (plain text, no
+    agent link), for both stored values; a remark resolved by an agent keeps its agent link.</figcaption>
+  </figure>
+
+  <h2 id="p1a">P1a The demo names the owner <code>owner</code> (F47)</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>P1a1</td><td><code>demo/make.mjs</code> uses <code>'owner'</code> wherever it names the owner as an actor (the 12 lines QAQC listed: 249, 252, 259, 264, 265, 267, 271, 273, 279, 335, 337, 340 of the 1.1.0 build). No marked line is added there: the demo has no old data to read.</td><td><code>grep -nwi</code> for the old kind in <code>demo/make.mjs</code>.</td><td>0 lines</td></tr>
+      <tr><td>P1a2</td><td><code>/demo/</code> looks as in 1.1.0: the owner's messages and remarks show as "You", same place and look; message texts unchanged.</td><td>Scratch engine, open <code>/demo/</code> at phone and desktop size before and after; compare the owner's bubbles.</td><td>Same look</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="p1b">P1b Documents say "the old actor kind" (F48)</h2>
+  <p>Each of these names the old kind in quotes to describe the 1.1.0 gap. The fix is the same wording everywhere:
+  replace the quoted word with <b>the old actor kind</b> (or "the actor kind used before 1.1.0" where the sentence
+  needs it). Nothing else on these pages changes.</p>
+  <table>
+    <thead><tr><th>File (exact path)</th><th>Where (1.1.0 build)</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td><code>knowledge/known-gaps.html</code></td><td>line 25</td><td>Text swap</td></tr>
+      <tr><td><code>knowledge/assets/known-gaps.html</code></td><td>packed <code>main.tsvg</code> line 111</td><td>Swap the on-screen text in <code>main.tsvg</code> and <code>source.tsvg</code>, repack. If the word is in a <code>&lt;say&gt;</code> line, rebake only that line (the voice says it) and regenerate the captions. No other line rebaked.</td></tr>
+      <tr><td><code>knowledge/build-test-and-ship.html</code></td><td>line 94</td><td>Text swap</td></tr>
+      <tr><td><code>knowledge/releases/1.0.3/index.html</code></td><td>line 89</td><td>Text swap</td></tr>
+      <tr><td><code>knowledge/releases/1.0.2/qaqc/security.html</code></td><td>line 32</td><td>Text swap</td></tr>
+    </tbody>
+  </table>
+  <p>Check: after the fix, the P1 grep (above) over these 5 files and the decoded pack prints 0 lines; the
+  video page still plays (<code>unzip -t</code> on the decoded pack passes; the page opens).</p>
+
+  <h2 id="d1">D1 Every list of orch-wide settings names <code>commitAuthor</code> (F45)</h2>
+  <p>There are 18 orch-wide settings (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>). Every place that
+  says it lists all of them names all 18, <code>commitAuthor</code> last, after <code>bellEveryMin</code>.</p>
+  <table>
+    <thead><tr><th>File</th><th>Where</th><th>After the fix</th></tr></thead>
+    <tbody>
+      <tr><td><code>bin/jo.mjs</code></td><td>header, the <code>jo settings</code> lines (what <code>jo help</code> prints)</td><td>18 keys, <code>commitAuthor</code> included</td></tr>
+      <tr><td><code>docs/cli.html</code></td><td>the <code>jo settings</code> row</td><td>18 keys</td></tr>
+      <tr><td><code>docs/api.html</code></td><td><code>GET /api/state</code>, the <code>orch.settings</code> list</td><td>18 keys</td></tr>
+    </tbody>
+  </table>
+  <p>Check: <code>grep -n commitAuthor</code> on the three files finds the line; the keys in each list equal
+  <code>ORCH_KEYS</code> (18 of 18).</p>
+
+  <h2 id="d2">D2 The test table names <code>test/test-env.mjs</code> (F46)</h2>
+  <p><code>docs/architecture.html</code>, the table of files in <code>test/</code>: one row for
+  <code>test-env.mjs</code>, beside <code>brain.mjs</code> and <code>fake-claude.mjs</code>: "Preload that
+  <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no
+  test reaches live data." (The detail stays in <code>docs/config.html</code>.) Check: <code>grep -n test-env.mjs
+  docs/architecture.html</code> finds the row.</p>
+
+  <h2>Owned paths</h2>
+  <p>The live lead commits only the paths a task owns, by exact name. No new files except this document.</p>
+  <table>
+    <thead><tr><th>Row</th><th>Exact paths</th><th>New files</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td><code>lib/store.mjs</code>, <code>lib/commands.mjs</code> (only if R1e needs it), <code>web/app.js</code>, <code>test/actor-migration.test.mjs</code>, <code>test/page-render.test.mjs</code></td><td>none</td></tr>
+      <tr><td>P1a</td><td><code>demo/make.mjs</code></td><td>none</td></tr>
+      <tr><td>P1b</td><td><code>knowledge/known-gaps.html</code>, <code>knowledge/assets/known-gaps.html</code>, <code>knowledge/build-test-and-ship.html</code>, <code>knowledge/releases/1.0.3/index.html</code>, <code>knowledge/releases/1.0.2/qaqc/security.html</code></td><td>none</td></tr>
+      <tr><td>D1</td><td><code>bin/jo.mjs</code>, <code>docs/cli.html</code>, <code>docs/api.html</code></td><td>none</td></tr>
+      <tr><td>D2</td><td><code>docs/architecture.html</code></td><td>none</td></tr>
+      <tr><td>V1</td><td><code>package.json</code>, <code>test/answer-rules.test.mjs</code></td><td>none</td></tr>
+      <tr><td>Doc</td><td><code>knowledge/releases/1.1.1/index.html</code>, <code>knowledge/releases/1.1.1/assets/walkthrough.html</code>, <code>knowledge/releases/1.1.1/assets/doc.css</code></td><td>this document</td></tr>
+    </tbody>
+  </table>
+  <p>Scratch work goes in a private folder per task (<code>/tmp/&lt;agent id&gt;/</code>), never in QAQC's proof
+  folders. No file outside these rows changes; the working-tree changes in <code>knowledge/releases/1.1.0/</code>
+  belong to 1.1.0's QAQC and the lead.</p>
+
+  <h2>Release operations</h2>
+  <p>1.1.0's operations never ran; they run once, at this patch's deploy, with these changes.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Operation</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>O1 Restart due</td><td>One line to the owner in the main room: "1.1.1 changes lib/: restart orch to use it." Then what happens once at that restart: every scope's <code>state.json</code> copied once to <code>state.pre-1.1.0.json</code> beside it, every stored old kind (<code>resolved_by</code> included) becomes <code>owner</code>, the log says per scope <code>actor kind owner: N items migrated</code>; from then on every commit uses the commit author. Never restart the engine yourself; never touch <code>~/.orch</code> by hand.</td><td>The message in the room; after the owner restarts, the log lines (counts, no names); a second restart logs 0.</td></tr>
+      <tr><td>O2 This repository's identity</td><td>As 1.1.0 O2: <code>git config --local user.name orch</code> and <code>git config --local user.email orch@noreply.invalid</code>, in this repository only, before the next commit and tag. No global or system git config changed.</td><td><code>git config --local --get user.email</code> prints <code>orch@noreply.invalid</code>.</td></tr>
+      <tr><td>O3 Local commits rewritten before the push</td><td>As 1.1.0 O3, over every commit in <code>origin/main..main</code> at the time it runs (today the 1.1.0 build commit <code>bbf3e04</code>; the 1.1.1 build commit and any later local one join it). Backup ref <code>refs/orch-backup/pre-1.1.0</code> (stop if it exists); dry run first, counted; dates, messages and trees unchanged; pushed commits and tags stay; never a force push; <code>timeout 300</code>.</td><td>Dry-run count equals <code>git rev-list --count origin/main..main</code>; after it, every such commit is signed <code>orch &lt;orch@noreply.invalid&gt;</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>Renaming <code>web/avatars/&lt;old kind&gt;.svg</code>: stays, marked; in <code>jo later</code>.</li>
+    <li>Bringing the Product Knowledge up to 1.1.x (new rows, new numbers): the product owner's knowledge job after 1.1.1 is achieved. P1b only swaps the word.</li>
+    <li>Anything else found while building: <code>jo later add</code>.</li>
+  </ul>
+
+  <h2>Release notes</h2>
+  <ul>
+    <li>Product owner's decisions: the documents say "the old actor kind" instead of the word; the demo uses <code>owner</code> with no marked line; P1's allowed list now names <code>web/sw.js</code>, the avatar file name and the whole <code>knowledge/releases/1.1.0/</code> folder, as 1.1.0 QAQC accepted.</li>
+  </ul>
+</main>
+</body>
+</html>

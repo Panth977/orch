@@ -65,7 +65,7 @@ file's header comment.</p>
 <h2 id="settings">Orch-wide settings (home: the owner)</h2>
 <div class="tbl"><table>
 <tr><th>Command</th><th>What</th></tr>
-<tr><td><code>jo settings</code></td><td>Every orch-wide setting and its value: model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin.</td></tr>
+<tr><td><code>jo settings</code></td><td>Every orch-wide setting and its value: model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor.</td></tr>
 <tr class="wrap"><td class="wrap"><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only (an agent gets <code>Only the owner changes orch-wide settings.</code>). The same rules as home Settings (<a href="config.html#orch-wide">Configuration</a>); a refused value prints the rule (<code>Between 1 and Agents at once (8). Not saved.</code>) and nothing changes. Applies to every project from its next job, no restart. The voice: <code>jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'</code>.</td></tr>
 </table></div>
 

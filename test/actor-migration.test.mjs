@@ -143,3 +143,95 @@ test('the engine migrates home, proja and projb at its first start and logs each
   assert.equal(count(second, 'project proja'), 0);
   assert.equal(count(second, 'project projb'), 0);
 });
+
+// 1.1.1 R1 (F44): 1.0.3 stored who resolved a remark as actor.id ?? actor.kind, so a remark the owner resolved holds
+// the old kind in resolved_by. 1.1.0 did not rewrite it; 1.1.1 does, also in a store 1.1.0 already migrated.
+test('R1a: resolved_by holding the old kind becomes owner and is counted', () => {
+  const s = { releases: [{ id: '1.0.0', thread: [{ id: 'M1', by: OLD, kind: 'remark', status: 'resolved', resolved_by: OLD }] }] };
+  assert.equal(migrateOwnerKind(s), 2);
+  assert.equal(s.releases[0].thread[0].by, 'owner');
+  assert.equal(s.releases[0].thread[0].resolved_by, 'owner');
+});
+
+test('R1b: resolved_by holding an agent id, a persona or owner stays; a body with the word stays', () => {
+  for (const v of ['A12', 'lead', 'owner']) {
+    const s = { releases: [{ thread: [{ id: 'M1', by: 'developer', status: 'resolved', resolved_by: v }] }] };
+    assert.equal(migrateOwnerKind(s), 0, v);
+    assert.equal(s.releases[0].thread[0].resolved_by, v);
+  }
+  const text = `Ask ${OLD} first`;
+  const s = { releases: [{ thread: [{ id: 'M2', by: 'lead', text, resolution: OLD, status: 'resolved', resolved_by: 'A3' }] }] };
+  assert.equal(migrateOwnerKind(s), 0);
+  assert.equal(s.releases[0].thread[0].text, text);
+  assert.equal(s.releases[0].thread[0].resolution, OLD, 'a resolution text is not an actor kind');
+});
+
+test('R1c: a store the 1.1.0 rule migrated is fixed at the next load; the copy stays; then 0', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-migrate-r1c-'));
+  const file = path.join(dir, 'state.json');
+  const pre = path.join(dir, 'state.pre-1.1.0.json');
+  const s = oldState();
+  s.releases[0].thread.push({ id: 'M2', by: OLD, kind: 'remark', to: 'task-manager', status: 'resolved', resolution: 'ok', resolved_by: OLD });
+  s.releases[0].thread.push({ id: 'M3', by: 'developer', kind: 'remark', to: 'task-manager', status: 'resolved', resolution: 'ok', resolved_by: OLD });
+  s.releases[0].thread.push({ id: 'M4', by: 'developer', kind: 'remark', to: 'qaqc', status: 'resolved', resolution: 'ok', resolved_by: 'A7' });
+  fs.writeFileSync(file, JSON.stringify(s, null, 2));
+  // The 1.1.0 rule (resolved_by not among the keys), as lib/store.mjs of 1.1.0 ran it: copy once, migrate, save.
+  const keys110 = new Set(['kind', 'from', 'by', 'closed_by', 'aspect']);
+  const walk = (v) => { let n = 0; if (Array.isArray(v)) { for (const x of v) n += walk(x); return n; } if (!v || typeof v !== 'object') return 0; for (const [k, x] of Object.entries(v)) { if (x === OLD && keys110.has(k)) { v[k] = 'owner'; n++; } else n += walk(x); } return n; };
+  fs.copyFileSync(file, pre, fs.constants.COPYFILE_EXCL);
+  const st = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(walk(st), 11, 'the 1.1.0 rule: the 10 kinds and M2 by');
+  fs.writeFileSync(file, JSON.stringify(st, null, 2));
+  const copy = fs.readFileSync(pre);
+  const left = (f) => JSON.parse(fs.readFileSync(f, 'utf8')).releases[0].thread.filter((m) => m.resolved_by === OLD).length;
+  assert.equal(left(file), 2, 'resolved_by still the old kind after 1.1.0');
+  // The fixed rule: the 2 left fields, counted; the copy byte-identical.
+  const a = openStore(dir);
+  assert.equal(a.migrated, 2);
+  assert.equal(left(file), 0);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8')).releases[0].thread;
+  assert.deepEqual(saved.map((m) => m.resolved_by ?? null), [null, 'owner', 'owner', 'A7']);
+  assert.ok(fs.readFileSync(pre).equals(copy), 'state.pre-1.1.0.json not overwritten');
+  // A third load migrates 0.
+  assert.equal(openStore(dir).migrated, 0);
+  assert.ok(fs.readFileSync(pre).equals(copy));
+  await sleep(350); // the stores' change timers
+});
+
+test('R1c: the engine logs the remaining resolved_by count for a store 1.1.0 migrated, then 0', { timeout: 120_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-migrate-r1c-eng-'));
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  const repo = path.join(dir, 'repos', 'proja');
+  fs.mkdirSync(repo, { recursive: true });
+  createProject(home, { id: 'proja', name: 'Alpha', repo });
+  const sd = path.join(home, 'projects', 'proja', 'state');
+  fs.mkdirSync(sd, { recursive: true });
+  // As 1.1.0 left it: every key migrated but resolved_by (3 remarks), and its copy beside it.
+  const s = newState();
+  s.releases.push({ id: '1.0.0', thread: [1, 2, 3].map((i) => ({ id: `M${i}`, by: 'owner', kind: 'remark', status: 'resolved', resolution: 'ok', resolved_by: OLD })), tasks: [] });
+  fs.writeFileSync(path.join(sd, 'state.json'), JSON.stringify(s, null, 2));
+  fs.writeFileSync(path.join(sd, 'state.pre-1.1.0.json'), 'as 1.0.3 left it');
+  const logFile = path.join(home, 'engine.log');
+  const start = async (from) => {
+    const port = 49000 + Math.floor(Math.random() * 900);
+    const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
+    const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+    const end = Date.now() + 30_000;
+    let line = null;
+    while (Date.now() < end && !line) {
+      const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').slice(from) : '';
+      line = log.split('\n').find((l) => l.endsWith('(project proja)') && l.includes('actor kind owner:')) ?? null;
+      if (!line) await sleep(150);
+    }
+    eng.kill('SIGTERM');
+    await new Promise((r) => (eng.exitCode != null ? r() : eng.once('exit', r)));
+    return Number(line?.match(/actor kind owner: (\d+) items migrated/)?.[1]);
+  };
+  assert.equal(await start(0), 3);
+  const st = JSON.parse(fs.readFileSync(path.join(sd, 'state.json'), 'utf8'));
+  assert.deepEqual(st.releases[0].thread.map((m) => m.resolved_by), ['owner', 'owner', 'owner']);
+  assert.equal(fs.readFileSync(path.join(sd, 'state.pre-1.1.0.json'), 'utf8'), 'as 1.0.3 left it');
+  assert.equal(await start(fs.readFileSync(logFile, 'utf8').length), 0);
+});

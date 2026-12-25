@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>bbf3e04cd</code> · checked 2026-12-25 on <code>git archive bbf3e04cd</code> in a temp folder, on a scratch engine (own ORCH_HOME, port 46931, projects proja Alpha and projb Beta, owner Owner, real agent tokens seeded into the scratch state.json). Never the live engine or its data.</p>
+
+  <iframe class="video" title="Video: 1.1.0 security check" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">File links, the numbers for S4, S5, S2e and S1, and the one note for later.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Row</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>S4a</td><td>Inbox symlink 4-link.png to state.json: 404, nothing of state.json</td><td>404 text/plain "Not found" on /file/ and /p/proja/file/; also a relative link, a link to /etc/passwd, a folder, and a /media/ link: 404 each, 0 bytes of state.json</td><td>Yes</td></tr>
+    <tr><td>S4b</td><td>%E0%A4%A, ..%2Fstate.json, a%00.png, a%5Cb.png: 400 each</td><td>400 "Bad file name" for all 4 on /file/ and /media/, root and /p/proja (16 of 16), plus empty, ..%2F..%2F, %FF%FE, %ZZ</td><td>Yes</td></tr>
+    <tr><td>S4c</td><td>200 random names: 0 answers of 500</td><td>200 names x 2 routes x 2 scopes = 800 requests: 0 answers of 500, 0 with state.json content (root: 396 x 400, 4 x 404; proja: 378 x 400, 18 x 404, 4 x 200 the page where the URL resolved ./..)</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>Absolute, .. and wildcard paths refused through the engine with a real token</td><td>16 bad paths (/x/y, /etc/passwd, a/../b, .., ../outside.txt, lib/../../x.mjs, ~/x.txt, a\..\b.txt, C:\x.txt, web/*.png, a?b, a[1], **, test/page, web/icon, a.b/c), task.add alone and after a good path, on /p/proja/api/cmd and root /api/cmd with the task manager token: 64 of 64 answered 400 with the document's text, 0 tasks made; task.update T1 with each: 16 of 16 refused, title and paths unchanged</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>commitAuthor owner-only with a real agent token on /api/cmd and /p/proja/api/cmd</td><td>Task manager and developer tokens, root and /p/proja: 400 "Only the owner changes orch-wide settings." (4 of 4); jo settings set with the agent env, both JO_URL: exit 1, same text; x-jo-actor main: refused; foreign and unknown tokens: 401. config.json unchanged after all 12. Control: the owner (tokenless localhost) sets it, 200.</td><td>Yes</td></tr>
+    <tr><td>S1</td><td>npm test writes nothing into live data</td><td>Sentinel S (empty S/state/inbox, S/memory, S/home), JO_STATE_DIR, JO_MEMORY_DIR, ORCH_HOME, JO_URL=http://127.0.0.1:9, JO_TOKEN=x, JO_PROJECT=proja, JO_AGENT, JO_REPO set; npm test on the archive: 178 tests, 0 failures (room tests included), exit 0; <code>find S -type f | wc -l</code> = 0</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li>One script (Node, standard library, imports the archive's lib/projects.mjs and lib/store.mjs) made the scratch home, two repositories under a temp folder, a 1.0.0 release in tasking and four agents (task manager, developer, QAQC, product owner) with tokens in proja's state.json, one developer in projb, then started the archive's lib/engine.mjs. The listener on 46931 was checked to be that engine's pid, and project.list showed only proja and projb.</li>
+    <li>For each scope (root state folder home/home, and projects/proja/state) it planted a plain picture and video, links to state.json (absolute and relative), a link to /etc/passwd, a folder named dir.png, and requested each over fetch and over a raw socket (no URL clean-up by the client).</li>
+    <li>A body counts as a leak when it holds the agent token text, "agents", "releases" or the first 40 bytes of that scope's state.json.</li>
+    <li>S5 and S2e went through HTTP with the Bearer token exactly as jo sends it, and through jo itself for S2e.</li>
+  </ul>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Why it is not a failure</th><th>Where it went</th></tr>
+    <tr><td>task.add --paths outlink/ (outlink is a link to /etc inside the repository) answers 200</td><td>S5 names absolute and .. paths; checkPaths (lib/commands.mjs:62) uses existsSync, which follows the link. Only a task manager can add it, and the repository must already hold the link.</td><td><code>jo later</code></td></tr>
+    <tr><td>A hard link to state.json put in the inbox is served (200)</td><td>A hard link is a plain file; nobody can make one through the page or the API (uploads copy). Only someone with shell access to the machine, who can read state.json anyway.</td><td>Noted here only</td></tr>
+    <tr><td>/file/.. and raw GET /file/../state.json answer the page (200 text/html)</td><td>The URL parser resolves .. before routing, so the request never reaches /file/; the body is the page, not state.json.</td><td>Noted here only</td></tr>
+  </table>
+
+  <h2>Every check (119)</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>S4</td><td>root GET /file/ok.png</td><td>200 PNGDATA</td><td>200 image/png PNGDATA</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/ok.html</td><td>200 &lt;p&gt;video&lt;/p&gt;</td><td>200 text/html; charset=utf-8 &lt;p&gt;video&lt;/p&gt;</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/4-link.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/rel-link.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/passwd.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/dir.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/link.html</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/none.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/%E0%A4%A</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/..%2Fstate.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/a%00.png</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/a%5Cb.png</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/..</td><td>400 Bad file name (URL resolves .., the page answers)</td><td>200 text/html; charset=utf-8 &lt;!doctype html&gt; &lt;html lang="en</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/%2e%2e</td><td>400 Bad file name (URL resolves .., the page answers)</td><td>200 text/html; charset=utf-8 &lt;!doctype html&gt; &lt;html lang="en</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/%E0%A4%A</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/..%2Fstate.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/a%00.html</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/a%5Cb.html</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/%2e%2e</td><td>400 Bad file name (URL resolves .., the page answers)</td><td>200 text/html; charset=utf-8 &lt;!doctype html&gt; &lt;html lang="en</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/..%2F..%2Fstate.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /file/%2E%2E%2F%2E%2E%2Fconfig.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>root GET /media/state.json</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4c</td><td>root: 200 random names x 2 routes</td><td>0 answers of 500, nothing of state.json</td><td>0 of 500+, 0 leaks, codes {"400":396,"404":4}</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/ok.png</td><td>200 PNGDATA</td><td>200 image/png PNGDATA</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/ok.html</td><td>200 &lt;p&gt;video&lt;/p&gt;</td><td>200 text/html; charset=utf-8 &lt;p&gt;video&lt;/p&gt;</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/4-link.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/rel-link.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/passwd.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/dir.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/link.html</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/none.png</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/%E0%A4%A</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/..%2Fstate.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/a%00.png</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/a%5Cb.png</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/..</td><td>400 Bad file name (URL resolves .., the page answers)</td><td>200 text/html; charset=utf-8 &lt;!doctype html&gt; &lt;html lang="en</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/%2e%2e</td><td>400 Bad file name (URL resolves .., the page answers)</td><td>200 text/html; charset=utf-8 &lt;!doctype html&gt; &lt;html lang="en</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/%E0%A4%A</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/..%2Fstate.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/a%00.html</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/a%5Cb.html</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/%2e%2e</td><td>400 Bad file name (URL resolves .., the page answers)</td><td>200 text/html; charset=utf-8 &lt;!doctype html&gt; &lt;html lang="en</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/..%2F..%2Fstate.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /file/%2E%2E%2F%2E%2E%2Fconfig.json</td><td>400 Bad file name</td><td>400 text/plain; charset=utf-8 Bad file name</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>proja GET /media/state.json</td><td>404 Not found</td><td>404 text/plain; charset=utf-8 Not found</td><td>Yes</td></tr>
+    <tr><td>S4c</td><td>proja: 200 random names x 2 routes</td><td>0 answers of 500, nothing of state.json</td><td>0 of 500+, 0 leaks, codes {"200":4,"400":378,"404":18}</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>raw GET /file/../state.json</td><td>400/404, or the page (text/html) when the URL resolves ..; never state.json, never 500</td><td>HTTP/1.1 200 OK text/html; charset=utf-8</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>raw GET /p/proja/file/../state/state.json</td><td>400/404, or the page (text/html) when the URL resolves ..; never state.json, never 500</td><td>HTTP/1.1 200 OK text/html; charset=utf-8</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>raw GET /file/%FF%FE.png</td><td>400/404, or the page (text/html) when the URL resolves ..; never state.json, never 500</td><td>HTTP/1.1 400 Bad Request text/plain; charset=utf-8</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>raw GET /p/proja/media/%ZZ.html</td><td>400/404, or the page (text/html) when the URL resolves ..; never state.json, never 500</td><td>HTTP/1.1 400 Bad Request text/plain; charset=utf-8</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>raw GET /file/a%2f..%2fstate.json</td><td>400/404, or the page (text/html) when the URL resolves ..; never state.json, never 500</td><td>HTTP/1.1 400 Bad Request text/plain; charset=utf-8</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>task manager token, root: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>400 {"error":"Only the owner changes orch-wide settings."}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>task manager token, /p/proja: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>400 {"error":"Only the owner changes orch-wide settings."}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>developer token, root: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>400 {"error":"Only the owner changes orch-wide settings."}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>developer token, /p/proja: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>400 {"error":"Only the owner changes orch-wide settings."}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>proja token on /p/projb: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>401 {"error":"unknown agent token"}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>projb token on /p/proja: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>401 {"error":"unknown agent token"}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>unknown token, root: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>401 {"error":"unknown agent token"}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>unknown token, /p/proja: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>401 {"error":"unknown agent token"}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>x-jo-actor main, root: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>400 {"error":"Only the owner changes orch-wide settings."}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>x-jo-actor main, /p/proja: settings.set commitAuthor</td><td>refused (4xx), config.json unchanged</td><td>400 {"error":"Only the owner changes orch-wide settings."}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>jo settings set, JO_URL /p/proja</td><td>exit 1, owner-only refusal</td><td>exit 1: error: Only the owner changes orch-wide settings.</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>jo settings set, JO_URL root</td><td>exit 1, owner-only refusal</td><td>exit 1: error: Only the owner changes orch-wide settings.</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>owner (tokenless localhost) control</td><td>accepted</td><td>200 {"ok":true,"result":{"key":"commitAuthor","value":"Alpha Dev &lt;dev@example.com&gt;"}</td><td>Yes</td></tr>
+    <tr><td>S2e</td><td>config.json after all agent tries</td><td>no Evil value</td><td>no Evil</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "/x/y" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"/x/y\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "/x/y" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"/x/y\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "/etc/passwd" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"/etc/passwd\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "/etc/passwd" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"/etc/passwd\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a/../b" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a/../b\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a/../b" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a/../b\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add ".." via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"..\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add ".." via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"..\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "../outside.txt" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"../outside.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "../outside.txt" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"../outside.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "lib/../../x.mjs" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"lib/../../x.mjs\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "lib/../../x.mjs" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"lib/../../x.mjs\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "~/x.txt" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"~/x.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "~/x.txt" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"~/x.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a\\..\\b.txt" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a\\..\\b.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a\\..\\b.txt" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a\\..\\b.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "C:\\x.txt" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"C:\\x.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "C:\\x.txt" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"C:\\x.txt\" must be inside the repository"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "web/*.png" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"web/*.png\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "web/*.png" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"web/*.png\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a?b" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a?b\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a?b" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a?b\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a[1]" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a[1]\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a[1]" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a[1]\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "**" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"**\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "**" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"**\" has a wildcard: name each file"} | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "test/page" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"test/page\" matches nothing: give an existing file or | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "test/page" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"test/page\" matches nothing: give an existing file or | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "web/icon" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"web/icon\" matches nothing: give an existing file or  | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "web/icon" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"web/icon\" matches nothing: give an existing file or  | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a.b/c" via /p/proja (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a.b/c\" matches nothing: give an existing file or fol | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add "a.b/c" via root (alone; after a good path)</td><td>400 twice, no task made</td><td>400 {"error":"Path \"a.b/c\" matches nothing: give an existing file or fol | 400; tasks 0-&gt;0</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.add good paths (control)</td><td>200</td><td>200</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,/x/y</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,/etc/passwd</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,a/../b</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,..</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,../outside.txt</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,lib/../../x.mjs</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,~/x.txt</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,a\..\b.txt</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,C:\x.txt</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,web/*.png</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,a?b</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,a[1]</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,**</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,test/page</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,web/icon</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>task.update T1 --paths docs,a.b/c</td><td>400, task unchanged</td><td>400; title Good; paths lib/git.mjs,docs/,web/fonts/,test/new.test.mjs</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>developer token task.add</td><td>refused</td><td>400 {"error":"developer may not do this (only task-manager)"}</td><td>Yes</td></tr>
+  </table>
+</main>
+</body>
+</html>

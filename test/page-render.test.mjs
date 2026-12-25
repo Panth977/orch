@@ -540,3 +540,26 @@ test('S3a: the page reads the old actor kind in one place, marked', () => {
     for (const [i, l] of lines.entries()) if (/\bpanth\b/i.test(l)) assert.match(l, /\/\/ actor kind before 1\.1\.0/, `web/${f}:${i + 1}`); // actor kind before 1.1.0
   }
 });
+
+// 1.1.1 R1d (F44): a remark the owner resolved reads "Resolved by You" with no agent link, whether resolved_by holds
+// owner (from 1.1.0) or the old kind (an offline copy a 1.0.3 or 1.1.0 page saved); an agent keeps its link.
+test('a remark resolved by the owner shows You without an agent link, for both stored values', () => {
+  const g = vm.createContext({});
+  const real = ['esc', 'href', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'PCOL', 'KIND', 'who', 'settledBy', 'msgView'];
+  const stubs = `const clamp = (id, h) => h; const mdx = (t) => esc(t); const rich = (t) => esc(t); const sayBtn = () => ''; const clock = () => '17:42';
+    const warn = () => ''; const ic = () => ''; const docRoute = (f) => f; const agent = (id) => ({ A12: { id: 'A12', role: 'developer' } })[id];`;
+  vm.runInContext(`${real.map(pick).join('\n')}\n${stubs}\nthis.msgView = msgView; this.OLD = OLD_OWNER;`, g);
+  const r = { id: '1.1.1' };
+  const remark = (resolved_by) => ({ id: 'M12', at: '2026-12-25T17:42:00.000Z', by: 'owner', kind: 'remark', to: 'task-manager', text: 'Name the owning task in the answer.', status: 'resolved', resolution: 'Done.', resolved_by });
+  const owner = g.msgView(remark('owner'), r);
+  const old = g.msgView(remark(g.OLD), r); // the old kind (read from web/app.js), as an older page saved it
+  assert.equal(old, owner, 'same output for both stored values');
+  const rrep = owner.slice(owner.indexOf('class="rrep"'));
+  assert.match(rrep, /<b>You<\/b>/);
+  assert.doesNotMatch(owner, /#\/a\//, 'no link to an agent page');
+  assert.equal(owner.split(g.OLD).length, owner.split(`avatars/${g.OLD}.svg`).length, 'the old kind is only the picture file name (web/avatars), never text');
+  const dev = g.msgView(remark('A12'), r);
+  assert.match(dev, /<a class="mono" href="#\/a\/A12">A12<\/a>/, 'an agent keeps its link');
+  assert.match(dev, /avatars\/developer\.svg/);
+  assert.doesNotMatch(dev.slice(dev.indexOf('class="rrep"')), /You/);
+});

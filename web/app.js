@@ -1164,12 +1164,20 @@ function docView(r, page) {
 // ── the release thread: a group chat room ─────────────────────────────────
 const PCOL = { lead: '--p-lead', 'product-owner': '--p-po', 'task-manager': '--p-tm', developer: '--p-dev', qaqc: '--p-qa' };
 const who = (id) => agent(id)?.role;
+// Who settled a remark: the owner (stored as owner, or the old kind in a copy an older page saved) is "You" with no
+// agent link; an agent keeps its picture and the link to its session.
+function settledBy(m) {
+  if (!m.resolved_by) return { pic: '', name: '' };
+  if (isMe(m.resolved_by)) return { pic: avatar('owner', true), name: '<b>You</b> ' };
+  const role = who(m.resolved_by);
+  return { pic: role ? avatar(role, true) : '', name: `<a class="mono" href="${href('a', m.resolved_by)}">${esc(m.resolved_by)}</a> ` };
+}
 /** One message as a bubble. `first` = it starts a run of the same sender: avatar and name only there. */
 function msgView(m, r, first = true) {
   const by = m.by ?? 'lead';
   const kind = m.kind ?? 'note';
   const refs = (m.refs ?? []).map((f) => (/\.(html|md)$/.test(f) && f.startsWith('knowledge/') ? `<a class="ref" href="${docRoute(f)}">${ic('file')}${esc(f)}</a>` : `<span class="ref">${ic('file')}${esc(f)}</span>`)).join('');
-  const settler = m.resolved_by ? who(m.resolved_by) : null;
+  const settled = settledBy(m);
   const tags = `${kind !== 'note' && kind !== 'lead' ? `<span class="kind" data-k="${esc(kind)}">${esc(KIND[kind] ?? kind)}</span>` : ''}${m.to ? `<span class="to">to ${esc(pname(m.to))}</span>` : ''}${m.task ? `<a class="tid" href="${href('r', r.id, 't', m.task)}">${esc(m.task)}</a>` : ''}`;
   return `<div class="rmsg${first ? ' first' : ''}" id="m-${esc(m.id)}" style="--c:var(${PCOL[by] ?? '--text3'})" data-status="${esc(m.status ?? '')}">
     <div class="rav">${first ? avatar(by) : ''}</div>
@@ -1178,7 +1186,7 @@ function msgView(m, r, first = true) {
         ${clamp(m.id, `<div class="mt" data-say="t-${esc(r.id)}-${esc(m.id)}">${mdx(m.text, r)}</div>`, m.text.length > 520 || m.text.split('\n').length > 8)}
         ${refs ? `<div class="refs">${refs}</div>` : ''}
         <div class="rmeta">${sayBtn(`t-${esc(r.id)}-${esc(m.id)}`)}<span class="mono">${esc(m.id)}</span><span title="${esc(m.at)}">${clock(m.at)}</span></div></div>
-      ${m.resolution ? `<div class="rrep">${settler ? avatar(settler, true) : ''}<div>${m.resolved_by ? `<a class="mono" href="${href('a', m.resolved_by)}">${esc(m.resolved_by)}</a> ` : ''}${rich(m.resolution, r)}</div></div>`
+      ${m.resolution ? `<div class="rrep">${settled.pic}<div>${settled.name}${rich(m.resolution, r)}</div></div>`
     : m.status === 'open' ? `<div class="ropen">${warn('Open')}waits for ${esc(pname(m.to))}</div>` : ''}
     </div></div>`;
 }

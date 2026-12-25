@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.0 QAQC: Privacy of the public repository</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.0 QAQC: Privacy of the public repository</h1>
+  <p class="sub">Build commit <code>bbf3e04cd</code> · checked 2026-12-25 on <code>git archive bbf3e04cd</code> in a temp folder; the names file stays outside the repository and no real name is written here. The old actor kind is written &lt;old kind&gt; on this page.</p>
+
+  <iframe class="video" title="Video: 1.1.0 privacy check" src="assets/privacy.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, what is clean, the one failure, and the note on commits already pushed.</p>
+
+  <h2>Result: fail, 1 major, 1 minor</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P1 text</td><td>Whole tree: 0 names-file hits beyond the allowed list</td><td>487 files grepped with the names file (30 patterns): 25 raw matches in files. 12 tailnet placeholders (mac., host.tailnet.ts.net), 11 times 192.168.1.20 (test and doc example), 1 five-letter chance match inside raw base64 (1.0.0 a11y.html, known since 1.0.3). The new pack engine-and-cli.html has 1 more chance match at byte 813604: context is pure base64, its decoded pack has 0 hits.</td><td>Yes</td></tr>
+    <tr><td>P1 packs</td><td>Every decoded video pack (main.tsvg, source.tsvg, captions, images): 0 hits</td><td>60 blobs decoded, 54 zip packs, all unzip -t intact, 0 nested blobs. 8 raw matches, all mac.tailnet.ts.net in the 1.0.0 install and index packs (placeholder). Includes the new 1.0.3 what-happened pack and the 3 packs of this release document.</td><td>Yes</td></tr>
+    <tr><td>P1 pictures</td><td>No real name, login, home path, host, IP, email in any picture</td><td>209 pictures (files and inside packs, vendor excluded). 198 byte-identical to the 1.0.3 build (54765a7). The 11 new ones (9 webp shots in knowledge/releases/1.0.3/qaqc/shots/expect, 2 inside the 1.0.3 expect pack) all viewed: removal cards, Alpha, Beta, Gamma, Orch only. tesseract OCR on all 209: 8 hits, all the mac.tailnet.ts.net placeholder.</td><td>Yes</td></tr>
+    <tr><td>P1 extra greps</td><td>No home path, email, .local host, login</td><td>/Users/ only me, owner, you. Emails only orch@noreply.invalid and example.com addresses. .local only as code (v.local, t.local). The login appears only as the TSVG player's jsr and github links, LICENSE, and the 1.0.0 security page that explains those links (all allowed).</td><td>Yes</td></tr>
+    <tr><td>P1 old actor kind</td><td>&lt;old kind&gt; only in the two marked places, test/actor-migration.test.mjs and this release document</td><td><b>demo/make.mjs: 12 lines</b> (F1). 4 other documents and 1 pack name it to describe the gap (F2).</td><td>No</td></tr>
+    <tr><td>S3a</td><td>grep -rnwi over lib, web (no vendor), bin, test, docs, README.md, roles, skills, templates: every hit marked or in the test</td><td>5 hits: lib/store.mjs:45, web/app.js:71, web/sw.js:48, each with // actor kind before 1.1.0; test/actor-migration.test.mjs:1 and :20. 0 other hits. web/sw.js is a third marked place, accepted in M177/M193.</td><td>Yes</td></tr>
+    <tr><td>S2a</td><td>No git email anywhere: build commit and tag signed orch &lt;orch@noreply.invalid&gt;</td><td>test/commit-author.test.mjs ok 1 (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1). Control: a plain git commit in the same setup signs &lt;login&gt;@&lt;machine&gt;.local, so the check tells the two apart.</td><td>Yes</td></tr>
+    <tr><td>S2b, S2c, S2e</td><td>Wrong values refused, new value used without restart, agent refused</td><td>test/commit-author.test.mjs ok 3, on a scratch engine.</td><td>Yes</td></tr>
+    <tr><td>S2d</td><td>A repository with its own user.email keeps it</td><td>test/commit-author.test.mjs ok 2. test/git.test.mjs 5 of 5 also pass (8 of 8 in all).</td><td>Yes</td></tr>
+    <tr><td>Commit messages</td><td>No names in the build commit's message</td><td>git log origin/main..bbf3e04 --format=%B: 0 names-file hits.</td><td>Yes</td></tr>
+  </table>
+
+  <figure><img src="shots/privacy-video-sheet.png" alt="The four scenes of the privacy video: what was checked, clean results, the demo/make.mjs failure, the verdict" width="720"><figcaption>The video in four scenes: 0 real names in text, packs and pictures; F1 in demo/make.mjs.</figcaption></figure>
+
+  <h2>Failures</h2>
+  <h3>F1 major: demo/make.mjs keeps the old actor kind in 12 lines</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>demo/make.mjs:249, 252, 259, 264, 265, 267, 271, 273, 279, 335, 337, 340</code> (imported by <code>lib/engine.mjs:37</code> for /demo/)</td></tr>
+    <tr><td>Proof</td><td><code>git archive bbf3e04cd | tar -x; grep -nwi &lt;old kind&gt; demo/make.mjs</code> prints 12 lines, e.g. <code>say(4470, '&lt;old kind&gt;', 'Build me Nimbus v5. ...')</code> and <code>{ id: 'r4', at: at(40), from: '&lt;old kind&gt;', ... }</code>. None carries the comment; demo/ is outside S3a's folder list, but P1 covers the whole tree. The file is unchanged since f35badb.</td></tr>
+    <tr><td>Expected</td><td>P1: the old actor kind only in the two marked migration places, test/actor-migration.test.mjs and the 1.1.0 release document: 0 other hits. S3: every place the engine names the owner as an actor uses owner.</td></tr>
+    <tr><td>Actual</td><td>12 lines of engine-loaded public code still name the owner with the old kind (the first name known-gaps.html calls "a first name in public code").</td></tr>
+  </table>
+
+  <h3>F2 minor: 4 documents and 1 pack name the old kind outside the release document</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>knowledge/known-gaps.html:25</code>, <code>knowledge/build-test-and-ship.html:94</code>, <code>knowledge/releases/1.0.3/index.html:89</code>, <code>knowledge/releases/1.0.2/qaqc/security.html:32</code>, and the known-gaps video pack (<code>knowledge/assets/known-gaps.html</code>, main.tsvg line 111, on-screen text "actor '&lt;old kind&gt;'")</td></tr>
+    <tr><td>Proof</td><td><code>grep -rlwi</code> over the archive and the decoded packs: each names the kind in quotes to describe the gap. P1's allowed list names only the 1.1.0 release document for this.</td></tr>
+    <tr><td>Expected</td><td>0 hits beyond the allowed list.</td></tr>
+    <tr><td>Actual</td><td>5 mentions in documents (text, not code). known-gaps.html was edited by T3 in this commit and still lists the gap. Product Knowledge is the product owner's to update after the release.</td></tr>
+  </table>
+
+  <h2>Note for the release operations (not a build failure)</h2>
+  <table>
+    <tr><th>What</th><th>Measured</th><th>Raised</th></tr>
+    <tr><td>The 6 commits 77a902b to ac5be57 and tag v1.0.3 are already on origin/main</td><td>git reflog refs/remotes/origin/main: pushed 2026-12-25 04:15. Author and committer of all 6: &lt;login&gt;@&lt;machine&gt;.local. origin/main..main is only bbf3e04 (1 commit, O3 expects 7).</td><td>Remark to the product owner: O3 cannot rewrite them without a force push; the owner decided (M172) they would be rewritten before the push.</td></tr>
+    <tr><td>bbf3e04 itself is signed &lt;login&gt;@&lt;machine&gt;.local</td><td>Made by the live lead, which still runs 1.0.3 lib/ until the restart (O1). Still local.</td><td>Covered by O3 (rewrite) and O2 (local identity).</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Step</th><th>How</th></tr>
+    <tr><td>Tree</td><td><code>git archive bbf3e04cd</code> into a temp folder: 487 files. Never the working tree.</td></tr>
+    <tr><td>Decode</td><td>The 1.0.3 QAQC decoder: every base64 script body or data: URI over 100 chars, zip packs unzipped, run again over the output (0 nested blobs).</td></tr>
+    <tr><td>Text</td><td><code>grep -rniIE -f names.txt</code> over the archive and decoded packs (captions included); each hit located, context printed with the match masked.</td></tr>
+    <tr><td>Pictures</td><td>sha1 of every picture against the 1.0.3 build's set; new ones converted and viewed; tesseract OCR on all, grepped with the names file and for paths, emails, .local.</td></tr>
+    <tr><td>Commits</td><td>test/commit-author.test.mjs and test/git.test.mjs on the archive with JO_* unset; a control commit with no git config; git log of the local and pushed commits.</td></tr>
+  </table>
+</main>
+</body>
+</html>

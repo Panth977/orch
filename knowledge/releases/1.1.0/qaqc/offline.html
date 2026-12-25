@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.0 QAQC: Offline and service worker</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.0 QAQC: Offline and service worker</h1>
+  <p class="sub">Build commit <code>bbf3e04cd</code> · checked 2026-12-25 on <code>git archive bbf3e04cd</code> (and <code>git archive 54765a7</code> for 1.0.3) in /tmp, scratch engines on ports 48731-48733 and 48977 with placeholder projects Alpha, Beta, Gamma, Delta and owner Owner, headless Chromium (playwright-core) with persistent profiles.</p>
+
+  <iframe class="video" title="Video: 1.1.0 offline and service worker" src="assets/offline.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The progress message, the size doc, the 1.0.3 outbox across the switch, the one minor.</p>
+
+  <h2>Result: pass, 1 minor</h2>
+  <p>S9a, S9b, S10a and S3d meet their budgets. Every queued 1.0.3 outbox item was delivered exactly once (4 of 4, 0 lost, 0 doubled). One minor: a tab still running the 1.0.3 page when the engine restarts on 1.1.0 shows the owner's messages as Lead until it is reloaded.</p>
+
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>S9a message table</td><td>docs/offline.html lists every message with its fields, matching web/sw.js</td><td>Table has orch:usage, orch:save-all, its progress, orch:clear-media, orch:keep, orch:tick with sender, fields, answer. Checked against web/sw.js:482-503 (handler), :485 reply adds <code>type</code> and <code>id ?? null</code>, :491 error answer <code>{ saving: false, error }</code>, :303 usage fields, :499 keep within 1.5 s (doc: 5 s), :510-516 tick rules, web/outbox.js:207 sends the tick. web/app.js has no messenger left (only a comment at :2334).</td><td>yes</td></tr>
+    <tr><td>S9b test</td><td>A test sends the progress as sw.js does; the reader reports it</td><td>test/outbox.test.mjs "S9" and "S9b" pass; whole suite on the clean archive: 178 of 178 pass (<code>env -u JO_STATE_DIR -u JO_MEMORY_DIR npm test</code>, 19.7 s).</td><td>yes</td></tr>
+    <tr><td>S9b browser</td><td>"Saving 0 of 2 projects" to done, Alpha and Beta</td><td>1440x900: +297 ms "Saving...", +354 "Saving 0 of 2 projects", +355 "1 of 2", +355 "2 of 2", +359 "last full save 05:10" (was "not yet"); button disabled then enabled; 0 console errors. 390x844: the same order. Own MessageChannel probe: 3 x <code>{type:'orch:save-all', id:'probe', done:0|1|2, of:2, saving:true}</code>, then <code>{done:2, of:2, lastFullSave, saving:false}</code>.</td><td>yes</td></tr>
+    <tr><td>S10a size section</td><td>Own tally for text, orch-media records for media, clear lowers after reload; storage.estimate() 0 times as the source</td><td>docs/offline.html:125-132 says exactly that. Matches web/sw.js:303-327 (usage(), textTally() from IndexedDB orch-store, /api/state always measured) and :294-297 (dropAllMedia deletes the cache and the records). <code>grep -rn estimate docs/</code>: 1 line, docs/offline.html:125 "never from the browser's estimate"; 0 as the source.</td><td>yes</td></tr>
+    <tr><td>S3d web/ first (1.0.3 lib, 1.1.0 web)</td><td>Copy and item still show; sent once; accepted by 1.0.3 engine</td><td>After the web/ switch with the engine down: saved copy, owner messages "You", "probe-B-1 Waiting to send". Engine up: outbox empty in 2.5 s with no reload; <code>state.chat</code> holds probe-B-1 once (C5, from panth). After a reload the 1.1.0 worker and page took over; owner messages "You"; cold offline start: "You".</td><td>yes</td></tr>
+    <tr><td>S3d restart (1.1.0 lib and web)</td><td>Sent once; accepted by 1.1.0 engine</td><td>probe-A-1 queued offline on the 1.1.0 page: once (C7, from owner). Log <code>actor kind owner: 6 items migrated (project proja)</code>; state.pre-1.1.0.json identical to the state before; 0 panth left. Old and new owner messages "You", online and cold offline.</td><td>yes</td></tr>
+    <tr><td>S3d queued under 1.0.3, both switched at once</td><td>Sent once; 0 lost</td><td>probe-C-1 and probe-D-1 (two fresh profiles): once each, from owner; 3 items migrated each.</td><td>yes</td></tr>
+    <tr><td>Outbox item holds panth</td><td>(record)</td><td>No: the 1.0.3 entry is <code>{kind:'chat.send', args:{text, kind:'feature', attachments:[]}, ...}</code>, no actor field; the engine sets the actor.</td><td>n/a</td></tr>
+    <tr><td>Old 1.0.3 tab open across the restart</td><td>Owner messages shown as "You" (S3c, S3d)</td><td>Shown as "Lead" until a reload (F1).</td><td>minor</td></tr>
+  </table>
+
+  <h2>How each row was checked</h2>
+  <table>
+    <tr><th>Row</th><th>How</th></tr>
+    <tr><td>S9a, S10a</td><td>docs/offline.html read beside web/sw.js, web/outbox.js and web/settings.js of the archive, line by line.</td></tr>
+    <tr><td>S9b</td><td>Scratch engine (1.1.0 archive, port 48977), proja Alpha and projb Beta. Home &gt; Settings &gt; Offline, click Save everything now; a MutationObserver stamped every text of the status line; a second MessageChannel logged the raw messages.</td></tr>
+    <tr><td>S3d</td><td>One ORCH_HOME, a persistent Chromium profile. 1.0.3 lib and web: two owner messages, full save, engine stopped, probe-B-1 typed (outbox). web/ swapped to 1.1.0, reopened offline, engine started (1.0.3 lib). Then lib/ swapped to 1.1.0 (the restart) with probe-A-1 queued. Two more homes queued under 1.0.3 and switched web and lib together. Offline always meant the engine process stopped. Counts read from <code>state.chat</code>; grep finds each probe twice (the message and the <code>cids</code> once() record).</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>F1 minor: a 1.0.3 tab open across the restart shows the owner as Lead</h3>
+  <table>
+    <tr><th>Where</th><td>Project &gt; Lead agent room &gt; owner bubbles, on a page still running the 1.0.3 web/app.js (lines 1381 <code>const me = m.from === 'panth'</code> and 1821) against a 1.1.0 engine</td></tr>
+    <tr><th>Steps</th><td>1.0.3 engine and page: owner message, full save. Stop the engine; type probe-D-1 (Waiting to send). Swap web/ and lib/ to 1.1.0, start the engine with the tab left open.</td></tr>
+    <tr><th>Expected</th><td>Every owner message shows as "You" (S3c, S3d).</td></tr>
+    <tr><th>Actual</th><td><code>earlier-owner-D</code> and <code>probe-D-1</code> render on the left as "Lead · 05:16 AM" with the lead's picture; the migrated state says from owner, which the old page does not know. Measured twice (Gamma, Delta). A reload fixes it; nothing tells the owner to reload. Nothing is lost or doubled. In the owner's order (web/ is live first, a reload before the restart) it did not show.</td></tr>
+  </table>
+  <img src="shots/offline/D3-reconnected.webp" alt="1.0.3 page against a 1.1.0 engine: earlier-owner-D and probe-D-1 shown as Lead on the left">
+  <p class="caption">F1: the owner's two messages as Lead (left, lead picture).</p>
+
+  <h2>On screen</h2>
+  <p>Scratch engines only, 1440x900 scaled to 960. Viewed and OCR checked: no real name, login or home path.</p>
+  <img src="shots/offline/desk-done.webp" alt="Home Settings Offline after Save everything now: last full save 05:10">
+  <img src="shots/offline/B2-queued.webp" alt="1.0.3 page offline: probe-B-1 Waiting to send">
+  <img src="shots/offline/B3-reopen-offline.webp" alt="After the web switch with the engine down: saved copy, owner as You, item waiting">
+  <img src="shots/offline/A2-after-start.webp" alt="1.1.0 engine after the restart: migrated and new owner messages as You">
+
+  <h2>Notes</h2>
+  <ul>
+    <li>The 1.0.3 worker stays in control until an online reload; the 1.1.0 worker then takes over and keeps the orch-v1 cache.</li>
+    <li>S3e's second start (0 migrated) is the expect aspect's row; not measured here.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.1.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="engine-and-cli.html">Engine and CLI</a><a href="the-page.html">The page</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.1.0</h1>
+  <p class="sub">1.1.0 "Safe and clean 1.0" · patched · fixes go to 1.1.1 · nothing deployed yet</p>
+
+  <iframe class="video" title="Video: what happened in 1.1.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in four and a half minutes: a clean build, a rename left half done, and how each wrong thing is fixed.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 0 added while building, 4 done on the first attempt, 0 reworked, 0 rejected, no dependencies</td></tr>
+    <tr><td>Time</td><td>69 min plan to verdict: planning 25, tasking 3, build 26, QAQC 16</td></tr>
+    <tr><td>Cost</td><td>$61.21: QAQC $35.98 (7 runs), developers $17.97 (4 runs), product owner $4.41, task manager $2.85</td></tr>
+    <tr><td>QAQC</td><td>7 aspects: 5 pass, 2 fail (privacy, code review); 6 failures, 2 major and 4 minor; 8 later items</td></tr>
+    <tr><td>Tests</td><td>178 of 178 on a clean git archive of build commit bbf3e04 (147 in 1.0.3)</td></tr>
+    <tr><td>Thread</td><td>55 items: 10 developer decisions (all accepted), 2 remarks to the task manager, 12 lessons to the product owner</td></tr>
+    <tr><td>Owner</td><td>1 form (Q4, 2 decisions), 1 talk</td></tr>
+    <tr><td>Persona Memory</td><td>qaqc +15 lines, product-owner +10, main +6, developer +5, task-manager +4</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.1.0 set out to close 10 fixes that 1.0.x left in later: tests off live data (S1), commits with no machine
+  name (S2), the owner's actor kind is <code>owner</code> (S3), safe file links (S4), task paths that match nothing
+  refused (S5), value flags need a value (S6), and four page fixes (S7 to S10). Four tasks built it in parallel.
+  QAQC passed 5 of 7 aspects; privacy and code review failed, so patch 1.1.1 fixes 5 failures (F44 to F48) before
+  the release operations O1 to O3 run.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>4 of 4 tasks built on the first attempt, 0 rework, and 0 tasks added during the build: a first for this project.</li>
+    <li>Product expectation: 33 of 33 rows pass. Tests grew from 147 to 178.</li>
+    <li>Security: 0 failures. 0 of 800 random file names gave a 500; 64 of 64 bad task paths refused with a real token.</li>
+    <li>The page: 0 AM/PM times in en-US and en-GB; back online while typing p50 1.65 s against a 10 s gate, text and caret kept in 24 of 24 runs.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>A rename half done: the old actor kind stayed in demo/make.mjs (12 lines), in the stored key resolved_by, and in 5 documents</td><td>3 failures (F47, F44 major; F48 minor)</td><td>Forced patch 1.1.1</td><td>Row S3a listed folders, and demo/ was not one; the migration's key list came from memory, not from a search of the old code's writes</td></tr>
+    <tr><td>Docs did not move with the code: commitAuthor missing from 3 settings lists, test/test-env.mjs missing from the file table</td><td>2 failures (F45, F46 minor)</td><td>Part of patch 1.1.1</td><td>Tasking gave no task the docs lines for the new key and the new helper file, although a rule for this was already in the task manager's memory</td></tr>
+    <tr><td>A stale count: O3 planned to rewrite 7 local commits; 6 were pushed with the 1.0.3 ship</td><td>1 remark round (M211, M214)</td><td>About 5 min</td><td>The operation named a fixed count at planning instead of a rule checked when it runs</td></tr>
+    <tr><td>An old page tab left open across the restart shows the owner as Lead until reload</td><td>1 failure (F49 minor)</td><td>Not in the patch</td><td>QAQC tested the owner's order (web first, reload, restart), not an old tab kept open</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line in its memory</th></tr>
+    <tr><td>Rename half done</td><td>QAQC</td><td>Grep the whole archive for a renamed literal, not only the listed folders; feed every write of the old value in the previous lib to the migration</td></tr>
+    <tr><td>Rename half done</td><td>Product owner</td><td>A rename lists every file name holding the word and the three readers of old data (live web/, offline copies, the migration)</td></tr>
+    <tr><td>Rename half done</td><td>Task manager</td><td>A rename row's acceptance greps the whole tree for the old word (added with this story)</td></tr>
+    <tr><td>Docs lists</td><td>Developer, product owner</td><td>A new orch-wide key changes the key counts other tasks' tests pin: name those tests and owners</td></tr>
+    <tr><td>Docs lists</td><td>Task manager</td><td>A new setting or file gets its docs lines (settings lists, architecture table) in the task that adds it (added with this story)</td></tr>
+    <tr><td>Stale count</td><td>Task manager, product owner, QAQC</td><td>Operations on commits are written by rule ("every commit in origin/main..main"), counted when they run</td></tr>
+    <tr><td>Old tab across a restart</td><td>QAQC</td><td>A data rename also tests an old page tab left open while the engine restarts</td></tr>
+  </table>
+  <p>Not fixed yet: F49 (old tab shows Lead) is in no patch; it waits with the 8 later items.</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document, during QAQC: O3 now rewrites 1 commit (bbf3e04), no tag moves, never a force push (M211, M214).</li>
+    <li>Product Knowledge: 4 rows in known gaps for the page redesign planned as 1.2.0 (M171).</li>
+  </ul>
+
+  <h2>Questions the owner answered</h2>
+  <p>One form, Q4, two decisions: commits signed <code>orch &lt;orch@noreply.invalid&gt;</code>, and the local
+  commits rewritten once before the push, with a backup ref.</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>1.1.1 fixes F44 to F48: finish the rename and the docs lists.</li>
+    <li>Then the release operations: O1 restart due, O2 this repository's git identity, O3 one commit rewritten before the push.</li>
+    <li>Then 1.2.0, the page redesign; 8 later items wait for planning.</li>
+  </ul>
+</main>
+</body>
+</html>

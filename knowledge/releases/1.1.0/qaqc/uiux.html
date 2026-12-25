@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.0 QAQC: UI/UX and accessibility on the page</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.0 QAQC: UI/UX and accessibility on the page</h1>
+  <p class="sub">Build commit <code>bbf3e04cd</code> · checked 2026-12-25 on <code>git archive bbf3e04cd</code> in /tmp, three scratch engines (own ORCH_HOME and ports 49931, 49941, 49951; projects Alpha and Beta; owner Owner), headless Chromium. Rows S7a-S7c, S8a-S8c, S2 (page side), S3c.</p>
+
+  <iframe class="video" title="Video: 1.1.0 UI/UX and accessibility" src="assets/uiux.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What was measured on the page, the numbers, the verdict.</p>
+
+  <h2>Result: pass</h2>
+  <p>Every row meets its budget. 0 failures. Two notes outside the rows went to later (below).</p>
+
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>S7a 02:11 and 14:14, en-US and en-GB</td><td>0 AM or PM</td><td>02:11 and 14:14 in both locales (timezone UTC; the browser's own clock said 2:14:00 PM in en-US). AM/PM scan of main room, release thread, run log, Activity, home Settings: 0 hits. Control on the 1.0.3 page, same steps: 12 hits.</td><td>Pass</td></tr>
+    <tr><td>S7b every time of day</td><td>All 24-hour</td><td>Messages, remarks (M2 02:11), questions and form answers (You to Developer A1 · 14:14), offline strip (showing what was saved at 23:46), Settings &gt; Offline (last full save 23:43), run logs (started 14:14). Dates and "10 h ago" unchanged.</td><td>Pass</td></tr>
+    <tr><td>S7c Discard at 390 x 844</td><td>44 x 44 px or more</td><td>59.1 x 44 px in a message bubble, 67 x 44 px under a form (1.0.3: 43.1 x 11 and 51 x 14), boundingBox.</td><td>Pass</td></tr>
+    <tr><td>S7c Discard on desktop 1440 x 900</td><td>Look kept</td><td>43.1 x 11 and 51 x 14 px in 1.1.0 and 1.0.3; font, weight, padding, margin, display, colour and row heights identical.</td><td>Pass</td></tr>
+    <tr><td>S8a back online, Projects &gt; Alpha &gt; Edit &gt; Name</td><td>10 s gate, 5 s target</td><td>10 runs: pill gone and Save enabled at the same stamp; p50 1.65 s, max 1.99 s from the engine's first /api/state answer. Load 10 to 18.</td><td>Pass</td></tr>
+    <tr><td>S8b text, caret, focus; Save saves it</td><td>Same before and after</td><td>10 of 10: value identical, caret 9/9 kept (mid-text), focus on pf-name kept, field never disabled or rewritten; Save stored the typed name 10 of 10.</td><td>Pass</td></tr>
+    <tr><td>S8c main room box #chatText</td><td>10 s</td><td>6 runs: p50 1.72 s, max 1.81 s; caret 16/16, focus kept.</td><td>Pass</td></tr>
+    <tr><td>S8c home Settings fields</td><td>10 s</td><td>Commit author: 1.09, 1.50, 1.28 s, caret 8/8 kept, Enter saved it. Team size (number): 2.10, 2.12, 2.16 s, value and focus kept, saved 6, 7, 8.</td><td>Pass</td></tr>
+    <tr><td>S8c offline pill with focus</td><td>10 s</td><td>0.49 to 0.61 s in 22 runs across 4 fields.</td><td>Pass</td></tr>
+    <tr><td>S2 Commit author field</td><td>Under Bell, hint</td><td>Row after "Ring again every, minutes" (y 140, 187, 267); label for="os-commitAuthor"; default orch &lt;orch@noreply.invalid&gt;; hint exact.</td><td>Pass</td></tr>
+    <tr><td>S2 refusals on the page</td><td>4 of 4, red under the field</td><td>orch, &lt;a@b&gt;, orch &lt;ab&gt;, 201 characters: each refused (and jo exit 1); text "Commit author must look like: Name &lt;email&gt;" on its own line under the hint (y 330 vs 308), colour rgb(255,107,107) = --bad, role="status"; old value kept in config.json and after reload.</td><td>Pass</td></tr>
+    <tr><td>S2 good value and ''</td><td>Saved; default again</td><td>Alpha Dev &lt;dev@example.com&gt;: Saved, kept after reload. Empty: field shows the default at once, key gone from config.json. 390 px: scrollWidth 390, no overflow.</td><td>Pass</td></tr>
+    <tr><td>S3c kind panth and owner</td><td>Same output</td><td>Both bubbles: class bub me, avatar avatars/panth.svg alt You, label You, right edge 1267, avatar x 1277, same background. Leave lines both "you ended the talk". panth fed to the page by rewriting the stream and /api/state in Playwright (the 1.1.0 engine migrates it on load: 3 items).</td><td>Pass</td></tr>
+    <tr><td>Page tests</td><td>Pass</td><td>test/page-render.test.mjs and test/home-settings.test.mjs: 43 of 43.</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Notes sent to later</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>A refused form answer says "already answered at 05:16" beside a bubble at 23:46 when the browser and the engine are in different time zones.</td><td>lib/commands.mjs:105 settledText</td><td>24-hour as S7 asks; the time zone is not in the rows; also in 1.0.3.</td></tr>
+    <tr><td>Main room empty state says "release 5.0.0 starts" on a project with major 1.</td><td>web/app.js:1953</td><td>Not in this release's rows.</td></tr>
+  </table>
+
+  <h2>How it was measured</h2>
+  <ul>
+    <li>Times: Playwright contexts with locale en-US and en-GB, timezoneId UTC; seeded messages at 02:11 and 14:14; a regex scan for AM/PM over each view's text; the same run on 1.0.3 web/ as a control.</li>
+    <li>Discard: a queued message and form answer refused after the engine came back (question settled, agent left); locator.boundingBox() at 390 x 844 and 1440 x 900, computed styles beside 1.0.3.</li>
+    <li>S8: the real engine stopped and started; in-page MutationObserver and a 25 ms poll stamping Date.now() when the pill and the engine-bound button change; t0 = node's first 200 from /api/state.</li>
+    <li>S2: typed in the field, saved with Enter and blur, read back from config.json and after reload.</li>
+  </ul>
+
+  <h2>On screen</h2>
+  <p>Scratch engines only, placeholders only; every shot viewed and OCR-checked for names, logins, home paths, hosts and addresses.</p>
+  <figure>
+    <img src="shots/uiux-s7-v110-discard-phone-a.png" alt="Main room at 390 x 844 on 1.1.0: 24-hour times, Discard 59 x 44 px">
+    <img src="shots/uiux-s7-v103-discard-phone-a.png" alt="Same view on 1.0.3: Discard 51 x 14 px and AM/PM times">
+    <figcaption>S7 at 390 x 844: 1.1.0 (first) beside 1.0.3 (second). Discard 59 x 44 px against 43 x 11 px; 14:14 against 2:14 PM.</figcaption>
+  </figure>
+  <img src="shots/uiux-s7-v110-discard-desktop.png" alt="Discard on desktop 1440 x 900, look as 1.0.3">
+  <img src="shots/uiux-s7-v110-offline-strip.png" alt="Offline strip with a 24-hour save time">
+  <img src="shots/uiux-s7-settings-offline-en-US.png" alt="Settings Offline last full save, 24-hour, en-US">
+  <img src="shots/uiux-s7-runlog-en-US.png" alt="Run log times, 24-hour, en-US">
+  <img src="shots/uiux-s8-name-back-online-focus-kept.png" alt="Alpha Edit back online: pill gone, Save enabled, focus still in Name">
+  <img src="shots/uiux-s8-chat-back-online-focus-kept.png" alt="Main room back online, text and caret kept in the message box">
+  <img src="shots/uiux-s2-refused.png" alt="Commit author under Bell, red refusal under the hint">
+  <img src="shots/uiux-s2-saved.png" alt="Commit author saved">
+  <img src="shots/uiux-s2-phone.png" alt="Commit author at 390 px">
+  <img src="shots/uiux-s3c-bubbles.png" alt="Two owner messages, kinds panth and owner, both shown as You">
+</main>
+</body>
+</html>

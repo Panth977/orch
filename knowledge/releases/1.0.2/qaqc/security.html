@@ -29,7 +29,7 @@
   <table>
     <tr><th>Check</th><th>Method</th></tr>
     <tr><td>Text</td><td><code>git archive fd7bb7fc0 | tar -x</code>; a script decodes every base64 script body and data: URI (47 blobs, 41 zips) and unzips them; <code>grep -rniIE -f names.txt</code> over the tree and the decoded files. The names file holds the real project names (the F24/F37 list plus the live project ids), the owner's login and first name, the Mac's host and tailnet names, the LAN IP prefix, the email and the domain. It is not written here.</td></tr>
-    <tr><td>Not counted</td><td>The placeholder <code>mac.tailnet.ts.net</code>, the example IP <code>192.168.1.20</code> in tests, the public addresses of the repository and the TSVG player, LICENSE, the <code>panth</code> actor kind in code (already a later item), random base64 substrings.</td></tr>
+    <tr><td>Not counted</td><td>The placeholder <code>mac.tailnet.ts.net</code>, the example IP <code>192.168.1.20</code> in tests, the public addresses of the repository and the TSVG player, LICENSE, the old actor kind in code (already a later item), random base64 substrings.</td></tr>
     <tr><td>Images</td><td>Every image viewed one by one by 3 subagents (56 each), and <code>tesseract</code> on all 168. The 8 OCR hits on tree PNGs are all <code>mac.tailnet.ts.net</code>. View and OCR agree on the 6 embedded hits.</td></tr>
     <tr><td>Tokens</td><td>Scratch engine from the archive with test/brain.mjs; tokens read from the scratch state.json files.</td></tr>
     <tr><td>Fuzz</td><td>The build's own validator and clonesDir from lib/settings.mjs and lib/rnd.mjs, resolved for every saved value against every repository path.</td></tr>
