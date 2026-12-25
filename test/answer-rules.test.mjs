@@ -109,8 +109,8 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.2.2', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.2.2');
+test('V1: the version is 1.2.3', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.2.3');
 });
 
 // The deploy step. Memories made before 1.0.0: today's templates without the new section, plus lines of their own.

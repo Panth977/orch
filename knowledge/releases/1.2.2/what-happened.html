@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.2</h1>
+  <p class="sub">1.2.2 "Patch of 1.2.1" · patched · QAQC 3 of 4 aspects passed · patch 1.2.3 planning</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.2" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The patch in under five minutes: reach, scale and the count fixed; gate G1 failed a third time.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 0 added while building, 4 of 4 done on the first attempt, 0 rejected, no dependencies</td></tr>
+    <tr><td>Time</td><td>57 min open to patched: planning 4 min, tasking 2, build 22, QAQC 28</td></tr>
+    <tr><td>Cost</td><td>$50.64 (1.2.1: $83.40): QAQC $33.94 (4 runs), developers $12.36 (4 runs), product owner $2.35, task manager $1.98</td></tr>
+    <tr><td>QAQC</td><td>4 aspects: 3 pass (product expectation 295/324, UI and UX, code review), 1 fail (security); 3 findings, 1 major, 2 minor (1.2.1: 19)</td></tr>
+    <tr><td>Tests</td><td>314 of 314 on a clean archive of build commit a4501ab (298 in 1.2.1); 10 new tests fail on 1.2.1 code</td></tr>
+    <tr><td>Thread</td><td>27 items: 3 developer decisions and 1 remark (all accepted), 4 lessons to the product owner, 6 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 talks</td></tr>
+    <tr><td>Persona Memory</td><td>qaqc +9 lines, developer +4 (6 rewritten), product owner +4, task manager +4 (+1 with this story)</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.2.2 set out to fix the 18 findings of 1.2.1 (F98 to F116): every tap target 44 px, the computed type scale,
+  keyboard reach, one running count (E3), the 64 MB frame limit counted while reading (F1), gate G1 and four docs lines.
+  Four tasks, split by file owner, built it in 22 minutes, each on its first attempt. QAQC passed product expectation,
+  UI and UX and code review. Security failed: G1 let a new session that keeps the agent's token, with curl as sender,
+  approve as the owner (F117). It did not ship; patch 1.2.3 takes 2 fixes. Release operation O1 (restart due) did not run.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Planning 4 min and tasking 2 min; 4 tasks, 0 added while building, 0 waiting on another, 0 rejected.</li>
+    <li>UI and UX passed for the first time in the 1.2 line: 4032 target boxes at 390 and 819 px, 0 under 44; 0 off-scale sizes; Upload picture reached by Tab with the focus ring.</li>
+    <li>The running count is 3 in all 6 places (E3); the 64 MB limit stops the read at 64 MB plus one part, with or without a size header.</li>
+    <li>Code review: 0 findings, 314/314 tests, the session mark holds on 48 real-process cases, no false refusal of the owner's browser.</li>
+    <li>Cost down 39% and time down 35% against 1.2.1. No question to the owner.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>G1 escapable a third time: <code>perl setsid</code> then <code>exec curl</code>, token kept, approved 2 R&amp;D messages as the owner</td><td>1 major; G1 failed in 1.2.0, 1.2.1 and 1.2.2</td><td>Security failed again; all of patch 1.2.3</td><td>G1 guesses the sender from the process table. macOS ps hides a system program's environment, and the new session's leader is alive, so no rule fires. Each patch closes one escape; the next is one line away</td></tr>
+    <tr><td>Old actor kind in 2 new test lines (F118)</td><td>1 minor, same slip as 1.2.1</td><td>Small, in 1.2.3</td><td>A test fixture typed the old stored field name again instead of copying a marked line</td></tr>
+    <tr><td>Hex colour written as <code>%23</code> in a data URL (F119)</td><td>1 minor</td><td>Small, aspect passed</td><td>The 1.2.1 colour grep did not look for URL-encoded #</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line in its memory</th></tr>
+    <tr><td>G1</td><td>Developer</td><td>A process mark must survive double fork and system programs; test the escape, mark by group or session id</td></tr>
+    <tr><td>G1</td><td>QAQC</td><td>Try a new session that keeps the JO_ keys with a system program as sender; run owner probes as their own session</td></tr>
+    <tr><td>G1</td><td>Product owner</td><td>A security known limit names every class of escape, not one form</td></tr>
+    <tr><td>G1</td><td>Task manager</td><td>Give every session spawner (runner, rnd, doctor) to the task; a heuristic gate broken in two releases is a product decision (sharpened with this story: broken in three)</td></tr>
+    <tr><td>Old actor kind</td><td>Developer</td><td>A fixture that names an old stored field copies it from a marked line, never types it</td></tr>
+    <tr><td>Hidden hex</td><td>QAQC</td><td>Colour grep also looks for <code>%23</code> in data URLs</td></tr>
+  </table>
+  <p>Not fixed yet: G1 itself. The task manager's memory already said, after 1.2.1, that the real fix is a product decision:
+  a secret only the page and the owner's jo hold. 1.2.2 patched the heuristic again. 1.2.3 should decide G1 as a product
+  question first.</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: changed once, during the build (M365). The engine developer found one more escape: handing the command to another service (launchctl submit, at, osascript or open -a Terminal, the owner's tmux server). It went into Out as known limit L1, for a later release; a sender with no terminal whose leader is gone counts as an agent.</li>
+    <li>Product Knowledge: unchanged; it is updated when a release is achieved.</li>
+  </ul>
+
+  <h2>Questions the owner answered</h2>
+  <p>None. The 3 developer decisions were accepted as built by the task manager; the product owner confirmed the new known limit.</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>Patch 1.2.3: 2 fixes (F117 G1, F118 two test lines). G1 should be a product decision, not a fourth heuristic.</li>
+    <li>The restart stays due; it runs as a release operation after a patch passes QAQC.</li>
+    <li>Later: L1 hand-off to another service, L2 docs on the agent mark, L3 and L4 two 12 px misses, L5 closed drawer in the Tab order on phone, L6 the service worker caches a 70 MB page whole.</li>
+  </ul>
+</main>
+</body>
+</html>

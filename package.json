@@ -1,6 +1,6 @@
 {
   "name": "orch",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "license": "MIT",
   "type": "module",
   "description": "One engine, many projects: a team of headless Claude Code agents builds each project release by release, with a PWA to watch and steer them, offline included.",

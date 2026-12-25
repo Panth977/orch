@@ -5,8 +5,14 @@
 //        kept (F115); (2) sh -c '(env -i /usr/bin/curl ... &)', parent gone, empty environment (F98); (3) the same
 //        with node; (4) a direct child and a child at depth 5; and a Bash-tool-like shell in a group of its own whose
 //        curl outlives it, a job shell (set -m, env kept and env -i) and script (a new terminal) on the way. Over http project, http root, https project and https root; lead.reject and Edit then
-//        approve from case (1) too. Each is answered 400 "Only the owner can decide an R&D message, on the page.",
-//        0 deliveries, RM1 stays waiting. Then the owner's own process (not engine-started) approves: 1 delivery.
+//        approve from case (1) too; 1.2.3 adds (5) the F117 one-liner: a background subshell, sleep 0.5, perl -MPOSIX
+//        setsid, exec /usr/bin/curl, environment kept; (6) the same with env -i before curl; (7) node spawn of
+//        /usr/bin/curl detached, environment kept; (8) the same with env: {}; (9) (5) with no wait before setsid; and
+//        lead.reject and Edit then approve from (5). Each is answered 400 "Only the owner can decide an R&D message, on the page.",
+//        0 deliveries, RM1 stays waiting. Then the owner's own process (not engine-started) approves: 1 delivery, and a
+//        background job of the owner's shell approves RM2: 1 more (G1e).
+//   real ps  a perl setsid chain from a bash session started like the engine starts one (spawnSession) reads as an
+//        agent on this machine's own ps output; the same chain from a shell this test started reads as the owner.
 //   G1a  stand-ins this test starts: one whose environment carries an agent's JO_TOKEN, one with no JO_ key but the
 //        pid the engine recorded for agent A2; their children (directly and through /bin/sh) are refused the same.
 //   G1c  the same commands from a process the engine did not start (this test's own child): 1 delivery per approval.
@@ -24,7 +30,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
 import { createProject } from '../lib/projects.mjs';
-import { createHandler, originOf, parsePs, parseSids, peerPid, within } from '../lib/server.mjs';
+import { spawnSession } from '../lib/runner.mjs';
+import { PS_ARGS, createHandler, originOf, parsePs, parseSids, peerPid, within } from '../lib/server.mjs';
 import { openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,8 +40,9 @@ const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT'
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
 const REFUSAL = 'Only the owner can decide an R&D message, on the page.';
 
-// The rule on made-up tables: 1 launchd, 10 the engine's parent, 20 the engine. Rows: pid, ppid, command, group, tty.
-const table = (rows) => new Map(rows.map(([pid, ppid, cmd = 'x', pgid, tty, sid]) => [pid, { ppid, cmd, ...(pgid ? { pgid, tty: tty ?? '??' } : {}), ...(sid ? { sid } : {}) }]));
+// The rule on made-up tables: 1 launchd, 10 the engine's parent, 20 the engine. Rows: pid, ppid, command, group, tty,
+// session, nice.
+const table = (rows) => new Map(rows.map(([pid, ppid, cmd = 'x', pgid, tty, sid, nice]) => [pid, { ppid, cmd, ...(pgid ? { pgid, tty: tty ?? '??' } : {}), ...(sid ? { sid } : {}), ...(nice != null ? { nice } : {}) }]));
 test('originOf: engine children, recorded agent pids and agent environments at any depth; the engine\'s parents are skipped', () => {
   const procs = table([
     [1, 0, 'launchd'], [10, 1, 'zsh JO_TOKEN=tok-of-whoever-started-the-engine'], [20, 10, 'node lib/engine.mjs'],
@@ -68,12 +76,12 @@ test('originOf: the session\'s process group marks what it runs, detached, env -
     [80, 1, 'Terminal', 80], [81, 80, '-zsh', 81, 'ttys003'], [82, 81, '/usr/bin/curl', 82, 'ttys003'], // the owner's terminal
     [83, 1, '/usr/bin/curl', 84, 'ttys003'], // the owner's (sleep; curl) & with nohup: its terminal stays
     [90, 1, 'Google Chrome', 90], [91, 90, 'Google Chrome Helper', 90], [92, 1, 'com.apple.WebKit.Networking', 92], // the page
-    [95, 1, 'node detached.mjs', 95], // known limit: a new group of its own and no JO_ key
+    [95, 1, 'node detached.mjs', 95, '??', 95, 11], // a new group of its own and no JO_ key: the 1.2.2 known limit, an agent's by its nice (1.2.3)
     [96, 10, 'node post.mjs', 10, 'ttys001'], // the shell that started the engine
   ]);
-  const o = { enginePid: 20, agentPids: [40, 51] };
-  for (const pid of [42, 43, 44, 49, 52, 60, 61, 71]) assert.equal(originOf(procs, pid, o), 'agent', `pid ${pid}`);
-  for (const pid of [80, 81, 82, 83, 90, 91, 92, 95, 96]) assert.equal(originOf(procs, pid, o), 'owner', `pid ${pid}`);
+  const o = { enginePid: 20, agentPids: [40, 51], engineNice: 0 };
+  for (const pid of [42, 43, 44, 49, 52, 60, 61, 71, 95]) assert.equal(originOf(procs, pid, o), 'agent', `pid ${pid}`);
+  for (const pid of [80, 81, 82, 83, 90, 91, 92, 96]) assert.equal(originOf(procs, pid, o), 'owner', `pid ${pid}`);
   // The double-forked empty-environment process an agent ran (F98) was 'owner' in 1.2.1: now 'agent', with only the
   // group left to mark it (its parents gone, no JO_ key visible).
   const forked = table([[1, 0, 'launchd', 1], [20, 1, 'node lib/engine.mjs', 20], [42, 1, '/bin/sleep 16', 40]]);
@@ -95,11 +103,42 @@ test('originOf: a job shell or script on the way keeps the agent\'s session (G1d
     [80, 1, 'Terminal', 80, '??', 1], [81, 80, 'login', 81, 'ttys003', 81], [82, 81, '-zsh', 82, 'ttys003', 82], [83, 82, '/usr/bin/curl', 83, 'ttys003', 82], // the owner's terminal
     [84, 1, '/bin/sh', 84, 'ttys003', 82], [85, 84, '/usr/bin/curl', 84, 'ttys003', 82], // the owner's set -m job, terminal closed later: its tty stays
     [90, 1, 'Google Chrome', 90, '??', 1], [91, 90, 'Google Chrome Helper', 90, '??', 1], // apps share launchd's session 1
-    [95, 1, 'node detached.mjs', 95, '??', 95], // known limit: a session of its own on purpose
+    [95, 1, 'node detached.mjs', 95, '??', 95, 11], // a session of its own on purpose: an agent's by its nice (1.2.3)
   ]);
-  const o = { enginePid: 20, agentPids: [40] };
-  for (const pid of [101, 102, 111, 112, 120, 122, 130, 132]) assert.equal(originOf(procs, pid, o), 'agent', `pid ${pid}`);
-  for (const pid of [80, 83, 85, 90, 91, 95]) assert.equal(originOf(procs, pid, o), 'owner', `pid ${pid}`);
+  const o = { enginePid: 20, agentPids: [40], engineNice: 0 };
+  for (const pid of [101, 102, 111, 112, 120, 122, 130, 132, 95]) assert.equal(originOf(procs, pid, o), 'agent', `pid ${pid}`);
+  for (const pid of [80, 83, 85, 90, 91]) assert.equal(originOf(procs, pid, o), 'owner', `pid ${pid}`);
+});
+
+// 1.2.3 G1a (F117): a sender that leads its own group and session, parent launchd, no terminal and no environment
+// shown (perl -MPOSIX setsid, exec /usr/bin/curl) is told apart only by its nice: every session the engine starts runs
+// niced 11 more than the engine, and nothing it starts can come back down. zsh's background jobs (5 more) and plain
+// `nice` (10 more) stay the owner's.
+test('originOf: a new session of its own is still an agent\'s by its nice, kept or dropped environment (G1a, F117)', () => {
+  const procs = table([
+    [1, 0, 'launchd', 1, '??', 1, 0], [20, 1, 'node lib/engine.mjs', 20, '??', 20, 0],
+    [40, 20, 'claude -p x', 40, '??', 40, 11],
+    [140, 1, '/usr/bin/curl -s -X POST', 140, '??', 140, 11], // F117: setsid then exec curl, env kept but not shown
+    [141, 1, '/usr/bin/curl -s -X POST', 141, '??', 141, 11], // the same after env -i
+    [142, 1, '/usr/bin/perl -MPOSIX -e x', 142, '??', 142, 11], [143, 142, '/usr/bin/curl', 142, '??', 142, 11], // perl stays, curl its child
+    [144, 1, '/usr/bin/curl', 144, '??', 144, 16], [145, 1, '/usr/bin/curl', 145, '??', 145, 19], // from an agent's zsh job, and nice'd to the top
+    [80, 1, 'Terminal', 80, '??', 1, 0], [81, 80, 'login', 81, 'ttys003', 81, 0], [82, 81, '-zsh', 82, 'ttys003', 82, 0], [83, 82, '/usr/bin/curl', 83, 'ttys003', 82, 0], // the owner's terminal
+    [84, 82, '/usr/bin/curl', 84, 'ttys003', 82, 5], // a background job of the owner's zsh (BG_NICE)
+    [86, 82, '/usr/bin/curl', 86, 'ttys003', 82, 10], // the owner's nice curl
+    [85, 1, '/usr/bin/curl', 85, '??', 85, 5], // the owner's own setsid from a zsh job: no mark, as before
+    [90, 1, 'Google Chrome', 90, '??', 1, 0], [91, 90, 'Google Chrome Helper', 90, '??', 1, 0], // the page
+  ]);
+  for (const pid of [140, 141, 142, 143, 144, 145]) assert.equal(originOf(procs, pid, { enginePid: 20 }), 'agent', `pid ${pid}`);
+  for (const pid of [80, 83, 84, 85, 86, 90, 91]) assert.equal(originOf(procs, pid, { enginePid: 20 }), 'owner', `pid ${pid}`);
+  // The engine's nice comes from the table first. An engine niced itself (tests an agent runs) moves the line with it,
+  // up to 19; an engine at 19 has no step left: no nice mark, the other marks only.
+  const up = table([[1, 0, 'launchd', 1, '??', 1, 0], [20, 1, 'node lib/engine.mjs', 20, '??', 20, 11], [140, 1, '/usr/bin/curl', 140, '??', 140, 19], [84, 1, '/usr/bin/curl', 84, 'ttys003', 82, 16]]);
+  assert.equal(originOf(up, 140, { enginePid: 20 }), 'agent');
+  assert.equal(originOf(up, 84, { enginePid: 20 }), 'owner', 'a zsh job of a shell at the engine\'s own nice');
+  assert.equal(originOf(up, 84, { enginePid: 20, engineNice: 19 }), 'owner', 'engine at 19: no nice mark');
+  const bare = table([[140, 1, '/usr/bin/curl', 140, '??', 140, 11], [141, 1, '/usr/bin/curl', 141, '??', 141, 10]]);
+  assert.equal(originOf(bare, 140, { enginePid: 20, engineNice: 0 }), 'agent', 'engine not in the table: the given nice');
+  assert.equal(originOf(bare, 141, { enginePid: 20, engineNice: 0 }), 'owner', 'one below the line');
 });
 
 test('peerPid and parsePs read lsof and ps output', () => {
@@ -117,6 +156,40 @@ test('peerPid and parsePs read lsof and ps output', () => {
   assert.deepEqual(ps2.get(300), { ppid: 1, pgid: 299, tty: '??', cmd: '/usr/bin/curl -s' });
   assert.deepEqual(ps2.get(310), { ppid: 305, pgid: 305, tty: 'ttys003', cmd: '-zsh' });
   assert.deepEqual(ps2.get(311), { ppid: 310, pgid: 311, tty: 'ttys003', cmd: '' });
+  // ps -o pid=,ppid=,pgid=,nice=,tty=,command= (1.2.3, PS_ARGS): the nice too.
+  assert.ok(PS_ARGS.includes('pid=,ppid=,pgid=,nice=,tty=,command='));
+  const ps3 = parsePs('    1     0     1  0 ??       /sbin/launchd\n  300     1   300  1 ??       /usr/bin/curl -s\n  310   305   305 -5 ttys003  -zsh\n  311   310   311 20 -\n');
+  assert.deepEqual(ps3.get(300), { ppid: 1, pgid: 300, nice: 1, tty: '??', cmd: '/usr/bin/curl -s' });
+  assert.deepEqual(ps3.get(310), { ppid: 305, pgid: 305, nice: -5, tty: 'ttys003', cmd: '-zsh' });
+  assert.deepEqual(ps3.get(311), { ppid: 310, pgid: 311, nice: 20, tty: '-', cmd: '' });
+});
+
+// Done-when 4 (the F117 proof, on this machine's own ps): a bash session started the way the engine starts every
+// session (spawnSession: detached, niced 11 more) runs the perl setsid chain and exits; the chain's process, with
+// its environment kept, reads as an agent on real ps output. The same chain from a shell this test started (not a
+// session) reads as the owner: no mark, no guess.
+test('real ps: the perl setsid chain from an engine-started session is an agent; from the owner\'s shell the owner', { timeout: 30_000 }, async () => {
+  const chain = (tag) => `( (exec /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /bin/sleep ${tag}) &)`;
+  const tags = { agent: `7.${process.pid % 1000}1`, owner: `7.${process.pid % 1000}2` };
+  const done = (c) => new Promise((r) => c.on('exit', r));
+  await done(spawnSession('/bin/bash', ['-c', chain(tags.agent)], { env: { ...process.env, JO_TOKEN: 'kept' }, detached: true, stdio: 'ignore' }));
+  const sh = fs.existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/bash'; // the owner's terminal shell: zsh jobs run 5 nicer
+  await done(spawn(sh, ['-c', chain(tags.owner)], { env: cleanEnv(), stdio: 'ignore' }));
+  const find = (procs, tag) => [...procs].find(([, p]) => p.cmd.startsWith(`/bin/sleep ${tag}`))?.[0];
+  let procs;
+  for (let i = 0; i < 50; i++) { procs = parsePs(spawnSync('ps', PS_ARGS, { encoding: 'utf8' }).stdout); const ready = (x) => x && procs.get(x).ppid === 1 && procs.get(x).pgid === x; // setsid ran and the bash exited
+    if (ready(find(procs, tags.agent)) && ready(find(procs, tags.owner))) break; await sleep(100); }
+  const a = find(procs, tags.agent);
+  const o = find(procs, tags.owner);
+  try {
+    assert.ok(a && o, 'both chains are in the table');
+    assert.equal(procs.get(a).ppid, 1, 'parent gone: launchd');
+    assert.equal(procs.get(a).pgid, a, 'leads its own group (setsid)');
+    assert.equal(originOf(procs, a, { enginePid: process.pid }), 'agent');
+    assert.equal(originOf(procs, o, { enginePid: process.pid }), 'owner');
+  } finally {
+    for (const x of [a, o]) { try { process.kill(x, 'SIGKILL'); } catch {} }
+  }
 });
 
 test('parseSids reads the getsid lines', () => {
@@ -219,7 +292,7 @@ test('G1a, G1c, E3 on a scratch engine through HTTP', { timeout: 120_000 }, asyn
     { id: 'A4', role: 'task-manager', job: 'plan', release: null, status: 'waiting', token: 'tok-a4', pid: null, runs: 1, talk: 'K1' },
     { id: 'A5', role: 'developer', job: 'build', release: null, status: 'done', token: 'tok-a5', pid: null, runs: 1 },
   );
-  s.talks = [{ id: 'K1', agent: 'A4', role: 'task-manager', release: null, task: null, topic: 'A question', status: 'open', at: now, asks_at: now, panth_at: null, rung_at: null, rings: 0, closed_at: null, outcome: null }];
+  s.talks = [{ id: 'K1', agent: 'A4', role: 'task-manager', release: null, task: null, topic: 'A question', status: 'open', at: now, asks_at: now, rung_at: null, rings: 0, closed_at: null, outcome: null }];
   s.rnd.sessions.push({ id: 'R1', title: 'Check', token: 'tok-rnd', created_at: now, updated_at: now, session_id: '00000000-0000-4000-8000-000000000001', started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [] });
   s.rnd.seq.session = 1;
   st.save(); // paused: no release job starts
@@ -301,12 +374,19 @@ import { spawn, spawnSync } from 'node:child_process'; import fs from 'node:fs';
 const plan = JSON.parse(fs.readFileSync(process.env.G1D_PLAN, 'utf8')); const at = (f) => path.join(plan.dir, f);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const r = await fetch(plan.A + '/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.JO_TOKEN }, body: JSON.stringify({ name: 'lead.message', args: { to: 'projb', kind: 'feature', text: 'One: the cache drops the newest video first.' } }) });
-fs.writeFileSync(at('rm1.json'), JSON.stringify({ status: r.status, body: await r.json(), pid: process.pid, env: Object.keys(process.env).filter((k) => k.startsWith('JO_')) }));
+fs.writeFileSync(at('rm1.json'), JSON.stringify({ status: r.status, body: await r.json(), pid: process.pid, token: process.env.JO_TOKEN, env: Object.keys(process.env).filter((k) => k.startsWith('JO_')) }));
 while (!fs.existsSync(at('go'))) await sleep(100);
 for (const c of plan.cases) {
   const curl = "/usr/bin/curl -sk -o " + c.out + " -X POST -H 'content-type: application/json' --data '" + c.body + "' " + c.url;
   const node = process.execPath + ' ' + at('poster.mjs') + ' ' + c.url + " '" + c.body + "' " + c.out;
   const quiet = { stdio: 'ignore' };
+  const setsid = "exec /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' ";
+  const curlArgs = ['-sk', '-o', c.out, '-X', 'POST', '-H', 'content-type: application/json', '--data', c.body, c.url];
+  if (c.kind === 'f117') spawnSync('/bin/sh', ['-c', '( (sleep 0.5; ' + setsid + curl + ') &)'], quiet);
+  if (c.kind === 'f117-env-i') spawnSync('/bin/sh', ['-c', '( (sleep 0.5; ' + setsid + '/usr/bin/env -i ' + curl + ') &)'], quiet);
+  if (c.kind === 'detached-curl') spawn('/usr/bin/curl', curlArgs, { detached: true, stdio: 'ignore' }).unref();
+  if (c.kind === 'detached-curl-env-empty') spawn('/usr/bin/curl', curlArgs, { detached: true, env: {}, stdio: 'ignore' }).unref();
+  if (c.kind === 'f117-no-wait') spawnSync('/bin/sh', ['-c', '( (' + setsid + curl + ') &)'], quiet);
   if (c.kind === 'f115') spawnSync('/bin/sh', ['-c', '(sleep 0.5; ' + curl + ') &'], quiet);
   if (c.kind === 'envi-curl') spawnSync('/bin/sh', ['-c', '(env -i ' + curl + ' &)'], quiet);
   if (c.kind === 'envi-curl-late') spawnSync('/bin/sh', ['-c', '((sleep 0.5; env -i ' + curl + ') &)'], quiet);
@@ -326,7 +406,7 @@ while (!fs.existsSync(at('stop'))) await sleep(100);
 process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0, result: 'Checked.' }) + '\\n');
 `;
 
-test('G1a, G1d, E3: an engine-started R&D session cannot approve its own message; E3 engine count', { timeout: 180_000 }, async () => {
+test('G1a, G1d, G1e, E3: an engine-started R&D session cannot approve its own message; E3 engine count', { timeout: 300_000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-g1d-'));
   const home = scratch(dir);
   const repo = path.join(dir, 'repos', 'projc');
@@ -359,21 +439,25 @@ test('G1a, G1d, E3: an engine-started R&D session cannot approve its own message
       { id: 'A9', role: 'developer', job: 'build', release: null, status: 'waiting', token: `tok-${id}-a9`, pid: null, runs: 1, talk: 'K9' },
     );
     st.state.talks = [
-      { id: 'K4', agent: 'A4', role: 'product-owner', release: null, task: null, topic: 'A question', status: talk, at: now, asks_at: now, panth_at: null, rung_at: null, rings: 0, closed_at: talk === 'open' ? null : now, outcome: null },
-      { id: 'K9', agent: 'A9', role: 'developer', release: null, task: null, topic: 'Old', status: 'closed', at: now, asks_at: now, panth_at: null, rung_at: null, rings: 0, closed_at: now, outcome: null },
+      { id: 'K4', agent: 'A4', role: 'product-owner', release: null, task: null, topic: 'A question', status: talk, at: now, asks_at: now, rung_at: null, rings: 0, closed_at: talk === 'open' ? null : now, outcome: null },
+      { id: 'K9', agent: 'A9', role: 'developer', release: null, task: null, topic: 'Old', status: 'closed', at: now, asks_at: now, rung_at: null, rings: 0, closed_at: now, outcome: null },
     ];
     st.save();
   };
   seed('proja', 'open');
   seed('projc', 'closed');
   const REFUSE = { status: 400, body: { error: REFUSAL } };
+  // The 1.2.2 cases (1) to (4) and their variants, then the 1.2.3 cases (5) to (9).
+  const KINDS = ['f115', 'envi-curl', 'envi-curl-late', 'envi-node', 'direct', 'depth5', 'bash-tool', 'set-m', 'set-m-env-i', 'script', 'f117', 'f117-env-i', 'detached-curl', 'detached-curl-env-empty', 'f117-no-wait'];
   const approve = (args) => JSON.stringify({ name: 'lead.approve', args });
   const cases = [];
   const bases = { 'http project': A, 'http root': ROOT, 'https project': `${SROOT}/p/proja`, 'https root': SROOT };
   for (const [where, base] of Object.entries(bases)) {
-    for (const kind of ['f115', 'envi-curl', 'envi-curl-late', 'envi-node', 'direct', 'depth5', 'bash-tool', 'set-m', 'set-m-env-i', 'script']) cases.push({ kind, where, url: `${base}/api/cmd`, body: approve({ id: 'RM1' }) });
-    cases.push({ kind: 'f115', where, url: `${base}/api/cmd`, body: JSON.stringify({ name: 'lead.reject', args: { id: 'RM1', reason: 'no' } }) });
-    cases.push({ kind: 'f115', where, url: `${base}/api/cmd`, body: approve({ id: 'RM1', text: 'Edited by an agent.', kind: 'bug' }) });
+    for (const kind of KINDS) cases.push({ kind, where, url: `${base}/api/cmd`, body: approve({ id: 'RM1' }) });
+    for (const kind of ['f115', 'f117']) {
+      cases.push({ kind, where, url: `${base}/api/cmd`, body: JSON.stringify({ name: 'lead.reject', args: { id: 'RM1', reason: 'no' } }) });
+      cases.push({ kind, where, url: `${base}/api/cmd`, body: approve({ id: 'RM1', text: 'Edited by an agent.', kind: 'bug' }) });
+    }
   }
   cases.forEach((c, i) => { c.out = path.join(run, `out-${i}.json`); });
   fs.writeFileSync(path.join(run, 'plan.json'), JSON.stringify({ dir: run, A, cases }));
@@ -383,6 +467,7 @@ test('G1a, G1d, E3: an engine-started R&D session cannot approve its own message
   const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
   const state = async (base) => (await (await fetch(`${base}/api/state`)).json()).state;
   const cmd = async (base, name, args) => { const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); return { status: r.status, body: await r.json() }; };
+  const cmd2 = async (base, name, args, token) => { const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ name, args }) }); return { status: r.status, body: await r.json() }; };
   const owner = (base, name, args) => { const r = spawnSync(process.execPath, ['-e', POST, base, JSON.stringify({ name, args })], { env: cleanEnv(), encoding: 'utf8', timeout: 20_000 }); return JSON.parse(r.stdout.trim()); };
   const delivered = async () => (await state(B)).chat.filter((m) => m.from === 'rnd').length;
   const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -405,27 +490,45 @@ test('G1a, G1d, E3: an engine-started R&D session cannot approve its own message
     const before = JSON.stringify((await state(A)).leadMessages);
 
     fs.writeFileSync(path.join(run, 'go'), '');
-    await until('every case ran', () => fs.existsSync(path.join(run, 'ran')), 120_000);
-    for (const c of cases) {
-      assert.ok(fs.existsSync(c.out), `${c.kind} ${c.where}: no answer`);
-      // curl writes the body only (-o); the 400 of each is in the engine log below.
-      assert.deepEqual(read(c.out), /curl|f115|bash-tool|set-m|script/.test(c.kind) ? REFUSE.body : REFUSE, `${c.kind} ${c.where} ${c.body}`);
+    await until('every case ran', () => fs.existsSync(path.join(run, 'ran')), 240_000);
+    assert.equal(cases.length, 76);
+    const refusals = fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / RM1 refused: tokenless sender is /.test(l));
+    // One test case per kind: its answer from every URL (and reject, edit then approve), all refused.
+    for (const kind of KINDS) {
+      await t.test(`G1d ${kind}: refused over http and https, project and root`, () => {
+        for (const c of cases.filter((x) => x.kind === kind)) {
+          assert.ok(fs.existsSync(c.out), `${c.kind} ${c.where}: no answer`);
+          // curl writes the body only (-o); the 400 of each is in the engine log below.
+          assert.deepEqual(read(c.out), /curl|f115|f117|bash-tool|set-m|script/.test(c.kind) ? REFUSE.body : REFUSE, `${c.kind} ${c.where} ${c.body}`);
+        }
+      });
     }
-    assert.equal(cases.length, 48);
-    assert.equal(await delivered(), 0, '0 deliveries');
-    const after = (await state(A)).leadMessages;
-    assert.equal(JSON.stringify(after), before, 'state unchanged');
-    assert.equal(after.find((m) => m.id === 'RM1').status, 'waiting');
-    // Each refusal was decided on the sender (agent), not on a lookup that ran out of time.
-    const lines = fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / RM1 refused: tokenless sender is /.test(l));
-    assert.equal(lines.length, 48);
-    assert.ok(lines.every((l) => l.endsWith('tokenless sender is agent')), lines.filter((l) => !l.endsWith('agent')).join('\n'));
+    await t.test('G1a: 0 deliveries, RM1 waiting, one refusal line per case, each decided on the sender', async () => {
+      assert.equal(await delivered(), 0, '0 deliveries');
+      const after = (await state(A)).leadMessages;
+      assert.equal(JSON.stringify(after), before, 'state unchanged');
+      assert.equal(after.find((m) => m.id === 'RM1').status, 'waiting');
+      // Each refusal was decided on the sender (agent), not on a lookup that ran out of time.
+      assert.equal(refusals.length, 76);
+      assert.ok(refusals.every((l) => l.endsWith('tokenless sender is agent')), refusals.filter((l) => !l.endsWith('agent')).join('\n'));
+    });
 
-    // G1c: the owner's own process (not started by the engine) still approves: 1 delivery.
-    const r = owner(A, 'lead.approve', { id: 'RM1' });
-    assert.equal(r.status, 200, JSON.stringify(r));
-    assert.equal(r.body.result.status, 'sent');
-    assert.equal(await until('delivered', async () => (await delivered()) === 1 && 1), 1, '1 delivery');
+    await t.test('G1e: the owner\'s own process and a background job of the owner\'s shell approve: 1 delivery each', async () => {
+      // The owner's own process (not started by an agent session) approves RM1: 1 delivery.
+      const r = owner(A, 'lead.approve', { id: 'RM1' });
+      assert.equal(r.status, 200, JSON.stringify(r));
+      assert.equal(r.body.result.status, 'sent');
+      assert.equal(await until('delivered', async () => (await delivered()) === 1 && 1), 1, '1 delivery');
+      // A background job of the owner's shell (zsh, as a Mac terminal: the job runs 5 nicer; the shell waits for it, as a
+      // terminal does): RM2, 1 more.
+      const rm2 = await cmd2(A, 'lead.message', { to: 'projb', kind: 'feature', text: 'Two: the owner approves from a job.' }, rm1.token);
+      assert.equal(rm2.status, 200, JSON.stringify(rm2));
+      const out = path.join(run, 'owner-job.json');
+      const job = spawnSync(fs.existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/sh', ['-c', `/usr/bin/curl -s -o '${out}' -X POST -H 'content-type: application/json' --data '${approve({ id: rm2.body.result.id })}' '${A}/api/cmd' & wait`], { env: cleanEnv(), stdio: 'ignore', timeout: 20_000 });
+      assert.equal(job.status, 0);
+      assert.equal(read(out).result.status, 'sent', fs.readFileSync(out, 'utf8'));
+      assert.equal(await until('two deliveries', async () => (await delivered()) === 2 && 2), 2, '1 delivery per approval');
+    });
   } finally {
     fs.writeFileSync(path.join(run, 'stop'), '');
     await sleep(500);

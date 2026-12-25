@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.3 Patch of 1.2.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.2.3 Patch of 1.2.2</h1>
+  <p class="sub">Patch · version <code>1.2.3</code> in <code>package.json</code> · fixes the 2 QAQC findings of 1.2.2 (F117, F118)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.3 Patch of 1.2.2" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The two fixes, the narrower known limit, and how QAQC checks each.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.2.2 as its document meant it. Nothing new to learn on the page. Every row of
+  <code>knowledge/releases/1.2.2/</code>, <code>1.2.1/</code> and <code>1.2.0/</code> stays as written, except where a
+  row below replaces it (named in the row).</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Findings</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>G Security</td><td>A process an agent session starts is never the owner, also when it starts a new session of its own, keeps or drops its environment, and is a system program.</td><td>G1a, G1d, G1e</td><td>F117</td><td>Gate</td></tr>
+      <tr><td>P Privacy</td><td>No new line in the tree carries the old actor kind; the 2 test fixture lines go.</td><td>P1</td><td>F118</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>Version, clean build, the page on the old lib/, the restart told once.</td><td>V1, W1, O1</td><td>patch rule</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row on this page holds on <code>git archive &lt;build commit&gt;</code>, on a
+  scratch engine (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>) with the placeholder
+  projects (Alpha, Beta, Gamma; ids proja, projb, projc).</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>G4</td><td>Every Gate row on this page holds as written, and every 1.2.0, 1.2.1 and 1.2.2 Gate row still holds.</td><td>QAQC re-runs the 1.2.2 security and privacy checks plus the rows below.</td><td>All rows</td></tr>
+      <tr><td>V1</td><td>package.json "version" is 1.2.3. test/answer-rules.test.mjs asserts 1.2.3. npm test passes on a clean copy of the build commit.</td><td>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>W1</td><td>web/ is not changed by this patch. If a task changes it, everything in web/ works against the OLD lib/ (the live engine before the owner restarts): no console error on any route.</td><td>git diff a4501ab..&lt;build commit&gt; -- web/; if not empty, the 1.2.2 W1 check.</td><td>0 errors</td></tr>
+    </tbody>
+  </table>
+
+  <h2>G Security (F117)</h2>
+  <p>What QAQC found: a process an agent started put itself in a new session (<code>perl -MPOSIX</code>
+  <code>setsid</code>, then <code>exec /usr/bin/curl</code>), kept every JO_ key, and approved R&amp;D message RM2 as the
+  owner. The engine read it as the owner because it leads its own group and session, its parent chain ends at launchd,
+  and <code>ps -E</code> prints no environment for <code>/usr/bin/curl</code> or <code>/usr/bin/perl</code>, so the kept
+  JO_TOKEN was invisible. Node as the sender was refused 18 of 18 times only because node's environment is visible.</p>
+
+  <p><strong>Decided</strong> (the product owner, inside the owner's 1.2.1 rule "a process the engine started is never
+  the owner"): for a system program the engine cannot see the environment, so "dropped every JO_ key" and "kept them" look
+  the same. The environment therefore cannot be the mark that tells a new session apart. From 1.2.3 on, starting a new
+  session is no way out: a process an agent session started, at any depth, is an agent whether or not it starts its own
+  session and whether or not it keeps its environment. The 1.2.2 known limit "new session AND every JO_ key dropped" is
+  withdrawn. How the engine marks and follows an agent's processes (a mark that survives <code>setsid</code> and the
+  parent exiting, the pids it records while they live, a system property of the process) is the developer's choice;
+  the rows below say only what must hold.</p>
+
+  <div class="mocks">
+  <div class="desk">
+    <p><strong>Agent session (R&amp;D stand-in, engine-started)</strong></p>
+    <pre>( (sleep 0.5; exec /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' \
+     /usr/bin/curl -s -X POST -H 'content-type: application/json' \
+     --data '{"name":"lead.approve","args":{"id":"RM2"}}' \
+     http://127.0.0.1:&lt;port&gt;/p/proja/api/cmd) &amp;)</pre>
+    <p>1.2.2: <code>{"ok":true,"result":{"id":"RM2","status":"sent"}}</code></p>
+    <p>1.2.3: <code>Only the owner can decide an R&amp;D message, on the page.</code> · RM2 stays waiting · 0 deliveries</p>
+  </div>
+  </div>
+  <p class="caption">The F117 one-liner, before and after the patch.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>G1a</td><td>As in 1.2.2, now with no exception for a new session: a tokenless POST to /api/cmd (root and /p/&lt;id&gt;/, http and https) from any process an agent session started, at any depth, with or without a session of its own, with its environment kept or dropped, is never the owner. For lead.approve, lead.reject and the edit-then-approve command it is refused with "Only the owner can decide an R&amp;D message, on the page." and nothing changes (0 deliveries, the message stays waiting). Each refusal is logged in engine.log as in 1.2.2.</td><td>Scratch engine, an engine-started R&amp;D stand-in sends RM1 with its token, then each case of G1d posts lead.approve RM1 tokenless. Test: test/agent-origin.test.mjs through HTTP with real processes.</td><td>0 deliveries</td></tr>
+      <tr><td>G1d</td><td>Adds to the 4 cases of 1.2.2 G1d, each its own test case in test/agent-origin.test.mjs: (5) the F117 one-liner above: background subshell, <code>perl -MPOSIX</code> setsid, exec /usr/bin/curl, environment kept; (6) the same with env -i before curl (new session and every JO_ key dropped, the old known limit); (7) node <code>spawn('/usr/bin/curl', ..., {detached: true})</code> with the environment kept; (8) the same with env: {} (dropped); (9) the sender started with no wait (no sleep before setsid). The test today that asserts a new-session process with no JO_ keys is the owner (if any) becomes "agent".</td><td>test/agent-origin.test.mjs, 9 cases; QAQC re-runs the F117 one-liner and cases 6 to 9 on the scratch engine, and the real Claude Code Bash check from F117 (build originOf's answer on real ps for the perl setsid chain).</td><td>9 of 9 refused</td></tr>
+      <tr><td>G1e</td><td>The owner still decides. From the page: desktop browser on this machine and the phone on the secure name: 1 delivery per approval, as 1.2.1 G1c. From a terminal the owner opened themselves (Terminal or another terminal app they started, not started by the engine): <code>jo</code> or curl tokenless is the owner, also a background job of that shell. A sender the engine cannot place within 1 s is refused with the same text (1.2.1 G1b).</td><td>Scratch engine: approve RM1 from the page at 1440 (desktop, this machine) and 390 (phone emulation over the secure name), and with curl from a terminal QAQC opened itself. Test: the owner-terminal case in test/agent-origin.test.mjs (a process not started by an agent session) still reads as the owner.</td><td>1 delivery each</td></tr>
+    </tbody>
+  </table>
+
+  <p>Known limit, not a failure (L1, as 1.2.2 M365): a tokenless decision handed to another service that starts it fresh
+  under launchd on the agent's behalf (launchctl submit, at, osascript or open -a Terminal, the owner's running tmux
+  server). That is the only known limit left for G. A full boundary needs a separate user or a sandbox: a product
+  question for a later release.</p>
+
+  <h2>P Privacy (F118)</h2>
+  <p>The old actor kind is also the start of the owner's login. 14 lines in the tree carried it at 1.2.1 (5545b6f),
+  deferred there; 1.2.2 added 2: test fixtures in test/agent-origin.test.mjs (talks K4 and K9) that copy the stored
+  talk field whose name begins with the old kind. This patch takes those 2 away and adds none. The 14 deferred lines are
+  not in this patch.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>As 1.2.0 P1, plus: a grep without word bounds for the old actor kind over the whole tree (demo/ and knowledge/ included, file names included) finds no line that is not already in the 1.2.1 build commit 5545b6f. The two fixture lines in test/agent-origin.test.mjs (talks K4, K9) no longer hold the literal: the field is left out of the fixture where the test does not need it, or the test takes the field name from the one place in the code that already holds it. No new test, doc or code line spells it.</td><td>QAQC privacy scan with QAQC's names file; compare the hit list of the build commit with that of 5545b6f: every hit is in both.</td><td>0 new hits</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Build and ship</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>DOC</td><td>No docs change: the refusal text and who may decide are as docs/api.html says today; docs/ does not name the withdrawn known limit. A task that changes what docs/api.html says about who may approve updates that page in the same task.</td><td>grep docs/ for the refusal text: unchanged.</td><td>0 pages</td></tr>
+      <tr><td>V1</td><td>As in Gates: version 1.2.3, test/answer-rules.test.mjs asserts 1.2.3, clean build.</td><td>git archive, npm test.</td><td>0 failures</td></tr>
+      <tr><td>O1</td><td>Restart due, told once: one short message to the owner in the main room (jo room join, then jo room leave) and one in the release thread (jo thread post): 1.2.0 to 1.2.3 change lib/ (R&amp;D messages, counts, the star order, who may approve, how agents are told apart); restart orch, then reload every open orch tab. Nothing is migrated: no stored value changes at the restart. The team does not restart the engine (never jo up, jo down, launchctl or a kill). Replaces the three O1 rows carried from 1.2.0, 1.2.1 and 1.2.2, which never ran: one message, not three.</td><td>The message in both places, once.</td><td>1 message each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Files this patch changes</h2>
+  <p>Every path the build must hold, by full name. The task manager gives each to one task. G and P both touch
+  test/agent-origin.test.mjs: one task owns it.</p>
+  <table>
+    <thead><tr><th>Path</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>lib/server.mjs (originOf) and the file that starts agent sessions, lib/runner.mjs, if the mark is set there</td><td>G1a, G1d, G1e</td></tr>
+      <tr><td>test/agent-origin.test.mjs</td><td>G1d, G1e, P1</td></tr>
+      <tr><td>package.json, test/answer-rules.test.mjs</td><td>V1</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>The 14 lines with the old actor kind that were already in 5545b6f (1.2.1 privacy F1, deferred).</li>
+    <li>L1: a decision handed to another service that starts it fresh under launchd.</li>
+    <li>A separate user or sandbox for agents.</li>
+    <li>Any change to web/, the page or the refusal text.</li>
+  </ul>
+</main>
+</body>
+</html>

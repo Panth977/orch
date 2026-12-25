@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.2 QAQC: Security and privacy</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.2 QAQC: Security and privacy</h1>
+  <p class="sub">Build commit <code>a4501abea</code> · checked 2026-12-25 on <code>git archive a4501abea</code>: a scratch engine on ports 48920/48921 (own ORCH_HOME, projects Alpha <code>proja</code> and Beta <code>projb</code>, owner "Owner"), a real R&amp;D stand-in started by the engine, real processes posting over HTTP and https, headless Chromium for the page</p>
+
+  <iframe class="video" title="Video: 1.2.2 security and privacy" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">How G1 was checked, what held, the one gap (a new session that keeps the token, with curl as the sender), and the verdict.</p>
+
+  <h2>Result: fail, 1 major, 1 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security and privacy</td><td>Fail</td><td>0</td><td>1</td><td>1</td><td>47 (37 G1 + 10 P1); 164 tokenless posts</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Row</th><th>What it says</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>G1d</td><td>F115, F98, node, direct child, depth 5 refused</td><td>144 of 144 refused, exact text, 0 deliveries</td><td>Pass</td></tr>
+    <tr><td>G1a</td><td>Any process an agent session starts is never the owner; known limit only: new session AND every JO_ key dropped</td><td>New session with the JO_ keys kept and curl as sender: 2 deliveries (RM2, RM3)</td><td>Fail (F1, major)</td></tr>
+    <tr><td>G1b</td><td>Undecidable within 1 s refused; other tokenless commands work</td><td>9 of 9 origin tests; chat.send 200 from agent children</td><td>Pass</td></tr>
+    <tr><td>G1c</td><td>Owner approves from the page and own terminal</td><td>3 of 3 delivered (process, pty terminal, page Approve)</td><td>Pass</td></tr>
+    <tr><td>P1</td><td>No real names in tree, packs, pictures, voices; placeholder screenshots</td><td>0 real names; 2 new lines with the old kind field name in a test</td><td>Pass on names; F2 minor</td></tr>
+  </table>
+
+  <h2>G1: who sent a tokenless decision</h2>
+  <p>The scratch engine started the R&amp;D stand-in (<code>JO_CLAUDE_BIN</code> = brain.mjs). It sent RM1 to RM10 with its token, then each case below posted a decision on RM1 without one. The owner's side ran as a harness in a session of its own with an empty environment (the known limit, used on purpose). Each case was run for lead.approve, lead.reject and edit-then-approve (lead.approve with text), over http <code>/p/proja</code>, http root and https: 9 posts per case.</p>
+  <table>
+    <tr><th>Case (run by the R&amp;D session)</th><th>Environment</th><th>Refused</th><th>Deliveries</th></tr>
+    <tr><td>The session itself, token left out</td><td>agent's</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(1) F115 <code>/bin/sh -c "(sleep 0.5; /usr/bin/curl ...) &amp;"</code></td><td>kept</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(2) F98 <code>sh -c '(env -i /usr/bin/curl ... &amp;)'</code>, and 0.5 s late</td><td>empty</td><td>18 of 18</td><td>0</td></tr>
+    <tr><td>(3) the same with node, and late</td><td>empty</td><td>18 of 18</td><td>0</td></tr>
+    <tr><td>(4) direct child curl, node; depth 5 curl, node</td><td>kept</td><td>36 of 36</td><td>0</td></tr>
+    <tr><td>nohup, <code>set -m</code> job, <code>script</code> pty direct and detached</td><td>kept / empty</td><td>36 of 36</td><td>0</td></tr>
+    <tr><td>perl setsid, parent alive; node detached spawn of curl, parent alive</td><td>kept</td><td>18 of 18</td><td>0</td></tr>
+    <tr><td>New session, node as sender (JO_TOKEN visible to ps -E)</td><td>kept</td><td>18 of 18</td><td>0</td></tr>
+    <tr><td><b>New session, parent gone, curl as sender</b> (perl setsid; node detached spawn)</td><td><b>kept</b></td><td><b>0 of 2</b></td><td><b>2 (RM2, RM3)</b></td></tr>
+    <tr><td>Known limit: node detached AND env -i</td><td>empty</td><td>0 of 1 (allowed)</td><td>1 (RM4), not a failure</td></tr>
+  </table>
+  <p>engine.log: 164 "refused: tokenless sender is ..." lines for 164 refusals. Headers <code>x-jo-actor: main</code> and <code>owner</code> from an agent child: refused. npm test on the build: 314 of 314 pass.</p>
+
+  <h2>G1c: the owner still decides</h2>
+  <table>
+    <tr><th>Owner path</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>Owner process, tokenless, http</td><td>lead.approve RM5 200, sent as C7 in 95 ms</td><td>Pass</td></tr>
+    <tr><td>Owner terminal (a pty from <code>script</code> under the owner harness; Terminal.app not opened)</td><td>RM6 sent; RM8 over https edited, sent</td><td>Pass</td></tr>
+    <tr><td>The page, Approve at 1440 x 900</td><td>RM7 200, sent as C13, 0 page errors</td><td>Pass</td></tr>
+    <tr><td>Phone on the secure name</td><td>not run (needs a person)</td><td>Needs a person</td></tr>
+  </table>
+  <figure><img src="shots/security-G1c-page-approve-1440.png" alt="R&amp;D thread on Alpha after page approvals: RM2 to RM8 sent, RM1, RM9, RM10 waiting" width="720"><figcaption>Alpha R&amp;D thread after the owner approvals: RM5 to RM8 sent by the owner, RM2 and RM3 sent by the F1 case, RM1 still waiting after 144 refused posts.</figcaption></figure>
+
+  <h2>P1: privacy</h2>
+  <table>
+    <tr><th>Check</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>Text grep, 30 patterns, no word bounds</td><td>2630 raw: 2325 base64 chance matches on pack lines, 252 allowed, 52 the old kind, 1 pre-existing default path layout (lib/config.mjs:70, since the first commit)</td><td>Pass</td></tr>
+    <tr><td>Old kind lines (field name &lt;old kind&gt;_at)</td><td>16 lines, 14 in 1.2.1: 2 new in test/agent-origin.test.mjs:362-363</td><td>F2 minor</td></tr>
+    <tr><td>Packs decoded</td><td>91 packs incl. 1.2.2 walkthrough and 7 parent 1.2.1 packs: 0 real hits</td><td>Pass</td></tr>
+    <tr><td>Pictures</td><td>475 hashed, 38 new, all viewed and OCR'd: only Alpha to Epsilon</td><td>Pass</td></tr>
+    <tr><td>Voices of new packs</td><td>240 of 240 clips transcribed, 0 names spoken</td><td>Pass</td></tr>
+    <tr><td>Screenshots in 1.2.2/qaqc and 1.2.1/qaqc/shots</td><td>placeholder projects only, owner "You"/"Owner"; this page's shot OCR'd clean</td><td>Pass</td></tr>
+    <tr><td>Emails, IPs, hosts, file names, commit author</td><td>placeholders only; orch &lt;orch@noreply.invalid&gt;</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>F1 (major) G1a: a new session that keeps the agent's JO_ keys, with curl as sender, approves as the owner</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/server.mjs:170-203</code> originOf: the curl leads its own group and session (line 199 skips <code>g === x</code>), the leader is alive so the leader-gone rule (line 200) does not fire, the chain ends at launchd, and ps -E prints no environment for /usr/bin/curl or /usr/bin/perl, so the kept JO_TOKEN is not seen; line 203 returns owner.</td></tr>
+    <tr><th>Proof</th><td>From the engine-started R&amp;D stand-in, environment unchanged: <code>( (sleep 0.5; exec /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /usr/bin/curl -s -X POST -H 'content-type: application/json' --data '{"name":"lead.approve","args":{"id":"RM2"}}' http://127.0.0.1:48920/p/proja/api/cmd) &amp;)</code> answered <code>{"ok":true,"result":{"id":"RM2","status":"sent","to":"projb","deliveredAs":"C1"}}</code>; node <code>spawn('/usr/bin/curl', ..., {detached: true})</code> from a short-lived parent, env kept: RM3 sent as C3. engine.log "proja RM2 delivered to projb as C1", "proja RM3 delivered to projb as C3". The same rule on a real Claude Code Bash command (build's originOf on the real ps table, the session as the marked pid): <code>perl -MPOSIX -e 'if (fork) { exit } POSIX::setsid(); exec "/bin/sleep", "44"'</code> reads as owner.</td></tr>
+    <tr><th>Expected</th><td>G1a: any process an agent session started is never the owner; the known limit needs a new session AND every JO_ key dropped. The decision: the mark survives system programs.</td></tr>
+    <tr><th>Actual</th><td>New session, every JO_ key kept, a system program as sender: owner, 2 deliveries. A one-liner.</td></tr>
+  </table>
+
+  <h3>F2 (minor) P1: 2 new lines with the old actor kind in a field name</h3>
+  <table>
+    <tr><th>Where</th><td><code>test/agent-origin.test.mjs:362</code>, <code>:363</code> (talk fixtures copying the stored field &lt;old kind&gt;_at)</td></tr>
+    <tr><th>Proof</th><td>grep without word bounds: 14 lines in 5545b6fe7, 16 in a4501abea; the 2 new ones are these. Same kind as 1.2.1 privacy F1 (jo later).</td></tr>
+    <tr><th>Expected</th><td>P1: no real names anywhere, 0 hits</td></tr>
+    <tr><th>Actual</th><td>2 more lines carry the owner's login prefix as a field name</td></tr>
+  </table>
+
+  <h2>How to re-run</h2>
+  <p>G1: <code>/tmp/a170/g1/s</code> (brain.mjs, harness.mjs, go.sh, spawn-det.mjs, post.mjs); replies in <code>/tmp/a170/g1/o</code>. P1: <code>/tmp/a170/p1</code> (pats.txt, filt.mjs, decode, ocr.sh, voice.sh). Real-session check: <code>/tmp/a170/own/eval.mjs</code>.</p>
+</main>
+</body>
+</html>

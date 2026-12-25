@@ -56,8 +56,8 @@ The engine answers on http (<code>port</code>, 4790) and, when it can, on https 
 an attached HTML file runs sandboxed: <code>Origin: null</code>), answers 403 <code>Writes come only from the orch page
 itself.</code>, whatever the address: such a page could otherwise write as the owner (approve an R&amp;D message). jo and
 agents send no <code>Origin</code>; the page sends its own.</p>
-<p>A tokenless <code>POST</code> from a process the engine started (any agent session, or anything it runs) is never
-the owner (1.2.1). For <code>lead.approve</code> (Edit then approve included) and <code>lead.reject</code> it is refused
+<p>A tokenless <code>POST</code> from a process the engine started (any agent session, or anything it runs, at any
+depth, also one that starts a session of its own or drops its environment) is never the owner (1.2.1, 1.2.3). For <code>lead.approve</code> (Edit then approve included) and <code>lead.reject</code> it is refused
 with <code>Only the owner can decide an R&amp;D message, on the page.</code> and nothing changes; the same refusal when the
 engine cannot tell within 1 s who sent a tokenless approve, reject or edit. Other tokenless commands from this machine
 work as before. The owner decides on the page, or with jo from a terminal they opened themselves.</p>

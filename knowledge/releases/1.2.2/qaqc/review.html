@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.2 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.2 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>a4501abea</code> (T1 to T4) · checked 2026-12-25 on <code>git archive a4501abea</code>, against 1.2.1 (<code>5545b6f</code>)</p>
+
+  <iframe class="video" title="Video: 1.2.2 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">How the new sender rule marks an agent, what was run, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th></tr>
+    <tr><td>Code review</td><td>Pass</td><td>0</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1</td><td>npm test on a clean archive, agent JO_* unset</td><td>0 failures</td><td>314 tests, 314 pass, 0 fail (51 s)</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>Version</td><td>1.2.2, asserted in test/answer-rules.test.mjs</td><td>package.json 1.2.2; answer-rules.test.mjs asserts 1.2.2</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>New test files in the commit</td><td>test/frame-limit.test.mjs present</td><td>in git show --stat (180 lines) and in the archive</td><td>Yes</td></tr>
+    <tr><td>Tests</td><td>New tests catch the old code</td><td>fail with 1.2.1 lib/ and web/ put back</td><td>10 of 53 fail on 1.2.1 code (agent-origin, F1 x4, E3, D1, D2, D4, C1); the E3 "talk closed: 2" case passes on both, as it should</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>node --check</td><td>every changed .mjs/.js</td><td>10 files, 0 errors</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>No new dependency</td><td>none; no outside URL or import in web/</td><td>0 dependencies; the only URL added is the SVG xmlns inside a CSS data: image</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>lib/flow.mjs stays pure</td><td>unchanged</td><td>empty diff</td><td>Yes</td></tr>
+    <tr><td>E3</td><td>One running rule</td><td>web/app.js running() = lib/engine.mjs summary()</td><td>app.js:360 running OR inRoom OR (waiting AND talk open); engine.mjs:180 running OR (waiting AND talk open). inRoom is only set by take() (app.js:552) on agents of the same set, so both give one count</td><td>Yes</td></tr>
+    <tr><td>E3</td><td>Tests seed the flow.mjs state, never inRoom</td><td>status waiting, talk, asks_at</td><td>page-render.test.mjs e3State: A4 waiting talk K4 (open), asserts no inRoom; agent-origin.test.mjs seeds the same through openStore and reads /api/state: 3, closed talk 2</td><td>Yes</td></tr>
+    <tr><td>E3</td><td>Settings &gt; Engine row</td><td>the waiting agent says "waiting for you in the room"</td><td>app.js:2455 engineAgent; asserted in the test</td><td>Yes</td></tr>
+    <tr><td>G1a</td><td>Every session spawner marks</td><td>runner, rnd, doctor</td><td>markSession() wraps the detached spawn in lib/runner.mjs:148, lib/rnd.mjs:96, lib/doctor.mjs:132; the main orch pid also read from main.json</td><td>Yes</td></tr>
+    <tr><td>G1a</td><td>No stale mark</td><td>dead pids dropped</td><td>engine.mjs:223 drops dead sessionMarks, every pid filtered by alive(); set capped at 5000</td><td>Yes</td></tr>
+    <tr><td>G1d</td><td>Real processes, engine-started R&amp;D stand-in</td><td>all cases refused, 0 deliveries</td><td>agent-origin.test.mjs: 48 cases (10 kinds x 4 addresses + reject + edit) each 400 with the refusal, engine log "tokenless sender is agent" 48 times, 0 deliveries; owner approval after: 1 delivery</td><td>Yes</td></tr>
+    <tr><td>G1d</td><td>QAQC rerun on the real process table</td><td>a detached poster of a detached session reads as agent</td><td>/tmp/a171/s/case2.mjs: (sleep 1; /bin/sleep) &amp; from a detached sh with JO_ keys: ppid 1, group leader gone, tty ?? : agent. script-based posters die with their pty (nothing left to post)</td><td>Yes</td></tr>
+    <tr><td>G1c</td><td>No false refusal of the owner's page</td><td>browser network processes read as owner</td><td>build's originOf on this machine's ps (1135 processes): every WebKit.Networking and Claude.app network process: owner</td><td>Yes</td></tr>
+    <tr><td>G1b</td><td>Time within 1 s</td><td>lookup under ORIGIN_MS</td><td>ps -E 78 ms + perl getsid of all 1135 pids 8 ms (the server asks only for the chain)</td><td>Yes</td></tr>
+    <tr><td>F1</td><td>Byte-counting reader</td><td>stops by 64 MB plus one part</td><td>web/files.js:234-245 counts value.byteLength per part, cancels the reader and aborts at once; header check kept; caller (files.js:298) opens by address online, Not saved offline</td><td>Yes</td></tr>
+    <tr><td>D2, D4</td><td>Upload picture and swatch</td><td>a button, the colour follows</td><td>button type=button data-plogopick clicks #pf-logofile (app.js:2983); input listener pfColor (app.js:2529); readHash drops the unsaved colour (app.js:600)</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>docs moved with behaviour</td><td>api.html, architecture.html, offline.html</td><td>api.html:71 running wording; api.html:171 main orch under "Only the owner can decide an R&amp;D message, on the page."; architecture.html:226-227 frame-limit row and page-rail "1.2.1 A1 to A4"; offline.html:106</td><td>Yes</td></tr>
+    <tr><td>Style</td><td>Comment style</td><td>plain sentences with the case</td><td>new comments name the row and finding (F115, F98, F116, F114); no banners added</td><td>Yes</td></tr>
+    <tr><td>W1</td><td>web/ on the old lib/</td><td>only data the old lib/ gives</td><td>the web changes read state.talks and agents (present in 1.2.0 state); no new route or command</td><td>Yes (static)</td></tr>
+  </table>
+
+  <h2>Notes for the product owner (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>Long-lived helpers of the owner's apps (Google Drive and Chrome crash handlers) also read as agent: ppid 1, no terminal, group leader gone.</td><td>lib/server.mjs originOf rule 3</td><td>They never post to the engine; the refusal side is the safe side.</td></tr>
+    <tr><td>Claude Code's Bash tool starts each command in a new session, not only a new group (measured: sh pid with sid = its own pid, parent the agent), so the getsid step rarely adds; rule 3 and the group leader walk carry the cases.</td><td>lib/server.mjs:116-128 comment</td><td>Every case still reads as agent; the comment is not wrong about set -m.</td></tr>
+    <tr><td>The no-reader fallback compares characters, not bytes, with 64 MB.</td><td>web/files.js:233</td><td>Every browser orch supports has a body reader.</td></tr>
+  </table>
+</main>
+</body>
+</html>

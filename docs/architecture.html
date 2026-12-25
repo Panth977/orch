@@ -98,7 +98,9 @@ secure name while its certificate is valid, the ports).</p>
 <h3>Agents</h3>
 <p><code>lib/runner.mjs</code> starts each job as <code>claude -p &lt;job prompt&gt; --output-format stream-json
 --json-schema &lt;outcome&gt; --append-system-prompt-file &lt;brief&gt; --session-id &lt;uuid&gt;</code> in the
-repository, detached, in its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The
+repository, detached, in its own process group, niced 11 more than the engine (every process it starts keeps that,
+whatever session or environment it takes, and only root can undo it: <code>lib/server.mjs</code> reads it to tell an
+agent's tokenless request from the owner's), writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The
 environment carries <code>JO_URL</code>, <code>JO_AGENT</code>, <code>JO_TOKEN</code>, <code>JO_FLAG</code>,
 <code>JO_PROJECT</code> and <code>bin/</code> on <code>PATH</code>. The outcome is
 <code>{ status: done|waiting|failed, summary, question_id? }</code>. A resume uses <code>--resume &lt;session&gt;</code>.
@@ -221,7 +223,7 @@ older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor 
 <tr><td><code>commit-author.test.mjs</code></td><td>Who signs the lead's commits: git's own identity, else the <code>commitAuthor</code> setting.</td></tr>
 <tr><td><code>jo-flags.test.mjs</code></td><td>Value flags of <code>jo</code> need a value; flags without one still work alone.</td></tr>
 <tr><td><code>test/lead-message.test.mjs</code></td><td>R&amp;D messages to a Lead room (1.2.0): <code>lead.message</code>, <code>lead.approve</code>, <code>lead.reject</code> through the engine with real tokens, refusal texts, one delivery per approval.</td></tr>
-<tr><td><code>test/agent-origin.test.mjs</code></td><td>Tokenless requests from a process the engine started (1.2.1 G1): through the engine over HTTP, a child of a stand-in agent posts <code>lead.approve</code>, <code>lead.reject</code> and Edit then approve without a token and gets <code>Only the owner can decide an R&amp;D message, on the page.</code>, 0 deliveries; a lookup that fails refuses the same; the owner still approves. (1.2.2 G1d): detached through sh, env -i with the parent gone, node, direct child and depth 5: all refused; E3 engine count on the flow.mjs state.</td></tr>
+<tr><td><code>test/agent-origin.test.mjs</code></td><td>Tokenless requests from a process the engine started (1.2.1 G1): through the engine over HTTP, a child of a stand-in agent posts <code>lead.approve</code>, <code>lead.reject</code> and Edit then approve without a token and gets <code>Only the owner can decide an R&amp;D message, on the page.</code>, 0 deliveries; a lookup that fails refuses the same; the owner still approves. (1.2.2 G1d): detached through sh, env -i with the parent gone, node, direct child and depth 5: all refused; E3 engine count on the flow.mjs state. (1.2.3 G1d, G1e): perl setsid then exec curl with the environment kept, with env -i, with no wait, and node detached curl with the environment kept and empty: all refused; the owner's own process and a zsh background job of it approve; on real ps a setsid chain from a session started like the engine's is an agent.</td></tr>
 <tr><td><code>test/composer-keys.test.mjs</code></td><td>The composer keys (1.2.1 B1), in a vm: Enter, Shift+Enter, Cmd/Ctrl+Enter and an input method composing at desktop and phone widths and on a touch-only device, empty text, the sent commands, focus kept.</td></tr>
 <tr><td><code>test/frame-limit.test.mjs</code></td><td>The 64 MB frame limit without a size header (1.2.2 F1).</td></tr>
 <tr><td><code>test/page-rail.test.mjs</code></td><td>The right rail per thread (1.2.1 A1 to A4), in a vm: room, R&amp;D, release thread, agent thread and task, what each rail holds, and the top bar's Files button only when its rail is drawn.</td></tr>

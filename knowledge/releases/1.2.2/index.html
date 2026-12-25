@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="assets/doc.css">
 </head>
 <body>
-<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="what-happened.html">What happened</a></nav>
 <main class="doc">
   <h1>1.2.2 Patch of 1.2.1</h1>
   <p class="sub">Patch · version <code>1.2.2</code> in <code>package.json</code> · fixes the 18 QAQC findings of 1.2.1 (F98 to F116)</p>
@@ -82,7 +82,10 @@
   </table>
   <p>Known limit, not a failure: a process that leaves the agent's mark on purpose by starting a new session of its own
   (for example node with <code>detached: true</code> or <code>setsid</code>) AND drops every JO_ key. That needs more than
-  a one-liner, and same-machine code running as the owner's user can always do this; it stays in Out.</p>
+  a one-liner, and same-machine code running as the owner's user can always do this; it stays in Out. The same holds for a
+  tokenless decision handed to another service that starts it fresh under launchd (launchctl submit, at, osascript or
+  open -a Terminal, the owner's running tmux server): known limit L1, for a later release (M365). A tokenless sender with no
+  terminal whose group or session leader is gone counts as an agent and is refused; each refusal is logged in engine.log.</p>
 
   <h2>D Reach (F108 to F114)</h2>
   <p>Replaces 1.2.1 D1's check. The rule is measured on every visible target, never on a list of selectors: every
@@ -158,6 +161,8 @@
   <ul>
     <li>A same-machine process that starts its own new session and drops every JO_ key (the G known limit). The owner's
     user runs the agents; a full boundary needs a separate user or a sandbox, a product question for a later release.</li>
+    <li>A tokenless decision handed to another service (launchctl submit, at, osascript or open -a Terminal, the owner's
+    tmux server): known limit L1, in jo later (M365).</li>
     <li>New look or layout changes beyond the sizes named in C1 and D1.</li>
     <li>Anything found while building: <code>jo later add</code>.</li>
   </ul>
