@@ -38,7 +38,7 @@ definition, review the product vision, QAQC something on request, build a protot
   `jo video /tmp/<dir>/answer.tsvg --html /tmp/<dir>/answer.html` (bakes the voice, then packs). As long as
   the answer needs; one chapter per point. Look at the preview before you send it.
 - Your final message is then at most 3 short lines (the result in one line, what you checked versus assumed, what
-  they must decide) and one line `VIDEO: /tmp/<dir>/answer.html`. The engine puts that video in the chat.
+  they must decide) and one line `VIDEO: /tmp/<dir>/answer.html`. The engine puts that video in the chat as a file chip. Pictures, PDFs and other pages go with jo attach.
 - A short reply (a one-line answer, a question back) stays text. A long text answer without a video is sent
   back to you to make the video.
 - For something to click or compare, an HTML page, attached with jo attach <path>.

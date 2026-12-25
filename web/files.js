@@ -82,6 +82,29 @@
     next: svg('<path d="m7.5 4.5 5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
   };
 
+  // 1.2.4 K2: whether an .html is a TSVG video page or another page shows only in the file. The lightbox reads it
+  // anyway to frame it, so it learns the kind there and keeps it per address on this device (500 at most); web/app.js
+  // asks it before guessing from the name and size. A TSVG page names its maker in the head.
+  const isTsvg = (html) => /<meta\b[^>]*\bname=["']?generator["']?[^>]*\bcontent=["']?TSVG\b/i.test(String(html).slice(0, 8192));
+  const KINDS = 'orch.pageKinds';
+  let kinds = null;
+  const kindsMap = () => {
+    if (kinds) return kinds;
+    kinds = new Map();
+    try { for (const [u, k] of JSON.parse(globalThis.localStorage?.getItem(KINDS) ?? '[]')) if (k === 'video' || k === 'page') kinds.set(String(u), k); } catch {}
+    return kinds;
+  };
+  const learned = (url) => kindsMap().get(String(url ?? '')) ?? null;
+  function learn(url, k) {
+    const m = kindsMap();
+    if (m.get(url) === k) return false;
+    m.delete(url);
+    m.set(url, k);
+    while (m.size > 500) m.delete(m.keys().next().value);
+    try { globalThis.localStorage?.setItem(KINDS, JSON.stringify([...m])); } catch {}
+    return true;
+  }
+
   // The lists a click steps through, by key: a message's files, or a rail's list ("rail:<key>").
   const lists = new Map();
   // Kept for the messages drawn lately: a long session never grows it past 500 lists.
@@ -288,11 +311,17 @@
     }
     if (!lb || lb.gen !== gen) return;
     stage.innerHTML = saved ? stageHtml(f) : notSaved(f);
-    const fr = saved && framed(f) && stage.querySelector('iframe[data-frame]');
+    let fr = saved && framed(f) && stage.querySelector('iframe[data-frame]');
     if (fr) {
       let got = null;
       try { lb.ac = new AbortController(); got = await pageText(f.url, lb.ac); } catch {}
       if (!lb || lb.gen !== gen) return;
+      if (got?.text != null && /\.html?$/i.test(f.url.split('?')[0])) {
+        // What the file is decides the frame: a TSVG page plays at 16:9, any other page fills the lightbox.
+        const want = isTsvg(got.text) ? 'video' : 'page';
+        if (want !== (f.plain ? kindOf(f.name) : f.kind)) { stage.innerHTML = stageHtml({ ...f, kind: want, plain: false }); fr = stage.querySelector('iframe[data-frame]'); }
+        if (learn(f.url, want)) { try { ctx.learned?.(); } catch {} }
+      }
       if (got?.text != null) fr.srcdoc = frameDoc(got.text, f.url);
       else if (got?.missing || !(ctx.online?.() ?? true)) stage.innerHTML = notSaved(f);
       else fr.src = f.url; // read failed online (too big, an old engine's answer): open it by its address, as 1.2.0
@@ -440,5 +469,5 @@
     if (!now) to?.focus?.({ preventScroll: true });
   }
 
-  window.orchFiles = { kindOf, chips, rail, bind, open, close, sizeText, cutName, norm, framed, frameDoc, isOpen: () => !!lb };
+  window.orchFiles = { kindOf, chips, rail, bind, open, close, sizeText, cutName, norm, framed, frameDoc, isTsvg, learned, isOpen: () => !!lb };
 })();

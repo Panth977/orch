@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.4 Patch of 1.2.3</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.4 Patch of 1.2.3</h1>
+  <p class="sub">Patch · fixes F142, the owner's bug: an agent's page or video is squeezed into the message. After 1.2.4 it is a small file chip that opens full screen.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.4 Patch of 1.2.3" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The bug, the one rule that fixes it, where it applies, and how QAQC checks it.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>Every page or video an agent puts in a message is a 48 px file chip, like every other attachment since 1.2.0.
+  A click opens it in the full-screen lightbox. It counts in "Files N" and in the rail. No message draws an
+  agent's page or video inline any more. Nothing else on the page changes.</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>K Chips, not frames</td><td>An agent's page or video (R&amp;D answer, VIDEO: line, form video) is a chip that opens the lightbox and is in Files N.</td><td>K1-K7</td><td>Gate</td></tr>
+      <tr><td>R R&amp;D files</td><td>R&amp;D hands pictures, PDFs and extra pages with jo attach; they show as chips beside the answer.</td><td>R1</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>Tests, version, the page on the old lib/, docs and briefs, one note to the owner.</td><td>T1, V1, W1, DOC, O1</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner</h2>
+  <p>The owner's words on F142: "all this is not so good, plz show them in a small files cards manner, and on click
+  open in full screen so i can experience them this way i cannot experience anything." Their screenshot showed a
+  playground squeezed into the R&amp;D message and "Files 0".</p>
+
+  <h2>Decided by the product owner</h2>
+  <p>Details inside the owner's decision, settled in the 1.2.4 thread (M535, from M530):</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>The R&amp;D answer's page</td><td>A chip only (Video or Page kind). No inline preview, no thumbnail of the page itself.</td></tr>
+      <tr><td>Other agents' VIDEO: lines and the form video</td><td>Chips too. A form's video is a chip in the form card's head.</td></tr>
+      <tr><td>Voice notes</td><td>Stay inline audio players, as today. They are small by nature.</td></tr>
+      <tr><td>Pictures and PDFs from R&amp;D</td><td>Through jo attach (1.3.0 F3, with the 1.3.1 J1-J3 limits). Nothing new to build there.</td></tr>
+      <tr><td>Old stored messages</td><td>Drawn the new way at render. Nothing in state.json changes; nothing migrated.</td></tr>
+      <tr><td>Starting tree</td><td>1.2.4 builds on the tree as it is at build start (1.3.1 or later), not on c40a68c.</td></tr>
+      <tr><td>Version</td><td>package.json "version" never goes down: it stays as the tree has it (1.3.x). The lead tags the build v1.2.4.</td></tr>
+      <tr><td>Product Knowledge and release pages</td><td>Not touched. Their videos are documents, embedded with iframe class "video" by rule R2; this patch is about messages.</td></tr>
+      <tr><td>The release view's story card "How &lt;id&gt; went" (the task manager's story video)</td><td>Unchanged: it stays an inline video in the release view. It is part of a release page, like a document's own video, not a message: no chip, not counted in Files N or the rail. K5 does not cover it (M547).</td></tr>
+    </tbody>
+  </table>
+  <p>This replaces the 1.2.0 C3 row "Main video of a message" (knowledge/releases/1.2.0/thread-files-and-forms.html), which kept the inline player.</p>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row holds on <code>git archive &lt;build commit&gt;</code>, on a scratch
+  engine (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>)
+  with the placeholder projects Alpha, Beta (ids proja, projb) and the stand-ins <code>test/fake-claude.mjs</code>,
+  <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>. Widths: 1440 x 900 and 390 x 844.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>K1</td><td>An R&amp;D answer with a VIDEO: page shows that page as one 48 px chip under the answer's text, never as a frame in the bubble.</td><td>The F142 case: R&amp;D thread R1 with an answer whose page is rnd-R1-1.html (a compare page) and one with a TSVG video page. Count iframes and chips inside the R&amp;D message at both widths.</td><td>0 iframes in any message; 1 chip each</td></tr>
+      <tr><td>K2</td><td>The chip says what it is: Video for a TSVG video page, Page for any other .html; name and size as 1.2.0 C3 ("Video · 648 KB", "Page · 40 KB").</td><td>Read both chips of K1.</td><td>Kind and size right</td></tr>
+      <tr><td>K3</td><td>A click (or Enter on the focused chip) opens the full-screen lightbox: a video plays at 16:9 as large as fits, a page fills the lightbox, sandboxed. Close by X, Escape, scrim, Back; focus returns to the chip.</td><td>Click each K1 chip at both widths; play, close each way.</td><td>Opens within 300 ms of the click; plays; 4 of 4 ways close</td></tr>
+      <tr><td>K4</td><td>Every agent's page or video in a message counts in "Files N" and is listed in the rail (Files sheet under 1280 px), in thread order with the other files.</td><td>F142 thread: answer page plus the owner's sketch.png.</td><td>"Files 2", rail lists both</td></tr>
+      <tr><td>K5</td><td>The same chip rule holds in every thread with agent videos: Lead room (#/chat), room talk, every R&amp;D thread, the Main agent thread on home, the Setup thread, the release thread.</td><td>Seed one VIDEO: message in each; count iframes and chips.</td><td>0 iframes; 1 chip each</td></tr>
+      <tr><td>K6</td><td>A form's video is a chip in the form card's head (above the questions). The chip opens the lightbox; answering, the recommended pill and Send work as before.</td><td>Seed a form with a video (jo ask --form --video on the scratch engine); open, close, answer.</td><td>0 iframes in the card; answer stored once</td></tr>
+      <tr><td>K7</td><td>Edge cases: a message whose video is also in its attachments shows one chip, not two. A video file that is gone shows the chip "Missing" in --bad and opens nothing. Offline, a page not saved on the device opens the lightbox with "Not saved on this device. Open it once online to keep it." A stored message from before 1.2.4 (m.video only) shows the chip too. Voice notes stay inline audio players and are not chips.</td><td>Seed each case in the F142 thread; one offline run with the engine stopped.</td><td>Each as written</td></tr>
+      <tr><td>R1</td><td>An R&amp;D session hands a picture and a PDF with jo attach: both show as chips in its R&amp;D thread, beside its answer's video chip, and step together in the lightbox.</td><td>Stand-in R&amp;D answer that runs jo attach /tmp/&lt;scratch&gt;/a.png and /tmp/&lt;scratch&gt;/b.pdf (1.3.1 J limits hold).</td><td>3 chips; arrows step 3 of 3</td></tr>
+      <tr><td>T1</td><td>A test pins K1, K4, K6 and K7: a message with m.video renders a chip and no iframe, filesOf counts it, one chip when it is also an attachment, the form head chip. New file <code>test/video-chip.test.mjs</code>.</td><td>Read the test; npm test.</td><td>Passes</td></tr>
+      <tr><td>V1</td><td>npm test passes on a clean copy of the build commit; package.json "version" is unchanged from the starting tree (never lower).</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>W1</td><td>The patched page works on the OLD lib/ that the live engine runs before the owner restarts: chips draw from the same m.video field.</td><td>Build's web/ served by c40a68c's lib/ on a scratch engine; open the K1 and K6 threads.</td><td>0 console errors; chips shown</td></tr>
+      <tr><td>DOC</td><td>The docs and briefs say the video shows as a chip (table below).</td><td>Read each named file.</td><td>Every row</td></tr>
+      <tr><td>O1</td><td>The owner is told once: "1.2.4: agents' pages and videos are now file chips that open full screen. Reload every open orch tab. No restart needed for 1.2.4." (Main room and the 1.2.4 release thread.)</td><td>Read both.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>K The chip</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><strong>Alpha / R&amp;D / R1 Check the numbers</strong> · Files 3</p>
+    <p>R&amp;D · 18:04 · Two ways to lay out the cache screen. Open the compare page.</p>
+    <p style="border:1px solid #555;border-radius:10px;padding:6px 10px;margin:4px 0;max-width:260px">[play] rnd-R1-1.html<br>Page · 40 KB</p>
+    <p style="border:1px solid #555;border-radius:10px;padding:6px 10px;margin:4px 0;max-width:260px">[img] a.png<br>Image · 2 MB</p>
+    <p style="border:1px solid #555;border-radius:10px;padding:6px 10px;margin:4px 0;max-width:260px">[pdf] b.pdf<br>PDF · 1.1 MB</p>
+  </div>
+  <div class="phone">
+    <p><strong>Lightbox, 390 px</strong></p>
+    <p>rnd-R1-1.html · 40 KB · 1 of 3 · Download · X</p>
+    <p style="border:1px solid #555;height:120px;padding:6px">The compare page, full screen, sandboxed</p>
+    <p>&lt; &gt; arrows, swipe, Escape, Back</p>
+  </div>
+  <figcaption>After 1.2.4: the answer's page is a chip beside the attached files; a click opens it full screen. Before: a 738 x 414 px frame (350 x 196 on a phone) in the bubble, Files 0.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Where the video comes from</th><th>Before 1.2.4</th><th>After 1.2.4</th></tr></thead>
+    <tbody>
+      <tr><td>R&amp;D answer (VIDEO: line)</td><td>Inline frame, not in Files</td><td>Chip under the text, in Files</td></tr>
+      <tr><td>Any agent's VIDEO: line in a room or thread</td><td>Inline player</td><td>Chip under the text, in Files</td></tr>
+      <tr><td>Form video (jo ask --video)</td><td>Inline player above the questions</td><td>Chip in the form head, in Files</td></tr>
+      <tr><td>Voice note</td><td>Inline audio</td><td>Inline audio (unchanged)</td></tr>
+      <tr><td>Product Knowledge and release pages</td><td>iframe class "video"</td><td>Unchanged (documents, not messages)</td></tr>
+    </tbody>
+  </table>
+  <p>Order inside one message: the message's own video chip first, then its attachments in their order. The lightbox
+  arrows step through them in that order; in the rail, through the rail's list.</p>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>New wording</th></tr></thead>
+    <tbody>
+      <tr><td>docs/concepts.html (the VIDEO: line, near line 171)</td><td>"... names it on a VIDEO: &lt;file&gt;.html line; the page shows it as a file chip that opens full screen."</td></tr>
+      <tr><td>roles/rnd.md, roles/home.md ("The engine puts that video in the chat.")</td><td>"The engine puts that video in the chat as a file chip. Pictures, PDFs and other pages go with jo attach."</td></tr>
+      <tr><td>docs/architecture.html (test table)</td><td>A row for test/video-chip.test.mjs: "agent videos as chips: no inline frame, counted in Files, one chip per file, form head".</td></tr>
+    </tbody>
+  </table>
+  <p>roles/ is read live: keep each file valid at every save.</p>
+
+  <h2>Owned paths</h2>
+  <p>The task manager splits these; every file the build changes is named here by full path:
+  <code>web/app.js</code>, <code>web/files.js</code>, <code>web/app.css</code> (if the chip in the form head needs a rule),
+  <code>test/video-chip.test.mjs</code> (new), <code>docs/concepts.html</code>, <code>docs/architecture.html</code>,
+  <code>roles/rnd.md</code>, <code>roles/home.md</code>, and this document, <code>knowledge/releases/1.2.4/index.html</code>
+  with <code>knowledge/releases/1.2.4/assets/walkthrough.html</code> and <code>knowledge/releases/1.2.4/assets/doc.css</code>.
+  lib/ does not change in 1.2.4. 1.3.2 is queued and may touch web/app.js: a 1.2.4 task waits only for an unfinished
+  task on the same file.</p>
+
+  <h2>Out of 1.2.4</h2>
+  <ul>
+    <li>A thumbnail or small live preview of a page in its chip (the owner asked for small cards only).</li>
+    <li>Any change to how documents (Product Knowledge, release and QAQC pages) embed their videos.</li>
+    <li>The release view's story card "How &lt;id&gt; went": stays an inline video, as today (M547).</li>
+    <li>New attach limits or a FILE: line in R&amp;D answers: jo attach as of 1.3.1 is the way.</li>
+    <li>Any migration of stored messages; any lib/ change; any engine restart for 1.2.4.</li>
+    <li>The open 1.3.1 findings (patch 1.3.2): known, not 1.2.4 failures.</li>
+  </ul>
+</main>
+</body>
+</html>

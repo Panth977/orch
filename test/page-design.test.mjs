@@ -269,7 +269,7 @@ test('N6: home lists Starred, a divider Others, then the rest, each card with it
 // ── C5: the form card ──
 function formVm() {
   return lift(['esc', 'NOFILL', 'hhmm', 'clock', 'warn', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'formOf', 'OTHER_MAX', 'qHead', 'sendLabel', 'qForm', 'ansWaits', 'qLocked', 'qAnswered', 'withdrawnText', 'qWithdrawn', 'ANSWER_TOAST', 'answerToast'], {
-    DEMO: false, ui: { sentAns: {}, offline: false }, pname: (p) => ({ 'product-owner': 'Product owner' })[p] ?? p, mediaFrame: () => '', mediaUrl: (x) => x,
+    DEMO: false, ui: { sentAns: {}, offline: false }, pname: (p) => ({ 'product-owner': 'Product owner' })[p] ?? p, qVideo: () => '', mediaUrl: (x) => x, // 1.2.4 K6: the form's video is a chip (test/video-chip.test.mjs), no frame
   });
 }
 const Q = { id: 'Q1', from: 'product-owner', text: 'Pick the look', form: [

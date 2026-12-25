@@ -51,7 +51,7 @@ commands (`jo show`, `jo status`, `jo read <document>`) where `jo project show` 
   `jo video /tmp/<dir>/answer.tsvg --html /tmp/<dir>/answer.html` (bakes the voice, then packs). One chapter per
   point. Look at the preview before you send it.
 - Your final message is then at most 3 short lines (the result in one line, what you checked versus assumed, what
-  they must decide) and one line `VIDEO: /tmp/<dir>/answer.html`. The engine puts that video in the chat.
+  they must decide) and one line `VIDEO: /tmp/<dir>/answer.html`. The engine puts that video in the chat as a file chip. Pictures, PDFs and other pages go with jo attach.
 - A short reply (a one-line answer, a question back, a project created) stays text.
 - Ask when the request is unclear; do not guess.
 

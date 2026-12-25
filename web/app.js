@@ -1406,6 +1406,7 @@ function settledBy(m) {
   return { pic: role ? avatar(role, true) : '', name: `<a class="mono" href="${href('a', m.resolved_by)}">${esc(m.resolved_by)}</a> ` };
 }
 /** One message as a bubble. `first` = it starts a run of the same sender: avatar and name only there. */
+// 1.2.4 K5: a thread message's video and files are chips too (the rail already counted its files).
 function msgView(m, r, first = true) {
   const by = m.by ?? 'lead';
   const kind = m.kind ?? 'note';
@@ -1417,7 +1418,7 @@ function msgView(m, r, first = true) {
     <div class="rb">${first ? `<div class="rname">${esc(pname(by))}${m.agent ? `<a class="mono" href="${href('a', m.agent)}" title="Open the session of ${esc(m.agent)}">${esc(m.agent)}</a>` : ''}</div>` : ''}
       <div class="rbub">${tags ? `<div class="rtags">${tags}</div>` : ''}
         ${clamp(m.id, `<div class="mt" data-say="t-${esc(r.id)}-${esc(m.id)}">${mdx(m.text, r)}</div>`, m.text.length > 520 || m.text.split('\n').length > 8)}
-        ${refs ? `<div class="refs">${refs}</div>` : ''}
+        ${refs ? `<div class="refs">${refs}</div>` : ''}${fileChips(msgFiles(m), m.id)}
         <div class="rmeta">${sayBtn(`t-${esc(r.id)}-${esc(m.id)}`)}<span class="mono">${esc(m.id)}</span><span title="${esc(m.at)}">${clock(m.at)}</span></div></div>
       ${m.resolution ? `<div class="rrep">${settled.pic}<div>${settled.name}${rich(m.resolution, r)}</div></div>`
     : m.status === 'open' ? `<div class="ropen">${warn('Open')}waits for ${esc(pname(m.to))}</div>` : ''}
@@ -1652,8 +1653,8 @@ function bubble(m, mini = false) {
     ? `<span class="tag" data-k="${m.kind}">${m.kind}</span>${m.status ? `<span class="tag st" data-s="${esc(m.status)}">${esc({ new: 'sent', working: 'being worked on', done: 'handled' }[m.status] ?? m.status)}</span>` : ''}`
     : m.kind === 'question' && (mini || !q) ? `<span class="tag" data-k="question">question from ${esc(pname(q?.from ?? 'product-owner'))}</span>` : '';
   const by = m.from === 'agent' ? m.role : me ? 'owner' : q && q.agent ? q.from : 'lead';
-  return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${(q && q.status !== 'withdrawn') || m.video ? ' wide qcard' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
-    ${me ? toLine(m) : ''}${tag ? `<div class="tags">${tag}</div>` : ''}${text ? `<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>` : ''}${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video: ${esc(text)}`)}</div>` : ''}${fileChips(attsOf(m), m.id)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
+  return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${q && q.status !== 'withdrawn' ? ' wide qcard' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
+    ${me ? toLine(m) : ''}${tag ? `<div class="tags">${tag}</div>` : ''}${text ? `<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>` : ''}${fileChips(q && !mini ? attsOf(m) : msgFiles(m), m.id)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
     <div class="bm">${me ? '' : sayBtn(`c-${esc(m.id)}`)}${me ? 'You' : esc(by === 'lead' ? 'Lead' : short(by, m.agent ?? q?.agent))} · ${clock(m.at)}${me ? leadMark(m) : ''}</div>${me && m.rerouted ? `<div class="rerouted">${esc(rerouteText(m.rerouted))}</div>` : ''}</div></div>`;
 }
 /** S4, I8: where an owner's message went, above its bubble: "To Developer A187", "To Product owner A51 · added to its
@@ -1722,12 +1723,14 @@ ui.otherOpen = new Set(); // "<qid>/<id>": the Other... field is open
 ui.changing = new Set(); // question ids the owner reopened with "Change answers"
 const OTHER_MAX = 300;
 const qHead = (q, form) => `<div class="qhead"><b class="qtitle">${esc(q.text)}</b><span class="faint small">${esc(pname(q.from ?? 'product-owner'))} · <span class="qprog" id="prog-${esc(q.id)}">0 of ${form.length} answered</span></span></div>`;
+// K6: a form's video is one chip in the card's head, above the questions; it opens the lightbox like any chip.
+const qVideo = (q) => { const v = vidOf(q); return v ? `<div class="qvchip">${fileChips([v], `q-${q.id}`)}</div>` : ''; };
 const sendLabel = (n, of) => (n >= of ? 'Send answers' : `Answer ${of - n} more`);
 function qForm(q, send = 'Send answers', lock = null) {
   const form = formOf(q);
   if (lock) return qLocked(q, form, lock);
   return `<div class="qform" data-q="${esc(q.id)}" data-send="${esc(send)}">${qHead(q, form)}
-    ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
+${qVideo(q)}
     <ol class="qlist">${form.map((x, i) => `<li class="qitem" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
       <div class="qopts" role="radiogroup" aria-label="${esc(x.q)}">${x.options.map((o, k) => `<button type="button" class="qopt${x.recommended === k ? ' rec' : ''}" role="radio" aria-checked="false" data-pick="${esc(q.id)}" data-id="${esc(x.id)}" data-text="${esc(o)}">${esc(o)}${x.recommended === k ? '<em>Recommended</em>' : ''}</button>`).join('')}<button type="button" class="qopt qoth" role="radio" aria-checked="false" data-othpick="${esc(q.id)}" data-id="${esc(x.id)}">Other...</button></div>
       <input class="qother" id="oth-${esc(q.id)}-${esc(x.id)}" data-other="${esc(q.id)}" maxlength="${OTHER_MAX}" placeholder="Your own answer" aria-label="Your own answer" hidden ${DEMO ? 'disabled' : ''} name="search-other" ${NOFILL}>
@@ -1745,7 +1748,7 @@ function qLocked(q, form, ob) {
   // or once the engine did not answer in time (the outbox holds it), never while the request is in flight.
   const sending = !obBad(ob) && (ui.sentAns[q.id] === ob || !ansWaits(ob));
   return `<div class="qform locked" data-q="${esc(q.id)}" data-locked="1">${qHead(q, form).replace(/0 of (\d+) answered/, (z, n) => `${n} of ${n} answered`)}
-    ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
+${qVideo(q)}
     <ol class="qlist">${form.map((x, i) => `<li class="qitem decided" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
       <div class="qopts" role="radiogroup">${x.options.map((o, k) => `<button type="button" class="qopt${x.recommended === k ? ' rec' : ''}${ans[x.id] === o ? ' on' : ''}" role="radio" aria-checked="${ans[x.id] === o}" disabled>${esc(o)}</button>`).join('')}</div>
       ${ans[x.id] && !x.options.includes(ans[x.id]) ? `<div class="qother lockedv">${esc(ans[x.id])}</div>` : ''}</li>`).join('')}</ol>
@@ -1761,12 +1764,12 @@ function qAnswered(q) {
   const line = q.defaulted && !q.changed
     ? `<div class="qdef">${warn('No answer')}No answer in 20 min: went on with the recommended answers at ${clock(q.answered_at)}</div>`
     : `<div class="qsent">Sent ${clock(q.changed?.at ?? q.answered_at)}</div>`;
-  return `<div class="qdone" data-q="${esc(q.id)}">${qHead(q, form).replace(/0 of (\d+) answered/, (z, n) => `${n} of ${n} answered`)}<ol>${form.map((x) => `<li><span class="faint">${esc(x.q)}</span><b>${esc(ans[x.id] ?? '')}</b></li>`).join('')}</ol>${note ? `<div class="faint small">Note: ${esc(note)}</div>` : ''}
+  return `<div class="qdone" data-q="${esc(q.id)}">${qHead(q, form).replace(/0 of (\d+) answered/, (z, n) => `${n} of ${n} answered`)}${qVideo(q)}<ol>${form.map((x) => `<li><span class="faint">${esc(x.q)}</span><b>${esc(ans[x.id] ?? '')}</b></li>`).join('')}</ol>${note ? `<div class="faint small">Note: ${esc(note)}</div>` : ''}
     <div class="qsend">${line}${can && !DEMO ? `<button class="btn small" data-qchange="${esc(q.id)}">Change answers</button>` : ''}</div></div>`;
 }
 /** B3: "Withdrawn by the product owner at 06:59", the same for every persona ("the developer team", "the lead"). */
 const withdrawnText = (q) => `Withdrawn by the ${pname(q.from ?? 'product-owner').toLowerCase()} at ${hhmm(q.withdrawn_at)}`;
-const qWithdrawn = (q) => `<div class="qform gone" data-q="${esc(q.id)}"><b class="qtitle">${esc(q.text)}</b><div class="faint">${esc(withdrawnText(q))}</div></div>`;
+const qWithdrawn = (q) => `<div class="qform gone" data-q="${esc(q.id)}"><b class="qtitle">${esc(q.text)}</b><div class="faint">${esc(withdrawnText(q))}</div>${qVideo(q)}</div>`;
 /** What the owner picked for one decision: their own words (Other..., not empty) win over a picked option. */
 function qValue(qid, id) {
   const open = ui.otherOpen.has(`${qid}/${id}`);
@@ -1842,7 +1845,46 @@ const withMsg = (a, msg) => (a && typeof a === 'object' ? { ...a, msg } : { name
 // I5: the payload lists each item's files as { name, url, bytes, kind } beside its stored paths (an old lib/ has the
 // paths only: names, "File", no size).
 const attsOf = (m) => (Array.isArray(m?.files) ? m.files : Array.isArray(m?.attachments) ? m.attachments : []);
-const filesOf = (msgs) => msgs.flatMap((m) => attsOf(m).filter((a) => !isSound(a)).map((a) => withMsg(a, m.id))).reverse(); // newest first
+// 1.2.4 K1, K2: a message's own video (m.video, a form's q.video) is a file chip like its attachments, never a frame
+// in the bubble (F142: an R&D page squeezed into 738 x 414 px, Files 0). The payload's videoFile gives its name and
+// size (lib/server.mjs, every lib since 1.2.0); with none, the stored name and no size. Kind: a q-*.html (the engine
+// writes it from a .tsvg) or a .tsvg.zip is a Video; any other .html is a Video when it is a TSVG page, else a Page.
+// What the lightbox learned from the file itself wins over the name.
+// The page cannot read the file without downloading it (and the service worker saving it), so it goes by what the
+// lightbox learned when it was opened, else by size: a TSVG page carries its player inline, never under 400 KB here
+// (the smallest of the repository's is 786 KB), while compare pages and playgrounds are tens of KB.
+const VIDEO_MIN = 400 * 1024;
+function vidKind(name, url, bytes) {
+  const n = String(name).toLowerCase();
+  if (/\.tsvg\.zip$/.test(n)) return 'video';
+  if (!/\.html?$/.test(n)) return window.orchFiles?.kindOf?.(n) ?? 'video';
+  const k = window.orchFiles?.learned?.(url);
+  if (k) return k;
+  if (/^q-[^/]*\.html$/.test(n)) return 'video';
+  return typeof bytes === 'number' && bytes < VIDEO_MIN ? 'page' : 'video';
+}
+const vidOf = (x) => {
+  if (!x || typeof x.video !== 'string' || !x.video) return null;
+  const f = x.videoFile && typeof x.videoFile === 'object' ? x.videoFile : null;
+  const name = String(f?.name || x.video).split('/').pop();
+  const url = f?.url || mediaUrl(x.video);
+  const bytes = f ? (typeof f.bytes === 'number' ? f.bytes : f.bytes === null ? null : undefined) : undefined;
+  return { name, url, bytes, kind: vidKind(name, url, bytes), video: true };
+};
+/** A message's files as its chips show them: its own video first (a form's, for a question message), then its
+ *  attachments in their order; an attachment that is that same video is the one chip (K7). */
+function msgFiles(m) {
+  const q = m?.kind === 'question' && !m.video ? (S().questions ?? []).find((x) => x.id === m.question) : null;
+  const v = vidOf(m?.video ? m : q);
+  const l = attsOf(m);
+  if (!v) return l;
+  // a url is percent-encoded (a bad one stays as it is); a stored path is the name itself
+  const dec = (u) => { try { return decodeURIComponent(u); } catch { return u; } };
+  const leafOf = (a) => (a && typeof a === 'object' ? (a.url ? dec(String(a.url).split('?')[0].split('/').pop()) : String(a.name ?? '').split('/').pop()) : String(a ?? '').split('/').pop());
+  const vl = leafOf({ url: v.url });
+  return [v, ...l.filter((a) => leafOf(a) !== vl && !(a && typeof a === 'object' && a.url && a.url === v.url))];
+}
+const filesOf = (msgs) => msgs.flatMap((m) => msgFiles(m).filter((a) => !isSound(a)).map((a) => withMsg(a, m.id))).reverse(); // newest first
 /** The release bars of the rail's Progress: DEV, QAQC, DEPLOY done / total. */
 function releaseBars(r) {
   if (!r) return '<p class="faint small">No release building</p>';
@@ -2009,7 +2051,7 @@ async function cmdStrict(name, args, opts = {}) {
 const MARK_OFF = 'Restart orch at normal priority to decide R&D messages.';
 const markOffRefusal = (name, d) => (name === 'lead.approve' || name === 'lead.reject') && !!(d?.markOff ?? d?.state?.markOff);
 const leadCtx = () => ({ self: PROJ, name: projName, archived: projArchived, online: () => !ui.offline, chips: window.orchFiles?.chips ?? null, hhmm, cmd: cmdStrict, render: () => { ui.last.main = ''; schedule(); } });
-const filesCtx = () => ({ online: () => !ui.offline, saved: savedFile, goTo: goToMsg, closeRail: () => railToggle(false) });
+const filesCtx = () => ({ online: () => !ui.offline, saved: savedFile, goTo: goToMsg, closeRail: () => railToggle(false), learned: () => schedule() });
 /** The R&D message cards of a thread, as rows to merge with its messages by time (R2). */
 function leadCards(s) {
   const L = window.orchLeadMsg;
@@ -2027,9 +2069,9 @@ function agentBubble(m) {
   const a = agent(m.agent);
   const t = talkOf(m.agent);
   const last = t && t.id === m.talk && !S().chat.some((x) => x.at > m.at && (x.talk === m.talk || x.to?.includes(m.agent)));
-  return `<div class="bub ag${t?.asks_at && last ? ' ask' : ''}${m.video ? ' wide' : ''}" style="--c:var(${PCOL[m.role] ?? '--text3'})">${avatar(m.role)}<div class="bb">
+  return `<div class="bub ag${t?.asks_at && last ? ' ask' : ''}" style="--c:var(${PCOL[m.role] ?? '--text3'})">${avatar(m.role)}<div class="bb">
     <div class="rname">${esc(ONE[m.role] ?? pname(m.role))}<a class="mono" href="${href('a', m.agent)}" title="Open its session">${esc(m.agent)}${a?.task ? ` · ${esc(a.task)}` : ''}</a></div>
-    <div class="bt" data-say="c-${esc(m.id)}">${mdx(m.text, a?.release && rel(a.release))}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}${fileChips(attsOf(m), m.id)}
+    <div class="bt" data-say="c-${esc(m.id)}">${mdx(m.text, a?.release && rel(a.release))}</div>${fileChips(msgFiles(m), m.id)}
     ${last && m.options?.length ? `<div class="replies qopts">${m.options.map((o) => `<button class="rep qopt" data-reply="${esc(m.agent)}" data-text="${esc(o)}" title="Sends it to ${esc(short(m.role, m.agent))}">${esc(o)}</button>`).join('')}</div>` : ''}
     <div class="bm">${sayBtn(`c-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`;
 }
@@ -2437,7 +2479,7 @@ function rndItems(s) {
   if (!s) return mine;
   const msgs = s.messages.map((m) => ({ at: m.at, row: [m.id, m.from === 'sys' ? `<div class="sys">${esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`
     : isMe(m.from) ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(attsOf(m), m.id)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`
-      : `<div class="bub ag wide" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}${fileChips(attsOf(m), m.id)}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`, !isMe(m.from) && m.from !== 'sys'] }));
+      : `<div class="bub ag" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${fileChips(msgFiles(m), m.id)}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`, !isMe(m.from) && m.from !== 'sys'] }));
   // R2: the approval cards of this thread's R&D messages, in time order among its messages
   const all = [...msgs, ...leadCards(s).map((c) => ({ ...c, row: [...c.row, true] }))].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return [...all.map((x) => x.row), ...mine];

@@ -429,6 +429,7 @@ function localeDate(locale) {
  *  read out of web/app.js, with stand-ins for what a plain message does not use. */
 function chatPage(locale) {
   const g = vm.createContext({ Date: localeDate(locale), Number, String, Set, Map, JSON, S: () => ({ questions: [] }), sayBtn: () => '', fileChips: () => '', attsOf: (m) => m.files ?? m.attachments ?? [],
+    msgFiles: (m) => m.files ?? m.attachments ?? [], // 1.2.4: a bubble's chips are msgFiles (its video first); test/video-chip.test.mjs tests that
     agent: () => null, tidy: (x) => x, mdx: (x) => x, href: (...p) => `#/${p.join('/')}` });
   vm.runInContext(['esc', 'hhmm', 'clock', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'ONE', 'short', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'pendingBubble', 'logLine', 'toLine', 'rerouteText', 'THUMB', 'leadMark', 'bubble'].map(pick).join('\n')
     + '\nthis.bubble = bubble; this.pending = pendingBubble; this.logLine = logLine; this.pname = pname; this.avatar = avatar; this.obState = obState;', g);
@@ -547,7 +548,8 @@ test('a remark resolved by the owner shows You without an agent link, for both s
   const g = vm.createContext({});
   const real = ['esc', 'href', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'PCOL', 'KIND', 'who', 'settledBy', 'msgView'];
   const stubs = `const clamp = (id, h) => h; const mdx = (t) => esc(t); const rich = (t) => esc(t); const sayBtn = () => ''; const clock = () => '17:42';
-    const warn = () => ''; const ic = () => ''; const docRoute = (f) => f; const agent = (id) => ({ A12: { id: 'A12', role: 'developer' } })[id];`;
+    const warn = () => ''; const ic = () => ''; const docRoute = (f) => f; const agent = (id) => ({ A12: { id: 'A12', role: 'developer' } })[id];
+    const fileChips = () => ''; const msgFiles = () => [];`; // 1.2.4 K5: thread messages draw chips (test/video-chip.test.mjs)
   vm.runInContext(`${real.map(pick).join('\n')}\n${stubs}\nthis.msgView = msgView; this.OLD = OLD_OWNER;`, g);
   const r = { id: '1.1.1' };
   const remark = (resolved_by) => ({ id: 'M12', at: '2026-12-25T17:42:00.000Z', by: 'owner', kind: 'remark', to: 'task-manager', text: 'Name the owning task in the answer.', status: 'resolved', resolution: 'Done.', resolved_by });
@@ -599,7 +601,8 @@ test('1.2.1 C6: a message posted into an open release thread arrives once with t
 // B3: "Withdrawn by the <persona> at HH:MM", word for word, for every persona.
 test('1.2.1 B3: withdrawn card text names the persona with "the", 24-hour time', () => {
   const g = vm.createContext({});
-  vm.runInContext(`${['esc', 'hhmm', 'OLD_OWNER', 'actorOf', 'P', 'pname', 'withdrawnText', 'qWithdrawn'].map(pick).join('\n')}\nthis.w = withdrawnText; this.q = qWithdrawn;`, g);
+  // 1.2.4: a withdrawn card keeps its video chip (qVideo, test/video-chip.test.mjs); these questions have none
+  vm.runInContext(`${['esc', 'hhmm', 'OLD_OWNER', 'actorOf', 'P', 'pname', 'withdrawnText', 'qWithdrawn'].map(pick).join('\n')}\nconst qVideo = () => '';\nthis.w = withdrawnText; this.q = qWithdrawn;`, g);
   const at = new Date(2026, 11, 25, 6, 59).toISOString();
   assert.equal(g.w({ from: 'product-owner', withdrawn_at: at }), 'Withdrawn by the product owner at 06:59');
   assert.equal(g.w({ from: 'developer', withdrawn_at: at }), 'Withdrawn by the developer team at 06:59');
@@ -613,7 +616,8 @@ test('1.2.1 B3: withdrawn card text names the persona with "the", 24-hour time',
 // not answer in time.
 test('1.2.1 B2: "Sending..." online while in flight, "Answer waiting to send" only offline or 3 s after it was put', () => {
   const g = vm.createContext({ ui: { offline: false, sentAns: {} } });
-  const stubs = `const qHead = () => '<b>Q</b>'; const mediaFrame = () => ''; const mediaUrl = () => ''; const obState = () => 'BAD';`;
+  // 1.2.4 K6: the form's video is a chip (qVideo) instead of a frame (mediaFrame); test/video-chip.test.mjs tests it.
+  const stubs = `const qHead = () => '<b>Q</b>'; const qVideo = () => ''; const mediaUrl = () => ''; const obState = () => 'BAD';`;
   vm.runInContext(`${['esc', 'obBad', 'ansWaits', 'qLocked'].map(pick).join('\n')}\n${stubs}\nthis.l = qLocked;`, g);
   const q = { id: 'Q1', text: 'Q' };
   const form = [{ id: 'd1', q: 'Pick', options: ['A', 'B'] }];
@@ -644,8 +648,9 @@ test('1.2.1 E1: projName uses the stored toName until the home list is read; the
 
 // F3: a .webm the server calls video is a Video chip, a recorded voice note (voice-<time>.webm) plays inline.
 test('1.2.1 F3: .webm of kind video is a file chip in the rail; a recorded voice note stays a voice note', () => {
-  const g = vm.createContext({ BASE: '' });
-  vm.runInContext(`${['attName', 'fileUrl', 'withMsg', 'attsOf', 'isSound', 'filesOf'].map(pick).join('\n')}\nthis.s = isSound; this.f = filesOf;`, g);
+  // 1.2.4 K4: filesOf counts each message's own video too (msgFiles); these messages have none.
+  const g = vm.createContext({ BASE: '', window: {}, S: () => ({ questions: [] }) });
+  vm.runInContext(`${['attName', 'fileUrl', 'withMsg', 'attsOf', 'isSound', 'mediaUrl', 'VIDEO_MIN', 'vidKind', 'vidOf', 'msgFiles', 'filesOf'].map(pick).join('\n')}\nthis.s = isSound; this.f = filesOf;`, g);
   const clip = { name: 'clip.webm', url: '/file/1700000000000-clip.webm', bytes: 9, kind: 'video' };
   const voice = { name: 'voice-20261225-1742.webm', url: '/file/1700000000001-voice-20261225-1742.webm', bytes: 9, kind: 'video' };
   assert.equal(g.s(clip), false);

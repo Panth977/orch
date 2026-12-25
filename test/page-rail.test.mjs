@@ -20,7 +20,9 @@ function pick(name) {
   throw new Error(`no ${name} in web/app.js`);
 }
 
-const NAMES = ['esc', 'href', 'P', 'OLD_OWNER', 'actorOf', 'pname', 'ONE', 'short', 'TDMARK', 'todoList', 'attName', 'fileUrl', 'withMsg', 'attsOf', 'isSound', 'filesOf',
+// 1.2.4 K4: filesOf counts each message's video, so it needs msgFiles and the helpers that turn m.video into a file.
+const NAMES = ['esc', 'href', 'P', 'OLD_OWNER', 'actorOf', 'pname', 'ONE', 'short', 'TDMARK', 'todoList', 'attName', 'fileUrl', 'withMsg', 'attsOf', 'isSound',
+  'mediaUrl', 'VIDEO_MIN', 'vidKind', 'vidOf', 'msgFiles', 'filesOf',
   'AG_STATE', 'agState', 'AG_DOT', 'railAgent', 'railSteps', 'taskState', 'agentFiles', 'agentRailData', 'todoProgress', 'railData', 'agentRail', 'plainRail', 'XMARK', 'tlay', 'railCount', 'running', 'agent', 'rel', 'S', 'leadMsgs', 'projName'];
 
 const at = (m) => `2026-12-01T10:${String(m).padStart(2, '0')}:00.000Z`;
