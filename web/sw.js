@@ -16,7 +16,7 @@
 // its Product Knowledge, release and QAQC documents (with their css), its persona memory and starter context, and the
 // project logos. A full save runs when a page opens, at once when the engine is back, and every 10 minutes while
 // online (the page asks: outbox.js posts "orch:tick"); a document page is written again only when it changed. The
-// open page's own payload is saved within 5 s of each live update ("orch:keep").
+// open page writes its own payload into "orch-v1" itself (web/app.js), within 5 s of each live update.
 //
 // Two caches: "orch-v1" holds the text (the name and keys the first service worker used, so what it saved stays and
 // app.js may still write its payload there), "orch-media" the media. IndexedDB "orch-store" holds each media item's
@@ -31,7 +31,7 @@
 //   orch:save-all     -> { done, of, saving: true } per project, then { done, of, lastFullSave, saving: false }
 //                        (one shape, made by OrchOutbox.sw in outbox.js; docs/offline.html has the table)
 //   orch:clear-media  -> the usage after every media item is removed
-//   orch:keep         { base, payload }: the open page's payload, saved within 5 s
+//   orch:keep         { base, payload }: no page sends it today; still taken from an old page, saved within 5 s
 //   orch:tick         { why: open | online | shown | interval }: a full save when one is due
 importScripts('/outbox.js');
 
@@ -43,9 +43,9 @@ const FLOOR = 450 * MB;
 const EVERY = 10 * 60_000; // a full save while online
 const WAIT = 4000; // how long a request waits for the engine before a saved copy answers (a phone off the tailnet hangs)
 const PERSONAS = ['product-owner', 'task-manager', 'developer', 'qaqc', 'main', 'rnd'];
-const SHELL = ['/', '/app.js', '/app.css', '/say.js', '/outbox.js', '/settings.js', '/install.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png',
-  '/icon-maskable-192.png', '/icon-maskable-512.png',
-  ...['developer', 'lead', 'main', 'panth', 'product-owner', 'qaqc', 'rnd', 'task-manager'].map((a) => `/avatars/${a}.svg`)]; // actor kind before 1.1.0: the owner's picture keeps its 1.0 file name
+const SHELL = ['/', '/app.js', '/app.css', '/say.js', '/outbox.js', '/settings.js', '/install.js', '/files.js', '/files.css', '/leadmsg.js', '/leadmsg.css',
+  '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-192.png', '/icon-maskable-512.png',
+  ...['developer', 'lead', 'main', 'owner', 'panth', 'product-owner', 'qaqc', 'rnd', 'task-manager'].map((a) => `/avatars/${a}.svg`)]; // actor kind before 1.1.0: its 1.0 file name stays for pages cached by 1.0.3 to 1.1.1; 1.2.0 pages use owner.svg
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(TEXT).then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting()));

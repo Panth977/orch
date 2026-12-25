@@ -84,11 +84,12 @@ getting the certificate.</p>
 never the demo, never agent run logs (<code>/api/log</code>).</p>
 <div class="tbl"><table>
 <tr><th>Kind</th><th>What</th><th>When it is saved</th><th>Removed by the cap?</th></tr>
-<tr><td>App shell</td><td>The page and its files (<code>app.js</code>, <code>app.css</code>, <code>outbox.js</code>, the
-icons, the persona avatars ...), one copy for home and every <code>/p/&lt;id&gt;/</code></td><td>On every online load
+<tr><td>App shell</td><td>The page and its files (<code>app.js</code>, <code>app.css</code>, <code>outbox.js</code>,
+<code>files.js</code>, <code>files.css</code>, <code>leadmsg.js</code>, <code>leadmsg.css</code>, the icons, the persona
+avatars and the owner's picture <code>avatars/owner.svg</code> ...), one copy for home and every <code>/p/&lt;id&gt;/</code></td><td>On every online load
 (network first, so a new version shows at once)</td><td>Never</td></tr>
 <tr><td>The open scope's payload</td><td><code>/api/state</code>: threads, rooms, releases, tasks, QAQC, roadmap, R&amp;D
-threads</td><td>Within 5 s of each live update (the page posts <code>orch:keep</code>)</td><td>Never</td></tr>
+threads</td><td>Within 5 s of each live update (web/app.js writes it into <code>orch-v1</code> itself; no page sends <code>orch:keep</code>)</td><td>Never</td></tr>
 <tr><td>Every other scope's payload</td><td>Home's and every project's <code>/api/state</code></td><td>When a page opens, at once
 when the engine is back, then every 10 min while online</td><td>Never</td></tr>
 <tr><td>Documents</td><td>Every page of the Product Knowledge, of every release document and every QAQC document, with

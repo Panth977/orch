@@ -45,8 +45,10 @@
   project), reads the repository's <code>CLAUDE.md</code> and README to write the description, proposes a logo and
   colour, and asks before anything destructive such as <code>git init</code>.</li>
 </ol>
-<p>A new project is <b>enabled</b> but its engine is <b>paused</b>: nothing runs until the owner presses Start engine on
-its page (or <code>jo start --project &lt;id&gt;</code>). Send the intake first (what to build, documents, mockups),
+<p>A new project is <b>enabled</b> but its engine is <b>paused</b>: nothing runs until the owner presses
+Start engine in the project's Settings &gt; Engine section (or <code>jo start --project &lt;id&gt;</code>). Settings &gt; Engine
+is the first section of the project's <code>#/settings</code>: the engine state, the Pause engine or Start engine button
+(Settings &gt; Engine is its only place; the sidebar has no engine button), and the agents running. Send the intake first (what to build, documents, mockups),
 then start.</p>
 
 <h2 id="fields">Fields</h2>
@@ -89,8 +91,10 @@ logo, colour, enabled). The CLI sets them with <code>--major</code>, <code>--shi
 tree, and the selected view on the right.</p>
 <ul>
   <li><b>The switcher.</b> The project's logo and name at the top of the sidebar are a button with a chevron. It opens
-  every project that is not archived, in the same order as home's Projects page; each row shows the logo, the name, a
-  status line and a "N waiting" badge when a form or an agent in the main room waits for the owner. The current
+  every project that is not archived, in the same order as home's Projects page: Starred projects first, then a divider
+  labelled Others, then the rest in home's order (no starred project: one list with no divider). Each row shows the
+  logo with its status badge (amber with the count while something waits for the owner, green with the count of
+  agents running, grey with a pause mark when paused; a count over 99 reads 99+), the name and a status line. The current
   project has a check mark. A row is a link to that project's main room (<code>#/chat</code>, or <code>#/setup</code>
   while it is fresh): Cmd or Ctrl click opens it in a new tab. Two more rows: <b>All projects</b> and
   <b>New project</b>. Above 8 projects a filter field comes first, focused on open: it matches any part of a name, any

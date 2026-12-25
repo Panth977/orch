@@ -25,11 +25,18 @@ No dependencies: plain Node.js, its own UI, no build step.
 - **Git done by the lead.** Each build is committed (only the release's paths), each achieved release is tagged and
   shipped with a command you choose.
 - **R&D and a Main agent.** Research threads per project that edit only their own clone, and a Main agent at home that
-  sets up projects and answers across them. Threads can be starred, foldered, renamed and deleted.
+  sets up projects and answers across them. Threads can be starred, foldered, renamed and deleted. An R&D thread
+  writes to any project's Lead room with `jo lead-message`; it waits in the thread as a card until you approve, edit
+  or reject it; approved, it counts as your own feature or bug.
 - **Setup Agent.** A fresh project opens on a Setup Agent instead of the lead: it agrees the branches, finds the
   current version and writes the first Product Knowledge, asking before every decision.
+- **A better-looking page.** A refined dark look from one set of tokens, one top bar on every page, micro animations
+  on menus, groups, chips, the lightbox and forms; reduced motion respected. A thread uses the side space with a right
+  rail (files, people, progress); files show as chips that open full screen in a lightbox; forms come as a better card.
 - **Your sidebar.** Star and drag projects to order them; logos are picked up from the repository. In a project, its
-  name at the top of the sidebar switches to any other project in one click.
+  name at the top of the sidebar switches to any other project in one click, in home's order with the Starred
+  divider. DEPLOY is a group like DEV and QAQC, the project logo carries a waiting / running / paused badge, and Pause
+  engine and running agents are in project Settings.
 - **One Settings page.** Model, team size, voice, voice notes and the bell are set once on home Settings, for every
   project; a project keeps only its major version, commit, ship command and Knowledge folder.
 - **Persona Memory and Product Knowledge.** Every persona learns lessons per project; the product is documented as HTML
@@ -81,7 +88,7 @@ The full knowledge base is a small static site in [`docs/`](docs/index.html). Wh
 ```
 bin/        jo (the CLI), the R&D edit guard, the Kokoro worker, an emulator helper
 lib/        the engine: server, loop, lifecycle, commands, runner, git, doctor
-web/        the page: app, styles, service worker, outbox, read-aloud
+web/        the page: app, styles, file chips and lightbox, R&D message cards, service worker, outbox, read-aloud
 roles/      one brief per persona
 skills/     starter skills per persona
 templates/  the starting document and the starter Persona Memory

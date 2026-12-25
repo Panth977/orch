@@ -7,9 +7,11 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0a0b10">
+  <meta name="theme-color" content="#0e1116">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="files.css">
+  <link rel="stylesheet" href="leadmsg.css">
 </head>
 <body>
   <div class="shell">
@@ -21,8 +23,9 @@
     <section class="mainwrap">
       <div id="banner"></div>
       <div id="strip"></div>
-      <div class="crumbbar">
-        <button class="iconbtn menu" id="menuBtn" aria-label="Open the tree"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      <div class="crumbbar" id="topbar">
+        <button class="iconbtn menu" id="menuBtn" aria-label="Open the sidebar" aria-controls="sidebar"><span class="hb" aria-hidden="true"><i></i><i></i><i></i></span></button>
+        <span class="barlogo" id="barlogo"></span>
         <div class="crumbs" id="crumbs"></div>
         <div class="grow"></div>
         <div class="actions" id="actions"></div>
@@ -31,11 +34,14 @@
     </section>
   </div>
   <div class="scrim" id="scrim"></div>
+  <div class="rscrim" id="rscrim"></div>
   <div class="dscrim" id="dscrim"></div>
   <aside class="drawer" id="drawer" role="dialog" aria-label="Agent session" inert><div id="dtop"></div><div class="dlog" id="dlog"></div></aside>
   <script src="/outbox.js"></script>
   <script src="/settings.js" defer></script>
   <script src="/install.js" defer></script>
+  <script src="/files.js" defer></script>
+  <script src="/leadmsg.js" defer></script>
   <script src="app.js" type="module"></script>
 </body>
 </html>

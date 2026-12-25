@@ -1,7 +1,9 @@
 // The engine's page. One state from the server (live over server-sent events),
 // drawn as one tree on the left (chat, releases with their document, thread,
-// tasks and QAQC, Product Knowledge, Persona Memory, the engine) and the
-// selected node on the right. Routes live in the hash: #/r/5.1.0/t/T3.
+// tasks, QAQC and DEPLOY, Product Knowledge, Persona Memory) and the selected
+// node on the right, under one top bar; a thread has a right rail of its files,
+// people and progress. The engine is paused and started in a project's Settings.
+// Routes live in the hash: #/r/5.1.0/t/T3.
 import { createReader, sayBtn, VOCA_VOICES, kokoroLabel, kokoroLang } from './say.js';
 
 // Three scopes share this page: the main scope (/: the Main agent's threads and the projects), one project
@@ -15,7 +17,7 @@ let data = null; // { mode, now, labels, config, state }
 let skew = 0;
 const ui = {
   route: [],
-  open: new Set(['sec:releases', 'sec:knowledge', 'sec:memory', 'sec:engine', 'sec:projects']),
+  open: new Set(['sec:projects']), // groups the owner opened (the others follow their default: isOpen)
   started: false,
   logs: {}, // agent id -> { at, lines }
   files: {}, // path -> text (knowledge, memory)
@@ -61,6 +63,9 @@ function dur(ms) {
 // hhmm, the same rule). The browser's locale time once showed "02:11 AM" in en-US beside "saved at 17:42" (1.0.0 F15, 1.1.0 S7).
 const hhmm = (t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const clock = hhmm;
+// A refusal that names a time carries it as at (I6): its first HH:MM is shown in this browser's time zone, like every
+// other time on the page ("already answered at 12:40" from an engine at +05:30 reads 07:10 in a UTC browser, X7).
+const refusalText = (b) => { const e = String(b?.error ?? 'Failed'); const t = b?.at ? hhmm(b.at) : ''; return t ? e.replace(/\b\d{1,2}:\d{2}\b/, t) : e; };
 const saveClock = hhmm;
 const day = (t) => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 const usd = (n) => `$${(n ?? 0).toFixed(n >= 100 ? 0 : 2)}`;
@@ -72,7 +77,7 @@ const OLD_OWNER = 'panth'; // actor kind before 1.1.0
 const isMe = (who) => who === 'owner' || who === OLD_OWNER;
 const actorOf = (r) => (r === OLD_OWNER ? 'owner' : r);
 const P = {
-  owner: { ab: 'Y', name: 'You', pic: OLD_OWNER }, // its picture keeps its 1.0 file name
+  owner: { ab: 'Y', name: 'You', pic: 'owner' }, // web/avatars/owner.svg (X3); the old file stays for cached pages
   lead: { ab: 'LD', name: 'Lead', note: 'script' },
   'product-owner': { ab: 'PO', name: 'Product owner' },
   'task-manager': { ab: 'TM', name: 'Task manager' },
@@ -216,15 +221,27 @@ function put(el, html) {
   return true;
 }
 /** A room's log: one row per [key, html]; a row keeps its element (and its video) while its key stays. */
-const rows = (items) => items.map(([k, h]) => `<div class="ri" data-key="${esc(k)}">${h}</div>`).join('');
+// D4: a message that arrives while its thread is open slides up 8 px and fades in (200 ms); never on the first draw of
+// a thread and never on a redraw. A row that arrived keeps its mark (the html stays the same, so a redraw changes
+// nothing and the motion never replays); opening the thread again starts with every row seen.
+ui.arr = { room: null, seen: new Set(), fresh: new Set() };
+function arrivals(room, keys) {
+  if (ui.arr.room !== room) { ui.arr = { room, seen: new Set(keys), fresh: new Set() }; return ui.arr.fresh; }
+  for (const k of keys) if (!ui.arr.seen.has(k)) { ui.arr.seen.add(k); ui.arr.fresh.add(k); }
+  return ui.arr.fresh;
+}
+/** Rows keyed by data-key; [key, html, moves] where moves marks a message from someone else (it may arrive). */
+const rows = (items, fresh = null) => items.map(([k, h, mv]) => `<div class="ri${mv && fresh?.has(k) ? ' arrive' : ''}" data-key="${esc(k)}">${h}</div>`).join('');
 /** A fresh draw: a new view (another route) starts from nothing. */
 function drawFresh(el, html) { el.innerHTML = html; el.__m = html; }
 
 function toast(text) {
   const t = document.createElement('div');
   t.className = 'toast';
+  t.setAttribute('role', 'status');
   t.textContent = text;
   document.body.append(t);
+  setTimeout(() => t.classList.add('out'), 2620); // rises and fades in, fades out (D4, 180 ms)
   setTimeout(() => t.remove(), 2800);
 }
 
@@ -234,7 +251,7 @@ async function cmd(name, args) {
   try { r = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); }
   catch { toast('The engine is not answering. Messages wait on this device; this needs the engine.'); return null; }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) { toast(body.error ?? 'Failed'); return null; }
+  if (!r.ok) { toast(refusalText(body)); return null; }
   return body.result;
 }
 
@@ -254,7 +271,7 @@ ui.sentMsg = new Map();
 const BRIDGED = ['chat.send', 'rnd.send'];
 const obId = (x) => x.id ?? x.cid;
 const obKind = (x) => x.kind ?? x.name;
-const obReason = (x) => x.reason ?? x.error ?? '';
+const obReason = (x) => { const r = x.reason ?? x.error ?? ''; return r ? refusalText({ error: r, at: x.reason_at }) : ''; }; // its time in this browser's zone (X7)
 const obBad = (x) => x.status === 'not-delivered' || !!x.error;
 async function outboxLoad() {
   if (!OB) return;
@@ -282,10 +299,10 @@ OB?.on((e) => {
 /** Sends a message (or a form answer) through the outbox. True when it is on its way (sent, or kept to send later). */
 async function post(name, args, files = []) {
   if (DEMO) { toast('This is the demo: nothing changes here.'); return false; }
-  if (!OB) return !!(await cmd(name, args));
-  await OB.put({ base: BASE, kind: name, name, args, files });
+  if (!OB) return (await cmd(name, args)) ? { id: null } : false;
+  const item = await OB.put({ base: BASE, kind: name, name, args, files });
   OB.wake?.();
-  return true;
+  return item ?? true;
 }
 async function obDiscard(id) {
   ui.dropped.add(id);
@@ -597,7 +614,7 @@ function readHash() {
   }
   document.body.classList.remove('side-open');
 }
-window.addEventListener('hashchange', () => { readHash(); ui.last.main = ''; render(); $('#main').scrollTop = 0; });
+window.addEventListener('hashchange', () => { ui.opFlash = null; readHash(); ui.last.main = ''; render(); $('#main').scrollTop = 0; });
 
 // ── frame ──────────────────────────────────────────────────────────────────
 const PHONE = matchMedia('(max-width: 820px)'); // the left tree is a drawer below this
@@ -608,14 +625,19 @@ function render() {
   ui.drawnOff = !!ui.offline; // the online state on screen (schedule() draws a change of it even while a field has focus)
   const s = S();
   // the sidebar head: brand (a project: the switcher's button), live or demo, the engine, Start
-  const es = engineState();
-  put($('#sidehead'), headHtml(s, es));
+  put($('#sidehead'), headHtml());
   // tree + view: put() changes only what differs, so iframes, scroll and typed text stay
   if (!ui.dragging) put($('#side'), tree());
   ui.crumb = []; ui.actions = ''; ui.immersive = false;
+  if (ui.room !== ui.route.join('/')) ui.arr.room = null; // a new route: every row in it counts as seen (no arrival replays)
   const main = view();
+  // D3: the one top bar. A project's breadcrumb starts with its name; under 820 px the bar shows its logo and badge.
+  if (!HOME && data.project?.name && ui.crumb[0]?.[0] !== esc(data.project.name)) ui.crumb.unshift([esc(data.project.name), DEMO ? '#/chat' : '#/chat']);
   const cb = ui.crumb.map(([t, to], i) => (to && i < ui.crumb.length - 1 ? `<a href="${to}">${t}</a>` : `<span>${t}</span>`)).join('<span class="sl">/</span>');
   put($('#crumbs'), cb);
+  const bl = $('#barlogo');
+  if (bl) put(bl, HOME ? '' : logoBadge(data.project, 'sm', badgeState(ownCounts()), { key: 'bar', asOf: ui.offline ? ui.savedAt : null }));
+  if (railData()) ui.actions = `${ui.actions}${railButton()}`;
   put($('#actions'), ui.actions);
   $('#main').classList.toggle('immersive', ui.immersive);
   const m = $('#main');
@@ -637,10 +659,13 @@ function render() {
     syncRoom();
     syncRnd();
     if (nl && (newView || atBottom)) nl.scrollTop = atBottom ? nl.scrollHeight : logTop;
+    if (newView && ui.route[0] === 'chat' && ui.route[1]) setTimeout(() => goToMsg(ui.route[1]), 0); // #/chat/C51: the R&D card's Sent chip
     syncJump();
     syncForms();
   } else { syncRoom(); syncRnd(); }
+  syncRail();
   mounts();
+  bindParts();
   drawer();
   if (ui.swOpen) renderSwitcher();
   after();
@@ -671,67 +696,167 @@ const ICON = {
 const ic = (k) => `<span class="ic">${ICON[k]}</span>`;
 const count = (n, cls = '') => (n ? `<span class="cnt ${cls}">${n}</span>` : '');
 
+// ── groups in the sidebar (R&D, a release, DEV, QAQC, DEPLOY, Memory) ─────────
+// A group is always drawn, open or closed, so its rows open and close by height (D4, 160 ms). A closed group's rows
+// are inert: not reached by Tab. Open or closed: ui.open (the owner opened it), ui.shut (the owner closed one that is
+// open by default), else its default. R&D and Memory are kept per project on this device (N1).
+ui.shut = new Set();
+const GROUPS_KEY = `orch.groups.${PROJ ?? (DEMO ? 'demo' : 'home')}`;
+try { const g = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? 'null'); if (g) { for (const k of g.open ?? []) ui.open.add(k); for (const k of g.shut ?? []) ui.shut.add(k); } } catch {}
+const KEPT = (k) => k === 'sec:rnd' || k === 'sec:memory';
+const isOpen = (k, dflt = false) => ui.open.has(k) || (!ui.shut.has(k) && dflt);
+function toggleGroup(k, dflt = false) {
+  if (isOpen(k, dflt)) { ui.open.delete(k); ui.shut.add(k); } else { ui.open.add(k); ui.shut.delete(k); }
+  if (KEPT(k)) { try { localStorage.setItem(GROUPS_KEY, JSON.stringify({ open: [...ui.open].filter(KEPT), shut: [...ui.shut].filter(KEPT) })); } catch {} }
+}
+const CHEV = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/** A group: its head (a chevron and a name that may be a link) and its rows. */
+function group({ key, open, depth = 0, label, to = null, right = '', on = false, cls = '', body = '' }) {
+  const name = to ? `<a class="gname" href="${to}">${label}</a>` : `<button class="gname" type="button" data-toggle="${esc(key)}" aria-expanded="${open}">${label}</button>`;
+  return `<div class="grp${open ? ' open' : ''} ${cls}" data-key="g:${esc(key)}"><div class="node gh${on ? ' on' : ''}" style="--d:${depth}"><button class="tw${open ? ' open' : ''}" type="button" data-toggle="${esc(key)}" aria-expanded="${open}" aria-label="Open or close">${CHEV}</button>${name}${right ? `<span class="rt">${right}</span>` : ''}</div><div class="gb"${open ? '' : ' inert'}><div class="gbi">${body}</div></div></div>`;
+}
+
+// ── the status badge on a project logo (N3) ────────────────────────────────
+// The first that holds wins: something waits for the owner (amber, the number), agents run (green, the number),
+// paused (grey, a pause mark); running with no agent, off and setting up show none. Over 99 it says 99+.
+const cap99 = (n) => (n > 99 ? '99+' : String(n));
+const agentsWord = (n) => `${n} agent${n === 1 ? '' : 's'} running`;
+function badgeState({ waiting = 0, running = 0, paused = false, enabled = true, setup = false } = {}) {
+  if (waiting > 0) return { s: 'wait', n: cap99(waiting), tip: `${waiting} waiting for you${running > 0 ? ` · ${agentsWord(running)}` : ''}` };
+  if (running > 0) return { s: 'run', n: cap99(running), tip: agentsWord(running) };
+  if (paused && enabled !== false && !setup) return { s: 'paused', n: '', tip: 'Paused' };
+  return null;
+}
+// It pulses once when its waiting count goes up, never on page load (D4, 400 ms): the pulse is in the html for 450 ms,
+// so a redraw in between keeps it and the next one after takes it off.
+ui.badgeN = new Map();
+ui.pulseUntil = new Map();
+function badgePulse(key, st) {
+  const n = st?.s === 'wait' ? parseInt(st.n, 10) : 0;
+  const was = ui.badgeN.get(key);
+  ui.badgeN.set(key, n);
+  if (was !== undefined && n > was) { ui.pulseUntil.set(key, Date.now() + 450); setTimeout(() => schedule(), 470); }
+  return (ui.pulseUntil.get(key) ?? 0) > Date.now();
+}
+/** The badge's html: st from badgeState; asOf (offline) greys it and ends the tooltip with "as of 17:42". */
+function badge(st, { key = null, asOf = null } = {}) {
+  if (!st) return '';
+  const tip = asOf ? `${st.tip} as of ${hhmm(asOf)}` : st.tip;
+  const pulse = key && badgePulse(key, st);
+  return `<span class="badge${asOf ? ' stale' : ''}${pulse ? ' pulse' : ''}" data-s="${st.s}" title="${esc(tip)}" role="img" aria-label="${esc(tip)}">${st.s === 'paused' ? '<i></i><i></i>' : esc(st.n)}</span>`;
+}
+/** A project's logo with its badge (sidebar row, top bar, switcher rows, home cards). */
+const logoBadge = (p, cls, st, opts) => `<span class="lgw">${plogo(p, cls)}${badge(st, opts)}</span>`;
+/** This project's own counts, from its own live state (the sidebar row and the top bar). */
+function ownCounts() {
+  const s = S();
+  return { waiting: needs().length + leadWaiting().length, running: running().length, paused: !!s.engine?.paused, enabled: data.project?.enabled !== false, setup: fresh() };
+}
+/** Another project's counts, from home's summary of it (I4): waiting ?? asks (an old lib/ has no waiting). */
+const homeCounts = (p) => ({ waiting: p.waiting ?? p.asks ?? 0, running: p.running ?? 0, paused: !!p.paused, enabled: p.enabled !== false, setup: !!p.setup });
+
+// ── R&D messages to a Lead room (I2): absent before the owner restarts onto 1.2.0, then no cards and no counts ──
+const leadMsgs = () => (Array.isArray(S().leadMessages) ? S().leadMessages : []);
+const leadWaiting = (thread = null) => leadMsgs().filter((m) => m.status === 'waiting' && (thread == null || m.thread === thread));
+
+// ── Lead room unread (N1, M262): messages from anyone but the owner, newer than the newest the owner saw there on
+// this device. Kept per project in localStorage, no server state; 0 on a first visit; opening the room sets it to 0.
+const SEEN_KEY = `orch.seen.${PROJ ?? (DEMO ? 'demo' : 'home')}`;
+const roomMsgs = () => (S().chat ?? []).filter((m) => !isMe(m.from) && !['join', 'leave'].includes(m.kind));
+function unreadCount(msgs, seen) {
+  if (seen == null) return 0;
+  return msgs.filter((m) => Date.parse(m.at) > Date.parse(seen)).length;
+}
+const newestAt = (msgs) => msgs.reduce((t, m) => (!t || Date.parse(m.at) > Date.parse(t) ? m.at : t), null);
+function leadUnread() {
+  const msgs = roomMsgs();
+  let seen = null;
+  try { seen = localStorage.getItem(SEEN_KEY); } catch {}
+  const top = newestAt(msgs);
+  // first visit, or the room is open: what is there now counts as seen
+  // (an empty room on a first visit stores the epoch, so its first messages count)
+  if (seen == null || (ui.route[0] === 'chat' && top && seen !== top)) {
+    try { localStorage.setItem(SEEN_KEY, top ?? new Date(0).toISOString()); } catch {}
+    return 0;
+  }
+  return unreadCount(msgs, seen);
+}
+
+// ── the tree ──────────────────────────────────────────────────────────────
 function releaseNodes(r, depth) {
   const k = `r:${r.id}`;
+  const open = isOpen(k, IN_FLIGHT.includes(r.stage));
   const done = r.tasks.filter((t) => t.status === 'done').length;
   const qdone = r.qaqc.filter((q) => q.status === 'done').length;
   const or = openRemarks(r).length;
   const live = agentsOf(r).filter((a) => a.status === 'running').length;
-  let out = node({ key: k, to: href('r', r.id), depth, label: `<span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)}`, right: stageChip(r.stage), on: sel('r', r.id), cls: `rel${r.kind === 'patch' ? ' patch' : ''}` });
-  if (!ui.open.has(k)) return out;
   const d = depth + 1;
+  let body = '';
   if (r.doc) {
     const pages = pagesFor(r);
     const dk = `doc:${r.id}`;
-    out += node({ key: pages.length > 1 ? dk : null, to: href('r', r.id, 'doc'), depth: d, icon: ic('doc'), label: 'Release document', right: pages.length > 1 ? `<span class="n">${pages.length} pages</span>` : '', on: sel('r', r.id, 'doc') });
-    if (pages.length > 1 && ui.open.has(dk)) for (const p of pages.slice(1)) { const f = p.slice(dirOf(r.doc).length + 1); out += node({ to: href('r', r.id, 'doc', f), depth: d + 1, label: esc(pageName(p)), on: sel('r', r.id, 'doc', f), cls: 'leaf' }); }
+    if (pages.length > 1) {
+      const sub = pages.slice(1).map((p) => { const f = p.slice(dirOf(r.doc).length + 1); return node({ to: href('r', r.id, 'doc', f), depth: d + 1, label: esc(pageName(p)), on: sel('r', r.id, 'doc', f), cls: 'leaf' }); }).join('');
+      body += group({ key: dk, open: isOpen(dk), depth: d, label: `${ic('doc')}<span class="lbl">Release document</span>`, to: href('r', r.id, 'doc'), right: `<span class="n">${pages.length} pages</span>`, on: sel('r', r.id, 'doc'), body: sub });
+    } else body += node({ to: href('r', r.id, 'doc'), depth: d, icon: ic('doc'), label: 'Release document', on: sel('r', r.id, 'doc') });
   }
-  out += node({ to: href('r', r.id, 'thread'), depth: d, icon: ic('thread'), label: 'Thread', right: `${agentsOf(r).filter((a) => a.status === 'waiting').map((a) => warn(`${a.id}: ${waitsOn(a)}`)).slice(0, 1).join('')}${live ? `<span class="cnt live" title="${live} working">${live}</span>` : ''}${or ? `<span title="${or} open">${count(or, 'hot')}</span>` : ''}<span class="n">${r.thread.length}</span>`, on: sel('r', r.id, 'thread') });
+  body += node({ to: href('r', r.id, 'thread'), depth: d, icon: ic('thread'), label: 'Thread', right: `${agentsOf(r).filter((a) => a.status === 'waiting').map((a) => warn(`${a.id}: ${waitsOn(a)}`)).slice(0, 1).join('')}${live ? `<span class="cnt live" title="${live} working">${live}</span>` : ''}${or ? `<span title="${or} open">${count(or, 'hot')}</span>` : ''}<span class="n">${r.thread.length}</span>`, on: sel('r', r.id, 'thread') });
   if (r.tasks.length) {
     const tk = `tasks:${r.id}`;
-    out += node({ key: tk, to: href('r', r.id, 'tasks'), depth: d, icon: ic('tasks'), label: 'DEV', right: `<span class="n">${done}/${r.tasks.length}</span>`, on: sel('r', r.id, 'tasks') });
-    if (ui.open.has(tk)) for (const t of r.tasks) out += node({ to: href('r', r.id, 't', t.id), depth: d + 1, label: `<span class="tid">${esc(t.id)}</span>${esc(t.title)}`, tip: `${t.id} ${t.title}`, right: taskChip(t), on: sel('r', r.id, 't', t.id), cls: 'leaf' });
+    const rows = r.tasks.map((t) => node({ to: href('r', r.id, 't', t.id), depth: d + 1, label: `<span class="tid">${esc(t.id)}</span>${esc(t.title)}`, tip: `${t.id} ${t.title}`, right: taskChip(t), on: sel('r', r.id, 't', t.id), cls: 'leaf' })).join('');
+    body += group({ key: tk, open: isOpen(tk, r.stage === 'build'), depth: d, label: `${ic('tasks')}<span class="lbl">DEV</span>`, to: href('r', r.id, 'tasks'), right: `<span class="n">${done}/${r.tasks.length}</span>`, on: sel('r', r.id, 'tasks'), body: rows });
   }
   if (r.qaqcPlan?.length) {
     const qk = `qaqc:${r.id}`;
-    out += node({ key: qk, to: href('r', r.id, 'qaqc'), depth: d, icon: ic('qaqc'), label: 'QAQC', right: `<span class="n">${qdone}/${r.qaqcPlan.length}</span>`, on: sel('r', r.id, 'qaqc') });
-    if (ui.open.has(qk)) {
-      for (const a of r.qaqcPlan) {
-        const run = r.qaqc.find((q) => q.aspect === a.id);
-        out += node({ to: href('r', r.id, 'q', a.id), depth: d + 1, label: esc(a.title), right: run ? (run.status === 'done' ? verdictChip(run.verdict) : statusChip('doing')) : verdictChip(null), on: sel('r', r.id, 'q', a.id), cls: 'leaf' });
-      }
-    }
+    const rows = r.qaqcPlan.map((a) => { const run = r.qaqc.find((q) => q.aspect === a.id); return node({ to: href('r', r.id, 'q', a.id), depth: d + 1, label: esc(a.title), right: run ? (run.status === 'done' ? verdictChip(run.verdict) : statusChip('doing')) : verdictChip(null), on: sel('r', r.id, 'q', a.id), cls: 'leaf' }); }).join('');
+    body += group({ key: qk, open: isOpen(qk, r.stage === 'qaqc'), depth: d, label: `${ic('qaqc')}<span class="lbl">QAQC</span>`, to: href('r', r.id, 'qaqc'), right: `<span class="n">${qdone}/${r.qaqcPlan.length}</span>`, on: sel('r', r.id, 'qaqc'), body: rows });
   }
-  if (r.tasks.length || r.ops) out += node({ to: href('r', r.id, 'deploy'), depth: d, icon: ic('deploy'), label: 'DEPLOY', right: r.ops?.length ? `<span class="n">${r.ops.filter((o) => o.status === 'done').length}/${r.ops.length}</span>` : `<span class="n">${r.ops_none ? 'none' : '-'}</span>`, on: sel('r', r.id, 'deploy') });
-  return out;
+  if (r.tasks.length || r.ops) body += deployGroup(r, d);
+  return group({ key: k, open, depth, label: `<span class="lbl"><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)}</span>`, to: href('r', r.id), right: stageChip(r.stage), on: sel('r', r.id), cls: `rel${r.kind === 'patch' ? ' patch' : ''}`, body });
+}
+// N2: DEPLOY is a group like DEV and QAQC: done / total, one row per release operation with its state chip. Before
+// the deploy stage the rows say todo and the group is closed by default; at the deploy stage it opens.
+const OP_CHIP = { done: 'done', failed: 'failed', running: 'doing', todo: 'todo' };
+function opState(r, o) {
+  if (o.status === 'done' || o.status === 'failed') return o.status;
+  if (r.stage === 'deploy' && (o.status === 'running' || o.status === 'doing')) return 'running';
+  return 'todo';
+}
+function deployGroup(r, d) {
+  const ops = r.ops ?? [];
+  const k = `deploy:${r.id}`;
+  const rows = ops.length
+    ? ops.map((o) => { const st = opState(r, o); return node({ to: href('r', r.id, 'deploy', o.id), depth: d + 1, label: `<span class="tid">${esc(o.id)}</span>${esc(o.title)}`, tip: `${o.id} ${o.title}`, right: `<span class="chip ts" data-s="${OP_CHIP[st]}">${st}</span>`, on: sel('r', r.id, 'deploy', o.id), cls: 'leaf' }); }).join('')
+    : `<div class="node ghost" style="--d:${d + 1}"><span class="tw-sp"></span><span class="lbl">No operations planned</span></div>`;
+  return group({ key: k, open: isOpen(k, ['deploy', 'knowledge', 'achieved'].includes(r.stage)), depth: d, label: `${ic('deploy')}<span class="lbl">DEPLOY</span>`, to: href('r', r.id, 'deploy'), right: `<span class="n">${ops.filter((o) => o.status === 'done').length}/${ops.length}</span>`, on: sel('r', r.id, 'deploy'), body: rows });
 }
 
 // The sidebar head. Home: orch itself. A project: the way back to every project, the project, its engine.
-const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#151824"/><circle cx="16" cy="16" r="9" fill="none" stroke="#ff9f43" stroke-width="2.4"/><circle cx="16" cy="7" r="3.2" fill="#ff9f43"/><circle cx="23.8" cy="20.5" r="2.2" fill="#4dabf7"/><circle cx="8.2" cy="20.5" r="2.2" fill="#b197fc"/></svg>';
+const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" style="fill:var(--surface)"/><circle cx="16" cy="16" r="9" fill="none" style="stroke:var(--accent)" stroke-width="2.4"/><circle cx="16" cy="7" r="3.2" style="fill:var(--accent)"/><circle cx="23.8" cy="20.5" r="2.2" style="fill:var(--build)"/><circle cx="8.2" cy="20.5" r="2.2" style="fill:var(--planning)"/></svg>';
+// A colour picker needs a hex value: the accent token as the browser computed it (D1: no hex colour in app.js).
+const accentHex = () => (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() : '') || '';
 /** A project's logo: its picture, or its emoji / letters on its colour. */
 function plogo(p, cls = '') {
   if (!p) return LOGO;
   if (p.logo?.file) return `<img class="plogo ${cls}" src="/logo/${encodeURIComponent(p.id)}?v=${p.logo.v ?? 0}" alt="" draggable="false">`;
   const t = p.logo?.text ?? (p.name ?? '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase();
-  return `<span class="plogo ${cls}" style="--pc:${esc(p.color ?? '#ff9f43')}" aria-hidden="true">${esc(t)}</span>`;
+  return `<span class="plogo ${cls}" style="--pc:${esc(p.color ?? 'var(--accent)')}" aria-hidden="true">${esc(t)}</span>`;
 }
-function headHtml(s, es) {
-  const off = ui.offline ? `<span class="pill offl" title="The engine does not answer. What you send waits on this device and goes out when it is back."><span class="dot bad"></span>offline${ui.outbox?.length ? ` · ${ui.outbox.length} waiting` : ''}</span>` : '';
+function headHtml() {
   if (HOME) {
+    const off = ui.offline ? `<span class="pill offl" title="The engine does not answer. What you send waits on this device and goes out when it is back."><span class="dot bad"></span>offline${ui.outbox?.length ? ` · ${ui.outbox.length} waiting` : ''}</span>` : '';
     return `<a class="brand" href="#/projects">${LOGO}<span>orch</span><small>${esc(data.owner ?? '')}</small></a>
       <div class="row gap8">${off || `<span class="pill" id="engine"><span class="dot ok"></span>${(data.projects ?? []).filter((p) => p.live && !p.paused).length} running</span>`}<span class="grow"></span><a class="pill lnk" href="/docs/" target="_blank" rel="noopener">Docs</a><a class="pill lnk" href="/demo/">Demo</a></div>`;
   }
+  // N1 row 1: the project's logo with its badge (N3), its name and a chevron that opens the switcher (N4).
   const p = data.project;
-  // A project's logo and name are the switcher's button (not in the demo: it has no other projects).
-  const brand = DEMO ? `<a class="brand" href="#/chat">${plogo(p)}<span class="ell">${esc(p?.name ?? 'Project')}</span></a>`
-    : `<button class="brand swbtn" id="swBtn" type="button" aria-haspopup="true" aria-expanded="${ui.swOpen ? 'true' : 'false'}" aria-controls="switcher" title="Switch project">${plogo(p)}<span class="ell">${esc(p?.name ?? 'Project')}</span><svg class="swchev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
-  return `${brand}
-    <div class="row gap8">${off || `<span class="pill" id="engine" title="${DEMO ? 'Made-up data; nothing here changes' : ''}"><span class="dot ${es.cls}"></span>${esc(es.text)}</span>`}</div>
-    ${DEMO ? '' : `<button class="btn ${s.engine.paused ? 'primary' : ''} wide" id="startBtn"${ui.offline ? ' disabled' : ''} title="${ui.offline ? NEEDS : s.engine.paused ? 'Agents begin working on what is in the chat' : 'No new work starts; running agents finish'}">${s.engine.paused ? 'Start engine' : 'Pause engine'}</button>${ui.offline ? `<span class="needs">${NEEDS}</span>` : ''}`}`;
+  const lb = logoBadge(p, '', badgeState(ownCounts()), { key: 'own', asOf: ui.offline ? ui.savedAt : null });
+  if (DEMO) return `<a class="brand" href="#/chat">${lb}<span class="ell">${esc(p?.name ?? 'Project')}</span></a>`;
+  return `<button class="brand swbtn" id="swBtn" type="button" aria-haspopup="true" aria-expanded="${ui.swOpen ? 'true' : 'false'}" aria-controls="switcher" title="Switch project">${lb}<span class="ell">${esc(p?.name ?? 'Project')}</span><svg class="swchev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
 }
 const NEEDS = 'Needs orch to be running';
 // What waits for the engine instead of waiting on this device: everything but messages and form answers.
-const ONLINE_ONLY = '#startBtn,[data-endtalk],[data-psave],[data-parchive],[data-pdelete],[data-pstar],[data-rndpin],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-foldname],[data-folddel],[data-rndstop],[data-rnddel],[data-rndname],[data-ttsprov],[data-ttsvoice],[data-ttsrate]';
+const ONLINE_ONLY = '#startBtn,[data-engine],[data-endtalk],[data-psave],[data-parchive],[data-pdelete],[data-pstar],[data-rndpin],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-foldname],[data-folddel],[data-rndstop],[data-rnddel],[data-rndname],[data-ttsprov],[data-ttsvoice],[data-ttsrate]';
 
 // ── the project switcher: every project, one click away (a project page only) ──
 // The list is home's: the same order as home #/projects, archived ones never listed. It comes from home's
@@ -751,6 +876,7 @@ async function loadHome() {
     ui.home = { payload: j, at: Date.now() };
   } catch { if (!ui.home) ui.homeErr = true; }
   if (ui.swOpen) renderSwitcher();
+  if (data?.state && (leadMsgs().length || (S().chat ?? []).some((m) => m.from === 'rnd'))) { ui.last.main = ''; schedule(); } // the R&D cards name the other projects
 }
 function homeStream(on) {
   if (!on) { homeEs?.close(); homeEs = null; return; }
@@ -769,19 +895,40 @@ function projectLine(p) {
   return 'No release yet';
 }
 const swList = () => (ui.home?.payload?.projects ?? []).filter((p) => !p.archived);
+// N4: home's order, starred first in their drag order, a divider "Others", then the rest; archived never listed.
+// No starred project: one list, no labels. All starred: the "Starred" label and no divider. The filter keeps the
+// split: matches under their label, a label with no match hides.
+function swSplit(all, f = '') {
+  const m = f ? all.filter((p) => String(p.name ?? p.id).toLowerCase().includes(f)) : all;
+  const st = m.filter((p) => p.starred);
+  const rest = m.filter((p) => !p.starred);
+  const anyStar = all.some((p) => p.starred);
+  const out = [];
+  if (anyStar && st.length) out.push({ label: 'Starred' }, ...st);
+  if (anyStar && st.length && rest.length) out.push({ divider: 'Others' });
+  else if (anyStar && !st.length && rest.length) out.push({ label: 'Others' });
+  out.push(...rest);
+  return out;
+}
 function swRows() {
   const all = swList();
   const cur = all.find((p) => p.id === PROJ) ?? { ...(data.project ?? {}), id: PROJ };
   const f = ui.swFilter.trim().toLowerCase();
-  const list = !ui.home ? [cur] : f ? all.filter((p) => String(p.name ?? p.id).toLowerCase().includes(f)) : all;
+  const list = !ui.home ? [cur] : swSplit(all, f);
+  const asOf = ui.offline && ui.home ? ui.home.payload?.now ?? ui.home.at : null;
   const row = (p) => {
+    if (p.label) return `<div class="swg" data-key="swg:${esc(p.label)}">${esc(p.label)}</div>`;
+    if (p.divider) return `<div class="swd" data-key="swd">${esc(p.divider)}</div>`;
     const on = p.id === PROJ;
     const to = `/p/${encodeURIComponent(p.id)}/#/${p.setup ? 'setup' : 'chat'}`;
-    return `<a class="swrow${on ? ' on' : ''}" data-key="sw:${esc(p.id)}" href="${to}"${on ? ' aria-current="page"' : ''}>${plogo(p, 'sm')}<span class="swt"><b class="ell">${esc(p.name ?? p.id)}</b><span class="ell">${esc(projectLine(p))}</span></span>${p.asks ? `<span class="swbadge">${p.asks} waiting</span>` : ''}${on ? '<svg class="swok" viewBox="0 0 16 16" aria-label="Current project"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</a>`;
+    const c = on && data?.state ? ownCounts() : homeCounts(p);
+    const w = c.waiting;
+    return `<a class="swrow${on ? ' on' : ''}" data-key="sw:${esc(p.id)}" href="${to}"${on ? ' aria-current="page"' : ''}>${logoBadge(p, 'sm', badgeState(c), { key: `sw:${p.id}`, asOf })}<span class="swt"><b class="ell">${esc(p.name ?? p.id)}</b><span class="ell">${esc(projectLine(p))}</span></span>${w ? `<span class="swbadge">${cap99(w)} waiting</span>` : ''}${on ? '<svg class="swok" viewBox="0 0 16 16" aria-label="Current project"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</a>`;
   };
   let out = '';
   if (ui.home && all.length > 8) out += `<div class="swf" data-key="swf"><input id="swFilter" type="search" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false"></div>`;
-  out += `<div class="swlist" data-key="swlist">${list.map(row).join('')}${ui.home && f && !list.length ? '<div class="swnone">No project matches.</div>' : ''}${!ui.home ? (ui.homeErr ? '<div class="swnone">Could not load the projects. <button class="idl" data-swretry="1">Retry</button></div>' : '<div class="swnone">Loading projects</div>') : ''}</div>`;
+  const none = ui.home && f && !list.some((p) => p.id);
+  out += `<div class="swlist" data-key="swlist">${list.map(row).join('')}${none ? '<div class="swnone">No project matches.</div>' : ''}${!ui.home ? (ui.homeErr ? '<div class="swnone">Could not load the projects. <button class="idl" data-swretry="1">Retry</button></div>' : '<div class="swnone">Loading projects</div>') : ''}</div>`;
   out += `<div class="swextra" data-key="swextra"><a class="swrow x" href="/#/projects">${ic('grid')}<span class="swt"><b>All projects</b></span></a><a class="swrow x" href="/#/projects/new"><span class="ic">${PLUS}</span><span class="swt"><b>New project</b></span></a></div>`;
   if (ui.offline && ui.home) out += `<div class="swfoot" data-key="swfoot">Status as of ${saveClock(ui.home.payload?.now ?? ui.home.at)}</div>`;
   return out;
@@ -789,7 +936,11 @@ function swRows() {
 function renderSwitcher() {
   let el = $('#switcher');
   if (!el) { el = document.createElement('div'); el.id = 'switcher'; el.className = 'switcher'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Switch project'); document.body.append(el); }
-  el.hidden = !ui.swOpen;
+  // Opens with a fade and a scale from 0.98 at its top edge, closes the same (D4, 160 ms): the element stays, its
+  // class changes; closed it is inert, so Tab never lands in it.
+  el.classList.toggle('open', ui.swOpen);
+  el.toggleAttribute('inert', !ui.swOpen);
+  if (el.getAttribute('aria-hidden') !== String(!ui.swOpen)) el.setAttribute('aria-hidden', String(!ui.swOpen));
   if (!ui.swOpen) return;
   const b = $('#swBtn')?.getBoundingClientRect();
   if (b && !SHEET.matches) { el.style.left = `${Math.max(8, b.left)}px`; el.style.top = `${b.bottom + 6}px`; }
@@ -864,15 +1015,17 @@ function sideThread(x, cur, depth, pinned) {
     ? `<input class="tname" id="threadName" data-threadname="${esc(x.id)}" value="${esc(x.title ?? '')}" aria-label="Thread name" spellcheck="false">`
     : `<a href="#/rnd/${esc(x.id)}" title="${esc(x.title ?? x.id)}"><span class="lbl">${esc(x.title ?? 'New thread')}</span></a>`;
   const busy = x.status === 'running' ? '<i class="typing in"><i></i><i></i><i></i></i>' : '';
+  const rw = HOME ? 0 : leadWaiting(x.id).length; // R2: its waiting R&D messages, in amber
+  const amber = rw ? `<span class="cnt hot" title="${rw} R&amp;D message${rw === 1 ? '' : 's'} wait for you">${cap99(rw)}</span>` : '';
   const menu = ui.moveMenu === x.id ? `<div class="mmenu" role="menu"><div class="faint small">Move to</div>${(S().rnd.folders ?? []).map((f) => `<button data-rndmoveto="${esc(f.name)}" data-sid="${esc(x.id)}"${x.folder === f.name ? ' class="on"' : ''}>${FOLDER}${esc(f.name)}</button>`).join('')}<button data-rndmoveto="" data-sid="${esc(x.id)}"${!x.folder ? ' class="on"' : ''}>No folder</button><button data-rndmovenew="${esc(x.id)}">${PLUS}New folder…</button></div>` : '';
   return `<div class="node trow thr${on ? ' on' : ''}" style="--d:${depth}" data-tid="${esc(x.id)}"${pinned ? '' : ' draggable="true"'}>${pinned ? `<span class="tgrip" data-grip="${esc(x.id)}" title="Drag to reorder" aria-hidden="true">${GRIP}</span>` : '<span class="tw-sp"></span>'}${name}
-    <span class="rt">${busy}<span class="tacts"><button class="tb${x.pinned != null ? ' on' : ''}" data-rndpin="${esc(x.id)}" title="${x.pinned != null ? 'Unstar' : 'Star: keep it on top'}" aria-label="Star">${STAR(x.pinned != null)}</button><button class="tb" data-rndmove="${esc(x.id)}" title="Move to a folder" aria-label="Move">${MOVE}</button><button class="tb" data-rndname="${esc(x.id)}" title="Rename" aria-label="Rename">${PEN}</button><button class="tb" data-rnddel="${esc(x.id)}" title="Delete" aria-label="Delete">${BIN}</button></span></span></div>${menu}`;
+    <span class="rt">${busy}${amber}<span class="tacts"><button class="tb${x.pinned != null ? ' on' : ''}" data-rndpin="${esc(x.id)}" title="${x.pinned != null ? 'Unstar' : 'Star: keep it on top'}" aria-label="Star">${STAR(x.pinned != null)}</button><button class="tb" data-rndmove="${esc(x.id)}" title="Move to a folder" aria-label="Move">${MOVE}</button><button class="tb" data-rndname="${esc(x.id)}" title="Rename" aria-label="Rename">${PEN}</button><button class="tb" data-rnddel="${esc(x.id)}" title="Delete" aria-label="Delete">${BIN}</button></span></span></div>${menu}`;
 }
 function threadTree() {
   const all = rndSessions();
   const cur = ui.route[0] === 'rnd' ? rndCur() : null;
   const folders = S().rnd?.folders ?? [];
-  let out = node({ to: '#/rnd/new', icon: `<span class="ic plus">${PLUS}</span>`, label: 'Agent', on: sel('rnd', 'new'), cls: 'chatnode newag', tip: `A new thread with the ${HOME ? 'Main agent' : 'R&D agent'}`, right: `<button class="tb" data-foldnew="1" title="New folder" aria-label="New folder">${FOLDER}</button>` });
+  let out = '';
   const pins = all.filter((x) => x.pinned != null).sort((a, b) => a.pinned - b.pinned);
   if (pins.length) out += `<div class="tpins" id="tpins">${pins.map((x) => sideThread(x, cur, 0, true)).join('')}</div>`;
   for (const f of folders) {
@@ -884,7 +1037,8 @@ function threadTree() {
   }
   const rest = all.filter((x) => x.pinned == null && (!x.folder || !folders.some((f) => f.name === x.folder)));
   out += `<div class="tloose" data-folder="">${rest.map((x) => sideThread(x, cur, 0, false)).join('')}</div>`;
-  if (!all.length) out += `<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">No threads yet</span></div>`;
+  // the last row starts a new thread (N1: "New R&D thread"; home: a new Main agent thread)
+  out += node({ to: '#/rnd/new', icon: `<span class="ic plus">${PLUS}</span>`, label: HOME ? 'New thread' : 'New R&amp;D thread', on: sel('rnd', 'new'), cls: 'newag', tip: `A new thread with the ${HOME ? 'Main agent' : 'R&D agent'}`, right: HOME ? `<button class="tb" data-foldnew="1" title="New folder" aria-label="New folder">${FOLDER}</button>` : '' });
   return out;
 }
 
@@ -894,11 +1048,11 @@ function tree() {
 function homeTree() {
   const ps = (data.projects ?? []).filter((p) => !p.archived);
   let out = '<div class="tree">';
-  const asks = ps.reduce((n, p) => n + (p.asks ?? 0), 0);
+  const asks = ps.reduce((n, p) => n + (p.waiting ?? p.asks ?? 0), 0);
   out += node({ key: 'sec:projects', to: '#/projects', icon: ic('grid'), label: 'Projects', on: sel('projects'), cls: 'chatnode', right: `${asks ? `<span title="${asks} waiting for you">${count(asks, 'hot')}</span>` : ''}<span class="n">${ps.length}</span>` });
   if (ui.open.has('sec:projects')) {
     // Starred projects first, in the order the owner drags them into; then the rest. Each group reorders by its grip.
-    const row = (p) => `<div class="node trow proj" style="--d:1" data-pid="${esc(p.id)}"><span class="tgrip" data-grip="${esc(p.id)}" title="Drag to reorder" aria-hidden="true">${GRIP}</span><a href="/p/${encodeURIComponent(p.id)}/">${plogo(p, 'sm')}<span class="lbl">${esc(p.name)}</span></a><span class="rt">${p.running ? `<span class="cnt live" title="${p.running} working">${p.running}</span>` : ''}${p.asks ? `<span title="${p.asks} waiting for you">${count(p.asks, 'hot')}</span>` : ''}${p.paused || !p.enabled ? '<span class="n pz">paused</span>' : ''}<span class="tacts"><button class="tb${p.starred ? ' on' : ''}" data-pstar="${esc(p.id)}" title="${p.starred ? 'Unstar' : 'Star: keep it on top'}" aria-label="Star">${STAR(p.starred)}</button></span></span></div>`;
+    const row = (p) => `<div class="node trow proj" style="--d:1" data-pid="${esc(p.id)}"><span class="tgrip" data-grip="${esc(p.id)}" title="Drag to reorder" aria-hidden="true">${GRIP}</span><a href="/p/${encodeURIComponent(p.id)}/">${logoBadge(p, 'sm', badgeState(homeCounts(p)), { key: `h:${p.id}`, asOf: ui.offline ? data.now : null })}<span class="lbl">${esc(p.name)}</span></a><span class="rt">${!p.enabled ? '<span class="n pz">off</span>' : ''}<span class="tacts"><button class="tb${p.starred ? ' on' : ''}" data-pstar="${esc(p.id)}" title="${p.starred ? 'Unstar' : 'Star: keep it on top'}" aria-label="Star">${STAR(p.starred)}</button></span></span></div>`;
     const st = ps.filter((p) => p.starred);
     const rest = ps.filter((p) => !p.starred);
     if (st.length) out += `<div class="pgroup starred">${st.map(row).join('')}</div>`;
@@ -910,48 +1064,39 @@ function homeTree() {
   out += threadTree();
   return out + '</div>';
 }
+// N1: the project sidebar, top to bottom: the project row (in the head), Lead room (or Setup Agent), R&D, Releases,
+// Memory, then Knowledge, Activity, Settings. No engine pill and no Pause button: the badge (N3) says how it runs
+// and Settings > Engine (N5) pauses and starts it.
 function projectTree() {
   const s = S();
-  const q = needs().length;
   const n = s.roadmap?.n;
   const ach = majors().filter((r) => ['achieved', 'patched'].includes(r.stage) && (r.stage === 'achieved' || patchesOf(r.id).some((p) => p.stage === 'achieved'))).length;
+  const waitMark = openTalks().some((t) => t.asks_at) ? warn('An agent waits for you') : '';
+  const unread = leadUnread();
+  const chip = unread ? `<span class="cnt" title="${unread} unread">${cap99(unread)}</span>` : '';
   let out = '<div class="tree">';
-  if (fresh()) out += node({ to: '#/setup', icon: `<span class="ic">${WAND}</span>`, label: 'Setup Agent', right: setupSession()?.status === 'running' ? '<i class="typing in"><i></i><i></i><i></i></i>' : '<span class="n">start here</span>', on: sel('setup'), cls: 'chatnode', tip: 'Sets the project up: branches, versions, Product Knowledge. The Lead Agent room opens when it is done.' });
-  else out += node({ to: '#/chat', icon: ic('chat'), label: 'Lead Agent', right: `${openTalks().some((t) => t.asks_at) ? warn('An agent waits for you') : ''}${q ? count(q, 'hot') : ''}`, on: sel('chat'), cls: 'chatnode' });
-  out += threadTree();
+  if (fresh()) out += node({ to: '#/setup', icon: `<span class="ic">${WAND}</span>`, label: 'Setup Agent', right: `${waitMark}${setupSession()?.status === 'running' ? '<i class="typing in"><i></i><i></i><i></i></i>' : chip}`, on: sel('setup'), cls: 'chatnode', tip: 'Sets the project up: branches, versions, Product Knowledge. The Lead room opens when it is done.' });
+  else out += node({ to: '#/chat', icon: ic('chat'), label: 'Lead room', right: `${waitMark}${chip}`, on: sel('chat'), cls: 'chatnode' });
+  // R&D: one row per thread, its waiting R&D messages in amber; the last row starts a new thread
+  const rw = leadWaiting().length;
+  out += group({ key: 'sec:rnd', open: isOpen('sec:rnd', true), label: `${ic('rnd')}<span class="lbl">R&amp;D</span>`, right: `${rw ? `<span class="cnt hot" title="${rw} R&amp;D message${rw === 1 ? '' : 's'} wait for you">${cap99(rw)}</span>` : ''}${DEMO ? '' : `<button class="tb" data-foldnew="1" title="New folder" aria-label="New folder">${FOLDER}</button>`}`, cls: 'sec-rnd', body: threadTree() });
   out += '<div class="sep"></div>';
   // releases
-  out += `<div class="sec">${chev('sec:releases')}<span>Releases</span><span class="grow"></span>${n ? `<span class="faint">roadmap ${ach} of ${n}</span>` : ''}</div>`;
-  if (ui.open.has('sec:releases')) {
-    if (n) out += `<div class="rm">${roadmapBar(true)}</div>`;
-    // One flat list, newest on top: a patch is a release like any other.
-    const ms = [...s.releases].sort((a, b) => ver(b.id)[1] - ver(a.id)[1] || ver(b.id)[2] - ver(a.id)[2]);
-    const up = planned();
-    if (up.length) out += `<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">${up.length} more planned · ${esc(up[0])}${up.length > 1 ? ` to ${esc(up.at(-1))}` : ''}</span></div>`;
-    for (const r of ms) out += releaseNodes(r, 0);
-    if (!ms.length) out += '<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">No release yet</span></div>';
-  }
-  // product knowledge
-  out += `<div class="sec">${chev('sec:knowledge')}<span>Product Knowledge</span></div>`;
-  if (ui.open.has('sec:knowledge')) {
-    const files = ui.knowledge ?? [];
-    if (!files.length) out += '<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">Written by the product owner</span></div>';
-    for (const f of files) out += node({ to: `#/k/${f.split('/').map(encodeURIComponent).join('/')}`, icon: ic('doc'), label: esc(pageName(f)), sub: f.split('/').length > 2 ? esc(f.split('/').slice(1, -1).join('/')) : '', on: ui.route[0] === 'k' && ui.route.slice(1).join('/') === f });
-  }
-  // persona memory
-  out += `<div class="sec">${chev('sec:memory')}<span>Persona Memory</span></div>`;
-  if (ui.open.has('sec:memory')) for (const p of PERSONAS) out += node({ to: href('m', p), icon: avatar(p, true), label: esc(pname(p)), sub: p === 'lead' ? 'script' : '', on: sel('m', p) });
-  // engine
-  out += `<div class="sec">${chev('sec:engine')}<span>Engine</span></div>`;
-  if (ui.open.has('sec:engine')) {
-    out += node({ to: '#/activity', icon: ic('pulse'), label: 'Activity', on: sel('activity') });
-    const tt = ttsSettings();
-    if (DEMO) out += node({ to: '#/tts', icon: ic('spk'), label: 'TTS', sub: esc(TTS_NAME[tt.provider] ?? tt.provider), on: sel('tts') });
-    else {
-      out += node({ to: '#/settings', icon: ic('gear'), label: 'Project settings', on: sel('settings') });
-      out += node({ to: '/#/settings', icon: ic('spk'), label: 'orch Settings', sub: 'model, voice, bell', tip: 'Set for all projects' });
-    }
-  }
+  const ms = [...s.releases].sort((a, b) => ver(b.id)[1] - ver(a.id)[1] || ver(b.id)[2] - ver(a.id)[2]);
+  const up = planned();
+  let rb = n ? `<div class="rm">${roadmapBar(true)}</div>` : '';
+  if (up.length) rb += `<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">${up.length} more planned · ${esc(up[0])}${up.length > 1 ? ` to ${esc(up.at(-1))}` : ''}</span></div>`;
+  for (const r of ms) rb += releaseNodes(r, 0);
+  if (!ms.length) rb += '<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">No release yet</span></div>';
+  out += group({ key: 'sec:releases', open: isOpen('sec:releases', true), label: '<span class="lbl">Releases</span>', right: n ? `<span class="faint small">roadmap ${ach} of ${n}</span>` : '', cls: 'sec-head', body: rb });
+  // Persona Memory: closed by default, just above the bottom rows; not shown while no persona has a memory file
+  if (ui.memHas === true) out += group({ key: 'sec:memory', open: isOpen('sec:memory'), label: '<span class="lbl">Memory</span>', cls: 'sec-head', body: PERSONAS.map((p) => node({ to: href('m', p), depth: 1, icon: avatar(p, true), label: esc(pname(p)), sub: p === 'lead' ? 'script' : '', on: sel('m', p) })).join('') });
+  // the bottom rows
+  out += '<div class="sep"></div>';
+  out += node({ to: '#/k/', icon: ic('doc'), label: 'Knowledge', on: ui.route[0] === 'k' });
+  out += node({ to: '#/activity', icon: ic('pulse'), label: 'Activity', on: sel('activity') });
+  if (DEMO) { const tt = ttsSettings(); out += node({ to: '#/tts', icon: ic('spk'), label: 'TTS', sub: esc(TTS_NAME[tt.provider] ?? tt.provider), on: sel('tts') }); }
+  out += node({ to: '#/settings', icon: ic('gear'), label: 'Settings', right: s.engine?.paused ? '<span class="pdot" title="The engine is paused" aria-label="The engine is paused"></span>' : '', on: sel('settings') });
   return out + '</div>';
 }
 
@@ -985,6 +1130,7 @@ function view() {
   }
   if (a === 'tts' && !DEMO) { location.replace('/#/settings/voice'); return ''; } // voice is set for every project on home
   if (a === 'settings' && !DEMO) return projectForm(data.project, data.project?.id, true);
+  if (a === 'settings') { crumbs(['Settings']); return `<div class="page pform"><div class="rhead"><div><h1 class="tight">Settings</h1><span class="muted">The demo: nothing changes here.</span></div></div>${engineSection()}${orchWideLine()}</div>`; }
   if (!a) return chatView(); // readHash sends '#/' to the main room
   if (a === 'chat') return chatView();
   if (a === 'rnd' || a === 'setup') return rndView();
@@ -996,7 +1142,10 @@ function view() {
     if (c === 'thread') return threadView(r);
     if (c === 'tasks') return tasksView(r);
     if (c === 'qaqc') return qaqcView(r);
-    if (c === 'deploy') return deployView(r);
+    if (c === 'deploy') {
+      if (d && ui.opFlash?.key !== `${r.id}/${d}`) { ui.opFlash = { key: `${r.id}/${d}`, until: Date.now() + 2000 }; setTimeout(() => { document.getElementById(`op-${d}`)?.scrollIntoView({ block: 'center' }); }, 0); setTimeout(() => schedule(), 2050); }
+      return deployView(r);
+    }
     if (c === 't') return taskView(r, r.tasks.find((t) => t.id === d));
     if (c === 'q') return aspectView(r, d);
   }
@@ -1132,10 +1281,13 @@ function opsCard(r) {
   const st = (o) => `<span class="chip ts" data-s="${o.status === 'done' ? 'done' : o.status === 'failed' ? 'failed' : r.stage === 'deploy' ? 'doing' : 'todo'}">${esc(o.status ?? 'todo')}</span>`;
   return `<section class="card ops"><h3 class="h">Release operations <span class="faint">by the task manager · ${esc(when)}</span></h3>
     ${r.ops_none ? `<p class="faint">Nothing changes in production: ${esc(r.ops_none)}</p>` : ''}
-    ${ops.map((o) => `<div class="oprow">${st(o)}<div class="grow"><b><span class="mono">${esc(o.id)}</span> ${esc(o.title)}</b><div class="opwhat mono">${esc(o.what)}</div>${o.verify ? `<div class="faint small">Check: ${esc(o.verify)}</div>` : ''}${o.note ? `<div class="opnote">${o.agent ? `<a class="mono" href="${href('a', o.agent)}">${esc(o.agent)}</a> ` : ''}${esc(o.note)}</div>` : ''}</div></div>`).join('')}
+    ${ops.map((o) => `<div class="oprow${opFlash(r, o) ? ' flash' : ''}" id="op-${esc(o.id)}">${st(o)}<div class="grow"><b><span class="mono">${esc(o.id)}</span> ${esc(o.title)}</b><div class="opwhat mono">${esc(o.what)}</div>${o.verify ? `<div class="faint small">Check: ${esc(o.verify)}</div>` : ''}${o.note ? `<div class="opnote">${o.agent ? `<a class="mono" href="${href('a', o.agent)}">${esc(o.agent)}</a> ` : ''}${esc(o.note)}</div>` : ''}</div></div>`).join('')}
     ${r.carried_ops?.length ? `<div class="faint small opcar">Handed over from ${esc([...new Set(r.carried_ops.map((o) => o.from))].join(', '))}, never ran: ${r.carried_ops.map((o) => `${esc(o.from)}/${esc(o.id)} ${esc(o.title)}`).join(' · ')}</div>` : ''}</section>`;
 }
 
+// N2: a DEPLOY row opens #/r/<v>/deploy/<O1>: that operation is scrolled to and marked for 2 s. The mark is in the
+// html (ui.opFlash), not a class set on a live node a redraw would take off (1.0.0 F34).
+const opFlash = (r, o) => ui.opFlash?.key === `${r.id}/${o.id}` && ui.opFlash.until > Date.now();
 // What the lead did in git: the build commit QAQC reviewed, the tag, the ship.
 function gitCard(r) {
   const g = r.git;
@@ -1243,11 +1395,10 @@ function threadView(r) {
   crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['Thread']);
   ui.immersive = true;
   const members = [...new Set(['lead', ...PERSONAS.filter((p) => ag.some((a) => a.role === p))])];
-  return `<div class="chatwrap room">
-    <div class="roomhead"><div class="stackav">${members.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>${esc(r.id)} ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)}</b><span class="faint">${members.length} personas · ${ag.length} sessions</span></div>
-      <div class="seg small">${tabs.map(([k, t, n]) => `<button data-filter="${k}" class="${f === k ? 'on' : ''}">${t} <span class="n">${n}</span></button>`).join('')}</div></div>
-    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol">${out || '<div class="empty small">Nothing here.</div>'}</div></div>${JUMP}</div>
-    ${dock(r)}</div>`;
+  return tlay(`<div class="chatwrap room">
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol roomhead"><div class="stackav">${members.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>${esc(r.id)} ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)}</b><span class="faint">${members.length} personas · ${ag.length} sessions</span></div>
+      <div class="seg small">${tabs.map(([k, t, n]) => `<button data-filter="${k}" class="${f === k ? 'on' : ''}">${t} <span class="n">${n}</span></button>`).join('')}</div></div><div class="chatcol">${out || '<div class="empty small">Nothing here.</div>'}</div></div>${JUMP}</div>
+    ${dock(r)}</div>`);
 }
 /** Under the chat, where a group chat says who is typing: the agents on this release right now, the waiting ones first. */
 function dock(r) {
@@ -1406,21 +1557,20 @@ function bubble(m, mini = false) {
   if (q && !mini) {
     const ob = obAnswer(q.id);
     const refused = ob && obBad(ob) && q.status !== 'open' ? `<div class="qlock bad">${obState(ob)}</div>` : '';
+    const reopen = ui.changing.has(q.id) && q.status === 'answered' && q.defaulted && !q.changed;
     if (q.status === 'open') extra = qForm(q, 'Send answers', ob);
-    else if (q.status === 'answered' && q.defaulted && !q.changed) { // went on with the recommended answers; still theirs to change
-      ui.sel[q.id] ??= { ...q.answers };
-      extra = `${refused}<div class="qdef">${warn('No answer')}No answer in 20 min: work went on with the recommended answers (picked below). Change any and send; the agent is told.</div>${qForm(q, 'Change answers', ob && !obBad(ob) ? ob : null)}`;
-    } else if (q.status === 'answered') extra = refused + qAnswered(q);
-    else { extra = `${refused}<div class="faint small">Withdrawn: asked again below as one video and one form.</div>`; text = q.text.length > 110 ? `${q.text.slice(0, 110)}...` : q.text; }
+    else if (reopen) { ui.sel[q.id] ??= { ...q.answers }; extra = `${refused}${qForm(q, 'Change answers', ob && !obBad(ob) ? ob : null)}`; }
+    else if (q.status === 'answered') extra = refused + (ob && !obBad(ob) ? qForm(q, 'Change answers', ob) : qAnswered(q));
+    else extra = refused + qWithdrawn(q);
+    text = ''; // the card's head says what it asks (C5)
   }
   const tag = m.kind === 'feature' || m.kind === 'bug'
     ? `<span class="tag" data-k="${m.kind}">${m.kind}</span>${m.status ? `<span class="tag st" data-s="${esc(m.status)}">${esc({ new: 'sent', working: 'being worked on', done: 'handled' }[m.status] ?? m.status)}</span>` : ''}`
-    : m.kind === 'question' ? `<span class="tag" data-k="question">${q?.form ? `${q.form.length} decision${q.form.length > 1 ? 's' : ''} for you from` : 'question from'} ${esc(pname(q?.from ?? 'product-owner'))}</span>` : '';
-  if (q?.form && q.status !== 'withdrawn') text = q.text;
+    : m.kind === 'question' && (mini || !q) ? `<span class="tag" data-k="question">question from ${esc(pname(q?.from ?? 'product-owner'))}</span>` : '';
   const by = m.from === 'agent' ? m.role : me ? 'owner' : q && q.agent ? q.from : 'lead';
   const to = me && m.to?.length ? ` to ${m.to.map((id) => esc(short(agent(id)?.role, id))).join(', ')}` : '';
-  return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${(q?.form && q.status !== 'withdrawn') || m.video ? ' wide' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
-    ${tag ? `<div class="tags">${tag}</div>` : ''}<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video: ${esc(text)}`)}</div>` : ''}${fileChips(m.attachments)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
+  return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${(q && q.status !== 'withdrawn') || m.video ? ' wide qcard' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
+    ${tag ? `<div class="tags">${tag}</div>` : ''}${text ? `<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>` : ''}${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video: ${esc(text)}`)}</div>` : ''}${fileChips(attsOf(m), m.id)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
     <div class="bm">${me ? '' : sayBtn(`c-${esc(m.id)}`)}${me ? `You${to}` : esc(by === 'lead' ? 'Lead' : short(by, m.agent ?? q?.agent))} · ${clock(m.at)}</div></div></div>`;
 }
 
@@ -1463,64 +1613,96 @@ function mediaFrame(url, title) {
 }
 /** A form answer in the outbox (or just delivered and not yet in the state): the form shows it, locked. */
 const obAnswer = (qid) => waiting((x) => obKind(x) === 'question.answer' && x.args?.question === qid).at(-1) ?? ui.sentAns[qid] ?? null;
+// C5: the form card. Its head (title, who asks, "n of N answered"), the video, each question with its options as
+// pills (the recommended one outlined and marked, nothing picked on open), "Other..." for the owner's own words (up
+// to 300 characters), a note, and one Send: "Answer 3 more" until every question is picked.
+ui.sending = new Set(); // question ids whose answers are on their way (Send pressed, the engine not answered yet)
+ui.otherOpen = new Set(); // "<qid>/<id>": the Other... field is open
+ui.changing = new Set(); // question ids the owner reopened with "Change answers"
+const OTHER_MAX = 300;
+const qHead = (q, form) => `<div class="qhead"><b class="qtitle">${esc(q.text)}</b><span class="faint small">${esc(pname(q.from ?? 'product-owner'))} · <span class="qprog" id="prog-${esc(q.id)}">0 of ${form.length} answered</span></span></div>`;
+const sendLabel = (n, of) => (n >= of ? 'Send answers' : `Answer ${of - n} more`);
 function qForm(q, send = 'Send answers', lock = null) {
   const form = formOf(q);
   if (lock) return qLocked(q, form, lock);
-  return `<div class="qform" data-q="${esc(q.id)}">
+  return `<div class="qform" data-q="${esc(q.id)}" data-send="${esc(send)}">${qHead(q, form)}
     ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
     <ol class="qlist">${form.map((x, i) => `<li class="qitem" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
-      ${x.why ? `<div class="qwhy">${esc(x.why)}</div>` : ''}
-      <div class="qopts" role="radiogroup">${x.options.map((o, k) => `<button type="button" class="qopt" role="radio" data-pick="${esc(q.id)}" data-id="${esc(x.id)}" data-text="${esc(o)}">${esc(o)}${x.recommended === k ? '<em>recommended</em>' : ''}</button>`).join('')}</div>
-      <input class="qother" id="oth-${esc(q.id)}-${esc(x.id)}" data-other="${esc(q.id)}" placeholder="Or your own answer" ${DEMO ? 'disabled' : ''}></li>`).join('')}</ol>
-    <textarea class="qnote" id="note-${esc(q.id)}" rows="2" placeholder="Anything else? (optional note, sent with your answers)" ${DEMO ? 'disabled' : ''}></textarea>
-    <div class="qsend"><span class="qcount" id="cnt-${esc(q.id)}"></span><button class="btn primary" data-submit="${esc(q.id)}" disabled>${send}</button></div></div>`;
+      <div class="qopts" role="radiogroup" aria-label="${esc(x.q)}">${x.options.map((o, k) => `<button type="button" class="qopt${x.recommended === k ? ' rec' : ''}" role="radio" aria-checked="false" data-pick="${esc(q.id)}" data-id="${esc(x.id)}" data-text="${esc(o)}">${esc(o)}${x.recommended === k ? '<em>Recommended</em>' : ''}</button>`).join('')}<button type="button" class="qopt qoth" role="radio" aria-checked="false" data-othpick="${esc(q.id)}" data-id="${esc(x.id)}">Other...</button></div>
+      <input class="qother" id="oth-${esc(q.id)}-${esc(x.id)}" data-other="${esc(q.id)}" maxlength="${OTHER_MAX}" placeholder="Your own answer" aria-label="Your own answer" hidden ${DEMO ? 'disabled' : ''}>
+      ${x.why ? `<div class="qwhy">${esc(x.why)}</div>` : ''}</li>`).join('')}</ol>
+    <textarea class="qnote" id="note-${esc(q.id)}" rows="2" placeholder="Add a note (optional)" ${DEMO ? 'disabled' : ''}></textarea>
+    <div class="qsend"><button class="btn primary" data-submit="${esc(q.id)}" disabled>${esc(sendLabel(0, form.length))}</button></div></div>`;
 }
-/** The owner's answer, waiting to be sent (or refused): the picks and the note stay on the form, locked. */
+/** The owner's answer, waiting to be sent (or refused, or on its way): the picks and the note stay, locked. */
 function qLocked(q, form, ob) {
   const ans = ob.args?.answers ?? {};
-  return `<div class="qform locked" data-q="${esc(q.id)}" data-locked="1">
+  const delivered = !obBad(ob) && ui.sentAns[q.id] === ob; // the engine has it; the state follows in a moment
+  return `<div class="qform locked" data-q="${esc(q.id)}" data-locked="1">${qHead(q, form).replace(/0 of (\d+) answered/, (z, n) => `${n} of ${n} answered`)}
     ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
     <ol class="qlist">${form.map((x, i) => `<li class="qitem decided" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
-      <div class="qopts" role="radiogroup">${x.options.map((o) => `<button type="button" class="qopt${ans[x.id] === o ? ' on' : ''}" role="radio" aria-checked="${ans[x.id] === o}" disabled>${esc(o)}</button>`).join('')}</div>
+      <div class="qopts" role="radiogroup">${x.options.map((o, k) => `<button type="button" class="qopt${x.recommended === k ? ' rec' : ''}${ans[x.id] === o ? ' on' : ''}" role="radio" aria-checked="${ans[x.id] === o}" disabled>${esc(o)}</button>`).join('')}</div>
       ${ans[x.id] && !x.options.includes(ans[x.id]) ? `<div class="qother lockedv">${esc(ans[x.id])}</div>` : ''}</li>`).join('')}</ol>
     ${ob.args?.note ? `<div class="qnote lockedv">${esc(ob.args.note)}</div>` : ''}
-    <div class="qsend qlock${obBad(ob) ? ' bad' : ''}">${obBad(ob) ? obState(ob) : '<span class="obwait"><span class="clockic">◷</span> Answer waiting to send</span>'}</div></div>`;
+    <div class="qsend qlock${obBad(ob) ? ' bad' : ''}">${obBad(ob) ? obState(ob) : delivered ? '<span class="faint">Sending...</span>' : '<span class="obwait"><span class="clockic">◷</span> Answer waiting to send</span>'}</div></div>`;
 }
+/** Sent, or settled with the recommended answers: the card folds to a summary (C5 states). */
 function qAnswered(q) {
   const form = formOf(q);
-  const ans = q.answers ?? { [form[0].id]: q.answer };
-  return `<div class="qdone"><div class="h">${q.defaulted && !q.changed ? 'Recommended answers (you did not answer)' : 'Your answers'}</div><ol>${form.map((x) => `<li><span class="faint">${esc(x.q)}</span><b>${esc(ans[x.id] ?? '')}</b></li>`).join('')}</ol>${q.note ? `<div class="faint small">Note: ${esc(q.note)}</div>` : ''}</div>`;
+  const ans = q.changed?.answers ?? q.answers ?? { [form[0].id]: q.answer };
+  const note = q.changed ? q.changed.note : q.note;
+  const can = q.defaulted && !q.changed; // the engine takes a change only of answers it went on with by itself
+  const line = q.defaulted && !q.changed
+    ? `<div class="qdef">${warn('No answer')}No answer in 20 min: went on with the recommended answers at ${clock(q.answered_at)}</div>`
+    : `<div class="qsent">Sent ${clock(q.changed?.at ?? q.answered_at)}</div>`;
+  return `<div class="qdone" data-q="${esc(q.id)}">${qHead(q, form).replace(/0 of (\d+) answered/, (z, n) => `${n} of ${n} answered`)}<ol>${form.map((x) => `<li><span class="faint">${esc(x.q)}</span><b>${esc(ans[x.id] ?? '')}</b></li>`).join('')}</ol>${note ? `<div class="faint small">Note: ${esc(note)}</div>` : ''}
+    <div class="qsend">${line}${can && !DEMO ? `<button class="btn small" data-qchange="${esc(q.id)}">Change answers</button>` : ''}</div></div>`;
 }
-/** What the owner picked for one decision: their own words win over a picked option. */
+const qWithdrawn = (q) => `<div class="qform gone" data-q="${esc(q.id)}"><b class="qtitle">${esc(q.text)}</b><div class="faint">Withdrawn by ${esc(pname(q.from ?? 'product-owner').toLowerCase())} at ${clock(q.withdrawn_at)}</div></div>`;
+/** What the owner picked for one decision: their own words (Other..., not empty) win over a picked option. */
 function qValue(qid, id) {
-  const other = document.getElementById(`oth-${qid}-${id}`)?.value.trim();
-  return other || ui.sel[qid]?.[id] || '';
+  const open = ui.otherOpen.has(`${qid}/${id}`);
+  const other = open ? document.getElementById(`oth-${qid}-${id}`)?.value.trim().slice(0, OTHER_MAX) : '';
+  return other || (open ? '' : ui.sel[qid]?.[id] || '');
 }
-/** Puts ui.sel back on the buttons and counts what is decided (after every render and every click). */
+/** Puts ui.sel back on the pills and counts what is decided (after every render and every click). Writes a
+ *  property only when it differs, so an idle form is no change at all (ST1). */
 function syncForms() {
-  for (const f of document.querySelectorAll('.qform:not([data-locked])')) {
+  const set = (el, attr, v) => { if (el && el.getAttribute(attr) !== v) el.setAttribute(attr, v); };
+  for (const f of document.querySelectorAll('.qform:not([data-locked]):not(.gone)')) {
     const qid = f.dataset.q;
     const items = [...f.querySelectorAll('.qitem')];
+    const busy = ui.sending.has(qid);
     let n = 0;
     for (const it of items) {
       const id = it.dataset.id;
-      const other = document.getElementById(`oth-${qid}-${id}`)?.value.trim();
+      const open = ui.otherOpen.has(`${qid}/${id}`);
       for (const b of it.querySelectorAll('.qopt')) {
-        const on = !other && ui.sel[qid]?.[id] === b.dataset.text;
-        b.classList.toggle('on', on);
-        if (b.getAttribute('aria-checked') !== String(on)) b.setAttribute('aria-checked', String(on));
+        const on = b.classList.contains('qoth') ? open : !open && ui.sel[qid]?.[id] === b.dataset.text;
+        if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+        set(b, 'aria-checked', String(on));
+        if (b.disabled !== (busy || DEMO)) b.disabled = busy || DEMO;
       }
+      const o = document.getElementById(`oth-${qid}-${id}`);
+      if (o && o.hidden !== !open) o.hidden = !open;
       const done = !!qValue(qid, id);
-      it.classList.toggle('decided', done);
+      if (it.classList.contains('decided') !== done) it.classList.toggle('decided', done);
       if (done) n += 1;
     }
-    const c = f.querySelector('.qcount');
-    const ct = n === items.length ? `All ${n} decided. Nothing is sent until you press Send.` : `${n} of ${items.length} decided`;
-    if (c && c.textContent !== ct) c.textContent = ct; // written only when it changes: no mutation on an idle form
+    const pg = f.querySelector('.qprog');
+    const pt = `${n} of ${items.length} answered`;
+    if (pg && pg.textContent !== pt) pg.textContent = pt;
     const b = f.querySelector('[data-submit]');
-    if (b && b.disabled !== (DEMO || n !== items.length)) b.disabled = DEMO || n !== items.length;
+    const label = busy ? 'Sending...' : n === items.length ? (f.dataset.send || 'Send answers') : sendLabel(n, items.length);
+    if (b && b.textContent !== label) b.textContent = label;
+    const off = DEMO || busy || n !== items.length;
+    if (b && b.disabled !== off) b.disabled = off;
   }
 }
+// X6: what the toast says once Send answers was pressed: sent only when the engine confirmed it; an answer that went
+// to the outbox (offline, or no answer from the engine within 3 s) waits, and says so, like its card.
+const ANSWER_TOAST = { sent: 'Answers sent; the agent carries on.', waiting: 'Answers waiting to send' };
+const answerToast = (out) => (out && out.error ? `Not delivered: ${refusalText(out)}` : ANSWER_TOAST[out === 'sent' ? 'sent' : 'waiting']);
 
 // The main room: the owner, the lead, and every agent that came to talk to them. The log, the line of who is at work and the
 // composer are three parts that redraw on their own, so a new message never reloads a playing video or a half-filled form.
@@ -1536,24 +1718,166 @@ function roomSys(m) { // an agent comes in, an agent leaves with what was settle
   if (m.kind === 'join') return `<div class="sys join2">${avatar(m.role, true)}<span>${name} came in${a?.task ? ` from ${esc(a.task)}` : ''}: ${esc(m.text)}</span><span class="faint">${clock(m.at)}</span></div>`;
   return `<div class="sys left2" data-by="${esc(m.by)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${name} left${m.text ? `: ${isMe(m.by) ? 'you ended the talk' : rich(m.text, r)}` : ''}</span><span class="faint">${clock(m.at)}</span></div>`;
 }
-const isPic = (f) => /\.(png|jpe?g|webp|gif)$/i.test(f);
 const isSound = (f) => /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(f);
-const fileChips = (l) => {
-  const pics = DEMO ? [] : (l ?? []).filter(isPic);
-  const sounds = DEMO ? [] : (l ?? []).filter(isSound);
-  const rest = (l ?? []).filter((f) => !pics.includes(f) && !sounds.includes(f));
-  const url = (f) => `${BASE}/file/${encodeURIComponent(String(f).split('/').pop())}`;
-  const off = (f, what) => { const st = savedOffline(url(f)); return st === 'yes' ? '' : st === 'no' ? notSaved(what) : looking; };
-  return `${sounds.length ? `<div class="audios">${sounds.map((f) => off(f, 'file') || `<audio controls preload="none" src="${url(f)}" title="${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}"></audio>`).join('')}</div>` : ''}${pics.length ? `<div class="pics">${pics.map((f) => off(f, 'picture') || `<a href="${url(f)}" target="_blank" rel="noopener"><img src="${url(f)}" alt="${esc(String(f).split('/').pop())}"></a>`).join('')}</div>` : ''}${rest.length ? `<div class="atts">${rest.map((f) => `<span class="att">${ic('file')}${esc(String(f).split('/').pop().replace(/^\d{13}-/, ''))}</span>`).join('')}</div>` : ''}`;
-};
+// ── the thread layout (C1, C2): messages, and a 320 px right rail from 1280 px wide ─────────────────────────────
+// Below 1280 px the rail is a sheet ("Files N" in the top bar): from the right (360 px) down to 820 px, from the
+// bottom (80% high) under it. On a wide screen its head closes it; the choice is kept on this device. The rail's body
+// is web/files.js's (window.orchFiles.rail); without that file the rail lists plain names.
+const WIDE = matchMedia('(min-width: 1280px)');
+if (localStorage.getItem('orch.rail') === 'closed') document.body.classList.add('rail-closed');
+const tlay = (inner) => `<div class="tlay">${inner}<aside class="rail" id="rail" data-own aria-label="Files, people and progress"></aside></div>`;
+/** A file as the rail lists it: the I5 object (or a plain path, old items) with the message it came with. */
+const fileUrl = (f) => `${BASE}/file/${encodeURIComponent(String(f).split('/').pop())}`;
+const attName = (a) => String((a && typeof a === 'object' ? a.name ?? a.url : a) ?? '').split('/').pop().replace(/^\d{13}-/, '');
+const withMsg = (a, msg) => (a && typeof a === 'object' ? { ...a, msg } : { name: String(a).split('/').pop(), url: fileUrl(a), msg });
+// I5: the payload lists each item's files as { name, url, bytes, kind } beside its stored paths (an old lib/ has the
+// paths only: names, "File", no size).
+const attsOf = (m) => (Array.isArray(m?.files) ? m.files : Array.isArray(m?.attachments) ? m.attachments : []);
+const filesOf = (msgs) => msgs.flatMap((m) => attsOf(m).filter((a) => !isSound(attName(a))).map((a) => withMsg(a, m.id))).reverse(); // newest first
+/** The release bars of the rail's Progress: DEV, QAQC, DEPLOY done / total. */
+function releaseBars(r) {
+  if (!r) return '<p class="faint small">No release building</p>';
+  const bar = (label, d, n) => `<div class="pbar"><span>${label}</span><span class="pbt"><i style="width:${n ? Math.round((100 * d) / n) : 0}%"></i></span><span class="mono">${d}/${n}</span></div>`;
+  return `<div class="pbars"><a class="pbr" href="${href('r', r.id)}"><b class="v">${esc(r.id)}</b> ${stageChip(r.stage)}</a>${bar('DEV', r.tasks.filter((t) => t.status === 'done').length, r.tasks.length)}${bar('QAQC', r.qaqc.filter((q) => q.status === 'done').length, r.qaqcPlan?.length ?? 0)}${bar('DEPLOY', (r.ops ?? []).filter((o) => o.status === 'done').length, (r.ops ?? []).length)}</div>`;
+}
+const todoProgress = (todo) => { const l = todo ?? []; const d = l.filter((t) => t.status === 'done').length; return l.length ? `<div class="pbar"><span>Steps</span><span class="pbt"><i style="width:${Math.round((100 * d) / l.length)}%"></i></span><span class="mono">${d}/${l.length}</span></div>${todoList(l)}` : '<p class="faint small">No task list yet</p>'; };
+/** What the rail holds for the thread on screen ("What the rail holds, per thread"), or null on a page with no rail. */
+function railData() {
+  const [a, b, c, d] = ui.route;
+  if (HOME && a !== 'rnd') return null;
+  if (a === 'chat') {
+    const talks = S().talks ?? [];
+    const seen = new Set();
+    const people = [{ role: 'lead', id: null, name: 'Lead', state: null }, { role: 'owner', id: null, name: 'You', state: null }];
+    for (const t of [...talks].reverse()) {
+      if (seen.has(t.agent)) continue;
+      seen.add(t.agent);
+      people.push({ role: t.role, id: t.agent, name: short(t.role, null), state: t.status === 'open' ? (t.asks_at ? 'waiting' : 'running') : 'left' });
+    }
+    return { key: 'chat', files: filesOf(S().chat ?? []), people, progress: releaseBars(current()) };
+  }
+  if (a === 'r' && c === 'thread') {
+    const r = rel(b);
+    if (!r) return null;
+    const by = new Map();
+    for (const m of r.thread) { const k = m.agent ?? m.by ?? 'lead'; if (!by.has(k)) by.set(k, { role: m.by ?? 'lead', id: m.agent ?? null, name: pname(m.by ?? 'lead'), state: m.agent ? (agent(m.agent)?.status === 'running' ? 'running' : agent(m.agent)?.status === 'waiting' ? 'waiting' : null) : null }); }
+    return { key: `thread:${r.id}`, files: filesOf(r.thread), people: [...by.values()], progress: releaseBars(r) };
+  }
+  if (a === 'r' && c === 't') {
+    const t = rel(b)?.tasks.find((x) => x.id === d);
+    const ag = t?.agent && agent(t.agent);
+    return { key: `task:${b}:${d}`, files: [], people: ag ? [{ role: ag.role, id: ag.id, name: pname(ag.role), state: ag.status === 'running' ? 'running' : ag.status === 'waiting' ? 'waiting' : null }] : [], progress: ag ? todoProgress(ag.todo) : '<p class="faint small">No agent on it yet</p>' };
+  }
+  if (a === 'rnd' || a === 'setup') {
+    const s = rndCur();
+    const people = [{ role: AGV(), id: s?.id ?? null, name: HOME ? 'Main agent' : SETUP() ? 'Setup Agent' : 'R&D', state: s?.status === 'running' ? 'running' : null }, { role: 'owner', id: null, name: 'You', state: null }];
+    let progress;
+    if (HOME || SETUP()) progress = todoProgress(s?.todo);
+    else {
+      const l = s ? leadMsgs().filter((m) => m.thread === s.id) : [];
+      progress = l.length ? `<ul class="rmlist">${l.map((m) => `<li><span class="mono">${esc(m.id)}</span> to ${esc(projName(m.to))} <span class="chip ts" data-s="${m.status === 'sent' ? 'done' : m.status === 'rejected' ? 'failed' : 'waiting'}">${esc(m.status)}</span></li>`).join('')}</ul>` : '<p class="faint small">No R&amp;D message from this thread</p>';
+    }
+    return { key: `rnd:${s?.id ?? 'new'}`, files: filesOf(s?.messages ?? []), people, progress };
+  }
+  return null;
+}
+/** The plain rail, while web/files.js is not there (I10): names only, never an error. */
+function plainRail({ files, people, progress }) {
+  return `<div class="prail"><div class="prh"><b>Files <span class="n">${files.length}</span></b><button class="iconbtn" type="button" data-of-close-rail="1" aria-label="Close">${XMARK}</button></div>
+    <section><ul class="plain">${files.map((f) => `<li><a href="${esc(f.url ?? '')}" target="_blank" rel="noopener">${esc(attName(f))}</a></li>`).join('') || '<li class="faint">No files yet</li>'}</ul></section>
+    <section><h3>People <span class="n">${people.length}</span></h3><ul class="plain">${people.length > 1 || people.some((p) => p.id) ? people.map((p) => `<li>${esc(p.name)}${p.id ? ` <span class="mono faint">${esc(p.id)}</span>` : ''}${p.state ? ` <span class="faint">${p.state}</span>` : ''}</li>`).join('') : '<li class="faint">No one else here</li>'}</ul></section>
+    <section><h3>Progress</h3>${progress}</section></div>`;
+}
+const XMARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+function syncRail() {
+  const el = $('#rail');
+  const rd = el ? railData() : null;
+  if (!el || !rd) { document.body.classList.remove('rail-sheet'); return; }
+  const F = window.orchFiles;
+  let html = '';
+  if (F?.rail) { try { html = F.rail(rd); } catch (e) { console.error(e); html = plainRail(rd); } } else html = plainRail(rd);
+  put(el, html);
+}
+const railCount = () => railData()?.files.length ?? 0;
+/** The top bar's "Files N": on a wide screen only while the rail is closed; under 1280 px it opens the sheet. */
+const railButton = () => `<button class="btn small railbtn" id="railBtn" type="button" aria-controls="rail" aria-expanded="${document.body.classList.contains('rail-sheet')}">Files ${railCount()}</button>`;
+function railToggle(open) {
+  if (WIDE.matches) {
+    document.body.classList.toggle('rail-closed', !open);
+    try { localStorage.setItem('orch.rail', open ? 'open' : 'closed'); } catch {}
+  } else document.body.classList.toggle('rail-sheet', open);
+  render();
+}
+/** "Go to message" in the lightbox: scrolls the thread to the message and marks it for 2 s. */
+function goToMsg(key) {
+  document.body.classList.remove('rail-sheet');
+  const el = document.querySelector(`[data-key="${CSS.escape(String(key))}"]`) ?? document.getElementById(`m-${key}`);
+  if (!el) return goTo(key);
+  el.scrollIntoView({ block: 'center' });
+  ui.flash = { key: String(key), until: Date.now() + 2000 };
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 2000);
+}
+/** Is this file saved on the device (the lightbox asks offline)? */
+const savedFile = async (url) => { try { return !!(await caches?.match(url, { ignoreSearch: true })); } catch { return false; } };
+
+// ── the parts other files draw (I8, I9): file chips and the rail (web/files.js), R&D message cards (web/leadmsg.js) ──
+// A missing file (an old cached page, a failed load) leaves window.orchFiles or orchLeadMsg undefined: the page
+// shows plain names and no cards, never an error (I10).
+function fileChips(l, key = '') {
+  const list = Array.isArray(l) ? l : [];
+  if (!list.length) return '';
+  // a voice note keeps its inline player; every other file is a chip
+  const sounds = DEMO ? [] : list.filter((a) => isSound(attName(a)));
+  const rest = list.filter((a) => !sounds.includes(a));
+  const urlOf = (a) => (a && typeof a === 'object' && a.url ? a.url : fileUrl(a));
+  const off = (a) => { const st = savedOffline(urlOf(a)); return st === 'yes' ? '' : st === 'no' ? notSaved('file') : looking; };
+  let chips = '';
+  const F = window.orchFiles;
+  if (rest.length) {
+    if (F?.chips) { try { chips = F.chips(rest, key); } catch (e) { console.error(e); chips = ''; } }
+    if (!chips) chips = `<div class="atts">${rest.map((a) => `<a class="att" href="${esc(urlOf(a))}" target="_blank" rel="noopener">${ic('file')}${esc(attName(a))}</a>`).join('')}</div>`;
+  }
+  return `${sounds.length ? `<div class="audios">${sounds.map((a) => off(a) || `<audio controls preload="none" src="${esc(urlOf(a))}" title="${esc(attName(a))}"></audio>`).join('')}</div>` : ''}${chips}`;
+}
+/** The names of other projects, for the R&D cards (home's list, read once for the switcher). */
+const projName = (id) => (id === PROJ ? data.project?.name : (ui.home?.payload?.projects ?? []).find((p) => p.id === id)?.name) || id;
+const projArchived = (id) => !!(ui.home?.payload?.projects ?? []).find((p) => p.id === id)?.archived;
+/** A command whose refusal the caller shows itself (web/leadmsg.js): resolves the result, rejects { error, at }. */
+async function cmdStrict(name, args, opts = {}) {
+  if (DEMO) throw { error: 'This is the demo: nothing changes here.' };
+  if (ui.offline) throw { error: NEEDS };
+  const { cid: argCid, ...rest } = args ?? {};
+  const cid = opts.cid ?? argCid;
+  let r;
+  try { r = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args: rest, ...(cid ? { cid } : {}) }) }); } catch { throw { error: NEEDS }; }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw { error: refusalText(body), at: body.at ?? null };
+  return body.result;
+}
+const leadCtx = () => ({ self: PROJ, name: projName, archived: projArchived, online: () => !ui.offline, chips: window.orchFiles?.chips ?? null, hhmm, cmd: cmdStrict, render: () => { ui.last.main = ''; schedule(); } });
+const filesCtx = () => ({ online: () => !ui.offline, saved: savedFile, goTo: goToMsg, closeRail: () => railToggle(false) });
+/** The R&D message cards of a thread, as rows to merge with its messages by time (R2). */
+function leadCards(s) {
+  const L = window.orchLeadMsg;
+  if (!s || HOME || !L?.card) return [];
+  const c = leadCtx();
+  return leadMsgs().filter((m) => m.thread === s.id).map((m) => { let h = ''; try { h = L.card(m, c); } catch (e) { console.error(e); } return { at: m.at, row: [`rm:${m.id}`, h] }; }).filter((x) => x.row[1]);
+}
+/** After a render: the components bind to what they drew. */
+function bindParts() {
+  const root = $('#main');
+  try { window.orchFiles?.bind?.(document.body, filesCtx()); } catch (e) { console.error(e); }
+  try { window.orchLeadMsg?.bind?.(root, leadCtx()); } catch (e) { console.error(e); }
+}
 function agentBubble(m) {
   const a = agent(m.agent);
   const t = talkOf(m.agent);
   const last = t && t.id === m.talk && !S().chat.some((x) => x.at > m.at && (x.talk === m.talk || x.to?.includes(m.agent)));
   return `<div class="bub ag${t?.asks_at && last ? ' ask' : ''}${m.video ? ' wide' : ''}" style="--c:var(${PCOL[m.role] ?? '--text3'})">${avatar(m.role)}<div class="bb">
     <div class="rname">${esc(ONE[m.role] ?? pname(m.role))}<a class="mono" href="${href('a', m.agent)}" title="Open its session">${esc(m.agent)}${a?.task ? ` · ${esc(a.task)}` : ''}</a></div>
-    <div class="bt" data-say="c-${esc(m.id)}">${mdx(m.text, a?.release && rel(a.release))}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}${fileChips(m.attachments)}
-    ${last && m.options?.length ? `<div class="replies">${m.options.map((o) => `<button class="rep" data-reply="${esc(m.agent)}" data-text="${esc(o)}" title="Puts it in the box; you press Send">${esc(o)}</button>`).join('')}</div>` : ''}
+    <div class="bt" data-say="c-${esc(m.id)}">${mdx(m.text, a?.release && rel(a.release))}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}${fileChips(attsOf(m), m.id)}
+    ${last && m.options?.length ? `<div class="replies qopts">${m.options.map((o) => `<button class="rep qopt" data-reply="${esc(m.agent)}" data-text="${esc(o)}" title="Sends it to ${esc(short(m.role, m.agent))}">${esc(o)}</button>`).join('')}</div>` : ''}
     <div class="bm">${sayBtn(`c-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`;
 }
 
@@ -1579,7 +1903,8 @@ function chatItems() {
       for (let k = i; s.chat[k] && gone(s.chat[k], k); k++) if (s.chat[k].kind === 'question') n += 1;
       out.push([m.id, `<div class="sys">${n ? `${n} question${n > 1 ? 's' : ''} withdrawn` : 'Withdrawn'}: asked again as one video and one form${s.chat.slice(i).some((x, k) => x.kind === 'answer' && gone(x, i + k)) ? ' (an answer sent by one click was not kept)' : ''}<span class="faint">${clock(m.at)}</span></div>`]);
     } else if (m.kind === 'join' || m.kind === 'leave') out.push([m.id, roomSys(m)]);
-    else out.push([m.id, m.kind === 'say' ? agentBubble(m) : bubble(m)]);
+    else if (m.from === 'rnd') out.push([m.id, rndInBubble(m), true]);
+    else out.push([m.id, m.kind === 'say' ? agentBubble(m) : bubble(m), !isMe(m.from)]);
   }
   for (const x of waiting((y) => y.name === 'chat.send')) out.push([`ob:${x.cid}`, pendingBubble(x)]);
   return out;
@@ -1805,13 +2130,13 @@ function atWork() {
   const l = S().agents.filter((a) => a.status === 'running' && (talkOf(a.id) || !a.release));
   return l.map((a) => { const last = logOf(a).filter((x) => x.kind !== 'run').at(-1); return `<a class="tyl" href="${href('a', a.id)}">${avatar(a.role, true)}<i class="typing in"><i></i><i></i><i></i></i><b>${esc(short(a.role, a.id))}</b>${todoNow(a) ? `<span class="tdn">${todoNow(a).d}/${todoNow(a).n}</span><span class="ell">${esc(todoNow(a).cur)}</span>` : `<span class="ell">${esc(last ? shortLine(last) : jobText(a))}</span>`}</a>`; }).join('');
 }
+// D3: one top bar. What the room's own header said is the first line of the log and scrolls with it.
 function chatView() {
-  crumbs(['Lead Agent']);
+  crumbs(['Lead room']);
   ui.immersive = true;
-  return `<div class="chatwrap room main">
-    <div class="roomhead" id="roomhead" data-own></div>
-    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="chatcol" data-own></div><div class="chatcol tys" id="tys" data-own></div></div>${JUMP}</div>
-    <div class="composer" id="composer" data-own></div></div>`;
+  return tlay(`<div class="chatwrap room main">
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol roomhead" id="roomhead" data-own></div><div class="chatcol" id="chatcol" data-own></div><div class="chatcol tys" id="tys" data-own></div></div>${JUMP}</div>
+    <div class="composer" id="composer" data-own></div></div>`);
 }
 // ── R&D: the owner's own agent, in sessions (lib/rnd.mjs) ────────────────────
 // A fresh project (no release, no roadmap, setup not done) shows the Setup Agent instead of the lead.
@@ -1827,20 +2152,31 @@ function rndCur() {
   return (b && S().rnd?.sessions.find((s) => s.id === b)) || (!b ? rndSessions()[0] ?? null : null);
 }
 function rndView() {
-  crumbs([agentName()]);
+  const cur = rndCur();
+  crumbs([agentName(), SETUP() ? null : '#/rnd'], ...(SETUP() ? [] : [[esc(cur?.title ?? 'New thread')]]));
   ui.immersive = true;
-  return `<div class="chatwrap room main rnd">
-    <div class="roomhead" id="rndhead" data-own></div>
-    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol" id="rndcol" data-own></div><div class="chatcol tys" id="rndtys" data-own></div></div>${JUMP}</div>
-    <div class="composer" id="composer" data-own></div></div>`;
+  return tlay(`<div class="chatwrap room main rnd">
+    <div class="roomlog"><div class="chatlog" id="chatlog"><div class="chatcol roomhead" id="rndhead" data-own></div><div class="chatcol" id="rndcol" data-own></div><div class="chatcol tys" id="rndtys" data-own></div></div>${JUMP}</div>
+    <div class="composer" id="composer" data-own></div></div>`);
 }
 const AGV = () => (HOME ? 'main' : 'rnd'); // the avatar of this scope's own agent
 function rndItems(s) {
   const mine = waiting((x) => x.name === 'rnd.send' && (s ? x.args.session === s.id : !x.args.session)).map((x) => [`ob:${x.cid}`, pendingBubble(x)]);
   if (!s) return mine;
-  return [...s.messages.map((m) => [m.id, m.from === 'sys' ? `<div class="sys">${esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`
-    : isMe(m.from) ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(m.attachments)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`
-      : `<div class="bub ag wide" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`]), ...mine];
+  const msgs = s.messages.map((m) => ({ at: m.at, row: [m.id, m.from === 'sys' ? `<div class="sys">${esc(m.text)}<span class="faint">${clock(m.at)}</span></div>`
+    : isMe(m.from) ? `<div class="bub me"><div class="bb"><div class="bt">${esc(m.text)}</div>${fileChips(attsOf(m), m.id)}<div class="bm">You · ${clock(m.at)}${m.sent ? '' : ` · <span class="hot">waits for ${agentName()}</span>`}</div></div></div>`
+      : `<div class="bub ag wide" style="--c:var(--p-rnd)">${avatar(AGV())}<div class="bb"><div class="rname">${agentName()} <span class="mono faint">${esc(s.id)}</span></div><div class="bt" data-say="d-${esc(s.id)}-${esc(m.id)}">${mdx(m.text)}</div>${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video`)}</div>` : ''}${fileChips(attsOf(m), m.id)}<div class="bm">${sayBtn(`d-${esc(s.id)}-${esc(m.id)}`)}${clock(m.at)}</div></div></div>`, !isMe(m.from) && m.from !== 'sys'] }));
+  // R2: the approval cards of this thread's R&D messages, in time order among its messages
+  const all = [...msgs, ...leadCards(s).map((c) => ({ ...c, row: [...c.row, true] }))].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return [...all.map((x) => x.row), ...mine];
+}
+/** R4: an approved R&D message in the target Lead room: its head line is web/leadmsg.js's; the text is the owner's to act on. */
+function rndInBubble(m) {
+  const L = window.orchLeadMsg;
+  let head = '';
+  if (L?.delivered) { try { head = L.delivered(m, leadCtx()); } catch (e) { console.error(e); } }
+  if (!head) head = `<span class="tag" data-k="${esc(m.kind)}">${esc(m.kind)}</span> R&amp;D · ${esc(m.via?.name ?? m.via?.project ?? '')}${m.via?.title ? ` / ${esc(m.via.title)}` : ''} · approved by You`;
+  return `<div class="bub rndin" style="--c:var(--p-rnd)">${avatar('rnd')}<div class="bb"><div class="rmhead">${head}</div><div class="bt">${esc(m.text)}</div>${fileChips(attsOf(m), m.id)}<div class="bm">${clock(m.at)}</div></div></div>`;
 }
 // R&D threads on the right, like chat threads: bookmarked ones on top in the owner's order (drag to reorder), then the
 // rest by last activity. Each one can be renamed, bookmarked or deleted from its row.
@@ -1912,7 +2248,8 @@ function syncRnd() {
     ${s?.status === 'running' ? `<button class="idl" data-rndstop="${esc(s.id)}">Stop</button>` : ''}`);
   void all;
   const items = rndItems(s);
-  put(col, items.length ? rows(items) : rndEmpty());
+  const fresh = arrivals(`rnd:${ui.room}:${s?.id ?? ''}`, items.filter((x) => x[2]).map((x) => x[0]));
+  put(col, items.length ? rows(items, fresh) : rndEmpty());
   put($('#rndtys'), s?.status === 'running' ? `<div class="tyl">${avatar(AGV(), true)}<i class="typing in"><i></i><i></i><i></i></i><b>${agentName()}</b>${todoNow(s) ? `<span class="tdn">${todoNow(s).d}/${todoNow(s).n}</span>` : ''}<span class="ell">${esc(s.activity ?? 'thinking')}</span></div>${s.todo?.length ? `<div class="card rtodo">${todoList(s.todo)}</div>` : ''}` : '');
   const box = $('#composer');
   const who = HOME ? 'the Main agent' : SETUP() ? 'the Setup Agent' : 'R&D';
@@ -1937,7 +2274,8 @@ function syncRoom() {
   const inside = [...new Set(['lead', ...l.map((t) => t.role)])];
   put($('#roomhead'), `<div class="stackav">${inside.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>Lead agent room</b><span class="faint">${l.length ? `You, the lead, ${l.map((t) => esc(short(t.role, t.agent))).join(', ')}` : 'You and the lead. An agent that needs you comes in here by itself.'}</span></div>`);
   const items = chatItems();
-  put(col, items.length ? rows(items) : chatEmpty());
+  const fresh = arrivals(`room:${ui.room}`, items.filter((x) => x[2]).map((x) => x[0]));
+  put(col, items.length ? rows(items, fresh) : chatEmpty());
   put($('#tys'), atWork());
   // the composer: the text, the cursor and the focus stay
   const box = $('#composer');
@@ -1955,11 +2293,21 @@ function syncRoom() {
   syncJump();
   syncForms();
 }
-const chatEmpty = () => `<div class="chatempty">${avatar('lead')}<h2>The lead agent room</h2>
-  <p class="muted">The lead is a script, not an AI. It passes what you write to the team. An agent that needs you comes in here and talks to you directly.</p>
-  <ol class="steps"><li><b>Send the zip</b><span>The repository and the verdicts, as a feature. The product owner reads it and asks you what it needs.</span></li>
-  <li><b>Answer the questions</b><span>They come in here with a video and one form. Then the roadmap is set and release 5.0.0 starts.</span></li>
-  <li><b>Start the engine</b><span>Nothing runs until you press Start engine in the sidebar.</span></li></ol></div>`;
+// X8: the empty Lead room names the project's real next release: <major>.0.0 with no release yet, else the next
+// minor of the last one (1.2.0 after 1.1.x). It once said 5.0.0 in every project.
+function nextVersion(major, releases) {
+  const vs = (releases ?? []).map((r) => r.id).filter((v) => /^\d+\.\d+\.\d+$/.test(v ?? '')).map(ver);
+  if (!vs.length) return `${Number.isInteger(Number(major)) && major !== null && major !== '' ? Number(major) : 1}.0.0`;
+  vs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const [M, m] = vs.at(-1);
+  return `${M}.${m + 1}.0`;
+}
+const emptyRoomLine = (next) => `Nothing here yet. Write what you want; release ${next} starts from it.`;
+const chatEmpty = () => `<div class="chatempty">${avatar('lead')}<h2>Lead room</h2>
+  <p class="muted">${esc(emptyRoomLine(nextVersion(S().major ?? data.project?.settings?.major, S().releases)))}</p>
+  <ol class="steps"><li><b>Write a feature or a bug</b><span>The lead passes it to the product owner (a feature) or QAQC (a bug). The lead is a script, not an AI.</span></li>
+  <li><b>Answer the questions</b><span>An agent that needs you comes in here, with a video and one form.</span></li>
+  <li><b>Start the engine</b><span>Nothing runs until you press Start engine in Settings.</span></li></ol></div>`;
 
 // ── the projects (home): every project as a card; open one, make one, change one ──
 /** A command for the main scope, from any page (a project's settings are kept at home). */
@@ -1969,7 +2317,7 @@ async function homeCall(name, args) {
   try { r = await fetch('/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); }
   catch { toast('The engine is not answering.'); return null; }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) { toast(body.error ?? 'Failed'); return null; }
+  if (!r.ok) { toast(refusalText(body)); return null; }
   return body.result;
 }
 function projectState(p) {
@@ -1980,28 +2328,80 @@ function projectState(p) {
   if (p.stopped) return ['idle', 'Roadmap done'];
   return p.running ? ['ok', `${p.running} agent${p.running > 1 ? 's' : ''} working`] : ['ok', 'Running'];
 }
+/** The waiting line of a home card: "1 R&D message waits" when R&D messages are the only kind (R2), else "N waiting for you". */
+function waitLine(p) {
+  const w = p.waiting ?? p.asks ?? 0;
+  if (!w) return '';
+  const lw = p.lead_waiting ?? 0;
+  if (lw && lw === w) return `${lw} R&amp;D message${lw === 1 ? ' waits' : 's wait'}`;
+  return `${w} waiting for you`;
+}
+// N6: home's project list in the switcher's split: "Starred", a divider "Others", the rest; each card has the badge.
 function projectsView() {
   crumbs(['Projects']);
   const all = data.projects ?? [];
   const live = all.filter((p) => !p.archived);
   const arch = all.filter((p) => p.archived);
+  const asOf = ui.offline ? data.now : null;
   const card = (p) => {
     const [cls, txt] = projectState(p);
-    return `<div class="pcard${p.archived ? ' arch' : ''}" style="--pc:${esc(p.color ?? '#ff9f43')}">
+    const wl = waitLine(p);
+    return `<div class="pcard${p.archived ? ' arch' : ''}" data-key="pc:${esc(p.id)}" style="--pc:${esc(p.color ?? 'var(--accent)')}">
       <a class="pmain" href="${p.archived ? `#/projects/${encodeURIComponent(p.id)}/edit` : `/p/${encodeURIComponent(p.id)}/`}">
-        <div class="row gap12">${plogo(p, 'lg')}<div class="grow"><h3 class="ell">${esc(p.name)}</h3><div class="mono faint small ell" title="${esc(p.repo)}">${esc(p.repo)}</div></div></div>
+        <div class="row gap12">${logoBadge(p, 'lg', p.archived ? null : badgeState(homeCounts(p)), { key: `pc:${p.id}`, asOf })}<div class="grow"><h3 class="ell">${esc(p.name)}</h3><div class="mono faint small ell" title="${esc(p.repo)}">${esc(p.repo)}</div></div></div>
         ${p.desc ? `<p class="pdesc">${esc(p.desc)}</p>` : ''}
-        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : p.setup ? '<span class="pill">needs setup</span>' : '<span class="pill faint">no release yet</span>'}${p.asks ? `<span class="pill hot">${p.asks} waiting for you</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
+        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : p.setup ? '<span class="pill">needs setup</span>' : '<span class="pill faint">no release yet</span>'}${wl ? `<span class="pill hot">${wl}</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
       </a>
       <div class="pacts"><a class="btn sm" href="#/projects/${encodeURIComponent(p.id)}/edit">Edit</a>${p.archived ? '' : `<a class="btn sm primary" href="/p/${encodeURIComponent(p.id)}/">Open</a>`}</div>
     </div>`;
   };
+  const st = live.filter((p) => p.starred);
+  const rest = live.filter((p) => !p.starred);
+  const add = `<a class="pcard pnew" href="#/projects/new"><span class="pplus">${PLUS}</span><b>New project</b><span class="muted small">A folder on this machine: its agents work in it. Or ask the Main agent to set one up.</span></a>`;
+  const parts = st.length
+    ? `<h2 class="plabel">Starred</h2><div class="pgrid">${st.map(card).join('')}${rest.length ? '' : add}</div>${rest.length ? `<div class="pdiv"><span>Others</span></div><div class="pgrid">${rest.map(card).join('')}${add}</div>` : ''}`
+    : `<div class="pgrid">${rest.map(card).join('')}${add}</div>`;
   return `<div class="page projects">
     <div class="rhead"><div class="row gap12"><div class="grow"><h1 class="tight">Projects</h1><span class="muted">Each project has its own release team, Product Knowledge and Persona Memory. Open one to work in it.</span></div><a class="btn primary" href="#/projects/new">+ New project</a></div></div>
-    <div class="pgrid">${live.map(card).join('')}<a class="pcard pnew" href="#/projects/new"><span class="pplus">${PLUS}</span><b>New project</b><span class="muted small">A folder on this machine: its agents work in it. Or ask the Main agent to set one up.</span></a></div>
+    ${parts}
     ${arch.length ? `<h2 class="sub2">Archived</h2><div class="pgrid">${arch.map(card).join('')}</div>` : ''}
   </div>`;
 }
+// ── N5: project Settings opens with the Engine: its state, Pause / Start, the agents running now ──
+/** The state line, from the same source as the badge (ownCounts). */
+function engineLine(c) {
+  if (c.setup) return 'Setting up';
+  if (c.enabled === false) return 'Off';
+  if (c.paused) return 'Paused';
+  return c.running > 0 ? `Running · ${c.running} agent${c.running === 1 ? '' : 's'}` : 'Running · no agent working';
+}
+/** The button: Pause engine while it runs, Start engine when paused or off, Pausing... until the state changes. */
+function engineButton(c, { offline = false, pausing = false } = {}) {
+  const stopped = c.paused || c.enabled === false;
+  const label = pausing && !stopped ? 'Pausing...' : stopped ? 'Start engine' : 'Pause engine';
+  const off = offline || (pausing && !stopped);
+  return `<button class="btn${stopped ? ' primary' : ''}" data-engine="${stopped ? 'start' : 'pause'}"${off ? ' disabled' : ''}${offline ? ` title="${NEEDS}"` : ''}>${label}</button>${offline ? `<span class="needs">${NEEDS}</span>` : ''}`;
+}
+/** One running agent: persona and id, what it works on, minutes running, its current tool call; opens its session. */
+function engineAgent(a) {
+  const r = a.release && rel(a.release);
+  const t = a.task && r?.tasks.find((x) => x.id === a.task);
+  const asp = a.aspect && r?.qaqcPlan?.find((x) => x.id === a.aspect);
+  const on = t ? `${t.id} ${t.title}` : asp ? asp.title : talkOf(a.id) ? 'Lead room' : jobText(a);
+  const since = Date.parse(a.started_at);
+  const min = Number.isFinite(since) ? Math.max(0, Math.floor((now() - since) / 60000)) : null;
+  const tool = logOf(a).filter((x) => x.kind === 'tool').at(-1);
+  return `<a class="earow" data-key="ea:${esc(a.id)}" href="${href('a', a.id)}">${avatar(a.role, true)}<span class="grow ell"><b>${esc(ONE[a.role] ?? pname(a.role))} ${esc(a.id)}</b> · ${esc(on)}${min == null ? '' : ` · ${min} min`}${tool ? ` · <span class="faint">${esc(shortLine(tool))}</span>` : ''}</span></a>`;
+}
+function engineSection() {
+  const c = ownCounts();
+  if (ui.pausing && (c.paused || Date.now() - ui.pausing > 15000)) ui.pausing = 0;
+  const live = S().agents.filter((a) => a.status === 'running' || a.status === 'waiting');
+  return `<section class="card engine" data-key="engine"><div class="row gap12 wrap"><h3 class="h tight">Engine</h3><span class="estate" id="estate">${esc(engineLine(c))}</span><span class="grow"></span>${engineButton(c, { offline: !!ui.offline, pausing: !!ui.pausing })}</div>
+    <div class="ealist">${live.length ? live.map(engineAgent).join('') : '<p class="faint small tight">No agent is running.</p>'}</div></section>`;
+}
+const ORCH_WIDE = 'Model, voice, bell and the other orch-wide settings are in orch Settings';
+const orchWideLine = () => `<p class="orchline faint small">${ORCH_WIDE}: <a href="/#/settings">open orch Settings</a></p>`;
 // A project keeps only these; model, team size, voice and bell are orch-wide (home Settings).
 const SETTINGS = [
   ['major', 'Major version', 'number', 'N1 of every release: N1.0.0, N1.1.0, ... (fixed once a release exists)'],
@@ -2018,22 +2418,23 @@ function projectForm(p, id = null, inProject = false) {
   const st = p?.settings ?? {};
   const v = (x) => esc(x ?? '');
   const hasRelease = inProject ? S().releases.length > 0 : (p?.releases ?? 0) > 0;
-  const logoNow = f.logoPreview ? `<img class="plogo lg" src="${f.logoPreview}" alt="">` : f.logo === '' ? plogo({ ...p, name: p?.name ?? '?', logo: null }, 'lg') : plogo(p ?? { name: '?', color: '#ff9f43' }, 'lg');
+  const logoNow = f.logoPreview ? `<img class="plogo lg" src="${f.logoPreview}" alt="">` : f.logo === '' ? plogo({ ...p, name: p?.name ?? '?', logo: null }, 'lg') : plogo(p ?? { name: '?' }, 'lg');
   return `<div class="page pform">
-    <div class="rhead"><h1 class="tight">${p ? `${esc(p.name)} · Settings` : 'New project'}</h1><span class="muted">${p ? 'Changes apply on the engine\'s next tick.' : 'Its agents work in the folder you name. The engine starts paused: press Start on its page.'}</span></div>
+    <div class="rhead"><div><h1 class="tight">${p ? `${esc(p.name)} · Settings` : 'New project'}</h1><span class="muted">${p ? 'Changes apply on the engine\'s next tick.' : 'Its agents work in the folder you name. The engine starts paused: press Start in its Settings.'}</span></div></div>
+    ${inProject ? engineSection() : ''}
     <div class="card form">
 ${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60"></label>
       <label class="fl"><span>Repository folder</span><input id="pf-repo" class="mono" value="${v(p?.repo)}" placeholder="/Users/you/Dev/my-product" spellcheck="false"><small class="faint">An absolute path on this machine. Agents read and build here; the lead commits each release here.</small></label>
       <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two">${v(p?.desc)}</textarea></label>
-      <div class="fl"><span>Logo</span><div class="row gap12">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><label class="btn sm">Upload picture<input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(p?.color ?? '#ff9f43')}"></label></div></div>
+      <div class="fl"><span>Logo</span><div class="row gap12">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><label class="btn sm">Upload picture<input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(p?.color ?? accentHex())}"></label></div></div>
 `}      <details class="fl"${p ? ' open' : ''}><summary>Release settings</summary>
         <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
         <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>Commit: the lead commits each release (only its own paths)</span></label>
-        <p class="orchline faint small">${ORCH_LINE} <a href="/#/settings">Open orch Settings</a></p>
+        ${inProject ? '' : `<p class="orchline faint small">${ORCH_LINE} <a href="/#/settings">Open orch Settings</a></p>`}
         ${p && !inProject ? `<label class="fl chk"><input type="checkbox" id="pf-enabled"${p.enabled ? ' checked' : ''}><span>Enabled (off: no agent starts; running ones finish)</span></label>` : ''}</div>
       </details>
       <div class="row gap8 factions"><button class="btn primary" data-psave="${v(p?.id ?? '')}"${ui.offline ? ` disabled title="${NEEDS}"` : ''}>${p ? 'Save' : 'Create project'}</button>${ui.offline ? `<span class="needs">${NEEDS}</span>` : ''}${p ? `<button class="btn" data-parchive="${v(p.id)}">${p.archived ? 'Bring back' : 'Archive'}</button>${p.archived ? `<button class="btn danger" data-pdelete="${v(p.id)}">Delete</button>` : ''}` : ''}<span class="grow"></span>${p && !p.archived && !inProject ? `<a class="btn" href="/p/${encodeURIComponent(p.id)}/">Open</a>` : ''}</div>
-    </div></div>`;
+    </div>${inProject ? orchWideLine() : ''}</div>`;
 }
 async function saveProject(btn) {
   const val = (id) => document.getElementById(id)?.value.trim() ?? '';
@@ -2083,8 +2484,17 @@ document.addEventListener('drop', async (e) => {
 });
 
 // ── knowledge, memory ─────────────────────────────────────────────────────
+// Knowledge (#/k/) opens the Product Knowledge index page; its links lead to the rest (N1, M262). No index page:
+// "No Product Knowledge yet".
+const knowledgeIndex = (pages) => (pages ?? []).filter((f) => /(^|\/)index\.html?$/.test(f)).sort((a, b) => a.split('/').length - b.split('/').length)[0] ?? null;
 function fileView(p) {
-  crumbs(['Product Knowledge', '#/k/knowledge/index.html'], [esc(pageName(p))]);
+  if (!p) {
+    if (ui.knowledge == null) { crumbs(['Knowledge']); return empty('Loading...'); }
+    const ix = knowledgeIndex(ui.knowledge);
+    if (!ix) { crumbs(['Knowledge']); return `<div class="page"><div class="rhead"><div><h1 class="tight">Knowledge</h1><span class="muted">No Product Knowledge yet</span></div></div><p class="faint">The product owner writes it: what the product is today, page by page.</p></div>`; }
+    p = ix;
+  }
+  crumbs(['Knowledge', '#/k/'], ...(p === knowledgeIndex(ui.knowledge) ? [] : [[esc(pageName(p))]]));
   return frame(docUrl(p), pageName(p));
 }
 // Persona Memory: what this persona learned (sections as cards, lessons first), its role brief and starter skills.
@@ -2138,6 +2548,13 @@ async function fetchFile(key, url, pick = (j) => j.text ?? '') {
   ui.files[key] = pick(j ?? {});
   ui.last.main = '';
   schedule();
+}
+/** Has any persona a memory file? The Memory group is not shown while none has (N1). */
+async function loadMemory() {
+  const l = await Promise.all(PERSONAS.filter((p) => p !== 'lead').map((p) => fetch(`${BASE}/api/memory?persona=${encodeURIComponent(p)}`).then((r) => r.json()).then((j) => !!String(j.text ?? '').trim()).catch(() => null)));
+  if (l.every((x) => x === null)) return; // offline: what is on screen stays
+  const has = l.some(Boolean);
+  if (has !== ui.memHas) { ui.memHas = has; $('#side').__m = ''; if (data) render(); }
 }
 async function loadKnowledge() {
   const j = await fetch(`${BASE}/api/docs`).then((r) => r.json()).catch(() => null);
@@ -2380,7 +2797,7 @@ function after() {
   else if (a === 'r' && c === 't') want = [rel(b)?.tasks.find((t) => t.id === d)?.agent];
   else if (a === 'r' && c === 'q') want = [rel(b)?.qaqc.find((q) => q.aspect === d)?.agent];
   else if (a === 'chat') want = S().agents.filter((x) => isActive(x) && (talkOf(x.id) || !x.release)).map((x) => x.id);
-  else if (!a) want = running().map((x) => x.id);
+  else if (!a || a === 'settings') want = running().map((x) => x.id);
   for (const id of want.filter(Boolean)) {
     const ag = S().agents.find((x) => x.id === id);
     if (!ag || (ui.logs[id] && (ag.status !== 'running' || ui.logs[id].at > Date.now() - 5000))) continue;
@@ -2397,16 +2814,21 @@ document.addEventListener('click', async (e) => {
   if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); return openDrawer(decodeURIComponent(link.getAttribute('href').slice(4))); }
   const line = e.target.closest('.lt');
   if (line && !String(getSelection())) return line.classList.toggle('open');
-  const t = e.target.closest('[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,#startBtn,#menuBtn,#scrim');
+  const t = e.target.closest('[data-othpick],[data-qchange],[data-of-close-rail],#railBtn,#rscrim,[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,[data-engine],#menuBtn,#scrim');
   if (!t) return;
   if (ui.offline && t.matches(ONLINE_ONLY)) { e.preventDefault(); return toast(NEEDS); } // offline: only messages and form answers wait
   if (t.hasAttribute('data-close') || t.id === 'dscrim') return closeDrawer();
+  if (t.id === 'railBtn') return railToggle(WIDE.matches ? true : !document.body.classList.contains('rail-sheet'));
+  if (t.id === 'rscrim') return railToggle(false);
+  if (t.hasAttribute('data-of-close-rail')) { if (window.orchFiles) return; return railToggle(false); } // files.js closes its own rail
   if (t.id === 'jump') { const l = $('#chatlog'); return l.scrollTo({ top: l.scrollHeight }); }
   if (t.dataset.expand) { const k = t.dataset.expand; ui.expanded.has(k) ? ui.expanded.delete(k) : ui.expanded.add(k); ui.last.drawer = ''; ui.hold = true; return render(); }
   if (t.dataset.goto) return goTo(t.dataset.goto);
   if (t.dataset.toggle) {
     e.preventDefault();
-    ui.open.has(t.dataset.toggle) ? ui.open.delete(t.dataset.toggle) : ui.open.add(t.dataset.toggle);
+    const k = t.dataset.toggle;
+    const was = t.hasAttribute('aria-expanded') ? t.getAttribute('aria-expanded') === 'true' : ui.open.has(k);
+    toggleGroup(k, was && !ui.open.has(k)); // what it showed is what it was: open by default or opened
     return render();
   }
   if (t.id === 'menuBtn' || t.id === 'scrim') { // a phone slides the tree over the page; a wide screen folds it away
@@ -2416,13 +2838,14 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.filter) { ui.threadFilter = t.dataset.filter; ui.room = null; return render(); }
   if (t.dataset.kind) { ui.chatKind = t.dataset.kind; return render(); }
   if (t.dataset.to) { ui.to = t.dataset.to; render(); return $('#chatText')?.focus(); }
-  if (t.dataset.reply) { // a suggested reply goes into the box: Send stays the owner's click
+  if (t.dataset.reply) { // a room talk's --options: the same pills as a form; a click sends it (C5)
     if (DEMO) return cmd();
+    t.disabled = true;
+    const ok = await post('chat.send', { text: t.dataset.text, to: [t.dataset.reply], attachments: [] });
+    if (!ok) { t.disabled = false; return; }
     ui.to = t.dataset.reply;
-    render();
-    const x = $('#chatText');
-    x.value = x.value.trim() ? `${x.value.trim()} ${t.dataset.text}` : t.dataset.text;
-    return x.focus();
+    if (ui.offline) toast('Saved on this device: it goes out when the engine is back.');
+    return render();
   }
   if (t.dataset.endtalk) {
     if (DEMO) return cmd();
@@ -2481,23 +2904,40 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.pick) { // select only: no request
     const qid = t.dataset.pick;
     (ui.sel[qid] ??= {})[t.dataset.id] = t.dataset.text;
+    ui.otherOpen.delete(`${qid}/${t.dataset.id}`); // a picked option closes Other...
     const o = document.getElementById(`oth-${qid}-${t.dataset.id}`);
     if (o) o.value = '';
     return syncForms();
   }
+  if (t.dataset.othpick) { // Other...: the owner's own answer in a one-line field; it counts once it is not empty
+    ui.otherOpen.add(`${t.dataset.othpick}/${t.dataset.id}`);
+    syncForms();
+    return document.getElementById(`oth-${t.dataset.othpick}-${t.dataset.id}`)?.focus();
+  }
+  if (t.dataset.qchange) { ui.changing.add(t.dataset.qchange); ui.last.main = ''; return render(); }
   if (t.dataset.submit) {
     const qid = t.dataset.submit;
     const q = S().questions.find((x) => x.id === qid);
-    if (!q) return;
+    if (!q || ui.sending.has(qid)) return;
     const answers = Object.fromEntries(formOf(q).map((x) => [x.id, qValue(qid, x.id)]));
     if (Object.values(answers).some((v) => !v)) return toast('Decide every question first.');
     const note = document.getElementById(`note-${qid}`)?.value.trim() ?? '';
-    if (!confirm(`Send your ${Object.keys(answers).length} answer${Object.keys(answers).length > 1 ? 's' : ''} to ${pname(q.from).toLowerCase()}?`)) return;
-    t.disabled = true;
-    // Through the outbox, like a message: offline it waits on this device, locked on the form, and goes once.
-    if (!(await post('question.answer', { question: qid, answers, note }))) { t.disabled = false; return; }
-    toast(ui.offline ? 'Saved on this device: it goes when orch is back.' : 'Answers sent; the agent carries on.');
+    const change = q.status === 'answered';
+    ui.sending.add(qid);
+    syncForms();
+    // Through the outbox, like a message: offline it waits on this device, locked on the form, and goes once. The
+    // toast says sent only once the engine confirmed it (X6).
+    let item = null;
+    let out = 'waiting';
+    try {
+      item = await post('question.answer', { question: qid, answers, note, ...(change ? { change: true } : {}) });
+      if (item) out = ui.offline ? 'waiting' : OB?.whenSent && item.id ? await OB.whenSent(item.id, 3000) : 'sent';
+    } catch { item = null; toast('Could not keep the answers on this device. Try again.'); } finally { ui.sending.delete(qid); } // a failing outbox (storage full) never leaves the form locked
+    if (!item) return syncForms();
+    ui.changing.delete(qid);
+    toast(answerToast(out));
     await outboxLoad();
+    ui.last.main = '';
     return render();
   }
   if (t.dataset.ttsprov) {
@@ -2569,10 +3009,13 @@ document.addEventListener('click', async (e) => {
     $('#chatText').focus();
     return;
   }
-  if (t.id === 'startBtn') {
-    const paused = S().engine.paused;
-    if (paused && !confirm('Start the engine? Agents begin working on what is in the chat.')) return;
-    await cmd(paused ? 'engine.start' : 'engine.pause', {});
+  if (t.dataset.engine) { // Settings > Engine (N5): pausing needs no confirm, Start undoes it
+    if (DEMO) return cmd();
+    if (t.dataset.engine === 'start') { if (!confirm('Start the engine? Agents begin working on what is in the chat.')) return; return cmd('engine.start', {}); }
+    ui.pausing = Date.now();
+    render();
+    if (!(await cmd('engine.pause', {}))) ui.pausing = 0;
+    return render();
   }
 });
 document.addEventListener('input', (e) => { if (e.target.dataset?.other) syncForms(); });
@@ -2625,9 +3068,9 @@ document.addEventListener('keydown', (e) => {
 });
 
 setInterval(() => data && schedule(), 15000); // keep "ago" fresh
-if (!HOME) setInterval(loadKnowledge, 60000);
+if (!HOME) setInterval(() => { loadKnowledge(); loadMemory(); }, 60000);
 readHash();
-if (!HOME) loadKnowledge();
+if (!HOME) { loadKnowledge(); loadMemory(); }
 connect();
 // Installable, and opens with no engine (web/sw.js). Browsers allow a service worker only on a secure page.
 if ('serviceWorker' in navigator && isSecureContext && !DEMO) navigator.serviceWorker.register('/sw.js').catch(() => {});

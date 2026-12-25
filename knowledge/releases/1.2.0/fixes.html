@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixes: 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="look-and-motion.html">Look and motion</a><a href="sidebar-and-settings.html">Sidebar and Settings</a><a href="thread-files-and-forms.html">Thread files and forms</a><a href="r-d-messages.html">R&amp;D messages</a><a href="fixes.html" class="on">Fixes</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Fixes</h1>
+  <p class="sub">Nine defects of what shipped, deferred while 1.1.0 and 1.1.1 built. Each has its exact behaviour and its test.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Fixes" src="assets/fixes.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The nine fixes, before and after.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>ID</th><th>From</th><th>What must be true</th><th>Gate</th></tr>
+    <tr><td>X1</td><td>1.1.0/L1</td><td>A bad percent-encoding in any path answers 400, never throws or 500.</td><td>Gate</td></tr>
+    <tr><td>X2</td><td>1.1.0/L3</td><td>A task path through a link that leaves the repository is refused.</td><td>Gate</td></tr>
+    <tr><td>X3</td><td>1.1.0/L2</td><td>The owner's picture is <code>web/avatars/owner.svg</code>; the page uses it.</td><td>Gate</td></tr>
+    <tr><td>X4</td><td>1.1.0/L4</td><td>No doc or comment says the page posts <code>orch:keep</code>.</td><td>Gate</td></tr>
+    <tr><td>X5</td><td>1.1.0/L5</td><td>A refused ask leaves no video file behind.</td><td>Gate</td></tr>
+    <tr><td>X6</td><td>1.1.0/L6</td><td>An answer queued offline never toasts "Answers sent".</td><td>Gate</td></tr>
+    <tr><td>X7</td><td>1.1.0/L7</td><td>Refusal times show in the browser's time zone.</td><td>Gate</td></tr>
+    <tr><td>X8</td><td>1.1.0/L8</td><td>The empty Lead room names the project's real next version.</td><td>Gate</td></tr>
+    <tr><td>X9</td><td>1.1.1/L1</td><td><code>jo story</code> keys say <code>owner</code>.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>X1 Bad percent-encoding</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th></tr>
+    <tr><td>X1a</td><td>Any request whose path has a bad escape (<code>%</code>, <code>%zz</code>, <code>%E0%A4</code>) on <code>/p/&lt;id&gt;/...</code>, <code>/doc/</code>, <code>/logo/</code>, <code>/file/</code>, <code>/media/</code>, <code>/docs/</code>, root and <code>/p/&lt;id&gt;/</code> forms, answers <code>400</code> with body <code>bad path</code>.</td><td>A test sends each through a scratch engine (own ORCH_HOME and ports).</td></tr>
+    <tr><td>X1b</td><td>The engine stays up: after those requests <code>/api/state</code> still answers 200 and nothing is logged as an uncaught error.</td><td>Same test.</td></tr>
+    <tr><td>X1c</td><td>Good paths answer as before (200, 404 for unknown).</td><td>Same test.</td></tr>
+  </table>
+  <p>Test: <code>test/bad-path.test.mjs</code> (new).</p>
+
+  <h2>X2 Task paths through a link</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th></tr>
+    <tr><td>X2a</td><td><code>jo task add --paths outlink/</code>, where <code>outlink</code> is a symbolic link in the repository pointing outside it, is refused: <code>outlink/ leaves the repository through a link.</code> Exit 1, nothing stored. Same for a link deeper in the path (<code>web/out/x</code>).</td><td><code>test/task-paths.test.mjs</code>, a link to a temp folder.</td></tr>
+    <tr><td>X2b</td><td>A link that points inside the repository is accepted as before.</td><td>Same test.</td></tr>
+  </table>
+
+  <h2>X3 Owner picture file name</h2>
+  <ul>
+    <li><code>web/avatars/owner.svg</code> (new) is the owner's picture, the same drawing; the page uses it everywhere.</li>
+    <li><code>web/avatars/panth.svg</code> stays, unchanged and marked as kept, so a cached 1.0.3 to 1.1.1 page still finds it. It is listed in the P1 allowed list as before.</li>
+    <li><code>web/sw.js</code> precaches <code>owner.svg</code>.</li>
+  </ul>
+
+  <h2>X4 orch:keep in docs</h2>
+  <p><code>docs/offline.html</code> (the "What is saved" row) and the <code>web/sw.js</code> header comment no longer say the page posts <code>orch:keep</code>; they match the message table: the page sends no <code>orch:keep</code>. Check: <code>grep -n "orch:keep" docs/offline.html web/sw.js</code> shows only lines that say no page sends it (or the handler that still answers old pages).</p>
+
+  <h2>X5 A refused ask leaves no file</h2>
+  <p>When a command that carries a video (<code>ask</code>, a room message with a video) is refused, no new <code>q-*.html</code> stays in that scope's media. Check: home answers <code>unknown command ask here</code> and the count of files in <code>home/media</code> is the same before and after. Test in <code>test/server.test.mjs</code>.</p>
+
+  <h2>X6 Offline toast</h2>
+  <p>The toast "Answers sent; the agent carries on." shows only after the engine confirms the answer. An answer that goes to the outbox (offline, or the engine not answering within 3 s) shows "Answers waiting to send" and the card shows "Answer waiting to send". Check: answer 0.5 s after going offline in a browser: toast and card agree. Test in <code>test/outbox.test.mjs</code>.</p>
+
+  <h2>X7 Refusal times in the browser's time zone</h2>
+  <p>"already answered at HH:MM" and every refusal text with a time is shown in the owner's browser time zone, 24-hour, the same as the message times. The engine sends the time as a timestamp with the refusal; the page formats it with <code>hhmm()</code>. Check: engine at +05:30, browser at UTC: the refusal and the bubble under it show the same HH:MM. jo (the CLI) prints the engine machine's local time.</p>
+
+  <h2>X8 Empty Lead room text</h2>
+  <p>The empty main room names the project's next release: "Nothing here yet. Write what you want; release &lt;next&gt; starts from it." where &lt;next&gt; is <code>&lt;major&gt;.0.0</code> when the project has no release, else the next minor of the last release (1.2.0 after 1.1.x). Check: a project set up with major 1 shows 1.0.0; with major 5 shows 5.0.0.</p>
+
+  <h2>X9 jo story keys</h2>
+  <p><code>jo story</code> prints <code>questions_to_owner</code> and <code>talks_with_owner</code>; the old two key names are gone from <code>bin/jo.mjs</code> and <code>docs/cli.html</code>. The P1 scan for the old actor kind also matches it inside a word (no <code>-w</code>) for these two keys. Test in <code>test/jo-flags.test.mjs</code> or a new case in an existing jo test.</p>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Removing <code>web/avatars/panth.svg</code> (stays for cached pages).</li>
+    <li><code>--project</code> being ignored when <code>JO_URL</code> is set (known gap, later).</li>
+  </ul>
+</main>
+</body>
+</html>

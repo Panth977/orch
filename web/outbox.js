@@ -12,6 +12,8 @@
 //   OrchOutbox.discard(id)                        the owner gives up on one (drop(id) is the old name)
 //   OrchOutbox.retry(id)                          the owner tries a refused one again
 //   OrchOutbox.on(fn)                             told only when the list really changed: fn({ item?, sent?, result? })
+//   OrchOutbox.whenSent(id, ms)                   'sent' once the engine has it, { error, at } if refused, else
+//                                                'waiting' after ms (the toast after Send answers, X6)
 //   OrchOutbox.sw                                 the service worker's save progress: saveNote, saveDone, progressOf
 //
 // An entry: { id, base, kind, args, status: waiting | sending | not-delivered, reason, files, at }. It also keeps
@@ -111,7 +113,7 @@
       if (r.redirected && /^\/(#|$)/.test(new URL(r.url, 'http://x').pathname + new URL(r.url, 'http://x').hash) && item.base) return { error: 'This project is no longer on this orch.' };
       if (r.redirected || !/json/.test(r.headers?.get?.('content-type') ?? 'application/json')) return 'later';
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return { error: j.error ?? `Refused (${r.status})` };
+      if (!r.ok) return { error: j.error ?? `Refused (${r.status})`, at: typeof j.at === 'string' ? j.at : null }; // at: the time a refusal names (I6)
       return { result: j.result };
     }
 
@@ -140,7 +142,7 @@
           if (out === 'later') { item.status = 'waiting'; blocked.add(item.base); await save(item); continue; }
           if (gone.has(item.cid)) continue;
           if (out.error) {
-            Object.assign(item, { status: 'not-delivered', reason: out.error, error: out.error });
+            Object.assign(item, { status: 'not-delivered', reason: out.error, error: out.error, reason_at: out.at ?? null });
             await save(item);
             tell({ item: norm(item) });
             continue;
@@ -177,7 +179,30 @@
       tell({ item: norm(it) });
       await flush();
     }
-    return { put, flush, list: all, discard, drop: discard, retry, on: (f) => { fns.add(f); return () => fns.delete(f); } };
+    /** Did the engine take this entry? 'sent' once it has it, { error, at } when it refused it, 'waiting' when
+     *  neither happened within ms (no engine, or one that does not answer in time: the answer stays in the outbox).
+     *  The page's toast says "Answers sent" only on 'sent' (1.2.0 X6: an answer queued offline once toasted sent). */
+    function whenSent(id, ms = 3000) {
+      return new Promise((ok) => {
+        let over = false;
+        const done = (v) => { if (over) return; over = true; clearTimeout(t); fns.delete(f); ok(v); };
+        const f = (e) => {
+          if (e?.sent?.cid === id) done('sent');
+          else if (e?.item?.cid === id && e.item.status === 'not-delivered') done({ error: e.item.reason, at: e.item.reason_at ?? null });
+        };
+        // Sent by another context (the service worker) tells nobody here: what is gone from the store was sent.
+        const look = (late) => store.get(id).then((x) => {
+          if (!x) return done('sent');
+          const n = norm(x);
+          if (n.status === 'not-delivered') return done({ error: n.reason, at: n.reason_at ?? null });
+          if (late) done('waiting');
+        }).catch(() => { if (late) done('waiting'); });
+        const t = setTimeout(() => look(true), ms);
+        fns.add(f);
+        look(false); // it may have gone out before this was asked
+      });
+    }
+    return { put, flush, list: all, discard, drop: discard, retry, whenSent, on: (f) => { fns.add(f); return () => fns.delete(f); } };
   }
 
   // The one progress shape of "Save everything now" (orch:save-all), here so the service worker that sends it

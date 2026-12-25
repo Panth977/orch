@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build and ship: 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="look-and-motion.html">Look and motion</a><a href="sidebar-and-settings.html">Sidebar and Settings</a><a href="thread-files-and-forms.html">Thread files and forms</a><a href="r-d-messages.html">R&amp;D messages</a><a href="fixes.html">Fixes</a><a href="build-and-ship.html" class="on">Build and ship</a></nav>
+<main class="doc">
+  <h1>Build and ship</h1>
+  <p class="sub">Who owns which file, the interfaces between tasks, the gates every release has, and what happens at the owner's restart.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Build and ship" src="assets/build-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Owned paths, inner interfaces, the gates and the one restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>ID</th><th>What must be true</th><th>Budget</th></tr>
+    <tr><td>V1</td><td><code>package.json</code> says <code>1.2.0</code>; <code>npm test</code> passes on a clean copy of the build commit (<code>git archive &lt;commit&gt; | tar -x -C &lt;tmp&gt;</code>), also with an agent's JO_* and ORCH_HOME set.</td><td>0 failures; at least 183 tests plus the new ones</td></tr>
+    <tr><td>V2</td><td>Every new file below is in the build commit, by its full path.</td><td>0 missing</td></tr>
+    <tr><td>P1</td><td>No real name, host, IP, email or personal path anywhere in the tree, decoded video packs and pictures included. The owner's C38 screenshots are never copied into the repository; the documents redraw them as mockups with placeholders (Alpha, Beta, Gamma, Delta; projA, projB; "You", "Owner").</td><td>0 hits</td></tr>
+    <tr><td>W1</td><td><code>web/</code> is read live: every save of a <code>web/</code> file leaves the owner's page working (no syntax error, the page opens). Checked with <code>node --check</code> on each save and a page open at the end of each task.</td><td>0 broken saves</td></tr>
+    <tr><td>W2</td><td>The new page works against the old <code>lib/</code> (before the owner restarts) and an old page left open works against the new <code>lib/</code>: absent new fields hide the new parts, never break the page.</td><td>Both checked</td></tr>
+    <tr><td>DOC</td><td>Docs move with behaviour: <code>docs/cli.html</code>, <code>docs/api.html</code>, <code>docs/architecture.html</code>, <code>docs/offline.html</code>, the <code>bin/jo.mjs</code> header, <code>README.md</code> where it shows the page.</td><td>Every changed command and file listed</td></tr>
+  </table>
+
+  <h2>Owned paths</h2>
+  <p>The task manager splits these into tasks. A file several rows touch (<code>web/app.js</code>, <code>web/app.css</code>, <code>lib/commands.mjs</code>) is owned by one task at a time; give each task exact paths, never a folder or a prefix.</p>
+  <table>
+    <tr><th>Rows</th><th>Exact paths</th><th>New files</th></tr>
+    <tr><td>D1 to D7 Look and motion</td><td><code>web/app.css</code>, <code>web/app.js</code>, <code>web/index.html</code>, <code>web/settings.js</code>, <code>web/install.js</code></td><td>-</td></tr>
+    <tr><td>N1 to N6 Sidebar and Settings</td><td><code>web/app.js</code>, <code>web/app.css</code>, <code>lib/home.mjs</code> (<code>projects[].running</code>, <code>waiting</code> with R&amp;D messages)</td><td><code>test/page-design.test.mjs</code></td></tr>
+    <tr><td>C1 to C6 Thread, files, forms</td><td><code>web/app.js</code>, <code>web/app.css</code>, <code>lib/server.mjs</code> (attachment <code>{ name, url, bytes, kind }</code> in the payload)</td><td>cases in <code>test/page-design.test.mjs</code></td></tr>
+    <tr><td>R1 to R7 R&amp;D messages</td><td><code>lib/commands.mjs</code>, <code>lib/engine.mjs</code>, <code>lib/lead.mjs</code>, <code>lib/home.mjs</code>, <code>lib/rnd.mjs</code>, <code>bin/jo.mjs</code>, <code>roles/rnd.md</code>, <code>web/app.js</code>, <code>web/app.css</code>, <code>docs/cli.html</code>, <code>docs/api.html</code></td><td><code>test/lead-message.test.mjs</code></td></tr>
+    <tr><td>X1</td><td><code>lib/engine.mjs</code>, <code>lib/server.mjs</code></td><td><code>test/bad-path.test.mjs</code></td></tr>
+    <tr><td>X2</td><td><code>lib/commands.mjs</code>, <code>test/task-paths.test.mjs</code></td><td>-</td></tr>
+    <tr><td>X3</td><td><code>web/app.js</code>, <code>web/sw.js</code></td><td><code>web/avatars/owner.svg</code></td></tr>
+    <tr><td>X4</td><td><code>docs/offline.html</code>, <code>web/sw.js</code></td><td>-</td></tr>
+    <tr><td>X5</td><td><code>lib/server.mjs</code>, <code>test/server.test.mjs</code></td><td>-</td></tr>
+    <tr><td>X6</td><td><code>web/app.js</code>, <code>web/outbox.js</code>, <code>test/outbox.test.mjs</code></td><td>-</td></tr>
+    <tr><td>X7</td><td><code>lib/commands.mjs</code>, <code>web/app.js</code></td><td>-</td></tr>
+    <tr><td>X8</td><td><code>web/app.js</code></td><td>-</td></tr>
+    <tr><td>X9</td><td><code>bin/jo.mjs</code>, <code>docs/cli.html</code>, <code>test/jo-flags.test.mjs</code></td><td>-</td></tr>
+    <tr><td>V1</td><td><code>package.json</code>, <code>test/answer-rules.test.mjs</code> (asserts the version)</td><td>-</td></tr>
+    <tr><td>DOC</td><td><code>docs/architecture.html</code> (test table: the 3 new test files; file table: <code>web/avatars/owner.svg</code>), <code>README.md</code></td><td>-</td></tr>
+  </table>
+  <p>The release document (<code>knowledge/releases/1.2.0/</code>, all pages and <code>assets/</code>) is the product owner's and is committed by the lead with the release. Scratch work goes in <code>/tmp/&lt;agent id&gt;/</code>, never in the repository or in another agent's folder.</p>
+
+  <h2>Inner interfaces</h2>
+  <table>
+    <tr><th>Interface</th><th>Written by (task file)</th><th>Read by</th><th>Fields and rules</th></tr>
+    <tr><td><code>lead.message</code>, <code>lead.approve</code>, <code>lead.reject</code></td><td><code>lib/commands.mjs</code></td><td><code>bin/jo.mjs</code>, <code>web/app.js</code></td><td>See <a href="r-d-messages.html">R&amp;D messages</a>: args, refusal texts, who may run each.</td></tr>
+    <tr><td><code>leadMessages[]</code> in a project state</td><td><code>lib/commands.mjs</code></td><td><code>web/app.js</code>, <code>lib/home.mjs</code>, <code>bin/jo.mjs</code></td><td><code>{ id, thread, agent, to, kind, text, files[], status, at, decidedAt, reason, edited, original, deliveredAs }</code></td></tr>
+    <tr><td>Cross-project delivery</td><td><code>lib/engine.mjs</code></td><td>target chat, <code>lib/lead.mjs</code></td><td>Chat item <code>{ from: 'rnd', kind, text, attachments, via: { project, thread, id, edited }, approvedBy: 'owner' }</code>; delivered once.</td></tr>
+    <tr><td>Outcome line for the R&amp;D session</td><td><code>lib/commands.mjs</code> (thread line)</td><td><code>lib/rnd.mjs</code> (prepends at the next turn)</td><td>"RM3 sent to Beta as C51" / "... edited by the owner" / "RM3 rejected: &lt;reason&gt;".</td></tr>
+    <tr><td>Home project counts</td><td><code>lib/home.mjs</code></td><td><code>web/app.js</code> (badge, switcher, home cards)</td><td><code>projects[].waiting</code> (questions + room waits + waiting R&amp;D messages), <code>projects[].running</code> (new).</td></tr>
+    <tr><td>Attachment info</td><td><code>lib/server.mjs</code></td><td><code>web/app.js</code> (chips, lightbox, rail)</td><td><code>{ name, url, bytes, kind }</code>; kind one of image, video, page, pdf, text, archive, file. A plain string still allowed (old items).</td></tr>
+    <tr><td>Refusal timestamp</td><td><code>lib/commands.mjs</code></td><td><code>web/app.js</code></td><td>The refusal carries <code>at</code> (ISO time); the page shows it with <code>hhmm()</code>.</td></tr>
+  </table>
+
+  <h2>Tests</h2>
+  <ul>
+    <li>New: <code>test/lead-message.test.mjs</code>, <code>test/bad-path.test.mjs</code>, <code>test/page-design.test.mjs</code>. Each listed in <code>docs/architecture.html</code>.</li>
+    <li>Changed: <code>test/task-paths.test.mjs</code> (X2), <code>test/server.test.mjs</code> (X5), <code>test/outbox.test.mjs</code> (X6), <code>test/jo-flags.test.mjs</code> (X9), <code>test/answer-rules.test.mjs</code> (V1), <code>test/page-render.test.mjs</code> if the steady-render checks need the new markup (D6).</li>
+    <li>Every permission rule (R3, R6) is tested through the engine with real tokens over HTTP, on the root and <code>/p/&lt;id&gt;/</code> URLs, for every actor kind.</li>
+    <li>Stand-ins only (<code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>); scratch engines with their own ORCH_HOME and ports; never the live engine or <code>~/.orch</code>.</li>
+  </ul>
+
+  <h2>Release operations</h2>
+  <table>
+    <tr><th>ID</th><th>Operation</th><th>Check</th></tr>
+    <tr><td>O1</td><td>Restart due. Tell the owner in the main room (one short message): 1.2.0 changes <code>lib/</code> (R&amp;D messages, the running count, attachment info, bad paths, refusal times); restart orch, then reload every open orch tab. Nothing is migrated at this restart: no stored value changes, the new <code>leadMessages</code> list starts empty. The team does not restart the engine.</td><td>One line in the thread that the owner was told.</td></tr>
+  </table>
+  <p>The redesigned page (<code>web/</code>) reaches the owner's page as soon as each file is saved, before the restart: W1 and W2 cover it.</p>
+
+  <h2>QAQC aspects (suggested)</h2>
+  <table>
+    <tr><th>Aspect</th><th>Covers</th></tr>
+    <tr><td>Product expectation</td><td>Every row of every page, on a scratch engine with placeholder projects Alpha and Beta.</td></tr>
+    <tr><td>UI and UX</td><td>D1 to D7, N1 to N6, C1 to C6 at 1440, 1024 and 390 px; contrast; keyboard; reduced motion; screenshots only of placeholder projects.</td></tr>
+    <tr><td>Security</td><td>R3 and R6 (no delivery without the owner, no actor but the owner decides), X1, X2, the lightbox's sandboxed pages.</td></tr>
+    <tr><td>Privacy</td><td>P1 over the whole tree, decoded packs and pictures.</td></tr>
+    <tr><td>Code review and build</td><td>V1, V2, W1, W2, DOC.</td></tr>
+  </table>
+</main>
+</body>
+</html>

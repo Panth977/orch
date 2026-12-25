@@ -10,6 +10,12 @@
 //   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
 //   jo todo doing 2 | jo todo done 2 | jo todo skip 2   tick it as you go (done starts the next one)
 //   jo setup done --major N --summary "..."   the Setup Agent: the project is set up; the lead takes over
+//   jo lead-message --to projB|. [--kind feature|bug] "text" [--file shot.png]...   a project's R&D thread only: a
+//                                                 message to a project's Lead room (--to . = this project). It waits
+//                                                 until the owner approves it on the page; you are told the outcome.
+//                                                 1-4000 characters, up to 5 files of 20 MB inside your clone (relative
+//                                                 to the clone, or absolute), at most 10 waiting per project
+//   jo lead-message --list                        this project's messages to Lead rooms: id, to, status, time (last 50)
 //   jo thread post [--kind note|decision|handoff] "text" [--refs a,b]
 //   jo remark --to product-owner|task-manager|developer|qaqc "text" [--task T3]
 //   jo remark resolve M12 --text "how it was settled"
@@ -100,7 +106,9 @@ const VALUE_FLAGS = ['accept', 'blocker', 'brief-file', 'chat', 'color', 'commit
   'prompt', 'prompt-file', 'refs', 'release', 'repo', 'role', 'say', 'ship', 'summary', 'tail', 'task', 'text', 'title', 'to',
   'topic', 'until', 'value', 'verdict', 'video', 'why'];
 // Flags that never take a value (jo show --all 1.1.0 keeps 1.1.0 as the release).
-const BARE_FLAGS = ['all', 'fix', 'product'];
+const BARE_FLAGS = ['all', 'fix', 'list', 'product'];
+// Flags that may be given more than once (jo lead-message --file a.png --file b.png): their values make a list.
+const MANY_FLAGS = ['file'];
 function parseArgs(args) {
   const flags = {};
   const pos = [];
@@ -110,7 +118,7 @@ function parseArgs(args) {
     const k = a.slice(2);
     const has = args[i + 1] !== undefined && !args[i + 1].startsWith('--');
     if (VALUE_FLAGS.includes(k) && !has) return { error: `--${k} needs a value (use --${k} '' to remove it)` };
-    if (has && !BARE_FLAGS.includes(k)) flags[k] = args[++i];
+    if (has && !BARE_FLAGS.includes(k)) { const v = args[++i]; flags[k] = MANY_FLAGS.includes(k) && flags[k] !== undefined ? [flags[k]].flat().concat(v) : v; }
     else flags[k] = true;
   }
   return { flags, pos };
@@ -262,6 +270,7 @@ async function main() {
     case 'ask': return ask();
     case 'wait': return waitFor();
     case 'video': return videoCmd(pos[1], flags);
+    case 'lead-message': return leadMessage();
     case 'remark': return cmd('remark', { to: flags.to, text: flags.text ?? pos.slice(1).join(' '), task: flags.task, refs: flags.refs, release: flags.release });
     case 'chat': return chat();
     case 'say': return cmd('chat.send', { to: pos[1], text: flags.text ?? pos.slice(2).join(' '), attachments: await uploads() });
@@ -308,6 +317,22 @@ async function chat() {
 }
 
 async function getState() { return (await api('/api/state')).state; }
+
+// jo lead-message (1.2.0 R1, R5): the engine checks everything (who sends, the project, the text, the files in the
+// clone) and answers with the refusal's exact text. --list prints one line per message, the newest last.
+async function leadMessage() {
+  if (flags.list) {
+    const r = await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name: 'lead.list', args: {} }) });
+    const l = r.result.messages;
+    if (!l.length) return console.log('No messages to Lead rooms yet.');
+    const hm = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '-' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    for (const m of l) console.log(`${m.id}  to ${m.to}  ${m.kind}  ${m.status}${m.deliveredAs ? ` as ${m.deliveredAs}` : ''}  ${hm(m.decidedAt ?? m.at)}  (thread ${m.thread})`);
+    return;
+  }
+  if (flags.to === undefined) die('jo lead-message --to <project id, or . for this project> [--kind feature|bug] "text" [--file <path in your clone>]...');
+  const files = [flags.file].flat().filter((f) => f !== undefined && f !== true).map(String);
+  return cmd('lead.message', { to: flags.to, kind: flags.kind, text: flags.text ?? pos.slice(1).join(' '), files });
+}
 
 // jo ask --form form.json --video q.tsvg [--title "..."]: one video that explains, one form with every decision.
 async function ask() {
@@ -595,8 +620,8 @@ async function storyFacts(id) {
     stages,
     tasks: { planned: r.planned_tasks ?? null, total: r.tasks.length, added_while_building: r.tasks.filter((t) => t.added_in === 'build').length, list: r.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, attempts: t.attempts, reworked: t.reworked ?? 0, deps: t.deps, blocker: t.blocker ?? null, remark: t.remark ? t.remark.slice(0, 300) : null })) },
     thread: { items: r.thread.length, by_route: routes, decisions: r.thread.filter((m) => m.kind === 'decision').length, rejected: r.thread.filter((m) => m.kind === 'remark' && /cannot be built/.test(m.text)).length, lessons: r.thread.filter((m) => m.kind === 'lesson').length, read_one: 'jo show M<n>', read_all: `jo show ${r.id} --all` },
-    questions_to_panth: qs.map((q) => ({ id: q.id, from: q.from, status: q.status, text: q.text, decisions: q.form?.length ?? 1, answers: q.answers ?? q.answer })),
-    talks_with_panth: talks.map((t) => ({ id: t.id, role: t.role, topic: t.topic, status: t.status, outcome: t.outcome ?? null })),
+    questions_to_owner: qs.map((q) => ({ id: q.id, from: q.from, status: q.status, text: q.text, decisions: q.form?.length ?? 1, answers: q.answers ?? q.answer })),
+    talks_with_owner: talks.map((t) => ({ id: t.id, role: t.role, topic: t.topic, status: t.status, outcome: t.outcome ?? null })),
     qaqc: r.qaqc.map((q) => ({ aspect: q.aspect, title: q.title, verdict: q.verdict, summary: q.summary, doc: q.doc, failures: (q.failures ?? []).map((f) => `${f.id} [${f.sev}] ${f.title}`) })),
     operations: { planned: (r.ops ?? []).map((o) => ({ id: o.id, title: o.title, what: o.what, status: o.status, note: o.note })), none: r.ops_none ?? null, carried_from_parent: r.carried_ops ?? [] },
     patches: kids,

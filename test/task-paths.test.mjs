@@ -55,6 +55,27 @@ test('checkPaths: the rule on its own', () => {
   assert.throws(() => checkPaths(['web/*.png'], undefined), { message: WILD('web/*.png') });
 });
 
+// 1.2.0 X2: a path reached through a link that leaves the repository is refused; a link inside it is fine.
+const LINK = (p) => `Path "${p}" leaves the repository through a link`;
+function addLinks(repo, outside) {
+  fs.mkdirSync(path.join(repo, 'web'), { recursive: true });
+  fs.symlinkSync(outside, path.join(repo, 'outlink'));
+  fs.symlinkSync(outside, path.join(repo, 'web', 'out'));
+  fs.symlinkSync(path.join(repo, 'lib'), path.join(repo, 'inlink'));
+  fs.symlinkSync(path.join(outside, 'gone'), path.join(repo, 'dangling'));
+}
+
+test('checkPaths: a link leaving the repository (X2a), a link inside it (X2b)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-paths-link-'));
+  const repo = makeRepo(dir);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-outside-'));
+  fs.writeFileSync(path.join(outside, 'x'), '');
+  addLinks(repo, outside);
+  for (const p of ['outlink/', 'outlink', 'outlink/x', 'outlink/new.mjs', 'web/out/x', 'web/out/', 'dangling/']) assert.throws(() => checkPaths([p], repo), { message: LINK(p) }, p);
+  assert.throws(() => checkPaths(['lib/git.mjs', 'web/out/x'], repo), { message: LINK('web/out/x') });
+  checkPaths(['inlink/', 'inlink/git.mjs', 'inlink/new.mjs', 'web/', 'web/new.js'], repo);
+});
+
 test('task.add and task.update --paths through jo with a task manager token', { timeout: 120_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-task-paths-'));
   const port = 49000 + Math.floor(Math.random() * 900);
@@ -114,11 +135,30 @@ test('task.add and task.update --paths through jo with a task manager token', { 
     assert.equal(x.status, 0, x.stderr);
     assert.deepEqual((await tasks())[0].paths, ['lib/git.mjs', 'web/fonts/']);
 
+    // X2 through jo: a link that leaves the repository refused (exit 1, nothing stored), one inside accepted.
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-outside-'));
+    fs.writeFileSync(path.join(outside, 'x'), '');
+    addLinks(repo, outside);
+    const before = JSON.stringify(await tasks());
+    for (const p of ['outlink/', 'web/out/x']) {
+      x = jo('task', 'add', '--title', 'Linked', '--paths', p);
+      assert.equal(x.status, 1, `${p}: ${x.stdout}`);
+      assert.ok(x.stderr.includes(LINK(p)), `${p}: ${x.stderr}`);
+      x = jo('task', 'update', 'T1', '--paths', `docs,${p}`);
+      assert.equal(x.status, 1, `${p}: ${x.stdout}`);
+      assert.ok(x.stderr.includes(LINK(p)), `${p}: ${x.stderr}`);
+    }
+    assert.equal(JSON.stringify(await tasks()), before, 'nothing stored');
+    x = jo('task', 'add', '--title', 'Inside link', '--paths', 'inlink/');
+    assert.equal(x.status, 0, x.stderr);
+    assert.deepEqual((await tasks()).at(-1).paths, ['inlink/']);
+    x = jo('task', 'update', 'T2', '--title', 'Inside link', '--paths', 'docs');
+    assert.equal(x.status, 0, x.stderr);
     // The API refuses too (no jo in between).
     const res = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer tok-task-manager' }, body: JSON.stringify({ name: 'task.add', args: { title: 'Bad', paths: ['test/page'] } }) });
     assert.equal(res.status, 400);
     assert.equal((await res.json()).error, NOTHING('test/page'));
-    assert.equal((await tasks()).length, 1);
+    assert.equal((await tasks()).length, 2);
   } finally {
     eng.kill('SIGTERM');
   }

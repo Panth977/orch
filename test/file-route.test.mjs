@@ -12,7 +12,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createProject } from '../lib/projects.mjs';
-import { fileName, openPlain } from '../lib/server.mjs';
+import { createServer, fileKind, fileName, openPlain } from '../lib/server.mjs';
+import { loadConfig } from '../lib/config.mjs';
+import { openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,13 +103,17 @@ test('/file/ and /media/ on the root and /p/proja/: 200 plain, 404 links, 400 ba
         assert.ok(!r.body.toString().includes('"version"') && !r.body.toString().includes(state.slice(0, 40)), p);
       }
 
-      // S4b: malformed names answer 400 Bad file name.
+      // S4b: malformed names answer 400 Bad file name; a bad percent-encoding answers 400 bad path before any route
+      // decodes it (1.2.0 X1).
       for (const route of ['/file/', '/media/']) {
-        for (const bad of ['%E0%A4%A', '..%2Fstate.json', 'a%00.png', 'a%5Cb.png', '']) {
+        for (const bad of ['..%2Fstate.json', 'a%00.png', 'a%5Cb.png', '']) {
           r = await get(port, `${s.base}${route}${bad}`);
           assert.equal(r.status, 400, `${where} ${route}${bad}`);
           assert.equal(r.body.toString(), 'Bad file name');
         }
+        r = await get(port, `${s.base}${route}%E0%A4%A`);
+        assert.equal(r.status, 400, `${where} ${route}%E0%A4%A`);
+        assert.equal(r.body.toString(), 'bad path');
       }
 
       // S4c: 200 random byte names, 0 answers of 500.
@@ -124,4 +130,71 @@ test('/file/ and /media/ on the root and /p/proja/: 200 plain, 404 links, 400 ba
   } finally {
     eng.kill('SIGTERM');
   }
+});
+
+// 1.2.0 I5 (thread-files-and-forms.html C3): the payload gives every attachment as { name, url, bytes, kind } beside
+// the stored path strings (which old pages still read), and /file/ and /media/ serve every kind so it never runs as
+// the page: a page sandboxed, text as plain text, a zip or an unknown kind as a download.
+test('attachment info in the payload, and how each kind is served', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-att-info-'));
+  const cfg = { ...loadConfig({ stateDir: dir }), stateDir: dir };
+  const store = openStore(dir);
+  const inbox = path.join(dir, 'inbox');
+  const media = path.join(dir, 'media');
+  fs.mkdirSync(inbox, { recursive: true });
+  fs.mkdirSync(media, { recursive: true });
+  const put = (d, n, body) => { fs.writeFileSync(path.join(d, n), body); return path.join(d, n); };
+  const atts = [put(inbox, '1712345678901-shot.png', 'png'), put(inbox, '1712345678902-page.html', '<p>page</p>'), put(inbox, '1712345678903-spec.pdf', '%PDF'),
+    put(inbox, '1712345678904-notes.md', '# n'), put(inbox, '1712345678905-repo.zip', 'PK'), put(inbox, '1712345678906-data.xyz', 'x'), path.join(inbox, '1712345678907-gone.png'),
+    put(media, 'lm-1712345678908-1-cache.png', 'png2')];
+  put(media, 'q-1-abc.html', '<p>video</p>');
+  const s = store.state;
+  s.chat.push({ id: 'C1', at: new Date().toISOString(), from: 'owner', text: 'files', attachments: atts }, { id: 'C2', at: new Date().toISOString(), from: 'agent', text: 'a video', video: 'q-1-abc.html', attachments: [] });
+  s.questions.push({ id: 'Q1', status: 'open', text: 'Which?', video: 'q-1-abc.html' });
+  s.rnd.sessions.push({ id: 'R1', title: 'T', messages: [{ id: 'r1', from: 'owner', text: 'see', attachments: [atts[0]] }, { id: 'r2', from: 'rnd', text: 'ok', video: 'rnd-R1-1.html' }] });
+  s.leadMessages = [{ id: 'RM1', files: [atts[7]], status: 'waiting' }];
+  store.save();
+  const server = createServer({ cfg, store });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  try {
+    const st = JSON.parse((await get(port, '/api/state')).body.toString()).state;
+    const c1 = st.chat.find((m) => m.id === 'C1');
+    assert.deepEqual(c1.attachments, atts, 'the stored strings stay for old pages (W2)');
+    assert.deepEqual(c1.files, [
+      { name: 'shot.png', url: '/file/1712345678901-shot.png', bytes: 3, kind: 'image' },
+      { name: 'page.html', url: '/file/1712345678902-page.html', bytes: 11, kind: 'page' },
+      { name: 'spec.pdf', url: '/file/1712345678903-spec.pdf', bytes: 4, kind: 'pdf' },
+      { name: 'notes.md', url: '/file/1712345678904-notes.md', bytes: 3, kind: 'text' },
+      { name: 'repo.zip', url: '/file/1712345678905-repo.zip', bytes: 2, kind: 'archive' },
+      { name: 'data.xyz', url: '/file/1712345678906-data.xyz', bytes: 1, kind: 'file' },
+      { name: 'gone.png', url: '/file/1712345678907-gone.png', bytes: null, kind: 'image' },
+      { name: 'cache.png', url: '/media/lm-1712345678908-1-cache.png', bytes: 4, kind: 'image' },
+    ]);
+    const video = { name: 'q-1-abc.html', url: '/media/q-1-abc.html', bytes: 12, kind: 'video' };
+    assert.deepEqual(st.chat.find((m) => m.id === 'C2').videoFile, video);
+    assert.deepEqual(st.questions[0].videoFile, video);
+    assert.deepEqual(st.rnd.sessions[0].messages[0].files, [c1.files[0]]);
+    assert.deepEqual(st.rnd.sessions[0].messages[1].videoFile, { name: 'rnd-R1-1.html', url: '/media/rnd-R1-1.html', bytes: null, kind: 'video' });
+    assert.deepEqual(st.leadMessages[0].files, [c1.files[7]]);
+    assert.equal(fs.readFileSync(path.join(dir, 'state.json'), 'utf8').includes('"bytes"'), false, 'nothing of it is stored');
+    for (const [n, k] of [['a.JPG', 'image'], ['a.svg', 'image'], ['a.webp', 'image'], ['q-2-x.html', 'video'], ['x.tsvg.zip', 'video'], ['a.mp4', 'video'], ['a.webm', 'video'], ['a.htm', 'page'], ['a.json', 'text'], ['a.csv', 'text'], ['a.mjs', 'text'], ['a.css', 'text'], ['a.log', 'text'], ['a.txt', 'text'], ['a', 'file']]) assert.equal(fileKind(n), k, n);
+    // Served: each kind as itself, never as this page.
+    const head = async (p) => { const r = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: p }, (res) => { res.resume(); res.on('end', () => resolve(res)); })); return r; };
+    let r = await head('/file/1712345678902-page.html');
+    assert.equal(r.statusCode, 200);
+    assert.match(r.headers['content-security-policy'], /^sandbox/);
+    r = await head('/file/1712345678904-notes.md');
+    assert.equal(r.headers['content-type'], 'text/plain; charset=utf-8');
+    r = await head('/file/1712345678903-spec.pdf');
+    assert.equal(r.headers['content-type'], 'application/pdf');
+    r = await head('/file/1712345678905-repo.zip');
+    assert.equal(r.headers['content-disposition'], 'attachment; filename="repo.zip"');
+    r = await head('/file/1712345678906-data.xyz');
+    assert.deepEqual([r.headers['content-type'], r.headers['content-disposition']], ['application/octet-stream', 'attachment; filename="data.xyz"']);
+    r = await head('/media/lm-1712345678908-1-cache.png');
+    assert.deepEqual([r.statusCode, r.headers['content-type'], r.headers['x-content-type-options']], [200, 'image/png', 'nosniff']);
+    assert.equal((await head('/file/1712345678907-gone.png')).statusCode, 404);
+    assert.equal((await head('/media/state.json')).statusCode, 404, 'media serves only its video pages and R&D copies');
+  } finally { server.close(); }
 });

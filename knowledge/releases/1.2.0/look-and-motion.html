@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Look and motion: 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="look-and-motion.html" class="on">Look and motion</a><a href="sidebar-and-settings.html">Sidebar and Settings</a><a href="thread-files-and-forms.html">Thread files and forms</a><a href="r-d-messages.html">R&amp;D messages</a><a href="fixes.html">Fixes</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Look and motion</h1>
+  <p class="sub">One set of tokens, one top bar, and the micro animations the owner asked for. Every page of orch uses them: home, every project page, the demo.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Look and motion" src="assets/look-and-motion.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The tokens, the type, the one top bar and every motion with its time.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>ID</th><th>What must be true</th><th>Gate or target</th></tr>
+    <tr><td>D1</td><td>The page uses the "Refined dark" tokens below, from one place in <code>web/app.css</code>.</td><td>Gate</td></tr>
+    <tr><td>D2</td><td>Text contrast at least 4.5:1, visible focus ring, touch targets at least 44 px under 820 px.</td><td>Gate</td></tr>
+    <tr><td>D3</td><td>Every view shows exactly one top bar.</td><td>Gate</td></tr>
+    <tr><td>D4</td><td>The micro animations in the motion table, with their times.</td><td>Times are targets; "it moves" is the gate</td></tr>
+    <tr><td>D5</td><td>Reduced motion (device setting) turns every animation off.</td><td>Gate</td></tr>
+    <tr><td>D6</td><td>The redesign keeps the steady render of 1.0.x: no blink, videos keep playing.</td><td>Gate</td></tr>
+    <tr><td>D7</td><td>No horizontal scroll at 390 px on any view.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Try it</h2>
+  <p>The owner picked from this playground (form at planning). Its default settings are the decided ones: Refined dark, thread plus right rail, motion on.</p>
+  <iframe class="playground" title="Playground: look, thread layout, motion" src="assets/playground-look.html" style="height:760px"></iframe>
+  <p class="caption">The playground is the reference picture for D1 to D7 and for the sidebar and thread pages. Where this document and the playground differ, this document wins.</p>
+
+  <h2>D1 Tokens</h2>
+  <p>All colours of the page come from these custom properties on <code>:root</code> in <code>web/app.css</code>. No other hex colour is written in <code>web/app.css</code>, <code>web/app.js</code> or <code>web/settings.js</code> except the persona colours (kept as they are) and the stage colours (kept as they are).</p>
+  <div class="tokens">
+    <span class="tok"><i style="background:#0e1116"></i>--bg #0e1116</span>
+    <span class="tok"><i style="background:#151a21"></i>--surface #151a21</span>
+    <span class="tok"><i style="background:#1b212a"></i>--surface-2 #1b212a</span>
+    <span class="tok"><i style="background:#232a35"></i>--raised #232a35</span>
+    <span class="tok"><i style="background:#2a313c"></i>--line #2a313c</span>
+    <span class="tok"><i style="background:#363e4a"></i>--line-2 #363e4a</span>
+    <span class="tok"><i style="background:#e6e8eb"></i>--text #e6e8eb</span>
+    <span class="tok"><i style="background:#8a94a2"></i>--muted #8a94a2</span>
+    <span class="tok"><i style="background:#f0a43c"></i>--accent #f0a43c</span>
+    <span class="tok"><i style="background:#1d1405"></i>--accent-ink #1d1405</span>
+    <span class="tok"><i style="background:#4cc38a"></i>--ok #4cc38a</span>
+    <span class="tok"><i style="background:#f2c14e"></i>--warn #f2c14e</span>
+    <span class="tok"><i style="background:#ef6b6b"></i>--bad #ef6b6b</span>
+    <span class="tok"><i style="background:rgba(5,7,10,.82)"></i>--scrim rgba(5,7,10,.82)</span>
+  </div>
+  <table>
+    <tr><th>Token</th><th>Used for</th></tr>
+    <tr><td>--bg</td><td>The page behind everything.</td></tr>
+    <tr><td>--surface / --surface-2 / --raised</td><td>Sidebar and cards / message bubbles, inputs / hover, open menus, the lightbox bar.</td></tr>
+    <tr><td>--line / --line-2</td><td>Hairlines between parts / borders of inputs and chips.</td></tr>
+    <tr><td>--text / --muted</td><td>Body text / times, counts, secondary lines.</td></tr>
+    <tr><td>--accent / --accent-ink</td><td>The one warm accent: primary buttons, the current row marker, waiting badges / text on it.</td></tr>
+    <tr><td>--ok / --warn / --bad</td><td>Running, PASS, sent / waiting, building / FAIL, refused, errors.</td></tr>
+    <tr><td>--scrim</td><td>Behind the lightbox, the phone drawer and sheets.</td></tr>
+  </table>
+  <h3>Type, space, shape</h3>
+  <table>
+    <tr><th>What</th><th>Value</th></tr>
+    <tr><td>Font</td><td>System stack: <code>-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif</code>; code: <code>ui-monospace, Menlo, monospace</code>. No web font is loaded (offline and no network).</td></tr>
+    <tr><td>Sizes</td><td>12 (times, chips), 13 (sidebar, secondary), 14 (body), 16 (card titles), 20 (page title), line height 1.5 for body.</td></tr>
+    <tr><td>Space</td><td>A 4 px grid: 4, 8, 12, 16, 24, 32.</td></tr>
+    <tr><td>Radius</td><td>6 (chips, pills), 10 (cards, bubbles, inputs), 14 (lightbox, sheets).</td></tr>
+    <tr><td>Shadow</td><td>Only on things that float: menus, the switcher, the lightbox, toasts.</td></tr>
+  </table>
+
+  <h2>D2 Readable and reachable</h2>
+  <ul>
+    <li>Text on its background at least 4.5:1 (--text and --muted on --bg, --surface, --surface-2; --accent-ink on --accent). Measured with a contrast checker on the shipped CSS.</li>
+    <li>Every button, link, row and field shows a 2 px --accent focus ring when reached with the keyboard (<code>:focus-visible</code>).</li>
+    <li>Under 820 px every tap target is at least 44 x 44 px (sidebar rows, chips, form options, lightbox buttons, Discard).</li>
+  </ul>
+
+  <h2>D3 One top bar</h2>
+  <p>Today some views show the 48 px bar (menu button and breadcrumb) and a second header under it ("Lead agent room" with its line). From 1.2.0 every view has one bar:</p>
+<pre>[menu]  Alpha / Lead room                                   [right actions of the view]
+------------------------------------------------------------------------------------
+Lead room   Lead, Developer A77 and you.        &lt;- first line of the content, scrolls away
+</pre>
+  <ul>
+    <li>The bar (48 px, --bg, --line hairline below) holds: the menu button, the breadcrumb (each part a link except the last), and the view's actions on the right (for example "Files 4" on a thread under 1280 px, "Open in new tab" on a document).</li>
+    <li>What the old second header said moves into the content as its first line (title 20 px, one muted line), and scrolls with it.</li>
+    <li>Under 820 px the bar also shows the project logo with its badge left of the breadcrumb (the sidebar is a drawer there).</li>
+    <li>Check: on every route of home and of a project page (list in the table below), exactly one element is sticky at the top; screenshots at 1440 and 390 px.</li>
+  </ul>
+  <table>
+    <tr><th>Scope</th><th>Routes checked</th></tr>
+    <tr><td>Home</td><td><code>#/projects</code>, <code>#/projects/new</code>, <code>#/rnd/&lt;thread&gt;</code>, <code>#/settings</code></td></tr>
+    <tr><td>Project</td><td><code>#/chat</code>, <code>#/r/&lt;v&gt;/doc</code>, <code>/thread</code>, <code>/tasks</code>, <code>/t/&lt;T&gt;</code>, <code>/qaqc</code>, <code>/q/&lt;aspect&gt;</code>, <code>/deploy</code>, <code>#/k/&lt;path&gt;</code>, <code>#/m/&lt;persona&gt;</code>, <code>#/rnd/&lt;thread&gt;</code>, <code>#/activity</code>, <code>#/settings</code>, <code>#/setup</code></td></tr>
+    <tr><td>Demo</td><td><code>/demo/</code> main room and one release view</td></tr>
+  </table>
+
+  <h2>D4 Micro animations</h2>
+  <table>
+    <tr><th>Where</th><th>Motion</th><th>Time (target)</th></tr>
+    <tr><td>Menu button</td><td>Three lines turn into an X while the drawer is open, back on close.</td><td>200 ms</td></tr>
+    <tr><td>Phone drawer</td><td>Slides in from the left over --scrim; scrim fades.</td><td>220 ms</td></tr>
+    <tr><td>Project switcher</td><td>Opens with fade and scale from 0.98 at its top edge; closes the same.</td><td>160 ms</td></tr>
+    <tr><td>Sidebar groups (R&amp;D, a release, DEV, QAQC, DEPLOY)</td><td>Chevron turns 90 degrees; the rows open and close by height.</td><td>160 ms</td></tr>
+    <tr><td>Every dropdown and menu (To: picker, more menus)</td><td>Fade and 4 px drop.</td><td>140 ms</td></tr>
+    <tr><td>Hover on chips, cards, rows</td><td>Background to --raised; chips lift 1 px with a soft shadow.</td><td>120 ms</td></tr>
+    <tr><td>A new message in the open thread</td><td>Slides up 8 px and fades in. Only messages that arrive while the thread is open; never on first draw, never on a redraw.</td><td>200 ms</td></tr>
+    <tr><td>Lightbox</td><td>Scrim fades, the file scales from 0.96; closing reverses.</td><td>180 ms</td></tr>
+    <tr><td>Form option pick</td><td>The pill fills with --accent and its ring grows.</td><td>150 ms</td></tr>
+    <tr><td>Logo badge</td><td>Pulses once (scale 1 to 1.25 to 1) when its waiting count goes up. Not on page load.</td><td>400 ms</td></tr>
+    <tr><td>Toast</td><td>Rises 8 px and fades in; fades out.</td><td>180 ms</td></tr>
+    <tr><td>"Saved" on Settings fields, chip state changes (todo to done)</td><td>Cross-fade.</td><td>150 ms</td></tr>
+  </table>
+  <ul>
+    <li>Only <code>transform</code> and <code>opacity</code> animate (plus height on sidebar groups), so frames stay smooth on a phone. Target: no dropped frame visible in a performance trace of the switcher and the lightbox on a phone-size window.</li>
+    <li>An animation never delays input: a click during a motion acts at once.</li>
+  </ul>
+
+  <h2>D5 Reduced motion</h2>
+  <p>With the device's reduced motion setting on (<code>prefers-reduced-motion: reduce</code>) every motion of D4 is instant (0 ms). There is no orch setting for it.</p>
+
+  <h2>D6 Still steady</h2>
+  <p>The 1.0.x rules stay gates and are checked again on the redesigned page: 0 rebuilds of the thread in 120 s idle, a playing video keeps playing while messages arrive and while the engine goes away and comes back, a sent message goes from "Waiting to send" to sent with no blink. The new message motion (D4) must not count as a rebuild and must not replay on a redraw.</p>
+
+  <h2>D7 Phone</h2>
+  <p>At 390 x 844 every route of D3 has no horizontal scroll; the sidebar is a drawer; the right rail is a sheet (see <a href="thread-files-and-forms.html">thread</a>).</p>
+
+  <h2>Out</h2>
+  <ul>
+    <li>A light theme and following the device's light setting.</li>
+    <li>New persona pictures or a new logo.</li>
+    <li>Splitting <code>web/app.js</code> into several files (allowed if a task wants it, not asked).</li>
+  </ul>
+</main>
+</body>
+</html>

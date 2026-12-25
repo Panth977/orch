@@ -83,3 +83,73 @@ test('demo data is internally consistent', () => {
   for (const a of s.agents.filter((x) => x.question)) assert.ok(s.questions.some((q) => q.id === a.question));
   for (const m of s.chat.filter((x) => x.question)) assert.ok(s.questions.some((q) => q.id === m.question));
 });
+
+// 1.2.0 X5: a command that carries a video and is refused leaves no q-*.html behind (home: "unknown command ask
+// here"; a project: a room message from an agent that is not in the room, an ask without its title). X7 (I6): a
+// refusal whose text names a time answers { error, at }.
+test('a refused command with a video leaves no file; a refusal with a time carries at', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-srv-x5-'));
+  const hdir = path.join(dir, 'home');
+  const pdir = path.join(dir, 'proj');
+  const hcfg = { ...loadConfig({ stateDir: hdir }), stateDir: hdir, isHome: true };
+  const pcfg = { ...loadConfig({ stateDir: pdir }), stateDir: pdir };
+  const hstore = openStore(hdir);
+  const pstore = openStore(pdir);
+  pstore.state.agents.push({ id: 'A1', role: 'developer', release: null, token: 'tok-dev', status: 'running' });
+  const { homeApply } = await import('../lib/home.mjs');
+  const { createHandler } = await import('../lib/server.mjs');
+  const kokoro = { status: () => null, stop() {} };
+  const hh = createHandler({ cfg: hcfg, store: hstore, kokoro, scope: 'home', apply: homeApply({ cfg: { home: dir }, registry: null, orch: null }) });
+  const ph = createHandler({ cfg: pcfg, store: pstore, kokoro });
+  const http = await import('node:http');
+  const server = http.createServer((req, res) => { const p = new URL(req.url, 'http://x').pathname; return p.startsWith('/p/x/') ? ph(req, res, p.slice(4)) : hh(req, res, p); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = async (p, body, token) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
+  const files = (d) => { try { return fs.readdirSync(path.join(d, 'media')); } catch { return []; } };
+  const video_html = '<!doctype html><title>Video</title>';
+  try {
+    const before = files(hdir).length;
+    let r = await post('/api/cmd', { name: 'ask', args: { title: 'One', form: { questions: [] }, video_html } });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /^unknown command ask here/);
+    assert.equal(files(hdir).length, before, 'home/media holds the same files');
+    r = await post('/p/x/api/cmd', { name: 'room.say', args: { text: 'hi', video_html } }, 'tok-dev');
+    assert.equal(r.status, 400);
+    r = await post('/p/x/api/cmd', { name: 'ask', args: { form: { questions: [] }, video_html } }, 'tok-dev');
+    assert.equal(r.status, 400);
+    assert.deepEqual(files(pdir).filter((f) => /^q-/.test(f)), [], 'no q-*.html left');
+    // A video that went through stays.
+    r = await post('/p/x/api/cmd', { name: 'room.join', args: { topic: 'Mail', text: 'Did it arrive?', video_html } }, 'tok-dev');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(files(pdir).filter((f) => /^q-/.test(f)).length, 1);
+    // X7: an outbox answer to a question settled meanwhile: the refusal names the time and carries it.
+    const at = '2026-03-01T12:34:00.000Z';
+    pstore.state.questions.push({ id: 'Q9', status: 'answered', answered_at: at, text: 'Which?', form: [{ id: 'a', q: 'Which?', options: ['x', 'y'] }] });
+    r = await post('/p/x/api/cmd', { name: 'question.answer', cid: 'c-x7', args: { question: 'Q9', answers: { a: 'x' } } });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.at, at);
+    const d = new Date(at);
+    assert.equal(r.body.error, `this question was already answered at ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}.`);
+    r = await post('/p/x/api/cmd', { name: 'roadmap.set', args: { n: 0 } }, 'tok-dev');
+    assert.equal(r.status, 400);
+    assert.equal('at' in r.body, false, 'a refusal without a time has no at');
+    // G1: a page the orch page shows (a sandboxed document, video or attached HTML file: Origin null) or another site
+    // never writes, even from this Mac where no token means the owner. The page itself, jo and agents (no Origin) do.
+    const host = new URL(base).host;
+    const raw = (headers) => fetch(`${base}/p/x/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name: 'engine.start', args: {} }) });
+    pstore.state.engine.paused = true;
+    for (const h of [{ origin: 'null' }, { origin: 'http://elsewhere.example' }, { 'sec-fetch-site': 'cross-site' }, { origin: 'null', 'content-type': 'text/plain' }]) {
+      const x = await raw(h);
+      assert.equal(x.status, 403, JSON.stringify(h));
+      assert.equal((await x.json()).error, 'Writes come only from the orch page itself.');
+    }
+    assert.equal(pstore.state.engine.paused, true, 'nothing applied');
+    const up = await fetch(`${base}/p/x/api/upload?name=x.html`, { method: 'POST', headers: { origin: 'null' }, body: '<p>x</p>' });
+    assert.equal(up.status, 403);
+    assert.equal((await raw({ origin: `http://${host}`, 'content-type': 'application/json' })).status, 200);
+    assert.equal(pstore.state.engine.paused, false);
+    assert.equal((await raw({ 'sec-fetch-site': 'same-origin' })).status, 200);
+    assert.equal((await raw({})).status, 200);
+  } finally { server.close(); }
+});

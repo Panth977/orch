@@ -165,19 +165,21 @@ older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor 
 
 <h3><code>web/</code> (the page: no framework, no build)</h3>
 <div class="tbl"><table>
-<tr><td><code>index.html</code></td><td>The shell: sidebar tree and view.</td></tr>
+<tr><td><code>index.html</code></td><td>The shell: one top bar, the sidebar drawer and the view. It also loads <code>web/files.js</code>, <code>web/files.css</code>, <code>web/leadmsg.js</code> and <code>web/leadmsg.css</code>.</td></tr>
 <tr><td><code>app.js</code></td><td>The whole UI for home, projects and the demo: live stream, routes, chat, forms, threads, documents.</td></tr>
 <tr><td><code>app.css</code></td><td>The look: ink dark, one warm accent, a colour per stage and persona.</td></tr>
 <tr><td><code>say.js</code></td><td>Read-aloud: browser voice, tiny-voca or Kokoro, word by word.</td></tr>
 <tr><td><code>settings.js</code></td><td>The home Settings page: every orch-wide setting, one section per area.</td></tr>
 <tr><td><code>install.js</code></td><td>The Install orch button and the secure-address banner.</td></tr>
 <tr><td><code>outbox.js</code></td><td>Messages that wait on the device until the engine has them.</td></tr>
+<tr><td><code>web/files.js</code>, <code>web/files.css</code></td><td>File chips, the full-screen lightbox and the right rail's body (<code>window.orchFiles</code>, 1.2.0).</td></tr>
+<tr><td><code>web/leadmsg.js</code>, <code>web/leadmsg.css</code></td><td>R&amp;D messages to a Lead room: the owner's approval card (Approve, Edit, Reject) and the head line of a delivered message (<code>window.orchLeadMsg</code>, 1.2.0).</td></tr>
 <tr><td><code>sw.js</code></td><td>The service worker: page cache, last state, Background Sync.</td></tr>
 <tr><td><code>manifest.webmanifest</code></td><td>Install as an app.</td></tr>
 <tr><td><code>draw.html</code></td><td>The drawing and mark-up editor for attachments (Excalidraw, vendored in <code>vendor/excalidraw</code>).</td></tr>
 <tr><td><code>icon.svg</code>, <code>icon-192.png</code>, <code>icon-512.png</code></td><td>App icons.</td></tr>
 <tr><td><code>icon-maskable.svg</code>, <code>icon-maskable-192.png</code>, <code>icon-maskable-512.png</code></td><td>Maskable app icons: the logo on a full-bleed square, cropped by the phone.</td></tr>
-<tr><td><code>avatars/</code></td><td>One picture per persona.</td></tr>
+<tr><td><code>avatars/</code></td><td>One picture per persona. The owner's picture is <code>web/avatars/owner.svg</code> (1.2.0); its 1.0 file name, the same drawing, is kept unchanged for pages cached by 1.0.3 to 1.1.1.</td></tr>
 </table></div>
 
 <h3><code>roles/</code>, <code>skills/</code>, <code>templates/</code>, <code>demo/</code>, <code>docs/</code></h3>
@@ -218,6 +220,11 @@ older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor 
 <tr><td><code>test-env.test.mjs</code></td><td>What a caller passes to <code>loadConfig</code> wins over an agent's <code>JO_*</code> variables; the tests never touch live data.</td></tr>
 <tr><td><code>commit-author.test.mjs</code></td><td>Who signs the lead's commits: git's own identity, else the <code>commitAuthor</code> setting.</td></tr>
 <tr><td><code>jo-flags.test.mjs</code></td><td>Value flags of <code>jo</code> need a value; flags without one still work alone.</td></tr>
+<tr><td><code>test/lead-message.test.mjs</code></td><td>R&amp;D messages to a Lead room (1.2.0): <code>lead.message</code>, <code>lead.approve</code>, <code>lead.reject</code> through the engine with real tokens, refusal texts, one delivery per approval.</td></tr>
+<tr><td><code>test/bad-path.test.mjs</code></td><td>Bad percent-encoding in a path (1.2.0 X1): a 400 answer, never a crash.</td></tr>
+<tr><td><code>test/page-design.test.mjs</code></td><td>The redesigned page (1.2.0): look tokens, top bar, sidebar, badge, switcher, thread layout, form and composer, in a vm.</td></tr>
+<tr><td><code>test/page-files.test.mjs</code></td><td>web/files.js in a vm: file chips, the rail's body and the lightbox's rules.</td></tr>
+<tr><td><code>test/page-leadmsg.test.mjs</code></td><td>web/leadmsg.js in a vm: the approval card, its actions and the delivered line.</td></tr>
 <tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
 </table></div>

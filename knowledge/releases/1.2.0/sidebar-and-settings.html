@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidebar and Settings: 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="look-and-motion.html">Look and motion</a><a href="sidebar-and-settings.html" class="on">Sidebar and Settings</a><a href="thread-files-and-forms.html">Thread files and forms</a><a href="r-d-messages.html">R&amp;D messages</a><a href="fixes.html">Fixes</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Sidebar and Settings</h1>
+  <p class="sub">The project sidebar in a fixed order, DEPLOY as a group like DEV and QAQC, a status badge on the project logo, the switcher in home's order with the starred divider, and the engine controls in Settings.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Sidebar and Settings" src="assets/sidebar-and-settings.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The sidebar top to bottom, the badge states, the switcher and the new Engine section.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>ID</th><th>What must be true</th><th>Gate or target</th></tr>
+    <tr><td>N1</td><td>The project sidebar has the parts below, in this order; no engine pill and no Pause engine button.</td><td>Gate</td></tr>
+    <tr><td>N2</td><td>DEPLOY opens as a sidebar group like DEV and QAQC, one row per release operation.</td><td>Gate</td></tr>
+    <tr><td>N3</td><td>The project logo carries a status badge (waiting, running, paused) everywhere a project logo is shown.</td><td>Gate</td></tr>
+    <tr><td>N4</td><td>The switcher lists projects in home's order with Starred first, a divider, then the others.</td><td>Gate</td></tr>
+    <tr><td>N5</td><td>Project Settings opens with an Engine section: state, Pause / Start, running agents.</td><td>Gate</td></tr>
+    <tr><td>N6</td><td>Home's project list shows the same Starred / Others split and the same badge.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>N1 The project sidebar, top to bottom</h2>
+  <div class="mocks">
+    <div class="desk" style="width:250px;height:470px">
+      <div style="display:flex;align-items:center;gap:8px"><span style="position:relative;display:inline-block;width:22px;height:22px;border-radius:6px;background:#f0a43c;color:#1d1405;text-align:center;font-weight:700">A<span style="position:absolute;right:-5px;top:-5px;background:#f0a43c;border:2px solid #0a0b10;border-radius:8px;font-size:9px;padding:0 3px">1</span></span><b>Alpha</b><span style="margin-left:auto;color:#8a94a2">v</span></div>
+      <div style="margin-top:10px;padding:5px 8px;background:#1b212a;border-left:2px solid #f0a43c;border-radius:6px">Lead room</div>
+      <div style="margin-top:8px;color:#8a94a2">v R&amp;D <span style="float:right">2</span></div>
+      <div style="padding:3px 16px">Check 1.1 numbers <span style="float:right;color:#f0a43c">1</span></div>
+      <div style="padding:3px 16px">Offline cache idea</div>
+      <div style="padding:3px 16px;color:#8a94a2">+ New R&amp;D thread</div>
+      <div style="margin-top:8px;color:#8a94a2">v Releases</div>
+      <div style="height:4px;margin:4px 0;background:linear-gradient(90deg,#4cc38a 60%,#f0a43c 60% 75%,#2a313c 75%);border-radius:2px"></div>
+      <div style="padding:2px 6px"><b>v 1.2.0</b> <span style="color:#8a94a2">building</span></div>
+      <div style="padding:2px 18px">Release document</div>
+      <div style="padding:2px 18px">Thread <span style="float:right;color:#8a94a2">12</span></div>
+      <div style="padding:2px 18px">v DEV <span style="float:right;color:#8a94a2">3/5</span></div>
+      <div style="padding:2px 18px">&gt; QAQC <span style="float:right;color:#8a94a2">2/4</span></div>
+      <div style="padding:2px 18px">v DEPLOY <span style="float:right;color:#8a94a2">0/3</span></div>
+      <div style="padding:2px 30px">O1 Restart due <span style="float:right;color:#8a94a2">todo</span></div>
+      <div style="padding:2px 6px">&gt; 1.1.1 <span style="color:#8a94a2">achieved</span></div>
+      <div style="padding:2px 6px;margin-top:6px">&gt; Memory</div>
+      <div style="position:absolute;margin-top:12px;color:#8a94a2">Knowledge · Activity · Settings</div>
+    </div>
+  </div>
+  <p class="caption">The project sidebar at 1440 px. On a phone the same content is the drawer.</p>
+  <table>
+    <tr><th>#</th><th>Part</th><th>Rows and their target</th><th>States</th></tr>
+    <tr><td>1</td><td>Project row</td><td>Logo with badge (N3), name, chevron: opens the switcher (N4).</td><td>Switcher open: chevron turned up.</td></tr>
+    <tr><td>2</td><td>Lead room (or Setup Agent)</td><td><code>#/chat</code>. Unread count: messages in the Lead room from anyone but the owner, newer than the newest message the owner saw there on this device (kept per project on the device, no server state). Opening the room sets it to 0. First visit on a device: 0. Over 99: "99+". The warn mark while an agent waits in the room stays. The count of open questions is not on this row: it is in the logo badge (N3). A project not set up yet shows "Setup Agent" in this place (its room, same count rule), as today; once set up the row becomes Lead room.</td><td>Current: --accent marker and --surface-2. Unread: a muted count chip, like the Thread count. Offline: counted from the saved messages.</td></tr>
+    <tr><td>3</td><td>R&amp;D group</td><td>One row per R&amp;D thread (<code>#/rnd/&lt;thread&gt;</code>), starred first then the thread order; amber count of its waiting R&amp;D messages; last row "New R&amp;D thread" (starts one, opens it).</td><td>Collapsed / open (kept per project on the device). No threads: only "New R&amp;D thread".</td></tr>
+    <tr><td>4</td><td>Releases group</td><td>The roadmap bar (cells coloured by stage), then each release newest first: Release document (<code>/doc</code>), Thread (<code>/thread</code>, count), DEV group (tasks, <code>/t/&lt;T&gt;</code>), QAQC group (aspects, <code>/q/&lt;aspect&gt;</code>), DEPLOY group (N2).</td><td>The open release is expanded, the others collapsed. No release yet: "No release yet".</td></tr>
+    <tr><td>5</td><td>Memory group</td><td>"Memory", collapsed by default, one row per persona as today (<code>#/m/&lt;persona&gt;</code>), just above the bottom rows.</td><td>Collapsed / open (kept per project on the device). No memory files: the group is not shown.</td></tr>
+    <tr><td>6</td><td>Bottom rows</td><td>Knowledge (<code>#/k/</code>: opens the Product Knowledge index page <code>knowledge/index.html</code>; its links lead to the other pages; no per-page group in the sidebar), Activity (<code>#/activity</code>), Settings (<code>#/settings</code>).</td><td>Settings shows a small --warn dot while the engine is paused. No <code>knowledge/index.html</code>: Knowledge opens a page "No Product Knowledge yet".</td></tr>
+  </table>
+  <p>Removed from the sidebar: the "running · N agents" pill and the "Pause engine" button (moved to N3 and N5). The "Agent" row that started an R&amp;D thread is now "New R&amp;D thread" inside the R&amp;D group. The per-page Knowledge group is replaced by the one Knowledge row. The "orch Settings" link leaves the sidebar: it is now the last line of project Settings (N5).</p>
+
+  <h2>N2 DEPLOY as a group</h2>
+  <table>
+    <tr><th>Part</th><th>Rule</th></tr>
+    <tr><td>Group row</td><td>"DEPLOY", the count done / total of release operations, chevron. Clicking the name opens <code>#/r/&lt;v&gt;/deploy</code>; the chevron opens and closes the rows. Same as DEV and QAQC.</td></tr>
+    <tr><td>One row per operation</td><td>"O1 Restart due" (id and title, ellipsis), state chip: todo, running, done, failed. Click: <code>#/r/&lt;v&gt;/deploy</code> scrolled to that operation, highlighted for 2 s.</td></tr>
+    <tr><td>Not planned yet</td><td>The group shows "0/0" and one muted row "No operations planned".</td></tr>
+    <tr><td>Before QAQC passes</td><td>Rows show "todo"; the group is collapsed by default until the release reaches the deploy stage, then it opens.</td></tr>
+  </table>
+
+  <h2>N3 The status badge on the project logo</h2>
+  <div class="mocks">
+    <div class="card"><b>Waiting</b><span style="background:#f0a43c;color:#1d1405;border-radius:8px;padding:0 6px">3</span> amber, the count</div>
+    <div class="card"><b>Running</b><span style="background:#4cc38a;color:#0e1116;border-radius:8px;padding:0 6px">2</span> green, agents running</div>
+    <div class="card"><b>Paused</b><span style="background:#8a94a2;border-radius:8px;padding:0 6px">||</span> grey</div>
+    <div class="card"><b>Idle, off, setting up</b>no badge</div>
+  </div>
+  <table>
+    <tr><th>State (first that holds wins)</th><th>Badge</th><th>Tooltip and screen reader text</th><th>Source</th></tr>
+    <tr><td>Something waits for the owner</td><td>Amber, the number</td><td>"3 waiting for you · 2 agents running"</td><td><code>waiting</code>: open questions + agents waiting in the room + waiting R&amp;D messages</td></tr>
+    <tr><td>Agents running</td><td>Green, the number</td><td>"2 agents running"</td><td><code>running</code>: agents with a live session</td></tr>
+    <tr><td>Paused</td><td>Grey with a pause mark</td><td>"Paused"</td><td>engine state</td></tr>
+    <tr><td>Running with 0 agents, off, setting up</td><td>None</td><td>-</td><td>-</td></tr>
+  </table>
+  <ul>
+    <li>Shown on: the sidebar project row, the top bar under 820 px, every switcher row, every home project card.</li>
+    <li>Updates live within 2 s of the change (target 1 s); pulses once when the waiting count goes up (D4).</li>
+    <li>Offline: the badge shows the last known state, greyed, tooltip ends with "as of 17:42".</li>
+    <li>Over 99: "99+".</li>
+  </ul>
+
+  <h2>N4 The switcher</h2>
+  <div class="mocks">
+    <div class="desk" style="width:240px;height:300px">
+      <div style="border:1px solid #f0a43c;border-radius:6px;padding:4px;color:#8a94a2">Filter projects</div>
+      <div style="margin-top:6px;color:#8a94a2;font-size:10px">STARRED</div>
+      <div style="padding:3px">Alpha <span style="color:#8a94a2">1.2.0 · build</span> <span style="float:right;color:#f0a43c">check</span></div>
+      <div style="padding:3px">Beta <span style="color:#8a94a2">· 1 waiting</span></div>
+      <div style="margin:6px 0;border-top:1px solid #363e4a;color:#8a94a2;font-size:10px;padding-top:4px">OTHERS</div>
+      <div style="padding:3px">Gamma <span style="color:#8a94a2">Paused</span></div>
+      <div style="padding:3px">Delta <span style="color:#8a94a2">Setting up</span></div>
+      <div style="margin-top:6px;border-top:1px solid #2a313c;padding-top:4px">All projects</div>
+      <div>New project</div>
+    </div>
+  </div>
+  <ul>
+    <li>Order: exactly home's <code>#/projects</code> order: starred projects first in their drag order, then a divider labelled "Others", then the rest in their drag order. Archived projects are not listed.</li>
+    <li>No starred project: no labels and no divider, one list. All starred: the "Starred" label and no divider.</li>
+    <li>The filter (above 8 projects) keeps the split: matches under their label; a label with no match hides.</li>
+    <li>Star or reorder on home: an open switcher on another tab follows within 2 s.</li>
+    <li>Everything else of the 1.0.x switcher stays (check mark on the current project, keyboard, phone sheet under 700 px, offline "Status as of HH:MM", All projects, New project).</li>
+  </ul>
+
+  <h2>N5 Project Settings: Engine</h2>
+  <div class="mocks">
+    <div class="desk" style="height:230px">
+      <div style="font-size:14px"><b>Settings</b></div>
+      <div style="margin-top:8px;padding:8px;background:#151a21;border-radius:8px">
+        <b>Engine</b> <span style="color:#4cc38a">Running · 2 agents</span> <span style="float:right;border:1px solid #363e4a;padding:2px 8px;border-radius:6px">Pause engine</span>
+        <div style="margin-top:6px;color:#8a94a2">Developer A121 · T2 Sidebar · 14 min · Read app.css</div>
+        <div style="color:#8a94a2">QAQC A124 · Security · 3 min · Run npm test</div>
+      </div>
+      <div style="margin-top:8px;color:#8a94a2">Major · Commit · Ship · Knowledge</div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Part</th><th>Rule</th></tr>
+    <tr><td>Place</td><td>First section of the project's <code>#/settings</code>, above Major, Commit, Ship, Knowledge.</td></tr>
+    <tr><td>State line</td><td>"Running · 2 agents", "Running · no agent working", "Paused", "Off", "Setting up". Same source as the badge.</td></tr>
+    <tr><td>Button</td><td>"Pause engine" when running (runs <code>engine.pause</code>), "Start engine" when paused or off (runs <code>engine.start</code>). It turns into "Pausing..." until the state changes. Offline: disabled, "Needs orch to be running".</td></tr>
+    <tr><td>Running agents</td><td>One row each: persona and id, what it works on (task, aspect or room), minutes running, its current tool call; the row opens <code>#/a/&lt;agent&gt;</code>. None: "No agent is running."</td></tr>
+    <tr><td>Pause confirm</td><td>No confirm: pausing is undone by Start. (As today.)</td></tr>
+    <tr><td>orch-wide settings</td><td>Last line of project Settings: "Model, voice, bell and the other orch-wide settings are in orch Settings", the link opens home Settings (<code>/#/settings</code> on the root).</td></tr>
+  </table>
+  <p>Home Settings is unchanged except the look (D1).</p>
+
+  <h2>N6 Home's project list</h2>
+  <p>Home <code>#/projects</code> shows the same split as the switcher: "Starred", a divider "Others", the rest; dragging stays within its part, starring moves the card to the end of Starred. Each card shows the badge (N3).</p>
+
+  <h2>Payload</h2>
+  <table>
+    <tr><th>Field</th><th>Where</th><th>Feeds</th></tr>
+    <tr><td><code>projects[].starred</code>, order</td><td>home <code>/api/state</code> (as today)</td><td>N4, N6</td></tr>
+    <tr><td><code>projects[].waiting</code></td><td>home <code>/api/state</code>; now includes waiting R&amp;D messages</td><td>N3 amber count</td></tr>
+    <tr><td><code>projects[].running</code></td><td>home <code>/api/state</code> (new): count of agents with a live session</td><td>N3 green count, N5 state line</td></tr>
+    <tr><td>Release operations with state</td><td>project payload (as on the deploy page today)</td><td>N2</td></tr>
+  </table>
+  <p>If <code>running</code> is absent (old lib/ before the restart) the badge shows waiting or paused only and N5 counts agents from the project's own agent list.</p>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Renaming DEV, QAQC or DEPLOY.</li>
+    <li>Pause or start from the switcher or home cards.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -336,6 +336,51 @@ test("The owner's bug goes to QAQC; confirmed, it becomes a patch of the achieve
   assert.equal(s.releases.at(-1).id, '5.0.1');
 });
 
+// The item lib/lead.mjs writes when the owner approves an R&D message (1.2.0 I3, r-d-messages.html R4).
+const rndItem = (s, id, kind, from = 'rnd') => {
+  const m = { id, at: new Date().toISOString(), from, kind, text: `an R&D ${kind}`, attachments: [], via: { project: 'projb', id: 'RM1' }, approvedBy: 'owner', status: 'new' };
+  s.chat.push(m);
+  return m;
+};
+
+test('an approved R&D feature goes to the product owner like an owner feature (1.2.0 R4)', () => {
+  const s = fresh();
+  const s0 = fresh(); // no roadmap yet: intake, as for the owner
+  rndItem(s0, 'C899', 'feature');
+  assert.equal(only(decide(s0, cfg), 'product-owner', 'intake')[0].chat, 'C899');
+  s.roadmap.set_at = new Date().toISOString();
+  rndItem(s, 'C900', 'feature');
+  const [j] = only(decide(s, cfg), 'product-owner', 'feature');
+  assert.equal(j.chat, 'C900');
+  const a = start(s, j);
+  assert.equal(s.chat.find((m) => m.id === 'C900').status, 'working');
+  done(s, a);
+  assert.equal(s.chat.find((m) => m.id === 'C900').status, 'done');
+});
+
+test('an approved R&D bug goes to QAQC on the last achieved release; with nothing built it is product input (1.2.0 R4)', () => {
+  const s0 = fresh();
+  const m0 = rndItem(s0, 'C901', 'bug');
+  const [p] = only(decide(s0, cfg), 'product-owner', 'intake');
+  assert.equal(p.chat, 'C901');
+  assert.equal(m0.kind, 'feature');
+  const s = fresh();
+  const r = atQaqc(s, ['product']);
+  r.stage = 'achieved';
+  r.stages.achieved = { started_at: new Date().toISOString() };
+  r.next_asked = true;
+  rndItem(s, 'C902', 'bug');
+  const [j] = only(decide(s, cfg), 'qaqc', 'bug');
+  assert.deepEqual([j.chat, j.release], ['C902', r.id]);
+});
+
+test('a new chat item from an agent is never routed to a persona (1.2.0 R4)', () => {
+  const s = fresh();
+  rndItem(s, 'C903', 'feature', 'agent');
+  rndItem(s, 'C904', 'bug', 'lead');
+  assert.equal(decide(s, cfg).filter((x) => x.chat).length, 0);
+});
+
 test('the product owner says done: the engine stops and the lead tells the owner', () => {
   const s = fresh();
   const r = atQaqc(s, ['product']);

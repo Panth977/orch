@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.1.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.1.1</h1>
+  <p class="sub">1.1.1 "Patch of 1.1.0" · achieved · deployed · tagged v1.1.1 and on GitHub</p>
+
+  <iframe class="video" title="Video: what happened in 1.1.1" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The patch in a few minutes: five fixes, built first time, 5 of 5 QAQC aspects passed.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 done on the first attempt, 0 reworked, 0 rejected, no dependencies</td></tr>
+    <tr><td>Time</td><td>40 min open to achieved: planning 4, tasking 2, build 6, QAQC 13, deploy 1, knowledge 13</td></tr>
+    <tr><td>Cost</td><td>$33.15: QAQC $15.78 (5 runs), product owner $10.48 (knowledge $8.33), developers $5.19 (4 runs), task manager $1.69</td></tr>
+    <tr><td>QAQC</td><td>5 aspects: 5 pass, 0 failures; 1 later item (L1)</td></tr>
+    <tr><td>Tests</td><td>183 of 183 on a clean git archive of build commit 5202e4fc1 (178 in 1.1.0)</td></tr>
+    <tr><td>Thread</td><td>24 items: 2 developer decisions (both accepted), 2 lessons to the product owner</td></tr>
+    <tr><td>Owner</td><td>0 forms, 1 talk (restart due)</td></tr>
+    <tr><td>Persona Memory</td><td>qaqc +8 lines, product-owner +4, task-manager +4, developer +3</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.1.1 fixed the 5 QAQC failures of 1.1.0 (F44 to F48): the restart migration now rewrites who resolved a
+  remark and the page says "You" (R1); the demo and 5 documents no longer write the old actor kind (P1a, P1b);
+  every list of orch-wide settings has all 18 keys and the test table names <code>test/test-env.mjs</code> (D1, D2);
+  version 1.1.1 (V1). QAQC passed all 5 aspects on the first run. O1 to O3 ran, and the lead pushed main and tag v1.1.1.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>3 of 3 tasks built on the first attempt, 0 rework, 0 tasks added during the build (the second release in a row).</li>
+    <li>Product expectation: 16 of 16 rows. Tests 183 of 183, also with an agent's JO_* and ORCH_HOME set.</li>
+    <li>Privacy: 0 real names in 536 files, 63 decoded video packs and 237 pictures.</li>
+    <li>Operations: 2 local commits rewritten to <code>orch &lt;orch@noreply.invalid&gt;</code>, counted at run time, 0 tags moved, no force push.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Calls the document left to the developers: how the page reads both stored values, how to repack a video whose word is only on screen</td><td>2 decisions (M238, M240)</td><td>None: both accepted as built</td><td>R1 and P1b did not say the re-run and repack scope</td></tr>
+    <tr><td>The Product Knowledge update cost more than the build</td><td>1 job</td><td>$8.33, a quarter of the release (build $4.56)</td><td>It rechecked every claim; the old index claimed tags v1.0.0 to v1.0.2 that never existed</td></tr>
+    <tr><td>The old word hides inside two <code>jo story</code> key names, where a whole-word grep cannot see it</td><td>1 later item (L1)</td><td>Not fixed in this patch</td><td>P1 and S3a grep with -w only</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line in its memory</th></tr>
+    <tr><td>Calls left open</td><td>Product owner</td><td>A migration row lists every field that can hold the value and a test per field; a word only on screen gets "swap main.tsvg and source.tsvg, no rebake"</td></tr>
+    <tr><td>1.1.0 failures behind this patch</td><td>Developer</td><td>A migration's keys come from every writer of the value; a new setting goes into every list that names its siblings</td></tr>
+    <tr><td>1.1.0 failures behind this patch</td><td>Task manager</td><td>At tasking, grep the old word over the whole tree and give each hit to a task; a new key gets its docs lines by file</td></tr>
+    <tr><td>Hidden word in identifiers</td><td>QAQC</td><td>Also grep without -w; reuse the last release's harnesses for a patch</td></tr>
+    <tr><td>Costly knowledge job</td><td>Product owner</td><td>The knowledge job checks claims against git refs, one subagent per 1 to 2 pages</td></tr>
+  </table>
+  <p>Not fixed yet: L1 waits in later; the live engine still runs the old <code>lib/</code> until the owner restarts it.</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: unchanged after the build; the 2 lessons were settled with no document change.</li>
+    <li>Product Knowledge: a "What 1.1.x added" table, 183 tests, the true tag list (v0.1.0, v1.0.3, v1.1.1) and the commit history; known gaps say "the old actor kind".</li>
+  </ul>
+
+  <h2>Questions the owner answered</h2>
+  <p>None. One talk: the restart is due, and what it migrates.</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>The owner restarts the engine: each scope logs "actor kind owner: N items migrated" once, and commits sign as orch.</li>
+    <li>The product owner picks the next release; the page redesign (1.2.0) and L1 wait in later and known gaps.</li>
+  </ul>
+</main>
+</body>
+</html>

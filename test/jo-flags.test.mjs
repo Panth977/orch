@@ -28,6 +28,7 @@ const CASES = [
   ['ship', ['project', 'update', 'proja']], ['major', ['project', 'update', 'proja']], ['commit', ['project', 'update', 'proja']],
   ['knowledge', ['project', 'update', 'proja']], ['name', ['project', 'update', 'proja']], ['repo', ['project', 'update', 'proja']],
   ['paths', ['task', 'add']], ['title', ['task', 'add']],
+  ['to', ['lead-message']], ['kind', ['lead-message', '--to', 'projb']], ['file', ['lead-message', '--to', 'projb']], // 1.2.0 R6
 ];
 // The stub engine runs in this process, so jo must run without blocking it.
 const runAsync = (args, env) => new Promise((resolve) => execFile(process.execPath, [JO, ...args], { env, encoding: 'utf8' }, (e, out, err) => resolve({ code: e ? e.code : 0, out, err })));
@@ -126,4 +127,35 @@ test('jo help and docs/cli.html state the task path rule; docs/release-flow.html
   assert.match(help, /an existing file or folder, a new file with its extension, or a new folder\s+ending in \//);
   assert.ok(help.includes("--ship needs a value (use --ship '' to remove it)") && cli.includes("--ship needs a value (use --ship '' to remove it)"));
   assert.ok(fs.readFileSync(path.join(HERE, '../docs/release-flow.html'), 'utf8').includes('Commit: T3 owns test/page, which matches nothing; nothing from it was committed.'));
+});
+
+// The old actor kind is read from its one marked line in lib/store.mjs, so this file never holds it.
+const OLD_KIND = fs.readFileSync(path.join(HERE, '../lib/store.mjs'), 'utf8').match(/const OLD_OWNER = '([a-z]+)'/)[1];
+const OLD_KEYS = [`questions_to_${OLD_KIND}`, `talks_with_${OLD_KIND}`];
+// 1.2.0 X9: jo story facts names the owner's questions and talks with the owner's kind; the old two names are gone.
+test('jo story facts prints questions_to_owner and talks_with_owner (X9)', async () => {
+  const now = new Date().toISOString();
+  const state = {
+    agents: [{ id: 'A2', role: 'qaqc', release: '1.0.0', cost_usd: 1 }],
+    releases: [{ id: '1.0.0', title: 'First', kind: 'major', parent: null, stage: 'achieved', goal: '', doc: null, created_at: now, stages: { build: { started_at: now, ended_at: now } }, thread: [], tasks: [], qaqc: [], later: [] }],
+    questions: [{ id: 'Q1', from: 'qaqc', agent: 'A2', release: '1.0.0', status: 'answered', text: 'Which?', answer: 'This' }],
+    talks: [{ id: 'K1', agent: 'A2', role: 'qaqc', topic: 'Mail', status: 'closed', outcome: 'ok' }],
+  };
+  const stub = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ state })); });
+  await new Promise((r) => stub.listen(0, '127.0.0.1', r));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-joflags-story-'));
+  try {
+    const r = await runAsync(['story', 'facts', '1.0.0'], cleanEnv({ ORCH_HOME: home, JO_PORT: '1', JO_HTTPS_PORT: '0', JO_URL: `http://127.0.0.1:${stub.address().port}/p/proja` }));
+    assert.equal(r.code, 0, r.err);
+    const f = JSON.parse(r.out);
+    assert.deepEqual(f.questions_to_owner.map((q) => q.id), ['Q1']);
+    assert.deepEqual(f.talks_with_owner.map((t) => t.id), ['K1']);
+    assert.ok(!OLD_KEYS.some((k) => r.out.includes(k)));
+  } finally { stub.close(); fs.rmSync(home, { recursive: true, force: true }); }
+  for (const dir of ['bin', 'docs', 'lib', 'test']) {
+    for (const f of fs.readdirSync(path.join(HERE, '..', dir), { recursive: true }).filter((x) => /\.(mjs|js|html|md)$/.test(x))) {
+      const src = fs.readFileSync(path.join(HERE, '..', dir, f), 'utf8');
+      assert.ok(!OLD_KEYS.some((k) => src.includes(k)), `${dir}/${f}`);
+    }
+  }
 });

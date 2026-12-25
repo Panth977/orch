@@ -1,0 +1,386 @@
+// File chips, the lightbox and the right rail's body (1.2.0 C1, C3, C4): window.orchFiles, mounted by web/app.js.
+// web/app.js draws the html these functions return with its keyed morph (put), so the html depends only on the
+// input: the same files give the same html, and nothing here sets a class on a node the morph owns (a class set
+// on a live node is undone by the next redraw, 1.0.0 F34). The lightbox is the one thing drawn here: a div on
+// document.body, outside every view, so a redraw of the thread never touches it while a file is open.
+// An attachment is { name, url, bytes, kind } (lib/server.mjs, I5) or a plain path from an old item or an old lib/:
+// a plain path shows its name with "File" and no size, and opens by the kind its name gives.
+(() => {
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const base = () => { const p = globalThis.location?.pathname ?? '/'; return p.startsWith('/demo') ? '/demo' : (p.match(/^\/p\/[^/]+/)?.[0] ?? ''); };
+  const leaf = (s) => String(s ?? '').split('/').pop();
+
+  // The C3 kinds. A video page is the q-*.html a form or a VIDEO: line points to; any other .html is a page.
+  const EXT = {
+    image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'], video: ['mp4', 'webm'], pdf: ['pdf'],
+    text: ['txt', 'md', 'json', 'log', 'csv', 'mjs', 'js', 'css'], archive: ['zip'],
+  };
+  function kindOf(name) {
+    const n = leaf(name).toLowerCase();
+    if (/\.tsvg\.zip$/.test(n) || /^q-[^/]*\.html$/.test(n)) return 'video';
+    if (/\.html?$/.test(n)) return 'page';
+    const ext = n.includes('.') ? n.split('.').pop() : '';
+    for (const [k, l] of Object.entries(EXT)) if (l.includes(ext)) return k;
+    return 'file';
+  }
+  const LABEL = { image: 'Image', video: 'Video', page: 'Page', pdf: 'PDF', text: 'Text', archive: 'Archive', file: 'File' };
+  // KB under 1 MB, MB with one decimal above ("2 MB", "3.4 MB", "648 KB").
+  function sizeText(bytes) {
+    if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '';
+    const kb = bytes > 0 ? Math.max(1, Math.round(bytes / 1024)) : 0; // a few bytes still read "1 KB"
+    if (bytes < 1048576 && kb < 1024) return `${kb} KB`;
+    return `${(bytes / 1048576).toFixed(1).replace(/\.0$/, '')} MB`;
+  }
+  // Cut in the middle so the end of the name (its ending) shows: "sidebar-bef...after.png".
+  function cutName(name, max = 24) {
+    const s = String(name ?? '');
+    if (s.length <= max) return s;
+    const tail = 10;
+    return `${s.slice(0, max - tail - 3)}...${s.slice(-tail)}`;
+  }
+
+  // Only a path on this site opens or downloads: a javascript: or another site's url never reaches href or src.
+  function safeUrl(u, name) {
+    const v = String(u ?? '').trim();
+    if (/^\/(?![\/\\])/.test(v)) return v;
+    const o = globalThis.location?.origin;
+    if (o && /^https?:\/\//i.test(v) && v.startsWith(`${o}/`)) return v;
+    return `${base()}/file/${encodeURIComponent(name)}`;
+  }
+  // One shape for both inputs. Uploads carry a 13-digit time before their name; the name shown drops it.
+  function norm(a) {
+    if (a && typeof a === 'object') {
+      const name = leaf(a.name ?? a.url ?? '').replace(/^\d{13}-/, '') || 'file';
+      // An object with no kind is a plain path web/app.js wrapped (to carry its message): it reads "File" too.
+      const known = !!LABEL[a.kind];
+      const kind = known ? a.kind : kindOf(name);
+      return { name, url: safeUrl(a.url, name), bytes: a.bytes === null ? null : (typeof a.bytes === 'number' ? a.bytes : undefined), kind, label: known ? kind : 'file', msg: a.msg ?? null, plain: !known };
+    }
+    const raw = leaf(a);
+    const name = raw.replace(/^\d{13}-/, '') || 'file';
+    const kind = kindOf(raw);
+    const url = `${base()}/${kind === 'video' && /\.html$/i.test(raw) ? 'media' : 'file'}/${encodeURIComponent(raw)}`;
+    return { name, url, bytes: undefined, kind, label: 'file', msg: null, plain: true };
+  }
+  const line2 = (f) => (f.bytes === null ? 'Missing' : [LABEL[f.label], sizeText(f.bytes)].filter(Boolean).join(' · '));
+
+  // Type marks: 20 px line drawings in currentColor.
+  const svg = (d) => `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">${d}</svg>`;
+  const sheet = '<path d="M5 2.5h6.5L15 6v11.5H5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M11.5 2.5V6H15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>';
+  const MARK = {
+    image: svg('<rect x="2.5" y="4" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m4.5 14 4-4 3 3 2-2 2 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
+    video: svg('<rect x="2.5" y="4" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8.5 7.5v5l4-2.5z" fill="currentColor"/>'),
+    page: svg(`${sheet}<path d="M7.5 10.5 6 12l1.5 1.5M12.5 10.5 14 12l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`),
+    pdf: svg(`${sheet}<path d="M7 11h6M7 13.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="6.5" y="7.5" width="4" height="1.6" rx=".4" fill="currentColor"/>`),
+    text: svg(`${sheet}<path d="M7 9h6M7 11.5h6M7 14h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>`),
+    archive: svg('<rect x="3.5" y="3" width="13" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v2M10 6.5v1.5M10 9.5V11" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="11.5" width="3" height="3" rx=".6" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
+    file: svg(sheet),
+  };
+  const ICON = {
+    close: svg('<path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
+    prev: svg('<path d="m12.5 4.5-5.5 5.5 5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+    next: svg('<path d="m7.5 4.5 5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  };
+
+  // The lists a click steps through, by key: a message's files, or a rail's list ("rail:<key>").
+  const lists = new Map();
+  // Kept for the messages drawn lately: a long session never grows it past 500 lists.
+  function remember(k, l) {
+    lists.delete(k);
+    lists.set(k, l);
+    if (lists.size > 500) lists.delete(lists.keys().next().value);
+  }
+  const chip = (f, key, i) => {
+    const pic = f.kind === 'image' && f.bytes !== null && !f.plain
+      ? `<span class="ofc-pic">${MARK.image}<img src="${esc(f.url)}" loading="lazy" decoding="async" alt=""></span>`
+      : `<span class="ofc-pic">${MARK[f.kind]}</span>`;
+    const body = `${pic}<span class="ofc-tx"><span class="ofc-n">${esc(cutName(f.name))}</span><span class="ofc-k">${esc(line2(f))}</span></span>`;
+    if (f.bytes === null) return `<span class="ofc miss" data-key="ofc-${i}" title="${esc(f.name)} (missing)">${body}</span>`;
+    return `<button type="button" class="ofc" data-key="ofc-${i}" data-ofk="${esc(key)}" data-ofi="${i}" title="${esc(f.name)}">${body}</button>`;
+  };
+  function chips(atts, key) {
+    const l = (Array.isArray(atts) ? atts : []).map(norm);
+    if (!l.length) return '';
+    const k = String(key ?? '');
+    remember(k, l);
+    return `<div class="ofcs">${l.map((f, i) => chip(f, k, i)).join('')}</div>`;
+  }
+
+  // The rail's body and head (C1). "Show all N" is a details element: web/app.js's morph keeps a details' open
+  // state, so the full list stays open across redraws with no state here.
+  const STATE = { running: 'Running', waiting: 'Waiting', left: 'Left' };
+  function rail({ key = '', files = [], people = [], progress = '' } = {}) {
+    const k = `rail:${key}`;
+    const l = (Array.isArray(files) ? files : []).map(norm);
+    remember(k, l);
+    const row = (a, b) => `<div class="ofcs">${l.slice(a, b).map((f, i) => chip(f, k, a + i)).join('')}</div>`;
+    const fl = !l.length ? '<p class="ofr-empty">No files yet</p>'
+      : l.length <= 12 ? row(0, l.length)
+      : `${row(0, 12)}<details class="ofr-more" data-key="ofr-more"><summary class="ofr-all">Show all ${l.length}</summary>${row(12, l.length)}</details>`;
+    const ppl = (Array.isArray(people) ? people : []);
+    const pl = !ppl.length ? '<p class="ofr-empty">No one else here</p>'
+      : `<ul class="ofr-people">${ppl.map((p) => {
+        const st = STATE[p?.state] ? p.state : null;
+        return `<li class="ofr-p" data-key="p-${esc(p?.id ?? p?.role ?? '')}"><span class="ofr-dot${st ? ` ${st}` : ''}"${st ? ` title="${STATE[st]}"` : ' aria-hidden="true"'}></span><span class="ofr-pn">${esc(p?.name ?? p?.role ?? '')}</span>${p?.id && p.id !== p.name ? `<span class="ofr-pid">${esc(p.id)}</span>` : ''}${st ? `<span class="ofr-ps">${STATE[st]}</span>` : ''}</li>`;
+      }).join('')}</ul>`;
+    return `<div class="ofr" data-key="ofr">
+  <div class="ofr-head"><h2 class="ofr-title">Details</h2><button type="button" class="ofr-x" data-of-close-rail aria-label="Close the rail">${ICON.close}</button></div>
+  <section class="ofr-sec" data-key="ofr-files"><h3>Files <span class="ofr-c">${l.length}</span></h3>${fl}</section>
+  <section class="ofr-sec" data-key="ofr-people"><h3>People <span class="ofr-c">${ppl.length}</span></h3>${pl}</section>
+  <section class="ofr-sec" data-key="ofr-progress"><h3>Progress</h3><div class="ofr-prog">${progress ?? ''}</div></section>
+</div>`;
+  }
+
+  // What web/app.js gives after each render: whether the engine answers, and whether this device saved a url.
+  let ctx = { online: () => true, saved: async () => true, goTo: () => {}, closeRail: () => {} };
+  function bind(root, c) {
+    if (c) ctx = { ...ctx, ...c };
+    if (!root || root.__orchFiles) return;
+    root.__orchFiles = true;
+    root.addEventListener('click', (e) => {
+      const t = e.target?.closest?.('.ofc[data-ofk], [data-of-close-rail]');
+      if (!t || !root.contains(t)) return;
+      if (t.hasAttribute('data-of-close-rail')) { e.preventDefault(); ctx.closeRail?.(); return; }
+      const k = t.getAttribute('data-ofk');
+      const all = lists.get(k);
+      const i = Number(t.getAttribute('data-ofi'));
+      if (!all || !all[i]) return;
+      e.preventDefault();
+      const l = all.filter((f) => f.bytes !== null); // a missing file is never a step
+      openList(l, l.indexOf(all[i]), { key: k.startsWith('rail:') ? k.slice(5) : k, fromRail: k.startsWith('rail:'), from: t, listKey: k, ofi: i });
+    });
+  }
+
+  // The lightbox (C4).
+  const reduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const MOTION = 180;
+  const TEXT_MAX = 200 * 1024;
+  let lb = null; // { el, list, i, key, fromRail, from, listKey, token, gen }
+  let tokens = 0;
+
+  const notSaved = (f) => `<div class="oflb-msg"><span class="oflb-mark">${MARK[f.kind]}</span><p>Not saved on this device. Open it once online to keep it.</p><p class="oflb-sub">${esc(f.name)}${sizeText(f.bytes) ? ` · ${sizeText(f.bytes)}` : ''}</p></div>`;
+  const plainBox = (f) => `<div class="oflb-msg"><span class="oflb-mark">${MARK[f.kind]}</span><p>${esc(f.name)}</p><p class="oflb-sub">${esc(line2(f))}</p><a class="oflb-btn" href="${esc(f.url)}" download="${esc(f.name)}">Download</a></div>`;
+  function stageHtml(f) {
+    const open = f.plain ? kindOf(f.name) : f.kind;
+    if (open === 'image') return `<img class="oflb-img" src="${esc(f.url)}" alt="${esc(f.name)}">`;
+    if (open === 'video' && /\.(mp4|webm)$/i.test(f.name)) return `<div class="oflb-v"><video src="${esc(f.url)}" controls autoplay playsinline></video></div>`;
+    // A TSVG video page plays in a frame that cannot reach this page (an opaque origin): its own scripts run.
+    if (open === 'video' && /\.html?$/i.test(f.url.split('?')[0])) return `<div class="oflb-v"><iframe src="${esc(f.url)}" title="${esc(f.name)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" allow="autoplay; fullscreen"></iframe></div>`;
+    if (open === 'page') return `<iframe class="oflb-frame" src="${esc(f.url)}" title="${esc(f.name)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"></iframe>`;
+    // A pdf: Chrome refuses to draw one in any sandboxed frame (the blocked-page mark), so the frame has no sandbox
+    // and show() frames it only when the answer really is application/pdf: the browser's pdf viewer then draws it,
+    // and no script of this page's origin runs in it. Anything else under a .pdf name gets the Download box.
+    if (open === 'pdf') return `<iframe class="oflb-frame" src="${esc(f.url)}" title="${esc(f.name)}"></iframe>`;
+    if (open === 'text') return '<pre class="oflb-text" data-text>Loading</pre>';
+    return plainBox(f);
+  }
+  async function readText(url, max, ac = new AbortController()) {
+    const timer = setTimeout(() => ac.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ac.signal });
+      if (!r.ok) throw new Error(String(r.status));
+      const rd = r.body?.getReader?.();
+      if (!rd) { const t = await r.text(); return { text: t.slice(0, max), more: t.length > max }; }
+      const parts = [];
+      let n = 0;
+      let more = false;
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        parts.push(value);
+        n += value.length;
+        if (n > max) { more = true; rd.cancel().catch(() => {}); break; }
+      }
+      const all = new Uint8Array(Math.min(n, max));
+      let at = 0;
+      for (const p of parts) { const take = Math.min(p.length, all.length - at); all.set(p.subarray(0, take), at); at += take; if (at >= all.length) break; }
+      return { text: new TextDecoder().decode(all), more };
+    } finally { clearTimeout(timer); }
+  }
+  // The answer's type, read from its headers only (a GET, so the service worker answers it offline from its copy).
+  async function isPdf(url) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ac.signal });
+      r.body?.cancel?.().catch?.(() => {});
+      return r.ok && /^application\/pdf\s*(;|$)/i.test(r.headers.get('content-type') ?? '');
+    } catch { return false; } finally { clearTimeout(timer); }
+  }
+  function stopMedia(el) {
+    for (const v of el?.querySelectorAll?.('video, audio') ?? []) { try { v.pause(); } catch {} v.removeAttribute('src'); try { v.load(); } catch {} }
+    for (const fr of el?.querySelectorAll?.('iframe') ?? []) fr.remove();
+  }
+  async function show() {
+    const { el, list, i } = lb;
+    const f = list[i];
+    const gen = ++lb.gen;
+    const n = list.length;
+    el.setAttribute('aria-label', f.name);
+    el.querySelector('.oflb-name').textContent = f.name;
+    el.querySelector('.oflb-name').title = f.name;
+    el.querySelector('.oflb-meta').textContent = [sizeText(f.bytes), n > 1 ? `${i + 1} of ${n}` : ''].filter(Boolean).join(' · ');
+    const dl = el.querySelector('.oflb-dl');
+    dl.href = f.url;
+    dl.setAttribute('download', f.name);
+    const stage = el.querySelector('.oflb-stage');
+    stage.classList.remove('full');
+    lb.ac?.abort();
+    stopMedia(stage);
+    let saved = true;
+    if (!(ctx.online?.() ?? true)) {
+      stage.innerHTML = '<div class="oflb-msg"><p class="oflb-sub">Looking for the saved copy</p></div>';
+      try { saved = await ctx.saved(f.url); } catch { saved = false; }
+      if (!lb || lb.gen !== gen) return;
+    }
+    if (saved && (f.plain ? kindOf(f.name) : f.kind) === 'pdf' && !(await isPdf(f.url))) {
+      if (!lb || lb.gen !== gen) return;
+      stage.innerHTML = plainBox(f);
+      return;
+    }
+    if (!lb || lb.gen !== gen) return;
+    stage.innerHTML = saved ? stageHtml(f) : notSaved(f);
+    const pre = saved && stage.querySelector('[data-text]');
+    if (pre) {
+      try {
+        lb.ac = new AbortController();
+        const { text, more } = await readText(f.url, TEXT_MAX, lb.ac);
+        if (!lb || lb.gen !== gen) return;
+        pre.textContent = text;
+        if (more) pre.insertAdjacentHTML('afterend', `<a class="oflb-btn oflb-rest" href="${esc(f.url)}" download="${esc(f.name)}">Download for the rest</a>`);
+      } catch {
+        if (!lb || lb.gen !== gen) return;
+        stage.innerHTML = plainBox(f);
+      }
+    }
+  }
+  function step(d) {
+    if (!lb || lb.list.length < 2) return;
+    lb.i = (lb.i + d + lb.list.length) % lb.list.length;
+    show();
+  }
+  function build(fromRail) {
+    const el = document.createElement('div');
+    el.className = 'oflb';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `<div class="oflb-scrim" data-lb-close></div>
+<div class="oflb-box">
+  <div class="oflb-head">
+    <div class="oflb-t"><b class="oflb-name"></b><span class="oflb-meta"></span></div>
+    <div class="oflb-act">${fromRail ? '<button type="button" class="oflb-btn" data-lb-go>Go to message</button>' : ''}<a class="oflb-btn oflb-dl" href="#">Download</a><button type="button" class="oflb-ic" data-lb-close aria-label="Close">${ICON.close}</button></div>
+  </div>
+  <div class="oflb-stage" data-lb-stage></div>
+  <button type="button" class="oflb-ic oflb-prev" data-lb-step="-1" aria-label="Previous file">${ICON.prev}</button>
+  <button type="button" class="oflb-ic oflb-next" data-lb-step="1" aria-label="Next file">${ICON.next}</button>
+</div>`;
+    el.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.closest?.('[data-lb-step]')) return step(Number(t.closest('[data-lb-step]').getAttribute('data-lb-step')));
+      if (t.closest?.('[data-lb-go]')) { const f = lb.list[lb.i]; const k = f.msg ?? lb.key; close(); whenBack(() => ctx.goTo?.(k)); return; }
+      if (Date.now() - swiped < 400) return; // the click a swipe ends with
+      if (t.closest?.('[data-lb-close]')) return close();
+      if (t.hasAttribute?.('data-lb-stage') && !t.classList.contains('full')) return close();
+      if (t.classList?.contains('oflb-img')) t.parentElement.classList.toggle('full');
+    });
+    // A swipe on a phone steps; a zoomed picture scrolls instead.
+    let sx = null, sy = 0, swiped = 0;
+    el.addEventListener('pointerdown', (e) => { if (e.isPrimary) { sx = e.clientX; sy = e.clientY; } });
+    el.addEventListener('pointerup', (e) => {
+      if (sx == null || !lb) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy) && !el.querySelector('.oflb-stage.full')) { swiped = Date.now(); step(dx < 0 ? 1 : -1); }
+    });
+    el.addEventListener('pointercancel', () => { sx = null; });
+    return el;
+  }
+  // Escape, the arrows and Tab while open, before the page's own keys (Escape also closes the drawer there).
+  function onKey(e) {
+    if (!lb) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return close(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (e.target?.closest?.('video')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); return step(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+    if (e.key === 'Tab') {
+      const f = [...lb.el.querySelectorAll('button, a[href], iframe, video')].filter((x) => x.offsetParent !== null || x.getClientRects?.().length);
+      if (!f.length) return;
+      const at = f.indexOf(document.activeElement);
+      if (e.shiftKey && at <= 0) { e.preventDefault(); f.at(-1).focus(); }
+      else if (!e.shiftKey && (at === -1 || at === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+    }
+  }
+  // Back closes the lightbox: opening added one history step with the same address, so the thread stays.
+  // A close by X, Escape or the scrim takes that step away itself (history.back); its popstate comes later, so
+  // what must follow it (Go to message changes the address, a new lightbox adds its own step) waits for it.
+  let backing = 0;
+  const afterBack = [];
+  function flushBack() { backing = 0; for (const f of afterBack.splice(0)) f(); }
+  function onPop() {
+    if (backing) { clearTimeout(backing); return flushBack(); }
+    if (lb && history.state?.orchLb !== lb.token) close(true);
+  }
+  globalThis.addEventListener?.('popstate', onPop);
+  const whenBack = (f) => (backing ? afterBack.push(f) : f());
+  function pushStep(token) {
+    whenBack(() => { if (lb?.token === token) { try { history.pushState({ ...(history.state ?? {}), orchLb: token }, '', location.href); } catch {} } });
+  }
+  // The page behind is inert while the lightbox is open: Tab out of a frame never lands on it.
+  let inerted = [];
+  function setInert(on, el) {
+    if (on) { inerted = [...document.body.children].filter((c) => c !== el && !c.inert); for (const c of inerted) c.inert = true; }
+    else { for (const c of inerted) c.inert = false; inerted = []; }
+  }
+
+  function openList(list, i, o = {}) {
+    if (!list?.length) return;
+    // Opened over an open one: it takes its place and its history step.
+    const prev = lb;
+    if (prev) close(true, true);
+    const from = o.from ?? prev?.from ?? document.activeElement;
+    const el = build(!!o.fromRail);
+    el.classList.toggle('one', list.length < 2);
+    document.body.append(el);
+    const token = prev?.token ?? ++tokens;
+    const at = Math.max(0, Math.min(list.length - 1, i | 0));
+    lb = { el, list, i: at, ofi: o.ofi ?? prev?.ofi ?? at, key: o.key ?? '', fromRail: !!o.fromRail, from, listKey: o.listKey ?? o.key ?? '', token, gen: 0 };
+    if (!prev) pushStep(token);
+    globalThis.addEventListener('keydown', onKey, true);
+    setInert(true, el);
+    show();
+    el.querySelector('[data-lb-close].oflb-ic').focus({ preventScroll: true });
+    if (reduced()) el.classList.add('in');
+    else requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  }
+  function open(atts, index = 0, o = {}) {
+    const all = (Array.isArray(atts) ? atts : []).map(norm);
+    const list = all.filter((f) => f.bytes !== null);
+    const k = o.fromRail ? `rail:${o.key ?? ''}` : (o.key ?? '');
+    openList(list, Math.max(0, list.indexOf(all[index | 0])), { ...o, listKey: k, ofi: index | 0 });
+  }
+  // fromPop: Back already took the step away. now: no fade (another file opens at once).
+  function close(fromPop = false, now = false) {
+    if (!lb) return;
+    const { el, from, listKey, ofi, token, ac } = lb;
+    lb = null;
+    globalThis.removeEventListener('keydown', onKey, true);
+    setInert(false);
+    ac?.abort();
+    stopMedia(el);
+    if (!fromPop && history.state?.orchLb === token) {
+      backing = setTimeout(flushBack, 1000); // a Back that never reports still lets what waits run
+      try { history.back(); } catch { clearTimeout(backing); flushBack(); }
+    }
+    el.classList.remove('in');
+    el.classList.add('out');
+    const gone = () => el.remove();
+    if (now || reduced()) gone(); else setTimeout(gone, MOTION);
+    // Back to the chip it came from; a redraw meanwhile may have put another node in its place.
+    let to = from?.isConnected ? from : null;
+    if (!to) for (const c of document.querySelectorAll('.ofc[data-ofk]')) if (c.getAttribute('data-ofk') === listKey && c.getAttribute('data-ofi') === String(ofi)) { to = c; break; }
+    if (!now) to?.focus?.({ preventScroll: true });
+  }
+
+  window.orchFiles = { kindOf, chips, rail, bind, open, close, sizeText, cutName, norm, isOpen: () => !!lb };
+})();

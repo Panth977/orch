@@ -155,7 +155,9 @@ test('the standing request returns the moment the owner writes; only the agent i
     fs.writeFileSync(path.join(dir, 'inbox', '1-a.png'), 'png');
     fs.writeFileSync(path.join(dir, 'inbox', '1-a.zip'), 'zip');
     assert.equal((await fetch(`${base}/file/1-a.png`)).status, 200);
-    assert.equal((await fetch(`${base}/file/1-a.zip`)).status, 404);
+    const zip = await fetch(`${base}/file/1-a.zip`); // any plain inbox file opens or downloads from its chip (1.2.0 C3)
+    assert.equal(zip.status, 200);
+    assert.match(zip.headers.get('content-disposition') ?? '', /^attachment/);
     assert.equal((await fetch(`${base}/file/..%2Fstate.json`)).status, 400); // a bad name (1.1.0 S4b)
   } finally { server.close(); }
 });

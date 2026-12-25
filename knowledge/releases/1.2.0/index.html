@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.0 A better-looking page and R&amp;D messages</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="look-and-motion.html">Look and motion</a><a href="sidebar-and-settings.html">Sidebar and Settings</a><a href="thread-files-and-forms.html">Thread files and forms</a><a href="r-d-messages.html">R&amp;D messages</a><a href="fixes.html">Fixes</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>1.2.0 A better-looking page and R&amp;D messages</h1>
+  <p class="sub">Release · version <code>1.2.0</code> in <code>package.json</code> · the owner's C38: a redesigned page and R&amp;D messages to any Lead room after the owner approves them, plus nine deferred fixes.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.0 A better-looking page and R&amp;D messages" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What 1.2.0 delivers, in two minutes.</p>
+
+  <h2>What this release delivers</h2>
+  <table>
+    <tr><th>Area</th><th>What the owner gets</th><th>Rows</th><th>Page</th></tr>
+    <tr><td>Look and motion</td><td>A refined dark look from one set of tokens, one top bar on every page, micro animations on menus, the menu button, groups, chips, the lightbox and forms; reduced motion respected.</td><td>D1 to D7</td><td><a href="look-and-motion.html">Look and motion</a></td></tr>
+    <tr><td>Sidebar and Settings</td><td>A sidebar in a fixed order, DEPLOY as a group like DEV and QAQC, a waiting / running / paused badge on the project logo, the switcher in home's order with the Starred divider, Pause engine and running agents in project Settings.</td><td>N1 to N6</td><td><a href="sidebar-and-settings.html">Sidebar and Settings</a></td></tr>
+    <tr><td>Thread, files, forms</td><td>A right rail (files, people, progress) that uses the side space, file chips that open full screen in a lightbox, a better form card.</td><td>C1 to C6</td><td><a href="thread-files-and-forms.html">Thread files and forms</a></td></tr>
+    <tr><td>R&amp;D messages</td><td>An R&amp;D thread writes to any project's Lead room with <code>jo lead-message</code>; it waits in the thread as a card until the owner approves, edits or rejects it; approved, it counts as the owner's own feature or bug.</td><td>R1 to R7</td><td><a href="r-d-messages.html">R&amp;D messages</a></td></tr>
+    <tr><td>Fixes</td><td>Bad path escapes answer 400; task paths through outside links refused; owner.svg; orch:keep docs; no stray video on a refused ask; honest offline toast; refusal times in browser time; the real next version in the empty room; jo story keys.</td><td>X1 to X9</td><td><a href="fixes.html">Fixes</a></td></tr>
+    <tr><td>Build and ship</td><td>Version, clean build, privacy, live-read web/ safety, docs, the one restart.</td><td>V1, V2, P1, W1, W2, DOC, O1</td><td><a href="build-and-ship.html">Build and ship</a></td></tr>
+  </table>
+
+  <h2>Gates</h2>
+  <p>A gate fails the release. Everything else with a number is a target: measured and reported, a miss goes to <code>jo later</code>, never a patch.</p>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>G1</td><td>An R&amp;D message is never delivered without the owner's approval, and an approved one is delivered exactly once.</td><td><code>test/lead-message.test.mjs</code> through the engine with real tokens; QAQC security tries every non-owner actor.</td><td>0 deliveries without approval; 1 per approval</td></tr>
+    <tr><td>G2</td><td>The page never breaks: every route of D3 opens at 1440 and 390 px with no console error, also against the old lib/ (W2).</td><td>Scratch engine, placeholder projects, screenshots.</td><td>0 errors</td></tr>
+    <tr><td>G3</td><td>Steady render holds (D6): no blink, videos keep playing.</td><td>The 1.0.x checks on the new page.</td><td>0 rebuilds in 120 s idle</td></tr>
+    <tr><td>G4</td><td>Every row of the six pages holds as written.</td><td>QAQC product expectation.</td><td>All rows</td></tr>
+    <tr><td>V1</td><td>Version 1.2.0; npm test on a clean copy of the build commit.</td><td><code>git archive</code>, <code>npm test</code>.</td><td>0 failures</td></tr>
+    <tr><td>P1</td><td>No real names anywhere in the tree, packs and pictures.</td><td>QAQC privacy scan.</td><td>0 hits</td></tr>
+  </table>
+  <h3>Targets</h3>
+  <table>
+    <tr><th>What</th><th>Target</th><th>Measured where</th></tr>
+    <tr><td>Motion times</td><td>As in the D4 table, plus or minus 40 ms</td><td>Computed styles on the shipped CSS</td></tr>
+    <tr><td>Lightbox open</td><td>300 ms from click, image loaded</td><td>Browser performance trace, 1440 px</td></tr>
+    <tr><td>Badge follows a change</td><td>1 s (2 s is the gate in N3)</td><td>Pause a scratch project, watch the switcher on a second tab</td></tr>
+    <tr><td>Switch project</td><td>300 ms, as 1.0.x measured 204 ms</td><td>Click to the new project's first paint</td></tr>
+  </table>
+
+  <h2>Decided by the owner</h2>
+  <table>
+    <tr><th>Question (form Q5)</th><th>Answer</th></tr>
+    <tr><td>Look</td><td>Refined dark: deep ink, one warm accent</td></tr>
+    <tr><td>Side space of a thread</td><td>Thread plus a right rail: files, people, task list</td></tr>
+    <tr><td>What an approved R&amp;D message becomes</td><td>Like the owner's own feature or bug: the product owner takes it</td></tr>
+    <tr><td>Where the owner approves</td><td>In the R&amp;D thread it came from, with a count on home and the logo badge</td></tr>
+    <tr><td>Buttons on a waiting message</td><td>Approve, Edit then approve, or Reject with a reason</td></tr>
+  </table>
+  <p>The owner's own words (C38): the deploy has no accordion like DEV and QAQC; some pages have two top bars; the thread should use the side spaces, with assets as small file buttons that open full screen in a popover; better forms; running agents and Pause engine move into Settings and onto the project icon's badge with waiting; micro animations for dropdowns and the menu icon; R&amp;D agents send to any project's Lead thread only after the owner approves on the page; the switcher keeps home's order with the starred divider.</p>
+
+  <h2>Out of this release</h2>
+  <ul>
+    <li>A light theme or following the device's light setting.</li>
+    <li>Home Main agent threads sending to Lead rooms; messages to rooms other than a Lead room; approving offline.</li>
+    <li>Pause from the switcher or home cards; new persona pictures or logo.</li>
+    <li>Removing <code>web/avatars/panth.svg</code>; <code>--project</code> with <code>JO_URL</code>.</li>
+    <li>The Product Knowledge update (the product owner's job once 1.2.0 is achieved).</li>
+  </ul>
+
+  <h2>Release notes</h2>
+  <p>The product owner decided these details inside what the owner decided: R&amp;D messages are capped at 10 waiting per project, 4000 characters and 5 files of 20 MB; decisions need orch running (not queued offline); a decided message is final; the command is <code>jo lead-message</code> (engine <code>lead.message</code>, <code>lead.approve</code>, <code>lead.reject</code>); the rail shows from 1280 px; the badge prefers waiting over running over paused; the form shows the recommended answer outlined but picks nothing for the owner. Confirmed while building (M287): a PDF in the lightbox is framed without a sandbox, only when its answer is <code>application/pdf</code>, else Download (pages stay sandboxed); every write (POST) whose Origin is null or another host is refused 403 with <code>Writes come only from the orch page itself.</code>, while <code>jo</code> and agents (no Origin) work as before.</p>
+</main>
+</body>
+</html>

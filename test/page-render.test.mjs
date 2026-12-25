@@ -180,7 +180,7 @@ test('the outbox redraws the page only when the list it shows really changed (ST
   let list = [];
   let draws = 0;
   const g = vm.createContext({ JSON, Set, BASE: '/p/x', Map, Date, data: null, ui: { outbox: [], obSig: '[]', sentAns: {}, dropped: new Set(), sentMsg: new Map() }, OB: { list: async () => list }, strip: () => {}, schedule: () => { draws += 1; } });
-  vm.runInContext(['obId', 'obKind', 'obReason', 'obBad', 'BRIDGED', 'obLanded', 'obSettle', 'outboxLoad'].map(pick).join('\n') + '\nthis.load = outboxLoad;', g);
+  vm.runInContext(['hhmm', 'refusalText', 'obId', 'obKind', 'obReason', 'obBad', 'BRIDGED', 'obLanded', 'obSettle', 'outboxLoad'].map(pick).join('\n') + '\nthis.load = outboxLoad;', g);
   await g.load();
   assert.equal(draws, 0, 'an empty outbox, flushed: nothing to draw');
   list = [{ id: 'c1', base: '/p/x', kind: 'chat.send', args: { text: 'hi' }, status: 'waiting', tries: 1 }];
@@ -206,7 +206,7 @@ test('a form answer the outbox delivered stays locked until the state says answe
   let list = [{ cid: 'c2', base: '/p/x', name: 'question.answer', args: { question: 'Q4', answers: { a: 'Yes' } } }];
   const ui = { outbox: [], obSig: '[]', sentAns: {}, dropped: new Set(), sentMsg: new Map() };
   const g = vm.createContext({ JSON, Set, Map, Date, data: null, BASE: '/p/x', ui, OB: { list: async () => list }, strip: () => {}, schedule: () => {} });
-  vm.runInContext(['obId', 'obKind', 'obReason', 'obBad', 'BRIDGED', 'obLanded', 'obSettle', 'outboxLoad'].map(pick).join('\n') + '\nthis.load = outboxLoad;', g);
+  vm.runInContext(['hhmm', 'refusalText', 'obId', 'obKind', 'obReason', 'obBad', 'BRIDGED', 'obLanded', 'obSettle', 'outboxLoad'].map(pick).join('\n') + '\nthis.load = outboxLoad;', g);
   await g.load();
   list = [];
   await g.load();
@@ -224,7 +224,7 @@ test('the offline wording of the release document, word for word', () => {
     'Not delivered: ', 'Needs orch to be running', 'Offline · ', 'showing what was saved at ', 'Back online', ' · sending ', 'No project matches.', 'Status as of ',
     'Loading projects', 'Could not load the projects.', 'All projects', 'New project', 'Filter projects',
     'Model, team size, voice and bell are set for all projects in orch Settings.']) assert.ok(APP.includes(s), s);
-  for (const w of ["notSaved('video')", "'picture')", "'file')"]) assert.ok(APP.includes(w), w);
+  for (const w of ["notSaved('video')", "notSaved('file')"]) assert.ok(APP.includes(w), w); // 1.2.0: pictures are file chips (web/files.js)
 });
 
 test('the 0.x blink is gone: the outbox never forces a redraw of #main', () => {
@@ -319,7 +319,7 @@ test('P3: the placeholders are only for a video not loaded on the view yet', asy
 function outboxPage() {
   const g = vm.createContext({ JSON, Set, Map, Date, BASE: '/p/projA', OB: { list: async () => g.list }, list: [], data: { state: { chat: [], questions: [] } },
     ui: { outbox: [], obSig: '[]', sentAns: {}, dropped: new Set() }, strip: () => {}, schedule: () => {}, clock: () => '17:42' });
-  vm.runInContext(['OLD_OWNER', 'isMe', 'esc', 'obId', 'obKind', 'obReason', 'obBad', 'outboxLoad', 'BRIDGED', 'obLanded', 'obSettle', 'waiting', 'obState', 'pendingBubble', 'obAnswer', 'ansSettle'].map(pick).join('\n')
+  vm.runInContext(['hhmm', 'refusalText', 'OLD_OWNER', 'isMe', 'esc', 'obId', 'obKind', 'obReason', 'obBad', 'outboxLoad', 'BRIDGED', 'obLanded', 'obSettle', 'waiting', 'obState', 'pendingBubble', 'obAnswer', 'ansSettle'].map(pick).join('\n')
     + '\nui.sentMsg = new Map();\nthis.take = (state) => { data = { state }; ansSettle(); obSettle(); };'
     + '\nthis.rows = () => [...data.state.chat.map((m) => [m.id, "sent " + m.text]), ...waiting((y) => y.name === "chat.send").map((x) => ["ob:" + x.cid, pendingBubble(x)])];'
     + '\nthis.load = outboxLoad; this.answer = obAnswer; this.obState = obState; this.sent = (x, id) => ui.sentMsg.set(x.cid, { x, msg: id, left: Date.now() });', g);
@@ -428,9 +428,9 @@ function localeDate(locale) {
 /** bubble() (a main room message), pendingBubble() (a queued one), logLine() (a run log) and the persona names,
  *  read out of web/app.js, with stand-ins for what a plain message does not use. */
 function chatPage(locale) {
-  const g = vm.createContext({ Date: localeDate(locale), Number, String, Set, Map, JSON, ONE: {}, S: () => ({ questions: [] }), sayBtn: () => '', fileChips: () => '',
+  const g = vm.createContext({ Date: localeDate(locale), Number, String, Set, Map, JSON, ONE: {}, S: () => ({ questions: [] }), sayBtn: () => '', fileChips: () => '', attsOf: (m) => m.files ?? m.attachments ?? [],
     agent: () => null, tidy: (x) => x, mdx: (x) => x, href: (...p) => `#/${p.join('/')}` });
-  vm.runInContext(['esc', 'hhmm', 'clock', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'short', 'obId', 'obReason', 'obBad', 'obState', 'pendingBubble', 'logLine', 'bubble'].map(pick).join('\n')
+  vm.runInContext(['esc', 'hhmm', 'clock', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'short', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'pendingBubble', 'logLine', 'bubble'].map(pick).join('\n')
     + '\nthis.bubble = bubble; this.pending = pendingBubble; this.logLine = logLine; this.pname = pname; this.avatar = avatar; this.obState = obState;', g);
   return g;
 }
@@ -562,4 +562,28 @@ test('a remark resolved by the owner shows You without an agent link, for both s
   assert.match(dev, /<a class="mono" href="#\/a\/A12">A12<\/a>/, 'an agent keeps its link');
   assert.match(dev, /avatars\/developer\.svg/);
   assert.doesNotMatch(dev.slice(dev.indexOf('class="rrep"')), /You/);
+});
+
+// D6 with D4 (1.2.0): a message that arrives while its thread is open gets the arrival motion once; the first draw
+// of a thread, the owner's own messages and every redraw get none, and a redraw changes nothing (ST1).
+test('D6: only a message from someone else that arrives while the thread is open moves; redraws change nothing', () => {
+  const g = vm.createContext({ Set, String, ui: {} });
+  vm.runInContext(['esc', 'arrivals', 'rows'].map(pick).join('\n') + '\nui.arr = { room: null, seen: new Set(), fresh: new Set() }; this.arrivals = arrivals; this.rows = rows;', g);
+  const draw = (room, items) => `<div id="chatlog">${g.rows(items, g.arrivals(room, items.filter((x) => x[2]).map((x) => x[0])))}</div>`;
+  const a = [['M1', '<p>lead</p>', true], ['M2', '<p>mine</p>', false]];
+  const first = draw('room:alpha', a);
+  assert.doesNotMatch(first, /arrive/, 'the first draw of a thread moves nothing');
+  const el = box(first);
+  const b = [...a, ['M3', '<p>qaqc</p>', true], ['M4', '<p>mine again</p>', false]];
+  const next = draw('room:alpha', b);
+  assert.match(next, /<div class="ri arrive" data-key="M3">/);
+  assert.match(next, /<div class="ri" data-key="M4">/, 'the owner\'s own message does not slide in');
+  assert.match(next, /<div class="ri" data-key="M1">/);
+  put(el, next);
+  assert.deepEqual(log.map(([k]) => k), ['insert', 'insert'], 'two rows added, no old row touched');
+  log = [];
+  assert.equal(put(el, draw('room:alpha', b)), false, 'a redraw keeps the mark and changes nothing');
+  assert.deepEqual(log, []);
+  assert.doesNotMatch(draw('rnd:alpha:S1', b), /arrive/, 'opening another thread starts with every row seen');
+  assert.doesNotMatch(draw('room:alpha', b), /arrive/, 'and coming back too');
 });

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R&amp;D messages: 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="look-and-motion.html">Look and motion</a><a href="sidebar-and-settings.html">Sidebar and Settings</a><a href="thread-files-and-forms.html">Thread files and forms</a><a href="r-d-messages.html" class="on">R&amp;D messages</a><a href="fixes.html">Fixes</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>R&amp;D messages</h1>
+  <p class="sub">An R&amp;D thread writes to any project's Lead room. Nothing is delivered until the owner approves it on the page.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: R&amp;D messages" src="assets/r-d-messages.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The message's whole life: written, waiting, approved, edited or rejected, delivered once.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>ID</th><th>What must be true</th><th>Gate or target</th></tr>
+    <tr><td>R1</td><td>An R&amp;D thread of a project sends a message with <code>jo lead-message</code>; it waits for the owner and is not delivered.</td><td>Gate</td></tr>
+    <tr><td>R2</td><td>The owner sees it as an approval card in the R&amp;D thread it came from, counted on home, the switcher and the project logo badge.</td><td>Gate</td></tr>
+    <tr><td>R3</td><td>Approve, Edit then approve, Reject with a reason. Only the owner can.</td><td>Gate</td></tr>
+    <tr><td>R4</td><td>An approved message lands once in the target project's Lead room and the lead treats it like the owner's own feature or bug.</td><td>Gate</td></tr>
+    <tr><td>R5</td><td>The R&amp;D thread learns the outcome.</td><td>Gate</td></tr>
+    <tr><td>R6</td><td>Caps and refusals, each with its exact text.</td><td>Gate</td></tr>
+    <tr><td>R7</td><td>Works with the old lib/ and old pages during the restart window; docs list the new command.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Who and what</h2>
+  <p>Decided by the owner (form at 1.2.0 planning, recommended answers): an approved message counts as the owner's own feature or bug; the owner approves it in the R&amp;D thread it came from; the owner can Approve, Edit then approve, or Reject with a reason.</p>
+  <ul>
+    <li><b>Who may send:</b> a project's R&amp;D thread session only (its session token). Not the home Main agent, not release agents (developer, QAQC, product owner, task manager, main orch), not the Setup Agent, not the owner (the owner writes in the Lead room directly).</li>
+    <li><b>To whom:</b> the Lead room (main room, <code>#/chat</code>) of any project that is not archived, its own project included. The project id is the address (<code>projA</code>).</li>
+    <li><b>Who decides:</b> only the owner, on the page.</li>
+  </ul>
+
+  <h2>R1 Sending: the command</h2>
+<pre>jo lead-message --to projB --kind feature "The offline cache drops the newest video first; it should drop the oldest." [--file &lt;path in the clone&gt;]...
+# answers
+{ "id": "RM3", "status": "waiting", "to": "projB", "note": "Waits for the owner to approve it on the page. You are told the outcome." }</pre>
+  <table>
+    <tr><th>Part</th><th>Rule</th></tr>
+    <tr><td>Command</td><td><code>jo lead-message</code> in <code>bin/jo.mjs</code>; the engine command is <code>lead.message</code> in <code>lib/commands.mjs</code>, run in the sending project's scope.</td></tr>
+    <tr><td><code>--to</code></td><td>Needs a value. A project id from <code>project.list</code>, not archived. <code>--to .</code> means the sender's own project.</td></tr>
+    <tr><td><code>--kind</code></td><td>Needs a value: <code>feature</code> or <code>bug</code>. Absent means <code>feature</code>.</td></tr>
+    <tr><td>Text</td><td>1 to 4000 characters after trimming. Line breaks kept.</td></tr>
+    <tr><td><code>--file</code></td><td>Optional, up to 5 files, each up to 20 MB, a path inside the thread's clone. Copied at send time into the sending project's media (the copy is what is shown and delivered, so a later edit in the clone changes nothing).</td></tr>
+    <tr><td>Id</td><td><code>RM&lt;n&gt;</code>, one counter per sending project, never reused.</td></tr>
+  </table>
+
+  <h3>R6 Refusals (exit 1, nothing stored)</h3>
+  <table>
+    <tr><th>Case</th><th>Exact text</th></tr>
+    <tr><td>Sender is not a project R&amp;D thread</td><td><code>Only a project's R&amp;D thread sends a message to a Lead room.</code></td></tr>
+    <tr><td><code>--to</code> unknown or archived</td><td><code>No project projX to send to (jo project list shows them).</code></td></tr>
+    <tr><td>Empty text</td><td><code>The message is empty.</code></td></tr>
+    <tr><td>Over 4000 characters</td><td><code>The message is 4210 characters; at most 4000.</code></td></tr>
+    <tr><td>Bad kind</td><td><code>--kind is feature or bug.</code></td></tr>
+    <tr><td>Over 5 files, a file over 20 MB, a path outside the clone or a link leaving it, a missing file</td><td><code>At most 5 files.</code> / <code>shot.png is 31 MB; at most 20 MB.</code> / <code>../x is outside your clone.</code> / <code>shot.png does not exist.</code></td></tr>
+    <tr><td>10 messages from this project already wait</td><td><code>10 messages already wait for the owner; send more once they are decided.</code> (Waiting lifts it: a decided message frees a place.)</td></tr>
+    <tr><td>Same text to the same project already waiting</td><td><code>The same message to projB already waits (RM3).</code></td></tr>
+  </table>
+  <p>A value flag left without its value follows the 1.1.0 rule: <code>--to needs a value (use --to '' to remove it)</code>, exit 1, nothing sent. (<code>--to ''</code> then fails as an unknown project.)</p>
+
+  <h2>R2 Where the owner sees it</h2>
+  <div class="mocks">
+    <div class="desk" style="height:300px">
+      <div style="color:#8a94a2;font-size:10px">Alpha / R&amp;D / Check 1.1 numbers</div>
+      <div style="margin:8px 0;padding:8px;background:#151a21;border-radius:8px">R&amp;D: I found the cause. Sending it to Beta's lead.</div>
+      <div style="border:1px solid #f0a43c;border-radius:10px;padding:10px;background:#1b212a">
+        <div style="display:flex;justify-content:space-between"><b>RM3 to Beta's Lead room · Feature</b><span style="background:#f0a43c;color:#1d1405;border-radius:9px;padding:0 6px">Waiting for you</span></div>
+        <div style="margin:6px 0;padding-left:8px;border-left:2px solid #363e4a;color:#e6e8eb">The offline cache drops the newest video first; it should drop the oldest.</div>
+        <div style="color:#8a94a2">1 file: cache-order.png · 18:04</div>
+        <div style="margin-top:8px;display:flex;gap:6px"><span style="background:#f0a43c;color:#1d1405;padding:3px 10px;border-radius:7px">Approve</span><span style="border:1px solid #363e4a;padding:3px 10px;border-radius:7px">Edit</span><span style="border:1px solid #363e4a;padding:3px 10px;border-radius:7px">Reject</span></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div style="color:#8a94a2">Projects</div>
+      <div style="margin-top:8px;padding:8px;background:#151a21;border-radius:8px"><b>Alpha</b> <span style="background:#f0a43c;color:#1d1405;border-radius:8px;padding:0 5px">1</span><br><span style="color:#8a94a2">1 R&amp;D message waits</span></div>
+      <div style="margin-top:8px;padding:8px;background:#151a21;border-radius:8px"><b>Beta</b><br><span style="color:#8a94a2">1.0.0 · build</span></div>
+    </div>
+  </div>
+  <p class="caption">Left: the approval card in the R&amp;D thread (desktop). Right: home on a phone, the waiting count on the project card.</p>
+  <table>
+    <tr><th>Place</th><th>What shows</th><th>Payload field</th></tr>
+    <tr><td>The R&amp;D thread it came from (<code>#/rnd/&lt;thread&gt;</code>)</td><td>The approval card, in time order among the thread's messages.</td><td>sending project's <code>leadMessages[]</code> where <code>thread</code> matches</td></tr>
+    <tr><td>Sidebar R&amp;D row of that thread</td><td>An amber count of its waiting messages.</td><td>same, <code>status: 'waiting'</code></td></tr>
+    <tr><td>Project logo badge, switcher row, home project card</td><td>Counted in "N waiting" with open questions and agents waiting in the room; the card line says "1 R&amp;D message waits" when it is the only kind.</td><td>home <code>projects[].waiting</code> includes waiting lead messages</td></tr>
+    <tr><td>The target project's Lead room</td><td>Nothing until approved.</td><td>-</td></tr>
+  </table>
+  <p>The card's title says the target by its display name ("Beta's Lead room"; "this project's Lead room" for its own project) and the kind. The quoted text, the files as chips (see <a href="thread-files-and-forms.html">file chips</a>), the time (24-hour HH:MM, browser time).</p>
+
+  <h2>R3 Approve, Edit, Reject</h2>
+  <table>
+    <tr><th>Button</th><th>What happens</th><th>Card after</th></tr>
+    <tr><td>Approve</td><td>Command <code>lead.approve { id }</code>, owner only. Delivered at once (R4).</td><td>Green chip "Sent to Beta · 18:06 · C51" linking to the target room message.</td></tr>
+    <tr><td>Edit</td><td>The quote turns into a text field holding the text (focus in it), kind switch Feature / Bug, buttons "Approve edited" and "Cancel". "Approve edited" sends <code>lead.approve { id, text, kind }</code>; the same text rules as R1 (1 to 4000 characters, refusal shown in red under the field).</td><td>"Sent to Beta · 18:07 · edited by You", the original text behind a "Show what R&amp;D wrote" toggle.</td></tr>
+    <tr><td>Reject</td><td>A reason field opens (optional, up to 500 characters) with "Reject" and "Cancel". Sends <code>lead.reject { id, reason }</code>.</td><td>Grey chip "Rejected · 18:08", the reason under it.</td></tr>
+  </table>
+  <ul>
+    <li>Approve, Edit and Reject need orch running. Offline they are disabled with the text "Needs orch to be running" (not queued in the outbox: a decision should not leave late).</li>
+    <li>A decided card is final: a second <code>lead.approve</code> or <code>lead.reject</code> is refused with <code>RM3 is already sent (18:06).</code> or <code>RM3 is already rejected (18:08).</code>, time in the owner's browser time on the page; the store keeps the timestamp, not the text.</li>
+    <li>A double click or a retry with the same <code>cid</code> delivers once (the <code>state.cids</code> rule).</li>
+    <li>Any non-owner actor running <code>lead.approve</code> or <code>lead.reject</code> gets <code>Only the owner approves a message to a Lead room.</code>, checked with real tokens over HTTP for each actor kind: project agent, R&amp;D thread (its own message included), Main agent, main orch.</li>
+    <li>If the target project was archived or deleted while waiting, Approve answers <code>Beta is archived; the message cannot be delivered.</code> and the card shows it with only Reject left.</li>
+  </ul>
+
+  <h2>R4 Delivery</h2>
+  <p>On approve the engine adds one chat item to the target project's chat, then marks the message sent with the item id. Both are written in the same tick; a restart in between never delivers twice (the sending side's <code>deliveredAs</code> is checked first, the target side carries <code>via.id</code>).</p>
+<pre>// target project's chat item
+{ id: "C51", from: "rnd", kind: "feature", text: "...", attachments: [ ... ],
+  via: { project: "projA", thread: "&lt;thread id&gt;", id: "RM3", edited: false },
+  approvedBy: "owner", at: "..." }</pre>
+  <div class="mocks">
+    <div class="desk" style="height:150px">
+      <div style="color:#8a94a2;font-size:10px">Beta / Lead room</div>
+      <div style="margin-top:8px;padding:8px;background:#151a21;border-radius:8px">
+        <b>R&amp;D · Alpha / Check 1.1 numbers</b> <span style="color:#8a94a2">approved by You · Feature · 18:06</span><br>
+        The offline cache drops the newest video first; it should drop the oldest.
+      </div>
+      <div style="margin-top:6px;color:#8a94a2">Lead · Feature noted. The product owner takes it from here.</div>
+    </div>
+  </div>
+  <ul>
+    <li>The lead (<code>lib/lead.mjs</code>) handles it exactly like a feature or bug the owner wrote (same acknowledgement, same path to the product owner, same "outcome" field). The product owner sees "R&amp;D message from Alpha, approved by the owner" and treats it as the owner's words.</li>
+    <li>A paused or off target project still stores it; the lead handles it when that engine runs, like any owner message.</li>
+    <li>Files are copied into the target project's media; the chips work in the target room.</li>
+  </ul>
+
+  <h2>R5 The R&amp;D thread learns the outcome</h2>
+  <ul>
+    <li>The decision is a line in the thread ("RM3 sent to Beta as C51", "RM3 sent to Beta, edited by the owner", "RM3 rejected: &lt;reason&gt;").</li>
+    <li>The R&amp;D session is not woken for it. Its next turn (the owner's next message in that thread) starts with the same line, so the agent knows.</li>
+    <li><code>jo lead-message --list</code> (R&amp;D thread only) prints its project's messages with id, to, status, time; at most the last 50.</li>
+  </ul>
+
+  <h2>R7 Data, readers and the restart window</h2>
+  <table>
+    <tr><th>Field (sending project state)</th><th>Values</th><th>Written by</th><th>Read by</th></tr>
+    <tr><td><code>leadMessages[]</code></td><td><code>{ id, thread, agent, to, kind, text, files[], status: waiting|sent|rejected, at, decidedAt, reason, edited, original, deliveredAs }</code></td><td><code>lib/commands.mjs</code> lead.message / lead.approve / lead.reject</td><td><code>web/app.js</code> (card, R&amp;D row count), <code>lib/home.mjs</code> (waiting count), <code>bin/jo.mjs</code> (--list)</td></tr>
+    <tr><td>Target chat item <code>from: 'rnd'</code>, <code>via</code>, <code>approvedBy</code></td><td>as above</td><td><code>lib/engine.mjs</code> (cross-project write)</td><td><code>web/app.js</code> (the room line), <code>lib/lead.mjs</code></td></tr>
+  </table>
+  <ul>
+    <li>web/ is read live: the new page will run against the old lib/ until the owner restarts. With no <code>leadMessages</code> in the payload the page shows no cards and no counts, and nothing breaks.</li>
+    <li>A chat item <code>from: 'rnd'</code> shown by a page left open from before the update must not break it (it shows as a plain message; reload fixes the look).</li>
+    <li>The R&amp;D brief <code>roles/rnd.md</code> says when to use it: a finding a project's team should act on; one message per finding; never to bypass the owner.</li>
+    <li>Docs: <code>docs/cli.html</code> (jo lead-message), <code>docs/api.html</code> (lead.message, lead.approve, lead.reject, who may run each), <code>docs/architecture.html</code> (the test file), the <code>bin/jo.mjs</code> header.</li>
+    <li>Tests: <code>test/lead-message.test.mjs</code> (new), through the engine with real tokens on the root and <code>/p/&lt;id&gt;/</code> URLs: send, every refusal text above, approve, edit, reject, second decision refused, cid retry delivers once, restart between approve and mark delivers once, archived target, cap 10, the lead acknowledges it as a feature.</li>
+  </ul>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Home Main agent threads sending to Lead rooms (later).</li>
+    <li>Messages to rooms other than the Lead room (release threads, agent rooms).</li>
+    <li>Approving offline through the outbox.</li>
+    <li>Waking an R&amp;D session on a decision.</li>
+  </ul>
+</main>
+</body>
+</html>

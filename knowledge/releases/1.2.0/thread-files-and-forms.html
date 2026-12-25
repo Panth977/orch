@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread, files and forms: 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="look-and-motion.html">Look and motion</a><a href="sidebar-and-settings.html">Sidebar and Settings</a><a href="thread-files-and-forms.html" class="on">Thread files and forms</a><a href="r-d-messages.html">R&amp;D messages</a><a href="fixes.html">Fixes</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Thread, files and forms</h1>
+  <p class="sub">Threads use the side space with a right rail, files show as small chips that open full screen, and forms look and feel better.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Thread, files and forms" src="assets/thread-files-and-forms.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The thread at three widths, a chip opening in the lightbox, and a form in each of its states.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>ID</th><th>What must be true</th><th>Gate or target</th></tr>
+    <tr><td>C1</td><td>From 1280 px wide a thread shows a 320 px right rail: Files, People, Progress. Below, a "Files N" button opens it as a sheet.</td><td>Gate</td></tr>
+    <tr><td>C2</td><td>The message column fills the space between sidebar and rail, up to 880 px of text width.</td><td>Gate</td></tr>
+    <tr><td>C3</td><td>Every attachment shows as a file chip: picture or type mark, name, kind and size.</td><td>Gate</td></tr>
+    <tr><td>C4</td><td>A chip opens the file full screen in a lightbox; arrows step through the files of that message.</td><td>Gate</td></tr>
+    <tr><td>C5</td><td>A form card: questions with option pills, recommended marked, a note, one Send; every state drawn below.</td><td>Gate</td></tr>
+    <tr><td>C6</td><td>The composer keeps every 1.x behaviour in the new look.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>C1, C2 Layout at three widths</h2>
+  <div class="mocks">
+    <div class="desk" style="width:440px">
+      <div style="display:flex;gap:6px;height:250px">
+        <div style="width:70px;background:#151a21;border-radius:6px"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <div style="height:16px;border-bottom:1px solid #2a313c;color:#8a94a2;font-size:9px">Alpha / Lead room</div>
+          <div style="height:40px;background:#151a21;border-radius:6px"></div>
+          <div style="height:60px;background:#1b212a;border-radius:6px"></div>
+          <div style="display:flex;gap:4px"><span style="background:#232a35;border-radius:4px;padding:2px 4px;font-size:8px">shot.png</span><span style="background:#232a35;border-radius:4px;padding:2px 4px;font-size:8px">story.html</span></div>
+          <div style="margin-top:auto;height:34px;border:1px solid #363e4a;border-radius:6px"></div>
+        </div>
+        <div style="width:90px;background:#151a21;border-radius:6px;padding:4px;font-size:8px;color:#8a94a2">Files 4<br><br>People 5<br><br>Progress</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div style="display:flex;justify-content:space-between;color:#8a94a2"><span>= A Lead room</span><span>Files 4</span></div>
+      <div style="margin-top:10px;height:50px;background:#151a21;border-radius:6px"></div>
+      <div style="margin-top:6px;height:80px;background:#1b212a;border-radius:6px"></div>
+      <div style="position:absolute;bottom:14px;left:14px;right:14px;height:40px;border:1px solid #363e4a;border-radius:6px"></div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Window width</th><th>Sidebar</th><th>Messages</th><th>Right rail</th></tr>
+    <tr><td>1280 px and up</td><td>260 px</td><td>fills the rest, text up to 880 px, centred in its column</td><td>320 px, shown</td></tr>
+    <tr><td>820 to 1279 px</td><td>260 px</td><td>fills the rest</td><td>hidden; "Files N" in the top bar opens it as a sheet from the right (360 px)</td></tr>
+    <tr><td>under 820 px</td><td>drawer</td><td>full width</td><td>"Files N" opens it as a sheet from the bottom (80% height)</td></tr>
+  </table>
+  <h3>What the rail holds, per thread</h3>
+  <table>
+    <tr><th>Thread</th><th>Files</th><th>People</th><th>Progress</th></tr>
+    <tr><td>Lead room <code>#/chat</code></td><td>Every file in the room, newest first</td><td>Lead, you, agents now in the room (dot: running / waiting / left)</td><td>The current release: DEV, QAQC, DEPLOY done / total bars; none: "No release building"</td></tr>
+    <tr><td>Release thread <code>/thread</code></td><td>Files of the thread</td><td>Personas who wrote in it</td><td>The same release bars</td></tr>
+    <tr><td>R&amp;D thread <code>#/rnd/&lt;thread&gt;</code></td><td>Files of the thread</td><td>The R&amp;D agent and you</td><td>Waiting R&amp;D messages of this thread with their status</td></tr>
+    <tr><td>Agent thread <code>#/a/&lt;agent&gt;</code>, task <code>/t/&lt;T&gt;</code></td><td>Files of the thread</td><td>The agent</td><td>The agent's task list (todo) with done / total</td></tr>
+  </table>
+  <ul>
+    <li>Files list: up to 12 chips, then "Show all N" (opens the full list in the rail). Clicking a chip opens the lightbox (C4) and also scrolls the thread to its message when "Go to message" is pressed in the lightbox.</li>
+    <li>Empty parts say so: "No files yet", "No one else here", and the progress text above.</li>
+    <li>The rail is closed with a button in its head on 1280 px and up; the choice is kept on the device.</li>
+  </ul>
+
+  <h2>C3 File chips</h2>
+  <div class="mocks">
+    <div class="desk" style="height:120px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;gap:8px;align-items:center;background:#1b212a;border:1px solid #363e4a;border-radius:8px;padding:6px;width:190px"><span style="width:34px;height:34px;border-radius:5px;background:linear-gradient(135deg,#363e4a,#232a35)"></span><span><b>cache-order.png</b><br><span style="color:#8a94a2">Image · 2 MB</span></span></div>
+        <div style="display:flex;gap:8px;align-items:center;background:#1b212a;border:1px solid #363e4a;border-radius:8px;padding:6px;width:190px"><span style="width:34px;height:34px;border-radius:5px;background:#232a35;text-align:center;line-height:34px;color:#f0a43c">play</span><span><b>q-1798...html</b><br><span style="color:#8a94a2">Video · 648 KB</span></span></div>
+        <div style="display:flex;gap:8px;align-items:center;background:#1b212a;border:1px solid #363e4a;border-radius:8px;padding:6px;width:190px"><span style="width:34px;height:34px;border-radius:5px;background:#232a35;text-align:center;line-height:34px">zip</span><span><b>intake.zip</b><br><span style="color:#8a94a2">Archive · 3.4 MB</span></span></div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Part</th><th>Rule</th></tr>
+    <tr><td>Size</td><td>48 px tall, 180 to 260 px wide, wrap in rows; on a phone full width.</td></tr>
+    <tr><td>Picture</td><td>Images: a 36 px thumbnail of the image itself (lazy loaded). Others: a type mark (play for video, page, pdf, text, zip, file).</td></tr>
+    <tr><td>Name</td><td>The file name, cut in the middle with an ellipsis so the end shows ("sidebar-be...after.png"); full name in the tooltip.</td></tr>
+    <tr><td>Line 2</td><td>Kind and size: "Image · 2 MB", "Video · 648 KB", "Page · 40 KB", "PDF", "Text", "Archive", "File". Sizes in KB under 1 MB, MB with one decimal above.</td></tr>
+    <tr><td>Kinds</td><td>Image: png, jpg, jpeg, gif, webp, svg. Video: TSVG video pages (the q-*.html a form or a <code>VIDEO:</code> line points to), .tsvg.zip, mp4, webm. Page: other .html. PDF. Text: txt, md, json, log, csv, mjs, js, css. Archive: zip. Anything else: File.</td></tr>
+    <tr><td>Main video of a message</td><td>A message's own video (a form's video, a <code>VIDEO:</code> line) keeps its inline player as today; only extra attachments are chips.</td></tr>
+    <tr><td>Missing file</td><td>The chip shows "Missing" in --bad and opens nothing.</td></tr>
+    <tr><td>Source</td><td>The payload gives each attachment as <code>{ name, url, bytes, kind }</code>; an attachment given as a plain path (old lib/ before the restart, old items) shows the name with "File" and no size.</td></tr>
+  </table>
+
+  <h2>C4 The lightbox</h2>
+  <div class="mocks">
+    <div class="desk" style="background:#05070a;height:250px">
+      <div style="display:flex;justify-content:space-between;color:#e6e8eb"><span><b>cache-order.png</b> <span style="color:#8a94a2">2 MB · 2 of 3</span></span><span>Go to message · Download · X</span></div>
+      <div style="margin:14px auto;width:240px;height:150px;background:linear-gradient(135deg,#363e4a,#1b212a);border-radius:10px"></div>
+      <div style="display:flex;justify-content:space-between;color:#8a94a2"><span>&lt;</span><span>&gt;</span></div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Kind</th><th>Shown as</th></tr>
+    <tr><td>Image</td><td>Fitted to the screen, full quality; click toggles 100% size with scroll.</td></tr>
+    <tr><td>Video (TSVG page, mp4, webm)</td><td>Plays in the lightbox at 16:9, as large as fits. Closing stops it.</td></tr>
+    <tr><td>Page, PDF</td><td>In a frame filling the lightbox. Pages and TSVG video pages are sandboxed (scripts run, no access to the orch page). A PDF is framed without a sandbox (Chrome draws no PDF in a sandboxed frame) and only when its answer is <code>application/pdf</code>; any other answer shows the Download box.</td></tr>
+    <tr><td>Text</td><td>Monospace, first 200 KB, "Download for the rest" after.</td></tr>
+    <tr><td>Archive, File</td><td>Type mark, name, size, Download.</td></tr>
+  </table>
+  <ul>
+    <li>Head: name, size, "n of N", Go to message (in the rail only), Download, Close.</li>
+    <li>Close: the X, Escape, a click on the scrim, the browser Back button (opening adds a history step; Back closes, it does not leave the thread).</li>
+    <li>Step: left and right arrow buttons, the arrow keys, a swipe on a phone. Steps through the files of the same message (in the rail: through the rail's list). One file: no arrows.</li>
+    <li>Focus moves into the lightbox and returns to the chip on close.</li>
+    <li>Offline: files saved on this device open; a file not saved shows "Not saved on this device. Open it once online to keep it." with the name and size.</li>
+    <li>Target: opens within 300 ms of the click for an image already loaded.</li>
+  </ul>
+
+  <h2>C5 The form card</h2>
+  <div class="mocks">
+    <div class="desk" style="height:330px">
+      <div style="padding:10px;background:#151a21;border:1px solid #2a313c;border-radius:10px">
+        <div style="display:flex;justify-content:space-between"><b>5 decisions for 1.2.0</b><span style="color:#8a94a2">Product owner · 2 of 5 answered</span></div>
+        <div style="margin:6px 0;height:40px;background:#0e1116;border-radius:6px;color:#8a94a2;padding:4px">[video] 1:18</div>
+        <div><b>1</b> Which look for the redesigned page?</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0"><span style="background:#f0a43c;color:#1d1405;border-radius:12px;padding:2px 8px">Refined dark · Recommended</span><span style="border:1px solid #363e4a;border-radius:12px;padding:2px 8px">Light and calm</span><span style="border:1px solid #363e4a;border-radius:12px;padding:2px 8px">Other...</span></div>
+        <div style="color:#8a94a2;font-size:10px">Sets every colour the redesign draws.</div>
+        <div style="margin-top:6px"><b>2</b> How should a thread use the side space?</div>
+        <div style="display:flex;gap:5px;margin:4px 0"><span style="border:1px solid #f0a43c;border-radius:12px;padding:2px 8px">Thread plus a right rail · Recommended</span><span style="border:1px solid #363e4a;border-radius:12px;padding:2px 8px">Wider messages</span></div>
+        <div style="margin-top:8px;border:1px solid #363e4a;border-radius:6px;padding:4px;color:#8a94a2">Add a note (optional)</div>
+        <div style="margin-top:8px;text-align:right"><span style="background:#f0a43c;color:#1d1405;border-radius:7px;padding:3px 12px">Send answers</span></div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Part</th><th>Rule</th></tr>
+    <tr><td>Head</td><td>Title, who asks, "n of N answered".</td></tr>
+    <tr><td>Video</td><td>The form's video plays inline above the questions (as today).</td></tr>
+    <tr><td>Question</td><td>Number, the question (16 px), the options as pills in a row that wraps, the recommended one marked "Recommended", then the why in --muted.</td></tr>
+    <tr><td>Pick</td><td>One pill per question; picking fills it (D4). "Other..." opens a one-line field for the owner's own answer (up to 300 characters) and counts as picked when not empty.</td></tr>
+    <tr><td>Recommended shown, not chosen</td><td>Nothing is picked on open; the recommended pill has an --accent outline.</td></tr>
+    <tr><td>Send</td><td>"Send answers", enabled when every question is picked. Before that it reads "Answer 3 more" and is disabled.</td></tr>
+    <tr><td>Phone</td><td>Pills stack full width, 44 px tall.</td></tr>
+  </table>
+  <h3>States</h3>
+  <table>
+    <tr><th>State</th><th>What shows</th></tr>
+    <tr><td>Open</td><td>As above.</td></tr>
+    <tr><td>Sending</td><td>Send shows "Sending..." and the pills lock.</td></tr>
+    <tr><td>Waiting to send (offline)</td><td>Picks and note locked, "Answer waiting to send", the toast says "Answers waiting to send" (fix X6).</td></tr>
+    <tr><td>Sent</td><td>The card folds to a summary: each question with the picked answer, the note, "Sent 17:42"; "Change answers" when the question allows it.</td></tr>
+    <tr><td>Went on with the recommended answers (20 min)</td><td>Summary with "No answer in 20 min: went on with the recommended answers at 17:42" and "Change answers".</td></tr>
+    <tr><td>Not delivered</td><td>"Not delivered: &lt;reason&gt;" in --bad, with Discard (1.x outbox rule).</td></tr>
+    <tr><td>Withdrawn</td><td>Muted card "Withdrawn by the product owner at 17:50", no pills.</td></tr>
+  </table>
+  <p>A room talk with <code>--options</code> (quick replies) shows the options as the same pills under the message; a click sends it.</p>
+
+  <h2>C6 The composer</h2>
+  <p>To: picker (Lead or an agent in the room), Feature / Bug switch (Lead only), attached files as chips with rename and remove, the text field (Enter sends, Shift+Enter new line), voice note, Send. Every 1.x behaviour stays (outbox, voice notes, paste a picture). It sits at the bottom of the message column, never under the rail.</p>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Editing or deleting sent messages, reactions, threads inside threads.</li>
+    <li>Thumbnails for videos (a type mark is shown).</li>
+    <li>Zoom and pan beyond the 100% toggle in the lightbox.</li>
+  </ul>
+</main>
+</body>
+</html>

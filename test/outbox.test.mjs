@@ -26,7 +26,8 @@ function engine() {
     e.calls.push(url);
     if (!e.up) throw new TypeError('Failed to fetch');
     const body = JSON.parse(opts.body);
-    if (e.refuse && e.refuse(body)) return new Response(JSON.stringify({ error: e.refuse(body) }), { status: 400, headers: { 'content-type': 'application/json' } });
+    const no = e.refuse && e.refuse(body); // a reason, or { error, at } as the engine sends it since 1.2.0 (I6)
+    if (no) return new Response(JSON.stringify(typeof no === 'object' ? no : { error: no }), { status: 400, headers: { 'content-type': 'application/json' } });
     const out = once(e.state, body.cid, () => { e.applied.push({ name: body.name, args: body.args }); return { id: `M${e.applied.length}` }; });
     if (e.lose) { e.lose = false; throw new TypeError('connection reset'); } // the engine applied it, the answer was lost
     return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -315,4 +316,27 @@ test('S9b: Save everything now reads the progress as sw.js sends it: Saving 0 of
   assert.deepEqual(busy, ['Saving...', 'Saving 0 of 2 projects', 'Saving 1 of 2 projects', 'Saving 2 of 2 projects', '']);
   assert.equal(t.st.usage.lastFullSave, at);
   assert.equal(t.st.swErr, '');
+});
+
+// X6: the toast after Send answers says "Answers sent; the agent carries on." only once the engine has the answer;
+// an answer that went to the outbox says "Answers waiting to send", like its card (web/app.js answerToast).
+test('X6: whenSent is waiting while the engine is away, sent once the engine applied it, the reason if refused', async () => {
+  const e = engine();
+  const { box } = outbox(e);
+  const a = await box.put({ base: '/p/a', kind: 'question.answer', args: { id: 'Q1', answers: { a: 'Rail' } } });
+  await settle();
+  assert.equal(plain(await box.whenSent(a.id, 30)), 'waiting', 'offline: no answer within the wait');
+  e.up = true;
+  const p = box.whenSent(a.id, 2000);
+  await box.flush();
+  assert.equal(plain(await p), 'sent', 'the engine confirmed it');
+  assert.equal(plain(await box.whenSent(a.id, 2000)), 'sent', 'asked after it went out: gone from the store is sent');
+  e.refuse = () => ({ error: 'This question was already settled at 18:03.', at: '2026-12-25T18:03:00.000Z' });
+  const b = await box.put({ base: '/p/a', kind: 'question.answer', args: { id: 'Q2', answers: { a: 'Wide' } } });
+  const q = box.whenSent(b.id, 2000);
+  await box.flush();
+  const out = plain(await q);
+  assert.equal(out.error, 'This question was already settled at 18:03.');
+  assert.equal(out.at, '2026-12-25T18:03:00.000Z', 'the refusal keeps when it happened, for the reader\'s own clock (X7)');
+  assert.equal((await box.list())[0].reason_at, '2026-12-25T18:03:00.000Z', 'kept on the entry for its Not delivered line');
 });

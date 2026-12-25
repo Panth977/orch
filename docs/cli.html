@@ -131,7 +131,7 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <code>Path "web/*.png" has a wildcard: name each file</code>. The engine checks it, so the API refuses too.</td></tr>
 <tr><td><code>jo qaqc plan --file aspects.json</code></td><td><code>[{ id, title, why }]</code>, one QAQC agent each.</td></tr>
 <tr><td><code>jo ops plan --file ops.json</code> | <code>--none "why"</code></td><td>Release operations <code>[{ title, what, verify }]</code>, or why production does not change.</td></tr>
-<tr><td><code>jo story facts [v]</code></td><td>The numbers for the release story (JSON).</td></tr>
+<tr><td><code>jo story facts [v]</code></td><td>The numbers for the release story (JSON): <code>release</code>, <code>cost_usd</code>, <code>stages</code>, <code>tasks</code>, <code>thread</code>, <code>questions_to_owner</code>, <code>talks_with_owner</code>, <code>qaqc</code>, <code>operations</code>, <code>patches</code>, <code>later</code>, <code>memory</code>, <code>git</code>.</td></tr>
 <tr><td><code>jo release story [v] --video story.tsvg --text "one line"</code></td><td>Publish the story of an ended release.</td></tr>
 </table></div>
 
@@ -150,6 +150,30 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 </table></div>
 <p>A failures file: <code>[{ sev: "critical|major|minor", title, where: "file:line | screen &gt; element", proof: "px off / number vs budget / command + output", expected, actual, shot: "path/to/screenshot.png" }]</code>.
 <code>where</code> and <code>proof</code> are required.</p>
+
+<h3 id="lead-message">A project's R&amp;D thread: messages to a Lead room</h3>
+<p>Only a project's R&amp;D thread (its session token) sends them. A message waits until the owner approves it on the page
+(Approve, Edit then approve, or Reject with a reason, in the R&amp;D thread it came from); then it lands once in the
+target project's Lead room, where the lead takes it like the owner's own feature or bug. The decision is a line in the
+thread (<code>RM3 sent to Beta as C51</code>, <code>RM3 sent to Beta, edited by the owner</code>, <code>RM3 rejected:
+&lt;reason&gt;</code>); it does not wake the session: its next turn starts with it.</p>
+<div class="tbl"><table>
+<tr><td class="wrap"><code>jo lead-message --to projb|. [--kind feature|bug] "text" [--file &lt;path&gt;]...</code></td><td>A message to project <code>projb</code>'s Lead room (<code>--to .</code>: this project's). <code>--kind</code> is <code>feature</code> when absent. 1 to 4000 characters. Up to 5 <code>--file</code>, each a file of at most 20 MB inside your clone (relative to the clone, or absolute), copied at once (a later edit in the clone changes nothing). Answers <code>{ "id": "RM3", "status": "waiting", "to": "projb", "note": "Waits for the owner to approve it on the page. You are told the outcome." }</code>.</td></tr>
+<tr><td><code>jo lead-message --list</code></td><td>This project's messages, the last 50, one line each, the newest last: <code>RM3  to projb  feature  sent as C51  18:06  (thread R1)</code> (the time is when it was decided, else when it was sent).</td></tr>
+</table></div>
+<p>Refused with exit 1, nothing stored, with these texts:</p>
+<div class="tbl"><table>
+<tr><th>Case</th><th>Text</th></tr>
+<tr><td>Not a project's R&amp;D thread (a release agent, the Setup Agent, the Main agent, the main orch, the owner)</td><td><code>Only a project's R&amp;D thread sends a message to a Lead room.</code></td></tr>
+<tr><td><code>--to</code> unknown or archived</td><td><code>No project projx to send to (jo project list shows them).</code></td></tr>
+<tr><td><code>--to</code> or <code>--kind</code> without a value</td><td><code>--to needs a value (use --to '' to remove it)</code> (<code>--to ''</code> then fails as an unknown project)</td></tr>
+<tr><td>Empty text</td><td><code>The message is empty.</code></td></tr>
+<tr><td>Over 4000 characters</td><td><code>The message is 4210 characters; at most 4000.</code></td></tr>
+<tr><td>Bad kind</td><td><code>--kind is feature or bug.</code></td></tr>
+<tr><td>Files</td><td><code>At most 5 files.</code> / <code>shot.png is 31 MB; at most 20 MB.</code> / <code>../x is outside your clone.</code> (a link that leaves it too) / <code>shot.png does not exist.</code> / <code>sub is not a file.</code></td></tr>
+<tr><td>10 of this project's messages already wait</td><td><code>10 messages already wait for the owner; send more once they are decided.</code></td></tr>
+<tr><td>The same text to the same project already waits</td><td><code>The same message to projb already waits (RM3).</code></td></tr>
+</table></div>
 
 <h2 id="ops">Engine operations</h2>
 <div class="tbl"><table>

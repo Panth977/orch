@@ -102,6 +102,11 @@
 .oset .oaddr code { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
 .oset ol.osteps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
 .oset ol.osteps code { font-family: var(--mono); font-size: 12.5px; }
+@media (max-width: 820px) {
+  .oset .onav a { min-height: 44px; display: inline-flex; align-items: center; }
+  .oset .osw { height: 44px; border: 0; border-block: 9px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2); }
+  .oset .osw[aria-checked=true] { box-shadow: inset 0 0 0 1px var(--accent); }
+}
 @media (max-width: 700px) {
   .oset .ofl { grid-template-columns: minmax(0, 1fr); }
   .oset .ofl small { grid-column: 1; }
@@ -233,7 +238,9 @@
     const el = root.querySelector(`[data-osst="${key}"]`);
     const under = root.querySelector(`[data-osrefused="${key}"]`);
     const beside = under && kind === 'bad' ? '' : text ?? '';
-    if (el) { el.className = `ost${kind && beside ? ` ${kind}` : ''}`; el.textContent = beside; }
+    // "Saved" cross-fades in and out (D4, 150 ms): the word stays while it fades, then goes.
+    if (el && kind && beside) { el.className = `ost ${kind}`; el.textContent = beside; }
+    else if (el) { el.className = 'ost'; setTimeout(() => { if (el.className === 'ost') el.textContent = ''; }, 160); }
     if (under) { const t = kind === 'bad' ? text ?? '' : ''; if (under.textContent !== t) under.textContent = t; }
     root.querySelector(`[data-oskey="${key}"]`)?.classList.toggle('bad', kind === 'bad');
     clearTimeout(st.timers[key]);

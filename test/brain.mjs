@@ -90,7 +90,7 @@ switch (`${me.role}:${me.job}`) {
     const f = JSON.parse(jo('story', 'facts'));
     if (!(f.cost_usd.total > 0) || !f.stages.planning || f.tasks.planned == null) finish('failed', `facts are missing: ${JSON.stringify(f).slice(0, 200)}`);
     const v = path.join(os.tmpdir(), `brain-story-${process.pid}.html`);
-    fs.writeFileSync(v, `<html><body>story of ${r.id}: ${f.tasks.total} tasks, ${f.questions_to_panth.length} questions, USD ${f.cost_usd.total}</body></html>`);
+    fs.writeFileSync(v, `<html><body>story of ${r.id}: ${f.tasks.total} tasks, ${f.questions_to_owner.length} questions, USD ${f.cost_usd.total}</body></html>`);
     const page = path.join(path.dirname(r.doc), 'what-happened.html'); // cwd = the repository
     fs.mkdirSync(path.dirname(page), { recursive: true });
     fs.mkdirSync(path.join(path.dirname(page), 'assets'), { recursive: true });
