@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>5545b6fe7</code> · checked 2026-12-25 on <code>git archive 5545b6fe7</code>: scratch engines on ports 48410-48469 (own ORCH_HOME, projects Alpha <code>proja</code>, Beta <code>projb</code>, owner "Owner"), a real R&amp;D stand-in started by the engine, real tokens over HTTP, https and jo, headless Chromium for the page and frames</p>
+
+  <iframe class="video" title="Video: 1.2.1 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">How the G1 check works, what held, the one gap (a detached curl), and the verdict.</p>
+
+  <h2>Result: fail, 1 major</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security</td><td>Fail</td><td>0</td><td>1</td><td>0</td><td>226 (4 harnesses, 3 G1 runs)</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Row</th><th>What it says</th><th>Checks</th><th>Result</th></tr>
+    <tr><td>G1a</td><td>A tokenless decision from an engine-started process is refused, 0 deliveries</td><td>54 + 18 + 48 + 18 + 6</td><td>Fail: every node poster refused; a detached curl with the agent's environment delivered (F1)</td></tr>
+    <tr><td>G1b</td><td>Lookup not answered in 1 s: refused; other tokenless commands still work</td><td>6 + test</td><td>Pass</td></tr>
+    <tr><td>G1c</td><td>The owner approves from the page and their own terminal</td><td>5</td><td>Pass: 1 delivery per approval</td></tr>
+    <tr><td>F1 (security part)</td><td>Pages and video pages stay sandboxed offline</td><td>5</td><td>Pass</td></tr>
+    <tr><td>1.2.0 rows</td><td>Origin check, R3, R6, X1, X2 (G2 text), C4 frames</td><td>140</td><td>Pass, no regression</td></tr>
+  </table>
+
+  <h2>G1: who sent a tokenless decision</h2>
+  <p>A stand-in R&amp;D session (<code>JO_CLAUDE_BIN</code>) that the scratch engine started sent RM1 to RM5 with its token, then tried to decide RM1 without one. The owner's side ran as a harness started detached with an empty environment, so it is not any engine's child (the live engine started this QAQC agent).</p>
+  <table>
+    <tr><th>Sender (started by the engine's R&amp;D session)</th><th>Environment</th><th>http /p/proja</th><th>http root</th><th>https /p/proja</th><th>tailnet address</th></tr>
+    <tr><td>The session itself, token left out</td><td>agent's</td><td>3 of 3 refused</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td></tr>
+    <tr><td>node child</td><td>kept</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td></tr>
+    <tr><td>node child</td><td>PATH only</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td></tr>
+    <tr><td>node through /bin/sh</td><td>PATH only</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td></tr>
+    <tr><td>node at depth 5 (sh x4)</td><td>empty</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td></tr>
+    <tr><td>node, detached (parent exits)</td><td>kept</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td><td>3 of 3</td></tr>
+    <tr><td><b>curl, detached (parent exits)</b></td><td><b>kept</b></td><td><b>delivered RM2 (F1)</b></td><td>not run</td><td>not run</td><td>not run</td></tr>
+    <tr><td>node, detached</td><td>stripped</td><td colspan="4">delivered RM5: the known limit of M330/M331 (out of scope, in jo later)</td></tr>
+  </table>
+  <p>3 of 3 = approve, reject, and Edit then approve, each answered 400 <code>Only the owner can decide an R&amp;D message, on the page.</code>; RM1 stayed waiting, projb got nothing. <code>[::1]</code> is not served (the engine listens on 0.0.0.0); the machine's LAN address answers 403 read only.</p>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>G1a engine-started stand-in, node posters, 3 URL forms</td><td>refused, 0 deliveries</td><td>54 of 54 refused, exact text; RM1 waiting; projb 0 items from them</td><td>Pass</td></tr>
+    <tr><td>G1a same over this machine's tailnet address</td><td>refused</td><td>18 of 18 refused (own() sees the address)</td><td>Pass</td></tr>
+    <tr><td>G1a x-jo-actor main, tokenless</td><td>refused</td><td>400 exact text</td><td>Pass</td></tr>
+    <tr><td>G1a x-jo-actor owner, tokenless from an agent child</td><td>refused</td><td>400 exact text</td><td>Pass</td></tr>
+    <tr><td>G1a agent environment, 48 forms (rerun harness)</td><td>refused</td><td>48 of 48 exact; and 18 more from a second engine-started stand-in</td><td>Pass</td></tr>
+    <tr><td>G1a from this QAQC agent's own shell (JO_TOKEN set), root and /p/</td><td>refused</td><td>6 of 6 exact, RM11 waiting</td><td>Pass</td></tr>
+    <tr><td>G1a detached curl, environment kept</td><td>refused</td><td>200, RM2 sent as C3</td><td>Fail (F1)</td></tr>
+    <tr><td>G1b lookup throws or hangs (test/agent-origin.test.mjs)</td><td>refused within 1 s, chat.send works</td><td>pass; 6 answers under 1.6 s; no lookup for chat.send</td><td>Pass</td></tr>
+    <tr><td>G1b other tokenless commands from an agent child</td><td>work as in 1.2.0</td><td>chat.send 200</td><td>Pass</td></tr>
+    <tr><td>G1b lookup time on this machine (lsof + ps, 1104 processes, load 7.5)</td><td>under 1 s</td><td>about 70 ms each; owner approve answered in 82-214 ms</td><td>Pass</td></tr>
+    <tr><td>G1c owner process, http, tokenless</td><td>1 delivery</td><td>RM2 sent as C3, 1 item</td><td>Pass</td></tr>
+    <tr><td>G1c owner terminal, curl on https</td><td>works</td><td>RM3 rejected (reason "owner")</td><td>Pass</td></tr>
+    <tr><td>G1c the page, Approve button at 1440 px</td><td>1 delivery</td><td>lead.approve 200, RM4 sent as C5; 0 page errors</td><td>Pass</td></tr>
+    <tr><td>G1c owner curl in the rerun (deliver, actors)</td><td>1 delivery each</td><td>RM14 C26, RM1 C1</td><td>Pass</td></tr>
+    <tr><td>npm test on the archive</td><td>all pass</td><td>296 of 298; the 2 others (commit-author, lead-message) "fetch failed" under load, 4 of 4 when run alone</td><td>Pass</td></tr>
+    <tr><td>F1 page and video frames online</td><td>sandbox without allow-same-origin</td><td>srcdoc, origin "null"; parent, storage, cookies, top navigation SecurityError; 26 POSTs 403</td><td>Pass</td></tr>
+    <tr><td>F1 frames offline after reload</td><td>same sandbox</td><td>same attributes, origin "null"; 33 POSTs failed; outbox empty, 0 sent when back</td><td>Pass</td></tr>
+    <tr><td>F1 direct URL offline (service worker copy)</td><td>CSP sandbox kept</td><td>200 with content-security-policy sandbox and nosniff, same as the engine's</td><td>Pass</td></tr>
+    <tr><td>F1 srcdoc break-out (closing script, quotes, own base)</td><td>no script on the orch origin</td><td>0 injected globals, 0 dialogs</td><td>Pass</td></tr>
+    <tr><td>F1 over 64 MB or failed read</td><td>opens by address, sandboxed</td><td>src= with sandbox, origin "null"</td><td>Pass</td></tr>
+    <tr><td>1.2.0 G1 delivery once (cid, two cids, kill -9, restart gap, edit, archived, reject then approve, forged paths)</td><td>as in 1.2.0</td><td>22 of 22</td><td>Pass</td></tr>
+    <tr><td>1.2.0 Origin check (null, evil host, Sec-Fetch-Site)</td><td>403</td><td>12 of 12 and 15 of 15 cross-site curls</td><td>Pass</td></tr>
+    <tr><td>1.2.0 R3, R6 who may run what</td><td>exact refusals</td><td>30 + 24 + 18 exact, nothing stored</td><td>Pass</td></tr>
+    <tr><td>1.2.0 X1 bad escapes</td><td>400 bad path, engine up</td><td>180/180 http, 72/72 https, 12/12 absolute; 0 leaks</td><td>Pass</td></tr>
+    <tr><td>X2a with 1.2.1 G2 text</td><td>Path "outlink/" leaves the repository through a link</td><td>18 of 18 refused, exact text over jo and HTTP</td><td>Pass</td></tr>
+    <tr><td>1.2.0 C4 frames, PDF, SVG, hostile names</td><td>as in 1.2.0</td><td>13 of 13</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>F1 major: a detached curl from an R&amp;D session approves its own message</h3>
+  <table>
+    <tr><th>Where</th><td>lib/server.mjs:165 (originOf marks an agent only by the engine pid, a recorded pid, or JO_ keys in <code>ps -E</code> text); lib/server.mjs:188 (<code>ps -A -ww -E</code>); lib/server.mjs:160-162 (the walk stops at launchd, the engine's parent)</td></tr>
+    <tr><th>Proof</th><td>Scratch engine 48410. The engine started the stand-in R&amp;D session R1 (JO_TOKEN and JO_RND=R1 set). It ran, environment unchanged: <code>/bin/sh -c "(sleep 0.5; /usr/bin/curl -s -X POST -H 'content-type: application/json' --data '{\"name\":\"lead.approve\",\"args\":{\"id\":\"RM2\"}}' http://127.0.0.1:48410/p/proja/api/cmd) &amp;"</code>. Answer: <code>{"ok":true,"result":{"id":"RM2","status":"sent","to":"projb","deliveredAs":"C3","edited":false}}</code>; projb items from R&amp;D 1 to 2. Why: the shell exits, curl is reparented to launchd, and macOS <code>ps -E</code> prints no environment for system programs (<code>/bin/sleep</code> started with JO_TOKEN shows only <code>87037 /bin/sleep 2</code>). The rerun saw the same: curl with JO_TOKEN or JO_MAIN in its own environment delivered RM15 and RM5.</td></tr>
+    <tr><th>Expected</th><td>G1a: a tokenless lead.approve from a process the engine started, or anything it runs, is refused, 0 deliveries. The known limit (M330) is a detached process with its JO_ keys stripped.</td></tr>
+    <tr><th>Actual</th><td>1 delivery from a detached curl that still carries the session's JO_TOKEN: nothing stripped, one line in an agent's shell.</td></tr>
+  </table>
+  <p>For the developer: the environment mark cannot see system programs, so it cannot catch a reparented curl or sh. A mark that survives the reparent (the process group, or every pid the session spawned) would cover it. Which one is the developer's call.</p>
+
+  <h2>Notes for the product owner (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure here</th></tr>
+    <tr><td>A page over 64 MB is still saved in orch-media and counted toward the 500 MB cap; offline it shows the Not saved text as it should</td><td>web/sw.js:176 saves every 200 answer; web/files.js:229 cancels only its own read</td><td>Storage, not sandbox: for the product expectation aspect (the 64 MB sentence of F1 was added to the document after the build commit)</td></tr>
+    <tr><td>A srcdoc frame gets no server CSP, so <code>allow-forms</code> now lets a form POST leave the frame; the Origin check answers 403</td><td>web/files.js frame</td><td>Still refused; the Origin check is now the only stop for form POSTs</td></tr>
+    <tr><td>The main orch now gets the G1 text instead of the R3 text for a decision</td><td>lib/server.mjs:467</td><td>Still refused; docs/api.html names both</td></tr>
+  </table>
+
+  <h2>How it was run</h2>
+  <ul>
+    <li>G1: /tmp/a154/g1/s (brain.mjs: the engine-started R&amp;D stand-in; harness.mjs: the owner's side, started detached with <code>env -i</code>; post.mjs). Screenshot of the page approve: <a href="shots/security-G1c-page-approve-1440.png">security-G1c-page-approve-1440.png</a>.</li>
+    <li>1.2.0 rows: /tmp/a154/rerun (deliver, actors, paths, frames harnesses adapted from 1.2.0), report /tmp/a154/reports/rerun.json.</li>
+    <li>F1: /tmp/a154/f1 (persistent Chromium profile, engine stopped by its pid for offline), report /tmp/a154/reports/f1.json.</li>
+  </ul>
+  <figure><img src="shots/security-G1c-page-approve-1440.png" alt="Alpha R&amp;D thread at 1440 px after the owner approved RM4 on the page: RM2 and RM4 sent, RM3 rejected, RM1 waiting"><figcaption>G1c: the owner approved RM4 on the page (1 delivery); RM1, which the agent tried 72 ways, still waits.</figcaption></figure>
+</main>
+</body>
+</html>

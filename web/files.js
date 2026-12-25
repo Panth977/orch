@@ -219,7 +219,9 @@
     // Nothing goes before the doctype: a page would fall into quirks mode.
     return at ? s.slice(0, at.index + at[0].length) + head + s.slice(at.index + at[0].length) : head + s;
   }
-  // { text } the file; { missing: true } when the service worker says it has no copy; throws when it cannot be read.
+  // { text } the file; { missing: true } when the service worker says it has no copy; throws when it cannot be read
+  // or is over 64 MB. The limit counts the bytes read, never the Content-Length header alone (1.2.2 F1): a chunked
+  // answer, a copy the service worker answers (it drops the header) or a wrong header still stops at 64 MB plus one part.
   async function pageText(url, ac) {
     const timer = setTimeout(() => ac.abort(), 15000);
     try {
@@ -227,7 +229,20 @@
       if (r.headers.get('x-orch-offline') === 'not-saved') { r.body?.cancel?.().catch?.(() => {}); return { missing: true }; }
       if (!r.ok) throw new Error(String(r.status));
       if (Number(r.headers.get('content-length') ?? 0) > FRAME_MAX) { r.body?.cancel?.().catch?.(() => {}); throw new Error('too big'); }
-      return { text: await r.text() };
+      const rd = r.body?.getReader?.();
+      if (!rd) { const t = await r.text(); if (t.length > FRAME_MAX) throw new Error('too big'); return { text: t }; }
+      const dec = new TextDecoder();
+      const parts = [];
+      let n = 0;
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        n += value.byteLength;
+        if (n > FRAME_MAX) { rd.cancel().catch(() => {}); ac.abort(); throw new Error('too big'); }
+        parts.push(dec.decode(value, { stream: true }));
+      }
+      parts.push(dec.decode());
+      return { text: parts.join('') };
     } finally { clearTimeout(timer); }
   }
   // The answer's type, read from its headers only (a GET, so the service worker answers it offline from its copy).

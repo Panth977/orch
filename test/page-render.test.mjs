@@ -674,3 +674,104 @@ test('1.2.1 D6: the drawer query is max-width 819.98px', () => {
   assert.match(APP, /^const PHONE = matchMedia\('\(max-width: 819\.98px\)'\);/m);
   assert.doesNotMatch(APP, /max-width: 820px|min-width: 821px/);
 });
+
+// 1.2.2 E3 (F116, F99): the page counts running agents by the engine's rule (lib/engine.mjs summary()), on the state
+// lib/flow.mjs conclude() leaves when a session ends in the room: status waiting, talk of an open talk, asks_at. Never
+// seeded with inRoom. The sidebar tip, the top bar and the switcher row read ownCounts(); Settings > Engine reads both.
+function e3Page(state) {
+  const g = vm.createContext({ JSON, Set, Date, Number, Math, data: { state, project: { enabled: true } } });
+  const stubs = `const needs = () => []; const leadWaiting = () => []; const fresh = () => false; const rel = () => null;
+    const talkOf = () => null; const now = () => Date.now(); const logOf = () => []; const avatar = () => ''; const ONE = {};
+    const pname = (x) => x; const shortLine = (x) => x; const href = (...a) => '#/' + a.join('/'); const jobText = () => 'job';`;
+  vm.runInContext(`${stubs}\n${['S', 'esc', 'running', 'ownCounts', 'engineLine', 'engineAgent'].map(pick).join('\n')}
+    this.f = { running, ownCounts, engineLine, engineAgent };`, g);
+  return g.f;
+}
+const e3State = (talkStatus) => ({
+  engine: {},
+  talks: [{ id: 'K4', agent: 'A4', status: talkStatus, asks_at: '2026-12-25T10:00:00Z' }, { id: 'K9', agent: 'A9', status: 'closed' }],
+  agents: [
+    { id: 'A1', role: 'developer', status: 'running' },
+    { id: 'A2', role: 'qaqc', status: 'running' },
+    { id: 'A3', role: 'developer', status: 'done' },
+    { id: 'A4', role: 'product-owner', status: 'waiting', talk: 'K4', waiting_on: null }, // lib/flow.mjs:296
+    { id: 'A5', role: 'task-manager', status: 'waiting', waiting_on: ['M3'] }, // waiting with no talk
+    { id: 'A9', role: 'developer', status: 'waiting', talk: 'K9' }, // waiting, its talk closed
+  ],
+});
+test('1.2.2 E3: an agent waiting in the room with its talk open counts as running, as on home and /api/state', () => {
+  const f = e3Page(e3State('open'));
+  assert.deepEqual(JSON.parse(JSON.stringify(f.running().map((a) => a.id))), ['A1', 'A2', 'A4']);
+  const c = f.ownCounts();
+  assert.equal(c.running, 3);
+  assert.equal(f.engineLine(c), 'Running · 3 agents');
+  const rows = f.running().map(f.engineAgent);
+  assert.equal(rows.length, 3);
+  assert.match(rows[2], /A4<\/b> · waiting for you in the room/);
+  assert.doesNotMatch(rows[0], /waiting for you/);
+  // the engine's own rule over the same state gives the same number
+  const s = e3State('open');
+  const open = new Set(s.talks.filter((t) => t.status === 'open').map((t) => t.id));
+  assert.equal(s.agents.filter((a) => a.status === 'running' || (a.status === 'waiting' && a.talk && open.has(a.talk))).length, 3);
+});
+test('1.2.2 E3: once the talk closes the waiting agent no longer counts: 2', () => {
+  const f = e3Page(e3State('closed'));
+  assert.deepEqual(JSON.parse(JSON.stringify(f.running().map((a) => a.id))), ['A1', 'A2']);
+  assert.equal(f.engineLine(f.ownCounts()), 'Running · 2 agents');
+  assert.ok(!e3State('open').agents.some((a) => 'inRoom' in a), 'the seeded state has no inRoom');
+});
+
+// 1.2.2 D2 (F113): Upload picture is a real button (a Tab stop with the ring, Enter and Space click it) between the
+// logo text field and Colour; it clicks the hidden file field. A label around a hidden input is never reached by Tab.
+test('1.2.2 D2: Upload picture is a button between the logo text field and Colour, and opens the file field', () => {
+  const form = pick('projectForm');
+  const row = form.slice(form.indexOf('id="pf-logotext"'), form.indexOf('id="pf-color"'));
+  assert.match(row, /<button type="button" class="btn sm" data-plogopick="1">Upload picture<\/button><input type="file" id="pf-logofile"[^>]* hidden>/);
+  assert.doesNotMatch(form, /<label class="btn sm">Upload picture/);
+  assert.match(APP, /if \(t\.dataset\.plogopick\) return document\.getElementById\('pf-logofile'\)\?\.click\(\);/);
+  assert.match(APP, /\[data-pclearlogo\],\[data-plogopick\]/, 'the click handler hears the button');
+});
+
+// 1.2.2 D4 (F114): the swatch follows the Colour control at once, before Save; a form left without Save drops it.
+test('1.2.2 D4: the swatch takes the picked colour at once and the form keeps it until it is left', () => {
+  const sets = [];
+  const sw = { style: { v: '#20c997', getPropertyValue() { return this.v; }, setProperty(k, v) { sets.push([k, v]); this.v = v; } } };
+  const input = { value: '#3ca0f0', closest: (s) => (s === '.logorow' ? { querySelector: (q) => (q === 'span.plogo' ? sw : null) } : null) };
+  const g = vm.createContext({ ui: { pform: { key: 'alpha', logo: null, logoPreview: null } } });
+  vm.runInContext(`${pick('pfColor')}\nthis.pfColor = pfColor;`, g);
+  g.pfColor(input);
+  assert.deepEqual(sets, [['--pc', '#3ca0f0']]);
+  assert.equal(g.ui.pform.color, '#3ca0f0');
+  g.pfColor(input);
+  assert.equal(sets.length, 1, 'the same colour again writes nothing');
+  g.ui.pform = null; g.pfColor(input); // no form open: nothing
+  assert.equal(sets.length, 1);
+  assert.match(APP, /document\.addEventListener\('input', \(e\) => \{ if \(e\.target\.id === 'pf-color'\) pfColor\(e\.target\); \}\);/);
+  const form = pick('projectForm');
+  assert.match(form, /const pc = f\.color \?\? p\?\.color;/, 'a redraw draws the picked colour');
+  assert.match(form, /id="pf-color" value="\$\{v\(f\.color \?\? p\?\.color \?\? accentHex\(\)\)\}"/);
+  assert.match(pick('readHash'), /if \(ui\.pform\) ui\.pform\.color = null;/, 'leaving the form forgets the colour');
+});
+
+const CSS = fs.readFileSync(path.join(WEB, 'app.css'), 'utf8');
+const phoneBlocks = () => [...CSS.matchAll(/@media \(max-width: 819\.98px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+// 1.2.2 D1 (F108 to F112): under 820 px the targets 1.2.1 left small. Links in a sentence grow by padding only, so no
+// line moves (an inline box's padding does not change its line); measured in a browser at 390 and 819 for the remark.
+test('1.2.2 D1: links in text, the knowledge chip, tool lines, the lesson fold and checkboxes get a 44 px box', () => {
+  const ph = phoneBlocks();
+  assert.match(ph, /a\.idl:not\(\.sys > a\), \.sys > span a, \.dsub a \{ padding: 15px 14px; margin-inline: -14px; \}/);
+  assert.doesNotMatch(ph.match(/a\.idl:not[^}]*\}/)[0], /display|margin-block|line-height/, 'nothing that moves a line');
+  assert.match(ph, /a\.ref \{ position: relative; min-height: 44px; margin-block: -12px; border-color: transparent; \}/);
+  assert.match(ph, /\.lt \{ min-height: 44px; align-items: center; \}/);
+  assert.match(ph, /\.fold > button\.sys \{ min-height: 44px; \}/);
+  assert.match(ph, /\.fl\.chk input\[type=checkbox\] \{ appearance: none;[^}]*width: 44px; height: 44px; margin: -11px; padding: 0; border: 11px solid transparent;/);
+});
+
+// 1.2.2 C1 (F105 to F107): help lines 13, every sidebar row 13, every HH:MM time 12.
+test('1.2.2 C1: help lines, sidebar rows and times are on the scale', () => {
+  assert.match(CSS, /^\.fl small \{ font-size: 13px; \}$/m);
+  assert.match(CSS, /^\.node > a \{[^}]*font-size: 13px; \}/m);
+  assert.match(CSS, /^\.grp > \.gh > \.gname \{[^}]*font: inherit; font-size: 13px;/m);
+  assert.match(CSS, /^\.sys > \.faint, \.ev > \.faint \{ font-size: 12px; \}$/m);
+  assert.match(APP, /<small class="faint">An absolute path/, 'the help line is a small inside label.fl');
+});

@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="assets/doc.css">
 </head>
 <body>
-<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="what-happened.html">What happened</a></nav>
 <main class="doc">
   <h1>1.2.1 Patch of 1.2.0</h1>
   <p class="sub">Patch · version <code>1.2.1</code> in <code>package.json</code> · fixes the 44 QAQC findings of 1.2.0 (F54 to F97)</p>
@@ -85,7 +85,7 @@
   <table>
     <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
     <tr><td>B1</td><td>The composer keys follow the table above in the Lead room, a release thread, an R&amp;D thread and the room talk. Empty text and no files: Enter does nothing. Sending empties the field and keeps focus in it. Replaces 1.2.0 C6's "(Enter sends, Shift+Enter new line)".</td><td><code>test/page-render.test.mjs</code> (or a new <code>test/composer-keys.test.mjs</code>): key events at both widths, the sent commands. Browser at 1440 and 390.</td><td>Exact table</td></tr>
-    <tr><td>B2</td><td>Form card while the page is online and the answer is in flight: "Sending..." and locked pills, until the engine answers; then the sent state. "Answer waiting to send" shows only when the page is offline or the engine does not answer (the outbox holds it).</td><td>Scratch engine slowed to 3 s per answer: card text at 100 ms, 1 s, 2.5 s. Then offline: the waiting text.</td><td>0 "waiting" frames online</td></tr>
+    <tr><td>B2</td><td>Form card while the page is online and the answer is in flight: "Sending..." and locked pills, until the engine answers; then the sent state. "Answer waiting to send" shows only when the page is offline or the engine has not answered 3 s after Send (the same moment as the X6 toast; the outbox holds it).</td><td>Scratch engine slowed to 3 s per answer: card text at 100 ms, 1 s, 2.5 s. Then offline: the waiting text.</td><td>0 "waiting" frames online</td></tr>
     <tr><td>B3</td><td>Withdrawn card text: "Withdrawn by the product owner at HH:MM" (24-hour); every persona the same way: "by the developer team", "by the task manager", "by the lead". A lead-relayed question keeps folding into its one line as in 1.2.0.</td><td>Scratch questions from 3 personas.</td><td>Exact text</td></tr>
     <tr><td>B4</td><td>The withdrawn card stays muted but its text is at least 4.5:1 on its background (no opacity on the text; a muted colour that passes).</td><td>Computed colours, contrast ratio.</td><td>4.5:1 or more</td></tr>
   </table>
@@ -125,7 +125,7 @@
   <h2>F Files (F75, F90, F92)</h2>
   <table>
     <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
-    <tr><td>F1</td><td>A Page (an .html attachment) and a TSVG video page opened once online open offline the same way in the lightbox: the page shows, a video plays. They stay sandboxed as in 1.2.0. Never opened: "Not saved on this device. Open it once online to keep it." They count toward the 500 MB media cap like other media.</td><td>Open story.html and q-sync.html online; go offline; reload; open both.</td><td>2 of 2 open</td></tr>
+    <tr><td>F1</td><td>A Page (an .html attachment) and a TSVG video page opened once online open offline the same way in the lightbox: the page shows, a video plays. They stay sandboxed as in 1.2.0. Never opened: "Not saved on this device. Open it once online to keep it." They count toward the 500 MB media cap like other media. A page over 64 MB is not saved: it opens by address as in 1.2.0 and offline shows the Not saved text.</td><td>Open story.html and q-sync.html online; go offline; reload; open both.</td><td>2 of 2 open</td></tr>
     <tr><td>F2</td><td>Escape closes the lightbox and the arrow keys step while a video page is open: opening it does not move focus into the frame. After the owner clicks inside the frame, the X, the scrim and Back close it (a framed page holds its own keys).</td><td>Open q-sync.html, press Escape at once.</td><td>Closes</td></tr>
     <tr><td>F3</td><td>A .webm file is a Video chip when the server says kind video, and is listed in the rail Files; a voice note the page recorded still plays as a voice note.</td><td>Thread with a .webm video and a recorded voice note; rail count equals attachments.</td><td>Count matches</td></tr>
   </table>
@@ -153,10 +153,11 @@
     <li>Any new look, screen, or setting; a light theme.</li>
     <li>Keys inside a framed page (a video page keeps its own keys once clicked).</li>
     <li>Isolating agents from the owner's files on this machine; G1 covers the engine's own commands only.</li>
+    <li>A process that leaves the engine's process tree (detached to launchd with its JO_ keys removed) or a request relayed through something the owner runs (ssh, docker): it still counts as the owner. Proving the owner beyond the process tree is in jo later.</li>
   </ul>
 
   <h2>Release notes</h2>
-  <p>The product owner decided: Enter sends on a desktop and adds a line on a phone (B1); "the open thread" means every thread, release threads included (C6); starring goes to the end of Starred and unstarring to the top of Others (E2); running includes an agent waiting in the room (E3); a tokenless request from an engine-started process is never the owner (G1); the engine's X2 text stays (G2); 820 px is desktop (D6).</p>
+  <p>The product owner decided: Enter sends on a desktop and adds a line on a phone (B1); "the open thread" means every thread, release threads included (C6); starring goes to the end of Starred and unstarring to the top of Others (E2); running includes an agent waiting in the room (E3); a tokenless request from an engine-started process is never the owner (G1); the engine's X2 text stays (G2); 820 px is desktop (D6). At build (M334): an online form answer shows the waiting text after 3 s with no answer (B2); a page over 64 MB is not kept offline (F1).</p>
 </main>
 </body>
 </html>

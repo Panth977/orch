@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.1</h1>
+  <p class="sub">1.2.1 "Patch of 1.2.0" · patched · QAQC 1 of 5 aspects passed · patch 1.2.2 planning</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.1" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The patch in about five minutes: a clean, fast build, then reach, the running count and G1 came back.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 0 added while building, 4 of 4 done on the first attempt, 0 rejected, no dependencies</td></tr>
+    <tr><td>Time</td><td>1 h 27 min open to patched: planning 5 min, tasking 4, build 44, QAQC 35</td></tr>
+    <tr><td>Cost</td><td>$83.40: QAQC $51.14 (5 runs), developers $26.89 (4 runs), product owner $2.85, task manager $2.51</td></tr>
+    <tr><td>QAQC</td><td>5 aspects: 1 pass (privacy), 4 fail (product expectation 263/281, UI and UX 41/52, security, code review); 19 findings, 11 major, 8 minor</td></tr>
+    <tr><td>Tests</td><td>298 of 298 on a clean archive of build commit 5545b6f (258 in 1.2.0)</td></tr>
+    <tr><td>Thread</td><td>29 items: 4 developer decisions and 1 remark (all accepted), 5 lessons to the product owner, 3 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 talks</td></tr>
+    <tr><td>Persona Memory</td><td>qaqc +11 lines, developer +9, product owner +9, task manager +6 (+2 with this story)</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.2.1 set out to fix the 44 findings of 1.2.0 (F54 to F97) in seven groups: rails, composer and forms, look and
+  motion, reach and contrast, names and counts, files, security. Four tasks, split by file owner, built it in 44 minutes,
+  each on its first attempt. QAQC passed privacy and failed the other four aspects: links under 44 px and sizes off the
+  scale in places no row named, one running count still split between page and home, and gate G1 still escapable. It
+  did not ship; patch 1.2.2 takes 18 fixes. Release operation O1 (restart due) did not run.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Planning 5 min and tasking 4 min; 4 tasks, 0 added while building, 0 waiting on another, 0 rejected.</li>
+    <li>Tests 298 of 298 (up from 258) on a clean archive.</li>
+    <li>Product expectation held 263 of 281 checks: rails, Enter sends, star order, display names; no 1.2.0 regression, 0 console errors on the old lib/ (W1).</li>
+    <li>Privacy: 0 real names in 720 files, 84 decoded packs and 413 pictures.</li>
+    <li>Security: 54 of 54 tokenless decisions from node children of R&amp;D sessions refused; 140 re-run 1.2.0 checks hold.</li>
+    <li>No question to the owner; every developer decision accepted as built.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Reach and scale failed again: inline links 15 to 20 px tall, agent drawer and lesson fold under 44, help text at 10.83 px, sidebar 14 px, times 13 px, Upload picture not reachable by Tab</td><td>10 findings (7 major), UI and UX</td><td>Most of patch 1.2.2</td><td>Rows and acceptance named controls; fixes covered those. QAQC measured every link and the computed size of every text</td></tr>
+    <tr><td>Running count still split: an agent waiting in the room after its session ended counts 3 on home, 2 on its page (E3)</td><td>1 defect, found by 2 aspects</td><td>Part of 1.2.2</td><td>The test seeded a pre-marked flag, not the stored waiting state</td></tr>
+    <tr><td>G1 escapable a second time: a detached curl keeping the agent's token approved its own message; review also failed an empty-environment double fork</td><td>1 defect, found by 2 aspects (security, review)</td><td>Security failed again</td><td>G1 trusts the process tree; macOS ps hides a system program's environment. The env -i case is the limit the document put out of scope</td></tr>
+    <tr><td>Docs lines out of date</td><td>4 minor</td><td>Small</td><td>A late T3 fix after T4 wrote docs/api.html; a test label parked in later; the 64 MB limit needs Content-Length</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line in its memory</th></tr>
+    <tr><td>Reach and scale</td><td>Developer</td><td>Measure every a, button, input and role=button on every route at 390 px by script; sweep the whole stylesheet for the scale</td></tr>
+    <tr><td>Reach and scale</td><td>QAQC</td><td>Scan computed font size of every element with text; walk Tab; measure every link, not the named list</td></tr>
+    <tr><td>Reach and scale</td><td>Task manager</td><td>Acceptance for a reach or scale row is a script over every element and computed size, not a named list (added with this story)</td></tr>
+    <tr><td>Running count</td><td>Developer, QAQC</td><td>One source for a count; seed both states (running in the room, and waiting after the session ended)</td></tr>
+    <tr><td>G1</td><td>Product owner, QAQC</td><td>A security row names its attacker and known limits in Out; test detached and empty-environment processes</td></tr>
+    <tr><td>G1 escapes each patch</td><td>Task manager</td><td>A gate fixed by a heuristic that QAQC breaks twice goes to the product owner as a decision for a real proof (added with this story)</td></tr>
+  </table>
+  <p>Not fixed yet: G1 still trusts the process tree. Proving the owner needs a secret only the page and the owner's jo hold (later item L3); that is a product decision for 1.2.2.</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: changed once, during the build (M334). Two developer limits became rows: an online answer shows the waiting text after 3 s with no reply (B2); a page over 64 MB is not kept offline (F1). G1's known limits (detached to launchd, relays) were named in Out of this patch.</li>
+    <li>Product Knowledge: unchanged; it is updated when a release is achieved.</li>
+  </ul>
+
+  <h2>Questions the owner answered</h2>
+  <p>None. The 4 developer decisions and 3 limits were settled by the task manager and confirmed by the product owner.</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>Patch 1.2.2: 18 fixes (every link 44 px under 820, computed type scale, keyboard reach, one running count, G1, 4 docs lines).</li>
+    <li>The restart stays due; it runs as a release operation after a patch passes QAQC.</li>
+    <li>Later: L1 voice note kind by file name, L2 test table label, L3 prove the owner beyond the process tree.</li>
+  </ul>
+</main>
+</body>
+</html>

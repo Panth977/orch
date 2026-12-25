@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.1 QAQC: UI and UX</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.1 QAQC: UI and UX</h1>
+  <p class="sub">Build commit <code>5545b6fe7</code> · checked 2026-12-25 on <code>git archive 5545b6fe7</code>, a scratch engine with placeholder projects Alpha, Beta, Gamma, Delta and owner "Owner", headless Chromium at 1440x900, 1024x768, 819, 820 and 390x844</p>
+
+  <iframe class="video" title="Video: 1.2.1 UI and UX" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">What passed, the seven major failures in D1, C1 and D2, and the verdict.</p>
+
+  <h2>Result: fail, 41 of 52 checks pass, 7 major and 3 minor failures</h2>
+  <table>
+    <tr><th>Row</th><th>Expectation</th><th>Verdict</th><th>Measured</th></tr>
+    <tr><td>B4</td><td>Withdrawn card text 4.5:1, no opacity</td><td>Pass</td><td>5.27:1 on --surface-2, effective opacity 1.0</td></tr>
+    <tr><td>C1</td><td>Font sizes 12/13/14/16/20 only (exempt .plogo)</td><td>Fail</td><td>Static grep clean; computed 10.83 px on 4 help lines per width (major); sidebar rows 14, some times 13 (minor)</td></tr>
+    <tr><td>C2</td><td>Radii 6/10/14/50%</td><td>Pass</td><td>0 off-scale on 45 loads; .tile .tcard 10, .tos .to .node 6</td></tr>
+    <tr><td>C3</td><td>20 px titles; 390 Lead room line</td><td>Pass</td><td>20 px on every route at 3 widths; muted line 280x15 at y 86</td></tr>
+    <tr><td>C4</td><td>Hover rows to --raised in 120 ms</td><td>Pass</td><td>rgb(35,42,53), transition 0.12s on .node and .swrow</td></tr>
+    <tr><td>C5</td><td>Switcher animates on open 1</td><td>Pass</td><td>opacity + transform 160 ms from .98 on every first open (6 loads)</td></tr>
+    <tr><td>C7</td><td>Only transform and opacity animate</td><td>Pass</td><td>grep: transitions transform/opacity/colours/visibility/grid-template-rows; keyframes opacity/transform only; colours 120-150 ms</td></tr>
+    <tr><td>D1</td><td>Every tap target 44x44 under 820</td><td>Fail</td><td>Named targets pass (.tw 44x44, crumbs, Speed, A42 · T4, Newest, Details link); 5 kinds of links 15-35 px tall</td></tr>
+    <tr><td>D2</td><td>2 px --accent ring on every field</td><td>Fail</td><td>Every reachable field 2px solid rgb(240,164,60); Upload picture not on Tab</td></tr>
+    <tr><td>D3</td><td>todo/planned chips and owner bubble 4.5:1</td><td>Pass</td><td>chips 5.15-6.25:1, bubble 5.52:1, BUG 5.34:1</td></tr>
+    <tr><td>D4</td><td>Logo row wraps at 390</td><td>Pass (minor note)</td><td>4 of 4 controls in view and clickable; swatch does not preview the colour (minor)</td></tr>
+    <tr><td>D5</td><td>Star never over the title</td><td>Pass</td><td>0 px overlap at 1440 and in the 390 drawer, long title ellipsis</td></tr>
+    <tr><td>D6</td><td>820 px is desktop</td><td>Pass</td><td>819 drawer (x -336.6), 820 sidebar 260 px; every rule uses 819.98/820</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <table>
+    <tr><th>Id</th><th>Row</th><th>Severity</th><th>Failure</th><th>Where</th></tr>
+    <tr><td><a href="#U1">U1</a></td><td>C1</td><td>major</td><td>Off-scale computed font size 10.83 px on form help lines (New project, project Settings)</td><td>web/app.js:2490 (&lt;small class=&quot;faint&quot;&gt; in label.fl), web/app.js:2494 (SETTINGS help small.faint); web/app.css:899 .fl { font-size: 13px } with no rule for .fl small</td></tr>
+    <tr><td><a href="#U2">U2</a></td><td>C1</td><td>minor</td><td>Sidebar rows compute 14 px, not 13</td><td>web/app.css:159 .node &gt; a (no font-size); web/app.css:992 body 14px</td></tr>
+    <tr><td><a href="#U3">U3</a></td><td>C1</td><td>minor</td><td>Times compute 13 px in chat system lines and Activity timeline, not 12</td><td>Lead room &gt; .ri &gt; .sys &gt; span.faint (9 per load); Activity &gt; .timeline &gt; .ev &gt; span.faint.mono (300 per load)</td></tr>
+    <tr><td><a href="#U4">U4</a></td><td>D1</td><td>major</td><td>Agent links in join/left system lines are 15 px tall under 820</td><td>web/app.css:1211 (.sys &gt; a), markup web/app.js:1730-1732</td></tr>
+    <tr><td><a href="#U5">U5</a></td><td>D1</td><td>major</td><td>Inline a.idl links (task ids in message text, agent ids in Activity) are 15 to 17 px tall</td><td>web/app.js:120-121, web/app.css:1176 (button.idl only); web/app.js:2857 (event row), web/app.js:120</td></tr>
+    <tr><td><a href="#U6">U6</a></td><td>D1</td><td>major</td><td>Knowledge ref link in a reply is 20 px tall</td><td>web/app.css:413 (.ref), web/app.js:1334</td></tr>
+    <tr><td><a href="#U7">U7</a></td><td>D1</td><td>major</td><td>Agent view drawer: task link and log lines under 44</td><td>web/app.js:2675 (.dsub a), web/app.js:2685 (.lt), web/app.css:458, 465</td></tr>
+    <tr><td><a href="#U8">U8</a></td><td>D1</td><td>major</td><td>Lesson fold button is 31.5 px tall at 819</td><td>web/app.css:422, 487 (.sys padding 5px), web/app.js:1354</td></tr>
+    <tr><td><a href="#U9">U9</a></td><td>D2</td><td>major</td><td>Upload picture cannot be reached with the keyboard</td><td>web/app.js:2492 (logorow); screen: home #/projects/new and #/projects/alpha/edit &gt; Logo &gt; Upload picture</td></tr>
+    <tr><td><a href="#U10">U10</a></td><td>D4</td><td>minor</td><td>Logo swatch does not follow the Colour control</td><td>web/app.js:2492 (pf-color has no input handler; swatch from plogo(p), web/app.js:842-846)</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li>Static: <code>grep -oE 'font-size|border-radius|transition|@keyframes'</code> over web/app.css, web/settings.js, web/files.js, web/leadmsg.js. Font sizes: only 12/13/14/16/20 px plus 9.5, 18, 10 px on the three exempt .plogo selectors named at the top of app.css. Radii: 6, 10, 14 px, 50%, 0 and the --r tokens (10, 6, 14). Transitions: transform, opacity, background-color, border-color, color, visibility, grid-template-rows; no width, box-shadow or filter.</li>
+    <li>Browser: the 1.2.0 seed (demo state as Alpha plus files, R&amp;D messages, forms open, defaulted, withdrawn; release in deploy) on a stopped engine, then 15 routes at three widths. getComputedStyle on every element with its own text (C1), every rounded element (C2); getBoundingClientRect on every link and button (D1); a Tab walk with :focus-visible and computed outline (D2); WCAG ratios from resolved colours blended over the real background (B4, D3).</li>
+    <li>Three checkers in parallel; the shared engine was read-only, D4's colour was set on a second engine. Every screenshot was viewed and OCR'd: no real name, login, home path, host or address.</li>
+  </ul>
+
+  <h3 id="U1">U1 C1: Off-scale computed font size 10.83 px on form help lines (New project, project Settings) (major)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.js:2490 (&lt;small class=&quot;faint&quot;&gt; in label.fl), web/app.js:2494 (SETTINGS help small.faint); web/app.css:899 .fl { font-size: 13px } with no rule for .fl small</td></tr>
+    <tr><th>Expected</th><td>C1: &quot;Every text font-size ... is 12, 13, 14, 16 or 20 px&quot; / &quot;0 off-scale sizes&quot;</td></tr>
+    <tr><th>Actual</th><td>4 elements per width at 10.8333px (12 over the three widths)</td></tr>
+    <tr><th>Proof</th><td>getComputedStyle(label.fl small.faint).fontSize = &quot;10.8333px&quot;, parent label.fl = &quot;13px&quot;; visible, rect 722x16 at 1440</td></tr>
+    <tr><th>Detail</th><td>small.faint inside label.fl / details.fl &gt; .fgrid &gt; label.fl takes the browser default small { font-size: smaller } of the .fl 13px label: 13 x 0.8333 = 10.8333px. No author rule sets its size, so the static grep cannot see it. 1 on #/projects/new (&quot;An absolute path on this machine...&quot;), 3 on project #/settings (&quot;N1 of every release...&quot;, &quot;Runs after an achieved release is tagged&quot;, &quot;In the repository; default knowledge&quot;), at 1440, 1024 and 390.</td></tr>
+  </table>
+  <img src="shots/uiux-look-small-1440.png" alt="U1 screenshot">
+
+  <h3 id="U2">U2 C1: Sidebar rows compute 14 px, not 13 (minor)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.css:159 .node &gt; a (no font-size); web/app.css:992 body 14px</td></tr>
+    <tr><th>Expected</th><td>C1: &quot;sidebar rows, breadcrumb, To: chips and secondary lines 13&quot;</td></tr>
+    <tr><th>Actual</th><td>sidebar rows 14px except leaf rows 13px</td></tr>
+    <tr><th>Proof</th><td>getComputedStyle(&quot;.tree .node &gt; a .lbl&quot;).fontSize = 14px for ~1180 of ~2760 visible row labels over 45 loads (e.g. div.tree &gt; div.node.chatnode &gt; a &gt; span.lbl &quot;Lead room&quot;)</td></tr>
+    <tr><th>Detail</th><td>.node &gt; a has no font-size and inherits body 14px; only .node.leaf &gt; a (web/app.css:171) and .node.ghost are 13. Rows like Lead room, R&amp;D threads, release groups, DEV/QAQC/DEPLOY group heads, Memory, Knowledge, Activity, Settings are 14px. On scale, wrong role.</td></tr>
+  </table>
+
+  <h3 id="U3">U3 C1: Times compute 13 px in chat system lines and Activity timeline, not 12 (minor)</h3>
+  <table>
+    <tr><th>Where</th><td>Lead room &gt; .ri &gt; .sys &gt; span.faint (9 per load); Activity &gt; .timeline &gt; .ev &gt; span.faint.mono (300 per load)</td></tr>
+    <tr><th>Expected</th><td>C1: &quot;Times, day lines and chips 12&quot;</td></tr>
+    <tr><th>Actual</th><td>13px</td></tr>
+    <tr><th>Proof</th><td>getComputedStyle(span).fontSize = 13px for elements whose own text is ^\d{1,2}:\d{2}$</td></tr>
+    <tr><th>Detail</th><td>The HH:MM time after a system line in the Lead room and R&amp;D thread (.sys &gt; span.faint) and every Activity timeline time (.ev &gt; span.faint.mono) are 13px; message meta times (.bm, .lm-meta, thread spans) are 12px.</td></tr>
+  </table>
+
+  <h3 id="U4">U4 D1: Agent links in join/left system lines are 15 px tall under 820 (major)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.css:1211 (.sys &gt; a), markup web/app.js:1730-1732</td></tr>
+    <tr><th>Expected</th><td>D1: every tap target at least 44 x 44 incl. system-line links in the Lead room</td></tr>
+    <tr><th>Actual</th><td>4 links 15 px tall</td></tr>
+    <tr><th>Proof</th><td>390x844, /p/alpha/#/chat: getBoundingClientRect of div.sys.join2 &gt; span &gt; a.idl &quot;Developer A42&quot; = 101.8x15, &quot;Product owner A45&quot; 133.1x15, div.sys.left2 &gt; span &gt; a.idl 101.8x15; same at 819</td></tr>
+    <tr><th>Detail</th><td>The 1.2.1 rule only reaches direct children (.sys &gt; a); the join2/left2 lines put the agent link inside a &lt;span&gt;, so it keeps its text height. Row names &quot;system-line links in the Lead room&quot;.</td></tr>
+  </table>
+  <img src="shots/uiux-reach-syslinks-390.png" alt="U4 screenshot">
+
+  <h3 id="U5">U5 D1: Inline a.idl links (task ids in message text, agent ids in Activity) are 15 to 17 px tall (major)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.js:120-121, web/app.css:1176 (button.idl only); web/app.js:2857 (event row), web/app.js:120</td></tr>
+    <tr><th>Expected</th><td>D1: 0 under 44</td></tr>
+    <tr><th>Actual</th><td>16.9x16</td></tr>
+    <tr><th>Proof</th><td>390: Lead room div.bt &gt; div.md &gt; p &gt; a.idl &quot;T5&quot; 16.9x16; release thread #/r/5.1.0/thread &quot;T6&quot;,&quot;T5&quot; 16.9x16; agent view same; 819 same | 390 and 819, /p/alpha/#/activity: div.timeline &gt; div.ev &gt; span &gt; a.idl &quot;A357&quot; 31.3x15, &quot;A49&quot; 23.5x15; .ev rows 31.5 px</td></tr>
+    <tr><th>Detail</th><td>rich() turns T-ids and A-ids into &lt;a class=&quot;idl&quot;&gt;; only button.idl got min-height 44 under 820. Activity events render agent ids through rich() as a.idl; 300 links on the route, none reaches 44.</td></tr>
+  </table>
+  <img src="shots/uiux-reach-activity-390.png" alt="U5 screenshot">
+
+  <h3 id="U6">U6 D1: Knowledge ref link in a reply is 20 px tall (major)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.css:413 (.ref), web/app.js:1334</td></tr>
+    <tr><th>Expected</th><td>D1: 0 under 44</td></tr>
+    <tr><th>Actual</th><td>288.9x20</td></tr>
+    <tr><th>Proof</th><td>390 and 819, /p/alpha/#/r/5.1.0/thread and #/a/A42: div.refs &gt; a.ref &quot;knowledge/releases/5.1.0/index.html&quot; 288.9x20</td></tr>
+    <tr><th>Detail</th><td>a.ref (a knowledge page under a release-thread reply) has 2 px padding and no phone min-height.</td></tr>
+  </table>
+
+  <h3 id="U7">U7 D1: Agent view drawer: task link and log lines under 44 (major)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.js:2675 (.dsub a), web/app.js:2685 (.lt), web/app.css:458, 465</td></tr>
+    <tr><th>Expected</th><td>D1: every button and link on the agent view &gt;= 44</td></tr>
+    <tr><th>Actual</th><td>35.5 / 16 px and 22 px tall</td></tr>
+    <tr><th>Proof</th><td>390, /p/alpha/#/a/A42: .dsub &gt; a 216.4x35.5 (two lines; 371.7x16 at 819); div.lt[role=button] &quot;Agent Compare the ask sheet...&quot; 358x22 and &quot;Write os-web/perms/sheet.ts&quot; 358x22 (787x22 at 819)</td></tr>
+    <tr><th>Detail</th><td>The session header link (.dsub &gt; a) and each tool line (.lt, role=button, opens the full text) have no phone size.</td></tr>
+  </table>
+  <img src="shots/uiux-reach-agentview-390.png" alt="U7 screenshot">
+
+  <h3 id="U8">U8 D1: Lesson fold button is 31.5 px tall at 819 (major)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.css:422, 487 (.sys padding 5px), web/app.js:1354</td></tr>
+    <tr><th>Expected</th><td>D1: under 820 every tap target &gt;= 44</td></tr>
+    <tr><th>Actual</th><td>31.5 px tall at 819</td></tr>
+    <tr><th>Proof</th><td>819x900, /p/alpha/#/r/5.1.0/thread: div.fold &gt; button.sys 407x31.5 (390: 366x55)</td></tr>
+    <tr><th>Detail</th><td>The .fold &gt; button.sys (&quot;Lead passed 1 lesson to the product owner, settled&quot;) has no min-height under 820; at 390 it passes only because its text wraps to two lines.</td></tr>
+  </table>
+
+  <h3 id="U9">U9 D2: Upload picture cannot be reached with the keyboard (major)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.js:2492 (logorow); screen: home #/projects/new and #/projects/alpha/edit &gt; Logo &gt; Upload picture</td></tr>
+    <tr><th>Expected</th><td>D2: 'Every field shows the 2 px --accent focus ring when reached with the keyboard'</td></tr>
+    <tr><th>Actual</th><td>the file field is never reached by Tab, so it shows no ring and cannot be used from the keyboard</td></tr>
+    <tr><th>Proof</th><td>Tab walk of 19-21 stops on both routes (1440 and 390): stops ... INPUT#pf-logotext, INPUT#pf-color, SUMMARY 'Release settings' ...; no stop on the label or #pf-logofile</td></tr>
+    <tr><th>Detail</th><td>In the Logo row of New project and the project edit form, 'Upload picture' is a &lt;label class=&quot;btn sm&quot;&gt; around &lt;input type=&quot;file&quot; hidden&gt;. The label is not focusable and the hidden input is out of the tab order, so Tab goes pf-logotext -&gt; pf-color -&gt; Release settings and never reaches it; no field and no ring.</td></tr>
+  </table>
+
+  <h3 id="U10">U10 D4: Logo swatch does not follow the Colour control (minor)</h3>
+  <table>
+    <tr><th>Where</th><td>web/app.js:2492 (pf-color has no input handler; swatch from plogo(p), web/app.js:842-846)</td></tr>
+    <tr><th>Expected</th><td>D4 check: 'set a colour' (brief: confirm the swatch changes)</td></tr>
+    <tr><th>Actual</th><td>swatch unchanged until saved</td></tr>
+    <tr><th>Proof</th><td>own engine 47960, 390x844: fill #pf-color #3ca0f0 -&gt; swatch background stays color(srgb 0.29 0.24 0.18); after Save on #/projects/alpha/edit and reload: --pc #3ca0f0</td></tr>
+    <tr><th>Detail</th><td>Setting a colour in the Logo row leaves the swatch unchanged; nothing listens to #pf-color. On the edit form it changes only after Save; on New project not before the project exists.</td></tr>
+  </table>
+  <img src="shots/uiux-contrast-logo-swatch-no-preview-390.png" alt="U10 screenshot">
+
+  <h2>Every check</h2>
+  <h3>static: C7 and the greps of C1, C2</h3>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>C7-grep: transition and @keyframes properties in the four files</td><td>no width, box-shadow or filter</td><td>transition: transform 19, opacity 8, background-color 8, border-color 9, color 4, visibility 5, grid-template-rows 1; keyframes pulse, blink, glow, ty, rise, spin, badgepulse, arrive, drop all opacity/transform; .tdtrack i scaleX (app.css:712)</td><td>Yes</td></tr>
+  </table>
+  <h3>look: C1 type scale, C2 radii, C3 titles, C4 hover, C5 switcher</h3>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>C1-offscale-all: Computed font-size of every visible element with its own direct text node, 15 routes x 1440/1024/390 (45 page loads, ~15000 text elements)</td><td>only 12/13/14/16/20 px, exempt .plogo.sm/.plogo.lg/.swrow .plogo.sm</td><td>Totals: 13px 7338, 12px 5415, 14px 2000, 16px 111, 20px 60; 9.5px 48 and 18px 12 are all .plogo.sm/.plogo.lg (exempt); 10.8333px 12 NOT exempt: small.faint in label.fl on New project (1 per width) and project Settings (3 per width)</td><td>No</td></tr>
+    <tr><td>C1-roles: Named roles computed</td><td>times/day lines/chips 12; sidebar rows, breadcrumb, To: chips, secondary 13; body 14; card titles 16; page titles 20</td><td>.chip 12 (2266/2266), .day 12, .crumbs 13, .tos .to 13, body 14, project card h3 16, page titles 20 (all routes). Off-role: sidebar row labels .node &gt; a / .node .lbl 14px (≈1180 of ≈2760; only .node.leaf rows are 13); chat system-line times .sys &gt; span.faint 13px (lead room, R&amp;D) and Activity timeline times span.faint.mono 13px (300 per width)</td><td>No</td></tr>
+    <tr><td>C2-radius-all: Every corner radius (4 corners) of every visible element on all 45 loads, plus the open switcher</td><td>0, 6, 10, 14 px or 50%</td><td>0 off-scale corners on any route/width. .tile 10px (15), .tcard 10px (48), .tos .to 6px (12), .node 6px (2763), .chip 6px, .pcard 10px, inputs 10px (6px colour input, 0px 3), textarea 10px, #switcher 10px (sheet at 390: 0 0 14 14 per CSS)</td><td>Yes</td></tr>
+    <tr><td>C3-titles: Computed size of the first text line in main on every route at 3 widths</td><td>20 px</td><td>20px on all: Projects h1, home Settings h2&gt;b, New project h1, Lead room .rtitle b, release h1, thread .rtitle b, DEV/QAQC/DEPLOY/Activity h2.tight, project Settings h1, Memory h1, R&amp;D .rtitle b, task h1 (Knowledge is an iframe doc, no app title)</td><td>Yes</td></tr>
+    <tr><td>C3-chat-390-muted: 390x844 #/chat, chatlog scrolled to top: #roomhead .rtitle .faint</td><td>muted first line visible under the title</td><td>text &quot;You, the lead, Product owner A45, Developer A43&quot;, display inline, visibility visible, opacity 1, 12px, rgb(138,148,162), rect x86 y86 w280 h15, in viewport, checkVisibility true (1440: same element, 12px, h15)</td><td>Yes</td></tr>
+    <tr><td>C4-node-hover: Hover a sidebar .node link (R&amp;D row, not .on), sample .node background per rAF</td><td>--raised rgb(35,42,53), 120 ms</td><td>1440: transition 0.12s on background-color; rgba(0,0,0,0) -&gt; ~40ms rgba(35,42,53,0.89-1) -&gt; 200ms rgb(35,42,53). 1024: 40ms rgba(35,42,53,.89), 80ms .996, 200ms rgb(35,42,53). The link (a) itself stays transparent</td><td>Yes</td></tr>
+    <tr><td>C4-swrow-hover: Open switcher (#swBtn), hover a .swrow not .on (Beta)</td><td>--raised rgb(35,42,53), 120 ms</td><td>1440: td 0.12s; 40ms rgba(35,42,53,.95), 80ms .98, 200ms rgb(35,42,53). 1024: 40ms .996, 200ms rgb(35,42,53)</td><td>Yes</td></tr>
+    <tr><td>C5-first-open: Fresh context per load, #switcher absent before open; open 1 and open 2 per load; rAF samples of opacity/transform/getAnimations. 3 loads at 1440, 2 at 390 (sheet), 1 at 1024</td><td>moves on open 1 (fade + scale from .98, 160 ms)</td><td>All 6 loads, open 1 and open 2: getAnimations() = opacity:running, transform:running on the first frame; first frame op 0 matrix(.98) -&gt; op .8-.99 matrix(.996-.9999) -&gt; op 1 none. Computed transitionDuration 0.16s, 0.16s (opacity, transform); closed opacity 0</td><td>Yes</td></tr>
+    <tr><td>errors: pageerror/console errors per route, 45 loads</td><td>none</td><td>Lead room: console 404 for /p/alpha/media/story-500.html (seed story.html preview iframe, missing file in scratch data). Knowledge: pageerror &quot;Failed to read serviceWorker ... sandboxed&quot; only with Playwright serviceWorkers:block (none with allow), a harness artifact. All other routes clean</td><td>Yes</td></tr>
+  </table>
+  <p>Notes:</p>
+  <ul>
+    <li>Card titles: project cards h3 16px pass; release tiles (.tile b &quot;Release document&quot;, &quot;Thread&quot;...), agent cards (.acard b &quot;Developer team&quot;) and the New project card (.pcard b) are 14px. The row lists tiles separately from cards for radius, so not graded as a failure; the lead may want to decide whether .tile/.acard titles are &quot;card titles&quot;.</li>
+    <li>h3.h section labels inside cards compute 12px (uppercase labels), on scale.</li>
+    <li>The C1 off-scale sizes come from the UA stylesheet (small), which the static grep in the row cannot catch; a rule such as `.fl small { font-size: 12px; }` would close it.</li>
+    <li>Hover sampling in headless Chromium has ~40-100 ms frames, so mid-transition values are coarse; computed transitionDuration 0.12s on .node and .swrow (background-color) is the 120 ms proof.</li>
+  </ul>
+  <h3>reach: D1 44 px targets under 820, D6 820 is desktop</h3>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>D1-tw-390: Group chevrons &quot;Open or close&quot; (.tw) in the open drawer, home and Alpha, Beta</td><td>&gt;= 44 x 44</td><td>41 .tw at 390 and 21 at 819, every one 44x44</td><td>Yes</td></tr>
+    <tr><td>D1-crumbs-390: Breadcrumb links incl. the short &quot;Alpha&quot; crumb, every route</td><td>&gt;= 44 x 44</td><td>46 crumb links at 390, min 44x44 (&quot;Alpha&quot; 44x44, &quot;Releases&quot; 44x44, &quot;5.1.0&quot; 44x44)</td><td>Yes</td></tr>
+    <tr><td>D1-speed-390: Home Settings &gt; Voice &gt; Speed segment buttons</td><td>&gt;= 44 x 44</td><td>0.8x 45x44, 1x 44x44, 1.2x 44x44, 1.5x 44x44 (also 44x44 at 819)</td><td>Yes</td></tr>
+    <tr><td>D1-agentlink-390: Agent session links under a reply name (.rname &gt; a.mono &quot;A42 · T4&quot;)</td><td>&gt;= 44 x 44</td><td>31 links, min 62.6x44</td><td>Yes</td></tr>
+    <tr><td>D1-jump-390: &quot;Newest&quot; jump button after scrolling the Lead room to the top</td><td>&gt;= 44 x 44</td><td>#jump visible, 92.9x44</td><td>Yes</td></tr>
+    <tr><td>D1-rail-390: Details/rail sheet (#railBtn) in Lead room, release thread, task view: close, file rows, progress link</td><td>&gt;= 44 x 44</td><td>ofr-x 44x44; a.pbr &quot;5.1.0 Build&quot; 358x44 (787x44 at 819); file rows 358x50; Files button 63x44</td><td>Yes</td></tr>
+    <tr><td>D1-lightbox-390: Lightbox from a file chip in the Lead room (3 chips opened)</td><td>&gt;= 44 x 44</td><td>Download 86x44, Close 44x44, Previous 44x44, Next 44x44</td><td>Yes</td></tr>
+    <tr><td>D1-switcher: Switcher rows (390 and 819, opened from the drawer)</td><td>&gt;= 44 x 44</td><td>390: 12 rows min 370x44; 819: 306x45.3 project rows, All projects / New project 306x44</td><td>Yes</td></tr>
+    <tr><td>D1-syslinks-390: System-line links in the Lead room</td><td>&gt;= 44 x 44</td><td>.sys &gt; a release lines pass (min 266.5x44); but the join/left lines' agent links &quot;.sys.join2 &gt; span &gt; a.idl&quot; &quot;Developer A42&quot; 101.8x15, &quot;Product owner A45&quot; 133.1x15 (4 on the route, same at 819)</td><td>No</td></tr>
+    <tr><td>D1-inline-idl-390: Inline task/agent links in message text (a.idl from rich())</td><td>&gt;= 44 x 44</td><td>&quot;T5&quot; 16.9x16 in Lead room; &quot;T5&quot;,&quot;T6&quot; 16.9x16 in release thread and agent view (same at 819)</td><td>No</td></tr>
+    <tr><td>D1-activity-390: Activity route</td><td>&gt;= 44 x 44</td><td>300 agent links &quot;.ev &gt; span &gt; a.idl&quot; (&quot;A357&quot; 31.3x15, &quot;A49&quot; 23.5x15); rows 31.5 px tall (same at 819)</td><td>No</td></tr>
+    <tr><td>D1-refs-390: Knowledge ref link in a release-thread reply (.refs &gt; a.ref)</td><td>&gt;= 44 x 44</td><td>&quot;knowledge/releases/5.1.0/index.html&quot; 288.9x20 (release thread, agent view; 390 and 819)</td><td>No</td></tr>
+    <tr><td>D1-agentview-390: Agent view drawer (#/a/A42): header task link and log lines</td><td>&gt;= 44 x 44</td><td>.dsub &gt; a &quot;5.1.0 · T4 Permissions...&quot; 216.4x35.5 at 390 (2 lines), 371.7x16 at 819; .lt[role=button] log lines 358x22 at 390, 787x22 at 819; close button 44x44</td><td>No</td></tr>
+    <tr><td>D1-fold-819: Lesson fold button in the release thread (&quot;Lead passed 1 lesson...&quot;, .fold &gt; button.sys)</td><td>&gt;= 44 x 44</td><td>390: 366x55 (wraps, passes by chance); 819: 407x31.5</td><td>No</td></tr>
+    <tr><td>D1-other-390: All other routes at 390: home projects (+drawer), New project, DEV, QAQC, DEPLOY, Memory, Knowledge, R&amp;D R2 (+threads drawer), task T4, release overview, release document, Beta with open form (+drawer, switcher), project Settings</td><td>0 under 44</td><td>0 targets under 44 on these routes (project Settings: the checkbox #pf-s-commit is 22x22 but sits in its label.fl.chk 324x44, which is the tap box)</td><td>Yes</td></tr>
+    <tr><td>D1-outbox: Outbox Discard (button.obdrop)</td><td>&gt;= 44 x 44 if present</td><td>not present on the shared engine (0 .obdrop on Lead room, thread, R&amp;D); CSS gives it min 44x44 under 820 (web/app.css:975)</td><td>Yes</td></tr>
+    <tr><td>D6-819: 819x900: sidebar is the drawer</td><td>drawer, off screen until #menuBtn</td><td>closed: #side x=-336.6 right=-7.6 (off screen), shell cols &quot;819px&quot;, #menuBtn 44x44; after #menuBtn: body.side-open, #side x=0 w=329 in view</td><td>Yes</td></tr>
+    <tr><td>D6-820: 820x900 and 1440x900: the 260 px sidebar shows</td><td>820 = sidebar</td><td>820: shell cols &quot;260px 560px&quot;, #side x=0 w=259 (+1 px border = 260) in view, no side-open needed; 1440: &quot;260px 1180px&quot;, same. Composer keys desktop (matchMedia max-width 819.98 false) at 820</td><td>Yes</td></tr>
+    <tr><td>D6-breakpoints: Every 819/820/821 media query in web/*.css and matchMedia in web/*.js</td><td>820 desktop everywhere</td><td>app.css 554, 639, 974, 1098, 1166, 1194, 1237 and files.css:130, leadmsg.css:66 all max-width: 819.98px; app.css 816, 1023 min-width: 820px; app.js:622 PHONE and app.js:2014 desktopKeys use (max-width: 819.98px). No 819px/821px or max-width: 820px rule. 820 behaves as desktop everywhere</td><td>Yes</td></tr>
+  </table>
+  <p>Notes:</p>
+  <ul>
+    <li>Home Settings at 390/819: 17 field captions are &lt;label for=...&gt; above their field (e.g. &quot;Model&quot; 324x19.5 at 390, 220x19.5 at 819). They are not wrapping labels; each field itself is &gt;= 44 tall. Reported as a note, not a failure.</li>
+    <li>Project Settings: input#pf-s-commit is 22x22 but wrapped by label.fl.chk 324x44, so its tap box passes.</li>
+    <li>At 820 and 1440 the top bar still shows #menuBtn (36x36) as the fold-the-sidebar button (web/app.css:816, r21), not a drawer hamburger; it is the same at 1440, so 820 matches desktop.</li>
+    <li>Other breakpoints not at 820 exist by design: 900 (R&amp;D threads drawer, app.js:623), 760, 700/699 (switcher sheet), 1000, 1180, 1280 (rail). Not part of D6.</li>
+  </ul>
+  <h3>contrast: B4 withdrawn card, D2 focus ring, D3 contrast, D4 logo row, D5 star</h3>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>B4-withdrawn-1440: Alpha #/chat, withdrawn card Q6 (.bub.gone): every text node's colour vs its resolved background (alpha blended), effective opacity of text and every ancestor</td><td>&gt;= 4.5:1, no opacity &lt; 1, muted</td><td>title 'Old question' rgb(138,148,162) on .bb rgb(27,33,42) = 5.27:1; 'Withdrawn by the product owner at 08:33' 5.27:1; meta line 5.27:1; effective opacity 1.0 on the card and every ancestor (.qform.gone opacity: 1, web/app.css:1151); colour --muted (web/app.css:607-608, 1151-1152)</td><td>Yes</td></tr>
+    <tr><td>B4-withdrawn-390: same at 390x844</td><td>&gt;= 4.5:1</td><td>same values: 5.27:1 for all three texts, opacity 1.0</td><td>Yes</td></tr>
+    <tr><td>B4-text: withdrawn line text (note only)</td><td>Withdrawn by the product owner at HH:MM</td><td>'Withdrawn by the product owner at 08:33'; Q6.withdrawn_at 2026-12-25T03:03Z = 08:33 local</td><td>Yes</td></tr>
+    <tr><td>D2-projects-new: Tab through home #/projects/new (Release settings &lt;details&gt; opened with Enter on its summary); computed outline on each focused field, :focus-visible</td><td>2px solid rgb(240,164,60) on every field</td><td>9 of 9 fields reached (pf-name, pf-repo, pf-desc, pf-logotext, pf-color, pf-s-major, pf-s-ship, pf-s-knowledge, pf-s-commit checkbox): all :focus-visible true, 2px solid rgb(240,164,60), offset 2px (plus a 3px accent-soft box-shadow on inputs). The file input under 'Upload picture' cannot be reached (see failure)</td><td>No</td></tr>
+    <tr><td>D2-project-edit: Tab through home #/projects/alpha/edit (the form with the Logo row)</td><td>2px --accent on every field</td><td>9 of 9 reachable fields OK (2px solid rgb(240,164,60)); Upload picture not reachable</td><td>No</td></tr>
+    <tr><td>D2-home-settings: Tab through home #/settings</td><td>2px --accent on every field</td><td>15 of 15 fields reached (text, number, select os-permissionMode, ...): all 2px solid rgb(240,164,60), :focus-visible true; 213 other stops all ringed too</td><td>Yes</td></tr>
+    <tr><td>D2-alpha-settings: Tab through Alpha #/settings</td><td>2px --accent on every field</td><td>3 of 3 enabled fields (pf-s-ship, pf-s-knowledge, checkbox pf-s-commit 13x13) OK; pf-s-major is disabled (FIXED)</td><td>Yes</td></tr>
+    <tr><td>D2-composer: Lead room composer textarea #chatText</td><td>2px --accent</td><td>2px solid rgb(240,164,60), offset 2px, :focus-visible true (1440 and 390)</td><td>Yes</td></tr>
+    <tr><td>D2-beta-form: Beta #/chat open form: pills (.qopt role=radio), 'Other...', note textarea, To: chips</td><td>2px --accent</td><td>qopt Beta/Bravo/Other..., To: Lead, textarea note-Q1: all 2px solid rgb(240,164,60), :focus-visible true</td><td>Yes</td></tr>
+    <tr><td>D2-390: same Tab walk at 390x844</td><td>2px --accent</td><td>same results on all 6 routes; only non-ringed stop is IFRAME.video in the Lead room (not a field)</td><td>Yes</td></tr>
+    <tr><td>D2-grep: grep 'outline: none|outline: 0' in web/app.css, web/settings.js (and files.js, leadmsg.js)</td><td>none without a :focus-visible ring</td><td>0 matches. Rings: web/app.css:994-995 (:focus-visible and input/textarea/select/[type=checkbox]:focus-visible 2px solid var(--accent)), web/settings.js:81</td><td>Yes</td></tr>
+    <tr><td>D2-hidden-inputs: visually hidden inputs (switch checkboxes)</td><td>ring on the visible control</td><td>no visually hidden checkbox/switch found on these routes: every focused field was &gt;= 13x13 with opacity 1 and no clip; the native checkbox shows the outline itself. The only hidden input is the file input (hidden attribute) under Upload picture, which is not focusable at all</td><td>Yes</td></tr>
+    <tr><td>D3-todo-chip: chip.ts[data-s=todo] in situ (sidebar, DEV task card, task list) and cloned onto --surface/--surface-2/--raised; text colour vs tint over base; pixel-sampled background with text hidden</td><td>&gt;= 4.5:1 on tint over --surface and --surface-2</td><td>colour color(srgb .615 .635 .691)=rgb(157,162,176); over --surface (bg 29,34,42) 6.25:1; over --surface-2 (34,40,51) 5.76:1; over --raised 5.15:1; in task list over --bg 6.83:1 (pixel 6.88); opacity 1. Same at 1440 and 390. --surface-2 context does not occur on these routes; computed by clone</td><td>Yes</td></tr>
+    <tr><td>D3-planned-chip: chip.vd[data-v=planned] (QAQC aspects of 5.1.0 #/r/5.1.0/qaqc, sidebar QAQC group)</td><td>&gt;= 4.5:1</td><td>in situ on aspect cards 6.25:1 (pixel 6.26); clones: --surface 6.25, --surface-2 5.76, --raised 5.15; 1440 and 390</td><td>Yes</td></tr>
+    <tr><td>D3-owner-bubble-1440: .bub.me: meta 'You · HH:MM', outcome 'Could not reproduce on 5.0.1.', BUG tag; bubble bg color-mix(accent 14%, --surface-2) resolved rgb(57,51,45)</td><td>&gt;= 4.5:1</td><td>meta 5.52:1 (all 8 owner bubbles incl. 'You to Developer A42 · 06:49'), outcome 5.52:1, BUG 5.34:1 (also FEATURE 5.16, HANDLED 5.62, BEING WORKED ON 5.03); opacity 1</td><td>Yes</td></tr>
+    <tr><td>D3-owner-bubble-390: same at 390</td><td>&gt;= 4.5:1</td><td>identical: 5.52 / 5.52 / 5.34</td><td>Yes</td></tr>
+    <tr><td>D4-new-390: own engine 47960, 390x844, home #/projects/new Logo row: swatch, text field, Upload picture, Colour; in viewport, no clipping overflow ancestor, elementFromPoint at centre</td><td>4 of 4 visible and usable</td><td>row wraps (flex-wrap: wrap, 324 px wide, 2 lines); swatch 33-77, text 89-233, Upload 33-147.3, Colour label 159.3-248.7 / input 204.7-248.7; all inside 0..390, no clip, centre hit = itself; document scrollWidth 390</td><td>Yes</td></tr>
+    <tr><td>D4-new-colour: set a colour via the Colour control on New project, swatch changes</td><td>swatch changes</td><td>pf-color set to #3ca0f0 (input+change); swatch background stays color(srgb .29 .24 .18) (accent tint): no change until a project is created</td><td>No</td></tr>
+    <tr><td>D4-edit-390: own engine, home #/projects/alpha/edit ('Alpha · Settings') Logo row at 390</td><td>4 of 4 visible and usable</td><td>same geometry as New project: all 4 inside the viewport, unclipped, centre hit itself</td><td>Yes</td></tr>
+    <tr><td>D4-edit-colour: set colour then Save on own engine</td><td>swatch changes</td><td>before Save swatch unchanged (no live preview); after Save state color #3ca0f0 and on reload the swatch --pc #3ca0f0, bg color(srgb .13 .24 .34)</td><td>Yes</td></tr>
+    <tr><td>D4-alpha-settings: Alpha #/settings Logo row</td><td>Logo row present</td><td>Alpha #/settings has no Logo row (projectForm with inProject=true leaves Name, Repository, Description and Logo out, web/app.js:2489-2493); tested the home edit form instead</td><td>Yes</td></tr>
+    <tr><td>D5-1440: Alpha sidebar on #/chat, mouse away, R2 row not hovered not current: .lbl box vs star (.tb.on) box</td><td>0 px overlap, star at right end, ellipsis</td><td>lbl 30-187.8, star 223-245 (row 8-251, 6 px row padding), overlap 0; only Star shown of the actions; .lbl text-overflow ellipsis, nowrap, overflow hidden, scrollWidth 229 &gt; clientWidth 158 (real title cut). Long title (DOM text swap): scrollWidth 474 &gt; 158, same boxes, overlap 0</td><td>Yes</td></tr>
+    <tr><td>D5-390: same in the 390 drawer</td><td>0 px overlap</td><td>lbl 30-235.8, star 271-315 (44 px target), overlap 0, ellipsis, scrollWidth 229 &gt; 206; long title 474 &gt; 206</td><td>Yes</td></tr>
+  </table>
+  <p>Notes:</p>
+  <ul>
+    <li>Alpha #/settings (project Settings inside the project) has no Logo row at all: Name, Repository folder, Description and Logo show only on the home edit form #/projects/alpha/edit (also titled 'Alpha · Settings'). D4 was measured there. The lead should decide whether D4's 'project Settings' means that form.</li>
+    <li>Withdrawn card meta line reads 'undefined A45 · 08:28' (also on Q5's card): the seeded chat message has from 'agent' with no role, and web/app.js:1576 uses m.role. Likely a seed artifact (real room.post messages carry a role), not a build failure.</li>
+    <li>In the Lead room the video iframe takes a Tab stop with no ring (outline-style none). It is not a field, so it is outside D2.</li>
+    <li>Chip contrast was measured three ways: computed colour over the composited background chain, the median pixel of a chip screenshot with its text hidden, and clones on --surface, --surface-2 and --raised. They agree within 0.05.</li>
+    <li>The withdrawn card shows its own text '... at 08:33' (24-hour) and its .bb background is opaque --surface-2, so blending changes nothing.</li>
+  </ul>
+</main>
+</body>
+</html>

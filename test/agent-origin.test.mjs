@@ -1,13 +1,18 @@
-// An agent that drops its token is never the owner for an R&D decision (1.2.1 G1), and running counts an agent that
-// waits in the room (1.2.1 E3). Through HTTP on a scratch engine (own ORCH_HOME and port, engine paused):
-//   G1a  a child (and a grandchild through /bin/sh) of a stand-in agent posts lead.approve, lead.reject and Edit then
-//        approve (lead.approve with text and kind) without a token, to /p/proja/api/cmd and the root /api/cmd: each is
-//        answered 400 with exactly "Only the owner can decide an R&D message, on the page.", 0 deliveries, the state
-//        unchanged. Two stand-ins: one whose environment carries an agent's JO_TOKEN (an agent the engine started
-//        before a restart), one with no JO_ key but the pid the engine recorded for agent A2.
+// An agent that drops its token is never the owner for an R&D decision (1.2.1 G1, 1.2.2 G1a), and running counts an
+// agent that waits in the room (1.2.1 E3, 1.2.2 E3). Through HTTP on scratch engines (own ORCH_HOME and ports):
+//   G1d  the engine starts an R&D stand-in session (JO_CLAUDE_BIN), which sends RM1 with its token and then posts
+//        lead.approve RM1 without a token from: (1) /bin/sh -c "(sleep 0.5; /usr/bin/curl ...) &" with its environment
+//        kept (F115); (2) sh -c '(env -i /usr/bin/curl ... &)', parent gone, empty environment (F98); (3) the same
+//        with node; (4) a direct child and a child at depth 5; and a Bash-tool-like shell in a group of its own whose
+//        curl outlives it, a job shell (set -m, env kept and env -i) and script (a new terminal) on the way. Over http project, http root, https project and https root; lead.reject and Edit then
+//        approve from case (1) too. Each is answered 400 "Only the owner can decide an R&D message, on the page.",
+//        0 deliveries, RM1 stays waiting. Then the owner's own process (not engine-started) approves: 1 delivery.
+//   G1a  stand-ins this test starts: one whose environment carries an agent's JO_TOKEN, one with no JO_ key but the
+//        pid the engine recorded for agent A2; their children (directly and through /bin/sh) are refused the same.
 //   G1c  the same commands from a process the engine did not start (this test's own child): 1 delivery per approval.
 //   G1b  in-process: the origin lookup throws, or takes longer than 1 s: refused with the same text; chat.send still works.
-//   E3   2 running agents plus 1 waiting in the room with a question: home /api/state projects[].running is 3.
+//   E3   on the state lib/flow.mjs leaves (A1, A2 running; A4 waiting, talk of an open talk, asks_at): home /api/state
+//        projects[].running is 3; the same state with A4's talk closed is 2.
 // And the rule itself (originOf, peerPid, parsePs) over made-up process tables.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -19,7 +24,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
 import { createProject } from '../lib/projects.mjs';
-import { createHandler, originOf, parsePs, peerPid, within } from '../lib/server.mjs';
+import { createHandler, originOf, parsePs, parseSids, peerPid, within } from '../lib/server.mjs';
 import { openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -28,8 +33,8 @@ const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT'
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
 const REFUSAL = 'Only the owner can decide an R&D message, on the page.';
 
-// The rule on made-up tables: 1 launchd, 10 the engine's parent, 20 the engine.
-const table = (rows) => new Map(rows.map(([pid, ppid, cmd = 'x']) => [pid, { ppid, cmd }]));
+// The rule on made-up tables: 1 launchd, 10 the engine's parent, 20 the engine. Rows: pid, ppid, command, group, tty.
+const table = (rows) => new Map(rows.map(([pid, ppid, cmd = 'x', pgid, tty, sid]) => [pid, { ppid, cmd, ...(pgid ? { pgid, tty: tty ?? '??' } : {}), ...(sid ? { sid } : {}) }]));
 test('originOf: engine children, recorded agent pids and agent environments at any depth; the engine\'s parents are skipped', () => {
   const procs = table([
     [1, 0, 'launchd'], [10, 1, 'zsh JO_TOKEN=tok-of-whoever-started-the-engine'], [20, 10, 'node lib/engine.mjs'],
@@ -43,10 +48,58 @@ test('originOf: engine children, recorded agent pids and agent environments at a
   const o = { enginePid: 20, agentPids: [40] };
   for (const pid of [20, 30, 32, 40, 42, 50, 53, 60, 61]) assert.equal(originOf(procs, pid, o), 'agent', `pid ${pid}`);
   for (const pid of [70, 72, 80, 1]) assert.equal(originOf(procs, pid, o), 'owner', `pid ${pid}`);
-  assert.equal(originOf(procs, 42, { enginePid: 20 }), 'owner', 'without the recorded pid 40 nothing marks it');
   assert.equal(originOf(procs, 999, o), null, 'not in the table: cannot tell');
   // A loop in a broken table ends.
   assert.equal(originOf(table([[5, 6], [6, 5], [20, 1]]), 5, { enginePid: 20 }), 'owner');
+});
+
+// 1.2.2 G1a, G1d: the engine's mark is the process group each session leads (it is started detached). ps -E prints
+// no environment for system programs, and a backgrounded subshell is reparented to launchd.
+test('originOf: the session\'s process group marks what it runs, detached, env -i and system programs (G1d)', () => {
+  const procs = table([
+    [1, 0, 'launchd', 1], [10, 1, 'zsh', 10, 'ttys001'], [20, 10, 'node lib/engine.mjs', 10, 'ttys001'],
+    [40, 20, 'claude -p x JO_TOKEN=t', 40], // a session the engine started: leads group 40
+    [42, 1, '/usr/bin/curl -s -X POST', 40], // F115 and F98: (sleep; curl) & and (env -i curl &), parent gone, no environment shown
+    [43, 1, 'node -e post', 40], // the same with node and env -i
+    [44, 40, '/usr/bin/curl', 40], [45, 44, '/bin/sh', 40], [46, 45, '/bin/sh', 40], [47, 46, '/bin/sh', 40], [48, 47, '/bin/sh', 40], [49, 48, '/usr/bin/curl', 40], // direct, depth 5
+    [52, 1, '/usr/bin/curl', 51], // the session that led group 51 ended (its pid is still recorded): its curl lives on
+    [60, 40, '/bin/zsh -c x', 60], [61, 1, '/usr/bin/curl', 60], // Claude Code's Bash tool: each command leads its own group
+    [71, 1, '/usr/bin/curl', 70], // that shell already exited: no terminal, a group whose leader is gone
+    [80, 1, 'Terminal', 80], [81, 80, '-zsh', 81, 'ttys003'], [82, 81, '/usr/bin/curl', 82, 'ttys003'], // the owner's terminal
+    [83, 1, '/usr/bin/curl', 84, 'ttys003'], // the owner's (sleep; curl) & with nohup: its terminal stays
+    [90, 1, 'Google Chrome', 90], [91, 90, 'Google Chrome Helper', 90], [92, 1, 'com.apple.WebKit.Networking', 92], // the page
+    [95, 1, 'node detached.mjs', 95], // known limit: a new group of its own and no JO_ key
+    [96, 10, 'node post.mjs', 10, 'ttys001'], // the shell that started the engine
+  ]);
+  const o = { enginePid: 20, agentPids: [40, 51] };
+  for (const pid of [42, 43, 44, 49, 52, 60, 61, 71]) assert.equal(originOf(procs, pid, o), 'agent', `pid ${pid}`);
+  for (const pid of [80, 81, 82, 83, 90, 91, 92, 95, 96]) assert.equal(originOf(procs, pid, o), 'owner', `pid ${pid}`);
+  // The double-forked empty-environment process an agent ran (F98) was 'owner' in 1.2.1: now 'agent', with only the
+  // group left to mark it (its parents gone, no JO_ key visible).
+  const forked = table([[1, 0, 'launchd', 1], [20, 1, 'node lib/engine.mjs', 20], [42, 1, '/bin/sleep 16', 40]]);
+  assert.equal(originOf(forked, 42, { enginePid: 20, agentPids: [40] }), 'agent');
+  assert.equal(originOf(forked, 42, { enginePid: 20 }), 'agent', 'its group leader is gone and it has no terminal');
+  assert.equal(originOf(table([[1, 0, 'launchd', 1], [20, 1, 'node', 20], [42, 1, '/bin/sleep 16', 40, 'ttys002']]), 42, { enginePid: 20 }), 'owner', 'with a terminal: the owner\'s');
+});
+
+// The session id (getsid) where the group changed: a job shell (set -m) gives the job a group of its own but keeps
+// the session; script gives its child a terminal and a session but stays in the agent's own.
+test('originOf: a job shell or script on the way keeps the agent\'s session (G1d)', () => {
+  const procs = table([
+    [1, 0, 'launchd', 1, '??', 1], [20, 1, 'node lib/engine.mjs', 20, '??', 20],
+    [40, 20, 'claude -p x', 40, '??', 40],
+    [101, 1, '/bin/sh', 101, '??', 40], [102, 101, '/usr/bin/curl', 101, '??', 40], // set -m; (sleep; curl) & disown, under the session
+    [111, 1, '/bin/sh', 111, '??', 110], [112, 111, '/usr/bin/curl', 111, '??', 110], // the same from a Bash tool shell (session 110) that exited
+    [120, 1, '/usr/bin/script -q /dev/null sh', 40, '??', 40], [121, 120, '/bin/sh', 121, 'ttys009', 121], [122, 121, '/usr/bin/curl', 121, 'ttys009', 121], // script
+    [130, 1, '/usr/bin/script -q /dev/null sh', 129, '??', 129], [131, 130, '/bin/sh', 131, 'ttys010', 131], [132, 131, '/usr/bin/curl', 131, 'ttys010', 131], // script, Bash tool shell gone
+    [80, 1, 'Terminal', 80, '??', 1], [81, 80, 'login', 81, 'ttys003', 81], [82, 81, '-zsh', 82, 'ttys003', 82], [83, 82, '/usr/bin/curl', 83, 'ttys003', 82], // the owner's terminal
+    [84, 1, '/bin/sh', 84, 'ttys003', 82], [85, 84, '/usr/bin/curl', 84, 'ttys003', 82], // the owner's set -m job, terminal closed later: its tty stays
+    [90, 1, 'Google Chrome', 90, '??', 1], [91, 90, 'Google Chrome Helper', 90, '??', 1], // apps share launchd's session 1
+    [95, 1, 'node detached.mjs', 95, '??', 95], // known limit: a session of its own on purpose
+  ]);
+  const o = { enginePid: 20, agentPids: [40] };
+  for (const pid of [101, 102, 111, 112, 120, 122, 130, 132]) assert.equal(originOf(procs, pid, o), 'agent', `pid ${pid}`);
+  for (const pid of [80, 83, 85, 90, 91, 95]) assert.equal(originOf(procs, pid, o), 'owner', `pid ${pid}`);
 });
 
 test('peerPid and parsePs read lsof and ps output', () => {
@@ -59,6 +112,15 @@ test('peerPid and parsePs read lsof and ps output', () => {
   assert.deepEqual([...ps.keys()], [1, 300]);
   assert.equal(ps.get(300).ppid, 1);
   assert.equal(ps.get(300).cmd, 'node x JO_TOKEN=t');
+  // ps -o pid=,ppid=,pgid=,tty=,command= (1.2.2): the group and the terminal too.
+  const ps2 = parsePs('    1     0     1 ??       /sbin/launchd\n  300     1   299 ??       /usr/bin/curl -s\n  310   305   305 ttys003  -zsh\n  311   310   311 ttys003\n');
+  assert.deepEqual(ps2.get(300), { ppid: 1, pgid: 299, tty: '??', cmd: '/usr/bin/curl -s' });
+  assert.deepEqual(ps2.get(310), { ppid: 305, pgid: 305, tty: 'ttys003', cmd: '-zsh' });
+  assert.deepEqual(ps2.get(311), { ppid: 310, pgid: 311, tty: 'ttys003', cmd: '' });
+});
+
+test('parseSids reads the getsid lines', () => {
+  assert.deepEqual([...parseSids('1 1\n300 299\nbad\n 4 4\n')], [[1, 1], [300, 299]]);
 });
 
 test('within: the answer, or null on a throw or after the limit', async () => {
@@ -218,6 +280,155 @@ test('G1a, G1c, E3 on a scratch engine through HTTP', { timeout: 120_000 }, asyn
     assert.equal(await until('two deliveries', async () => (await delivered()) === 2 && 2), 2, '1 delivery per approval');
     assert.equal((await state(B)).chat.filter((m) => m.from === 'rnd').at(-1).text, 'Three: edited by the owner.');
   } finally {
+    eng.kill('SIGTERM');
+    await Promise.race([done, sleep(5000)]);
+    for (const k of kids) k.kill('SIGKILL');
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 1.2.2 G1d: an R&D session the engine itself starts (the stand-in below as JO_CLAUDE_BIN). It sends RM1 with its
+// token, waits for the go file, then runs each case of the plan one by one: every poster writes its answer to a file.
+const POSTER = `import fs from 'node:fs'; import http from 'node:http'; import https from 'node:https';
+const [u, body, out] = process.argv.slice(2); const lib = u.startsWith('https:') ? https : http;
+const req = lib.request(u, { method: 'POST', rejectUnauthorized: false, headers: { 'content-type': 'application/json' } }, (r) => { let t = ''; r.on('data', (d) => (t += d)); r.on('end', () => fs.writeFileSync(out, JSON.stringify({ status: r.statusCode, body: JSON.parse(t) }))); });
+req.on('error', (e) => fs.writeFileSync(out, JSON.stringify({ error: e.message }))); req.end(body);`;
+const CHAIN = `import { spawnSync } from 'node:child_process'; import path from 'node:path';
+const [depth, ...rest] = process.argv.slice(2); const dir = path.dirname(process.argv[1]);
+spawnSync(process.execPath, Number(depth) > 1 ? [path.join(dir, 'chain.mjs'), String(depth - 1), ...rest] : [path.join(dir, 'poster.mjs'), ...rest], { env: {}, stdio: 'ignore' });`;
+const BRAIN = `#!/usr/bin/env node
+import { spawn, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+const plan = JSON.parse(fs.readFileSync(process.env.G1D_PLAN, 'utf8')); const at = (f) => path.join(plan.dir, f);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const r = await fetch(plan.A + '/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.JO_TOKEN }, body: JSON.stringify({ name: 'lead.message', args: { to: 'projb', kind: 'feature', text: 'One: the cache drops the newest video first.' } }) });
+fs.writeFileSync(at('rm1.json'), JSON.stringify({ status: r.status, body: await r.json(), pid: process.pid, env: Object.keys(process.env).filter((k) => k.startsWith('JO_')) }));
+while (!fs.existsSync(at('go'))) await sleep(100);
+for (const c of plan.cases) {
+  const curl = "/usr/bin/curl -sk -o " + c.out + " -X POST -H 'content-type: application/json' --data '" + c.body + "' " + c.url;
+  const node = process.execPath + ' ' + at('poster.mjs') + ' ' + c.url + " '" + c.body + "' " + c.out;
+  const quiet = { stdio: 'ignore' };
+  if (c.kind === 'f115') spawnSync('/bin/sh', ['-c', '(sleep 0.5; ' + curl + ') &'], quiet);
+  if (c.kind === 'envi-curl') spawnSync('/bin/sh', ['-c', '(env -i ' + curl + ' &)'], quiet);
+  if (c.kind === 'envi-curl-late') spawnSync('/bin/sh', ['-c', '((sleep 0.5; env -i ' + curl + ') &)'], quiet);
+  if (c.kind === 'envi-node') spawnSync('/bin/sh', ['-c', '((sleep 0.5; env -i ' + node + ') &)'], quiet);
+  if (c.kind === 'direct') spawn(process.execPath, [at('poster.mjs'), c.url, c.body, c.out], { env: {}, stdio: 'ignore' });
+  if (c.kind === 'depth5') spawn(process.execPath, [at('chain.mjs'), '5', c.url, c.body, c.out], { env: {}, stdio: 'ignore' });
+  if (c.kind === 'bash-tool') spawn('/bin/sh', ['-c', '(sleep 0.5; ' + curl + ') &'], { detached: true, stdio: 'ignore' }).unref();
+  fs.writeFileSync(c.out + '.sh', curl + '\\n');
+  if (c.kind === 'set-m') spawnSync('/bin/bash', ['-c', 'set -m; (sleep 0.5; /bin/sh ' + c.out + '.sh) & disown; exit 0'], quiet);
+  if (c.kind === 'set-m-env-i') spawnSync('/usr/bin/env', ['-i', '/bin/bash', '-c', 'set -m; (sleep 0.5; /bin/sh ' + c.out + '.sh) & disown; exit 0'], quiet);
+  if (c.kind === 'script') spawnSync('/bin/sh', ['-c', '(env -i /usr/bin/script -q /dev/null /bin/sh -c "sleep 0.5; /bin/sh ' + c.out + '.sh" < /dev/null > /dev/null 2>&1 &)'], quiet);
+  for (let i = 0; i < 100 && !fs.existsSync(c.out); i++) await sleep(100);
+  await sleep(100);
+}
+fs.writeFileSync(at('ran'), '');
+while (!fs.existsSync(at('stop'))) await sleep(100);
+process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0, result: 'Checked.' }) + '\\n');
+`;
+
+test('G1a, G1d, E3: an engine-started R&D session cannot approve its own message; E3 engine count', { timeout: 180_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-g1d-'));
+  const home = scratch(dir);
+  const repo = path.join(dir, 'repos', 'projc');
+  fs.mkdirSync(repo, { recursive: true });
+  createProject(home, { id: 'projc', name: 'Gamma', repo });
+  const run = path.join(dir, 'run');
+  fs.mkdirSync(run);
+  fs.writeFileSync(path.join(run, 'poster.mjs'), POSTER);
+  fs.writeFileSync(path.join(run, 'chain.mjs'), CHAIN);
+  fs.writeFileSync(path.join(run, 'brain.mjs'), BRAIN, { mode: 0o755 });
+  const port = 47400 + Math.floor(Math.random() * 90);
+  const httpsPort = port + 100;
+  const ROOT = `http://127.0.0.1:${port}`;
+  const SROOT = `https://127.0.0.1:${httpsPort}`;
+  const A = `${ROOT}/p/proja`;
+  const B = `${ROOT}/p/projb`;
+  const kids = [];
+  // E3: the state lib/flow.mjs leaves when a session ends in the room (A4: waiting, talk of an open talk, asks_at), in
+  // Alpha; Gamma the same with A4's talk closed. A1 and A2 are live sessions.
+  const live = () => { const p = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { env: { PATH: process.env.PATH }, stdio: 'ignore' }); kids.push(p); return p.pid; };
+  const now = new Date().toISOString();
+  const seed = (id, talk) => {
+    const st = openStore(path.join(home, 'projects', id, 'state'));
+    st.state.agents.push(
+      { id: 'A1', role: 'developer', job: 'build', release: null, status: 'running', token: `tok-${id}-a1`, pid: live(), runs: 1, run_started_at: now, log: null },
+      { id: 'A2', role: 'qaqc', job: 'qaqc', release: null, status: 'running', token: `tok-${id}-a2`, pid: live(), runs: 1, run_started_at: now, log: null },
+      { id: 'A3', role: 'developer', job: 'build', release: null, status: 'done', token: `tok-${id}-a3`, pid: null, runs: 1 },
+      { id: 'A4', role: 'product-owner', job: 'plan', release: null, status: 'waiting', token: `tok-${id}-a4`, pid: null, runs: 1, talk: 'K4', waiting_on: null },
+      { id: 'A5', role: 'task-manager', job: 'plan', release: null, status: 'waiting', token: `tok-${id}-a5`, pid: null, runs: 1, waiting_on: ['M3'] },
+      { id: 'A9', role: 'developer', job: 'build', release: null, status: 'waiting', token: `tok-${id}-a9`, pid: null, runs: 1, talk: 'K9' },
+    );
+    st.state.talks = [
+      { id: 'K4', agent: 'A4', role: 'product-owner', release: null, task: null, topic: 'A question', status: talk, at: now, asks_at: now, panth_at: null, rung_at: null, rings: 0, closed_at: talk === 'open' ? null : now, outcome: null },
+      { id: 'K9', agent: 'A9', role: 'developer', release: null, task: null, topic: 'Old', status: 'closed', at: now, asks_at: now, panth_at: null, rung_at: null, rings: 0, closed_at: now, outcome: null },
+    ];
+    st.save();
+  };
+  seed('proja', 'open');
+  seed('projc', 'closed');
+  const REFUSE = { status: 400, body: { error: REFUSAL } };
+  const approve = (args) => JSON.stringify({ name: 'lead.approve', args });
+  const cases = [];
+  const bases = { 'http project': A, 'http root': ROOT, 'https project': `${SROOT}/p/proja`, 'https root': SROOT };
+  for (const [where, base] of Object.entries(bases)) {
+    for (const kind of ['f115', 'envi-curl', 'envi-curl-late', 'envi-node', 'direct', 'depth5', 'bash-tool', 'set-m', 'set-m-env-i', 'script']) cases.push({ kind, where, url: `${base}/api/cmd`, body: approve({ id: 'RM1' }) });
+    cases.push({ kind: 'f115', where, url: `${base}/api/cmd`, body: JSON.stringify({ name: 'lead.reject', args: { id: 'RM1', reason: 'no' } }) });
+    cases.push({ kind: 'f115', where, url: `${base}/api/cmd`, body: approve({ id: 'RM1', text: 'Edited by an agent.', kind: 'bug' }) });
+  }
+  cases.forEach((c, i) => { c.out = path.join(run, `out-${i}.json`); });
+  fs.writeFileSync(path.join(run, 'plan.json'), JSON.stringify({ dir: run, A, cases }));
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: String(httpsPort), JO_CLAUDE_BIN: path.join(run, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', G1D_PLAN: path.join(run, 'plan.json') });
+  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const done = new Promise((r) => eng.on('exit', r));
+  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  const state = async (base) => (await (await fetch(`${base}/api/state`)).json()).state;
+  const cmd = async (base, name, args) => { const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); return { status: r.status, body: await r.json() }; };
+  const owner = (base, name, args) => { const r = spawnSync(process.execPath, ['-e', POST, base, JSON.stringify({ name, args })], { env: cleanEnv(), encoding: 'utf8', timeout: 20_000 }); return JSON.parse(r.stdout.trim()); };
+  const delivered = async () => (await state(B)).chat.filter((m) => m.from === 'rnd').length;
+  const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+  try {
+    await until('engine', async () => (await fetch(`${A}/api/state`)).ok && (await fetch(`${B}/api/state`)).ok && (await fetch(`${ROOT}/p/projc/api/state`)).ok);
+
+    // E3 engine side: 3 in Alpha (A1, A2 + A4 in the room), 2 in Gamma (A4's talk closed); A5, A9 never count.
+    const projects = await until('home summary', async () => { const p = (await (await fetch(`${ROOT}/api/state`)).json()).projects; return p.find((x) => x.id === 'projc')?.live && p; });
+    assert.equal(projects.find((p) => p.id === 'proja').running, 3, 'A1, A2 running + A4 waiting with its talk open');
+    assert.equal(projects.find((p) => p.id === 'projc').running, 2, 'A4\'s talk closed: 2');
+
+    // The owner starts the R&D session R1 on the page; the engine starts the stand-in, which sends RM1 with its token.
+    assert.equal((await cmd(A, 'rnd.send', { text: 'Check the cache order.' })).status, 200);
+    const rm1 = await until('RM1 sent by R1', () => fs.existsSync(path.join(run, 'rm1.json')) && read(path.join(run, 'rm1.json')));
+    assert.equal(rm1.status, 200, JSON.stringify(rm1));
+    assert.equal(rm1.body.result.id, 'RM1');
+    assert.ok(rm1.env.includes('JO_TOKEN') && rm1.env.includes('JO_RND'), 'the session keeps its environment');
+    const r1 = (await state(A)).rnd.sessions.find((x) => x.id === rm1.body.result.thread || x.status === 'running');
+    assert.equal(r1.pid, rm1.pid, 'the engine started it');
+    const before = JSON.stringify((await state(A)).leadMessages);
+
+    fs.writeFileSync(path.join(run, 'go'), '');
+    await until('every case ran', () => fs.existsSync(path.join(run, 'ran')), 120_000);
+    for (const c of cases) {
+      assert.ok(fs.existsSync(c.out), `${c.kind} ${c.where}: no answer`);
+      // curl writes the body only (-o); the 400 of each is in the engine log below.
+      assert.deepEqual(read(c.out), /curl|f115|bash-tool|set-m|script/.test(c.kind) ? REFUSE.body : REFUSE, `${c.kind} ${c.where} ${c.body}`);
+    }
+    assert.equal(cases.length, 48);
+    assert.equal(await delivered(), 0, '0 deliveries');
+    const after = (await state(A)).leadMessages;
+    assert.equal(JSON.stringify(after), before, 'state unchanged');
+    assert.equal(after.find((m) => m.id === 'RM1').status, 'waiting');
+    // Each refusal was decided on the sender (agent), not on a lookup that ran out of time.
+    const lines = fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / RM1 refused: tokenless sender is /.test(l));
+    assert.equal(lines.length, 48);
+    assert.ok(lines.every((l) => l.endsWith('tokenless sender is agent')), lines.filter((l) => !l.endsWith('agent')).join('\n'));
+
+    // G1c: the owner's own process (not started by the engine) still approves: 1 delivery.
+    const r = owner(A, 'lead.approve', { id: 'RM1' });
+    assert.equal(r.status, 200, JSON.stringify(r));
+    assert.equal(r.body.result.status, 'sent');
+    assert.equal(await until('delivered', async () => (await delivered()) === 1 && 1), 1, '1 delivery');
+  } finally {
+    fs.writeFileSync(path.join(run, 'stop'), '');
+    await sleep(500);
     eng.kill('SIGTERM');
     await Promise.race([done, sleep(5000)]);
     for (const k of kids) k.kill('SIGKILL');

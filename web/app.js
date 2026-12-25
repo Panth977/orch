@@ -354,9 +354,10 @@ const rel = (id) => S().releases.find((r) => r.id === id);
 const majors = () => S().releases.filter((r) => r.kind === 'major');
 const patchesOf = (id) => S().releases.filter((r) => r.parent === id);
 const agentsOf = (r) => S().agents.filter((a) => a.release === r.id);
-// E3: running = a live session, an agent standing by in the room for the owner included (take() shows it waiting),
-// the same count as home's summary and /api/state projects[].running.
-const running = () => S().agents.filter((a) => a.status === 'running' || a.inRoom);
+// E3: running = a live session, plus an agent waiting for the owner in the room: status waiting and its talk still open
+// (lib/flow.mjs leaves status waiting, talk, asks_at when its session ends there; take() marks a live one inRoom). The
+// rule of lib/engine.mjs summary(), so home's card, /api/state projects[].running and this page show one number (F116).
+const running = () => { const open = new Set((S().talks ?? []).filter((t) => t.status === 'open').map((t) => t.id)); return S().agents.filter((a) => a.status === 'running' || !!a.inRoom || (a.status === 'waiting' && !!a.talk && open.has(a.talk))); };
 const isActive = (a) => ['running', 'waiting', 'resume', 'queued'].includes(a.status);
 const agent = (id) => S().agents.find((a) => a.id === id);
 /** Why an agent waits, in words: the owner's answer, or a persona's on a remark. */
@@ -596,6 +597,7 @@ function openRelease(id) {
   for (let r = rel(id); r; r = r.parent && rel(r.parent)) ui.open.add(`r:${r.id}`);
 }
 function readHash() {
+  if (ui.pform) ui.pform.color = null; // D4: a colour left without Save is not kept
   ui.route = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if (ui.route[0] === 'a') { // a link to an agent: its session opens beside the thread it works in
     if (!data) return;
@@ -2450,7 +2452,7 @@ function engineAgent(a) {
   const r = a.release && rel(a.release);
   const t = a.task && r?.tasks.find((x) => x.id === a.task);
   const asp = a.aspect && r?.qaqcPlan?.find((x) => x.id === a.aspect);
-  const on = t ? `${t.id} ${t.title}` : asp ? asp.title : talkOf(a.id) ? 'Lead room' : jobText(a);
+  const on = a.status === 'waiting' ? 'waiting for you in the room' : t ? `${t.id} ${t.title}` : asp ? asp.title : talkOf(a.id) ? 'Lead room' : jobText(a);
   const since = Date.parse(a.started_at);
   const min = Number.isFinite(since) ? Math.max(0, Math.floor((now() - since) / 60000)) : null;
   const tool = logOf(a).filter((x) => x.kind === 'tool').at(-1);
@@ -2481,7 +2483,8 @@ function projectForm(p, id = null, inProject = false) {
   const st = p?.settings ?? {};
   const v = (x) => esc(x ?? '');
   const hasRelease = inProject ? S().releases.length > 0 : (p?.releases ?? 0) > 0;
-  const logoNow = f.logoPreview ? `<img class="plogo lg" src="${f.logoPreview}" alt="">` : f.logo === '' ? plogo({ ...p, name: p?.name ?? '?', logo: null }, 'lg') : plogo(p ?? { name: '?' }, 'lg');
+  const pc = f.color ?? p?.color; // D4: the colour picked and not saved yet
+  const logoNow = f.logoPreview ? `<img class="plogo lg" src="${f.logoPreview}" alt="">` : f.logo === '' ? plogo({ ...p, name: p?.name ?? '?', logo: null, color: pc }, 'lg') : plogo({ ...(p ?? { name: '?' }), color: pc }, 'lg');
   return `<div class="page pform">
     <div class="rhead"><div><h1 class="tight">${p ? `${esc(p.name)} · Settings` : 'New project'}</h1><span class="muted">${p ? 'Changes apply on the engine\'s next tick.' : 'Its agents work in the folder you name. The engine starts paused: press Start in its Settings.'}</span></div></div>
     ${inProject ? engineSection() : ''}
@@ -2489,7 +2492,7 @@ function projectForm(p, id = null, inProject = false) {
 ${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60"></label>
       <label class="fl"><span>Repository folder</span><input id="pf-repo" class="mono" value="${v(p?.repo)}" placeholder="/Users/you/Dev/my-product" spellcheck="false"><small class="faint">An absolute path on this machine. Agents read and build here; the lead commits each release here.</small></label>
       <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two">${v(p?.desc)}</textarea></label>
-      <div class="fl"><span>Logo</span><div class="row gap12 logorow">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><label class="btn sm">Upload picture<input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(p?.color ?? accentHex())}"></label></div></div>
+      <div class="fl"><span>Logo</span><div class="row gap12 logorow">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><button type="button" class="btn sm" data-plogopick="1">Upload picture</button><input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(f.color ?? p?.color ?? accentHex())}"></label></div></div>
 `}      <details class="fl"${p ? ' open' : ''}><summary>Release settings</summary>
         <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
         <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>Commit: the lead commits each release (only its own paths)</span></label>
@@ -2521,6 +2524,15 @@ async function saveProject(btn) {
   if (HOME) location.hash = id ? '#/projects' : '#/projects';
   else render();
 }
+// D4 (1.2.2): the swatch follows the Colour control as it moves, before Save; the form keeps the colour until it is
+// left (readHash drops it), so a redraw shows the picked colour and a form opened again shows the stored one (F114).
+function pfColor(input) {
+  if (!ui.pform) return;
+  ui.pform.color = input.value;
+  const sw = input.closest('.logorow')?.querySelector('span.plogo');
+  if (sw && sw.style.getPropertyValue('--pc') !== input.value) sw.style.setProperty('--pc', input.value);
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'pf-color') pfColor(e.target); });
 document.addEventListener('change', async (e) => {
   if (e.target.id !== 'pf-logofile' || !e.target.files?.[0]) return;
   if (ui.offline) { e.target.value = ''; return toast(NEEDS); }
@@ -2884,7 +2896,7 @@ document.addEventListener('click', async (e) => {
   if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); return openDrawer(decodeURIComponent(link.getAttribute('href').slice(4))); }
   const line = e.target.closest('.lt');
   if (line && !String(getSelection())) return line.classList.toggle('open');
-  const t = e.target.closest('[data-othpick],[data-qchange],[data-of-close-rail],#railBtn,#rscrim,[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,[data-engine],#menuBtn,#scrim');
+  const t = e.target.closest('[data-othpick],[data-qchange],[data-of-close-rail],#railBtn,#rscrim,[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-plogopick],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,[data-engine],#menuBtn,#scrim');
   if (!t) return;
   if (ui.offline && t.matches(ONLINE_ONLY)) { e.preventDefault(); return toast(NEEDS); } // offline: only messages and form answers wait
   if (t.hasAttribute('data-close') || t.id === 'dscrim') return closeDrawer();
@@ -2968,6 +2980,7 @@ document.addEventListener('click', async (e) => {
     if (await homeCall('project.delete', { id: p.id })) location.hash = '#/projects';
     return;
   }
+  if (t.dataset.plogopick) return document.getElementById('pf-logofile')?.click(); // D2: Tab, Enter and Space reach the file picker
   if (t.dataset.pclearlogo) { ui.pform = { ...(ui.pform ?? {}), logo: '', logoPreview: null }; ui.last.main = ''; return render(); }
   if (t.dataset.pstar) { e.preventDefault(); const p = (data.projects ?? []).find((x) => x.id === t.dataset.pstar); if (!p) return; p.starred = !p.starred; $('#side').__m = ''; render(); await homeCall('project.update', { id: p.id, starred: p.starred }); return; }
   if (t.dataset.rndpin) { const x = S().rnd.sessions.find((y) => y.id === t.dataset.rndpin); await cmd('rnd.pin', { session: x.id, pinned: x.pinned == null }); return; }

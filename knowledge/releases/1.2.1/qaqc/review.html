@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.1 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.1 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>5545b6fe7</code> (T1 to T4) · checked 2026-12-25 on <code>git archive 5545b6fe7</code>, against <code>git archive 8d88a2c</code> (1.2.0)</p>
+
+  <iframe class="video" title="Video: 1.2.1 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The clean build, the two major findings and what is still open.</p>
+
+  <h2>Result: fail, 2 major and 4 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th></tr>
+    <tr><td>Code review</td><td>Fail</td><td>0</td><td>2</td><td>4</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1</td><td>npm test on a clean archive, agent JO_* unset</td><td>0 failures</td><td>298 tests, 298 pass, 0 fail (19 s)</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>Version</td><td>1.2.1, asserted in test/answer-rules.test.mjs</td><td>package.json 1.2.1; answer-rules.test.mjs:112-113 asserts 1.2.1</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>node --check</td><td>every lib, web, bin, test file</td><td>0 errors</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>No new dependency</td><td>package.json has none; no outside URL, import or script in web/</td><td>0 dependencies; the one new fetch is the same-origin file GET (web/files.js:226)</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>lib/flow.mjs stays pure</td><td>unchanged or pure</td><td>empty diff</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>Comment style</td><td>plain sentences, no banners or JSDoc tags</td><td>0 @param/@returns; one section line in lib/server.mjs:115 matches the file's existing style</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>No secrets, names, paths, IPs in added lines</td><td>0</td><td>0</td><td>Yes</td></tr>
+    <tr><td>G1</td><td>Refusal checked in the command path</td><td>lead.approve, lead.reject refused for main and engine-started senders</td><td>lib/server.mjs:467, DECISIONS; 1 s limit through within()</td><td>Yes</td></tr>
+    <tr><td>G1a</td><td>A process an agent runs is never the owner</td><td>agent at any depth</td><td>a double-forked process with an empty environment is "owner" (F1 below)</td><td>No</td></tr>
+    <tr><td>E3</td><td>One running count on the page and the engine</td><td>same number</td><td>engine 3, page 2 for the stored room state (F2 below)</td><td>No</td></tr>
+    <tr><td>C1, C2</td><td>Font sizes and radii on the scale</td><td>0 off-scale outside the exempt list</td><td>3 off-scale font sizes, all exempt (.plogo.sm, .plogo.lg, .swrow .plogo.sm); 0 radii</td><td>Yes</td></tr>
+    <tr><td>C7</td><td>No width, box-shadow or filter animated</td><td>0</td><td>36 transitions, 11 keyframes: opacity and transform only</td><td>Yes</td></tr>
+    <tr><td>B1</td><td>Composer key rule in code</td><td>table of B1</td><td>web/app.js:2016 composeKey: IME never, Cmd/Ctrl sends, Enter sends only on desktop; empty does nothing</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>README, projects, api, offline pages</td><td>4 pages</td><td>README.md:65, docs/projects.html:114-125, docs/api.html:59-63, docs/offline.html:103</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>Test table names the 3 new test files</td><td>agent-origin, composer-keys, page-rail</td><td>docs/architecture.html:224-226; page-rail labelled with the wrong row (F5)</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>Docs match the new behaviour</td><td>api.html matches server and engine</td><td>2 stale lines (F3, F4)</td><td>No</td></tr>
+    <tr><td>Tests</td><td>Stand-ins only, own ORCH_HOME and ports</td><td>never claude, 4790/4791 or ~/.orch</td><td>test/rnd-brain.mjs stand-in, ports 47900-47989, temp ORCH_HOME; "4790" only inside made-up lsof text</td><td>Yes</td></tr>
+  </table>
+  <p>Note: test/agent-origin.test.mjs waits on its stand-in (line 132) with no timer; if one never answers, the finally block that kills the scratch engine never runs. Not observed; a risk only.</p>
+
+  <h2>Failures</h2>
+  <table>
+    <tr><th>ID</th><th>Sev</th><th>Title</th><th>Where</th></tr>
+    <tr><td>F1</td><td>major</td><td>A detached process with an empty environment, started by an agent, passes as the owner</td><td>lib/server.mjs:160-174 originOf</td></tr>
+    <tr><td>F2</td><td>major</td><td>Running count: page 2, engine 3 for an agent waiting in the room</td><td>web/app.js:359, :551 vs lib/engine.mjs:180</td></tr>
+    <tr><td>F3</td><td>minor</td><td>docs/api.html gives the main orch the old refusal text</td><td>docs/api.html:171</td></tr>
+    <tr><td>F4</td><td>minor</td><td>docs/api.html: running is still "agents with a live session"</td><td>docs/api.html:71</td></tr>
+    <tr><td>F5</td><td>minor</td><td>Test table labels page-rail as row C1; it tests A1 to A4</td><td>docs/architecture.html:226</td></tr>
+    <tr><td>F6</td><td>minor</td><td>64 MB frame limit only works with a Content-Length</td><td>web/files.js:229</td></tr>
+  </table>
+
+  <h3>F1 major: a detached process passes as the owner</h3>
+  <p><b>Expected</b> (G1a): a tokenless POST from a process the engine started, "or anything it runs", is never the owner for lead.approve and lead.reject.</p>
+  <p><b>Actual</b>: originOf walks parents and stops at the engine's own ancestors, which include pid 1. A process an agent double-forks (reparented to pid 1) with <code>env -i</code> has no engine parent and no JO_ variable, so it reads as "owner". The test itself asserts this case as owner (test/agent-origin.test.mjs: "without the recorded pid 40 nothing marks it").</p>
+  <p><b>Proof</b>: <code>node /tmp/a156/s/g1.mjs</code> plays the engine with the build's originOf and the real ps table:</p>
+  <pre>A direct child pid 54658 ppid 54657 -&gt; agent
+B double-forked pid 54661 ppid 1 cmd "/bin/sleep 16" -&gt; owner</pre>
+  <p>B was started by <code>sh -c '(env -i /bin/sleep 16 &amp;)'</code> with JO_TOKEN in the shell's environment. An agent can do the same with <code>curl -X POST .../api/cmd</code> and approve its own R&amp;D message.</p>
+
+  <h3>F2 major: two running counts</h3>
+  <p><b>Expected</b> (E3): the project's own row, top bar and Settings &gt; Engine show the same number as home cards and /api/state projects[].running.</p>
+  <p><b>Actual</b>: the engine counts <code>status 'waiting'</code> with an open talk (lib/engine.mjs:180), the state lib/flow.mjs:296 writes when an agent's session ends in the room. The page counts <code>running || inRoom</code> (web/app.js:359) and sets inRoom only when the status is 'running' (web/app.js:551).</p>
+  <p><b>Proof</b>: <code>node /tmp/a156/s/e3.mjs</code> runs the page's own lines on the E3 state of test/agent-origin.test.mjs:155-160:</p>
+  <pre>page running(): [ 'A2', 'A3' ] = 2
+engine summary running: [ 'A2', 'A3', 'A4' ] = 3</pre>
+  <p>test/page-rail.test.mjs:141 seeds the agent with inRoom already true, so take() is never tested on the stored shape.</p>
+
+  <h3>F3 minor: main orch refusal text</h3>
+  <p>docs/api.html:171 lists "the main orch" under <code>Only the owner approves a message to a Lead room.</code>; lib/server.mjs:467 refuses <code>actor.kind === 'main'</code> with <code>Only the owner can decide an R&amp;D message, on the page.</code> (asserted in test/lead-message.test.mjs:181-182).</p>
+
+  <h3>F4 minor: running in the API docs</h3>
+  <p>docs/api.html:71 still reads "running agents with a live session" (unchanged from 1.2.0 line 66); E3 changed lib/engine.mjs summary to add agents waiting in the room.</p>
+
+  <h3>F5 minor: test table row label</h3>
+  <p>docs/architecture.html:226 "The right rail per thread (1.2.1 C1)"; test/page-rail.test.mjs:1 says A1 to A4, and C1 in the release document is font sizes.</p>
+
+  <h3>F6 minor: 64 MB frame limit</h3>
+  <p>web/files.js:229 checks only <code>content-length</code>; with no header (chunked, or a service-worker answer) the value reads 0 and <code>r.text()</code> reads the whole file, though the comment at files.js:205 says a page over 64 MB opens by its address.</p>
+</main>
+</body>
+</html>

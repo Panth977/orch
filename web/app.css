@@ -156,7 +156,7 @@ code { font: 13px var(--mono); background: var(--panel3); border-radius: 6px; pa
 .node { position: relative; display: flex; align-items: center; gap: 2px; padding-left: calc(var(--d) * 16px); border-radius: 6px; min-height: 30px; }
 .node::before { content: ""; position: absolute; left: calc(var(--d) * 16px - 6px); top: 0; bottom: 0; width: 1px; background: var(--line); display: var(--guide, none); }
 .node[style*="--d:1"], .node[style*="--d:2"], .node[style*="--d:3"] { --guide: block; }
-.node > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; color: var(--text2); border-radius: 6px; }
+.node > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; color: var(--text2); border-radius: 6px; font-size: 13px; } /* C1: every sidebar row 13 */
 .node:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
 .node:hover > a { color: var(--text); }
 .node.on { background: var(--panel3); }
@@ -1030,7 +1030,7 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
 .node .cnt { background: var(--raised); color: var(--muted); }
 .node .cnt.hot, .cnt.hot { background: var(--accent); color: var(--accent-ink); }
 .grp { display: flex; flex-direction: column; }
-.grp > .gh > .gname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; color: var(--text); border: 0; background: none; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.grp > .gh > .gname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; color: var(--text); border: 0; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; border-radius: 6px; }
 .grp.sec-head > .gh > .gname { font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .grp.sec-head > .gh:hover > .gname { color: var(--text); }
 .grp.rel > .gh > .gname { font-weight: 550; }
@@ -1220,6 +1220,21 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   /* links inside a line of text (orch Settings, the task page's facts, task ids) and the DEV list rows */
   .orchline a, .facts a, .rhead a, a.tid, .rb a.mono { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin-block: -12px; }
   .tlist .trow { min-height: 44px; }
+  /* D1 (1.2.2): links inside a sentence (agent links in join and left lines, task and agent ids from rich() in
+     messages, threads and Activity, the drawer's session link) grow by padding only. An inline box's padding moves
+     no line and no word, and the negative inline margin keeps every word where it was (F108, F109, F111). */
+  a.idl:not(.sys > a), .sys > span a, .dsub a { padding: 15px 14px; margin-inline: -14px; }
+  /* the knowledge chip under a reply: a 44 px box, its border drawn where it was (F110) */
+  a.ref { position: relative; min-height: 44px; margin-block: -12px; border-color: transparent; }
+  a.ref::before { content: ''; position: absolute; inset: 12px 0; border: 1px solid var(--line2); border-radius: 6px; pointer-events: none; }
+  a.ref:hover::before { border-color: var(--accent); }
+  /* rows of their own: the drawer's tool lines and the lesson fold (at 819 too, F111, F112) */
+  .lt { min-height: 44px; align-items: center; }
+  .fold > button.sys { min-height: 44px; }
+  /* the form checkbox: a 44 px box (a native checkbox ignores padding), its 22 px square drawn inside a transparent
+     border, the negative margin keeps the row as it was; the focus ring sits 2 px off the square */
+  .fl.chk input[type=checkbox] { appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 44px; height: 44px; margin: -11px; padding: 0; border: 11px solid transparent; border-radius: 14px; background: var(--bg) content-box; box-shadow: inset 0 0 0 1.5px var(--line2); cursor: pointer; outline-offset: -9px; }
+  .fl.chk input[type=checkbox]:checked { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='%231d1405' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat content-box; box-shadow: none; }
 }
 /* D4 (1.2.1): the Logo row of New project and project Settings wraps: swatch, text field, Upload picture, Colour */
 .logorow { flex-wrap: wrap; row-gap: 8px; }
@@ -1235,3 +1250,9 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
 .ofr-dot.done { background: var(--ok); border-color: var(--ok); opacity: .5; }
 @media (min-width: 1280px) { body.has-rail:not(.rail-closed) .drawer { right: 320px; } }
 @media (max-width: 819.98px) { body.drawer-open .crumbbar { position: relative; z-index: 31; } }
+
+/* C1 (1.2.2): sizes the browser or the body gave off the scale. A help line under a form field is a secondary line,
+   13 (the browser's small made it 10.83 inside a 13 px label, F105); every HH:MM time is 12: a system line's time in
+   the Lead room and R&D threads, every Activity time (F107). */
+.fl small { font-size: 13px; }
+.sys > .faint, .ev > .faint { font-size: 12px; }
