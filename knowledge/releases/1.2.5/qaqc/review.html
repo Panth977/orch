@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.5 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.5 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>47718f143</code> (T1, T2) · checked 2026-12-25 on <code>git archive 47718f143</code></p>
+
+  <iframe class="video" title="Video: 1.2.5 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What changed, the test numbers, the patch's limits, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>13</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="npm test 438 of 438 on the build; lightbox-steps test 11 of 13 fail on the 1.2.4 page code">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">npm test on build: 438 / 438 pass</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">lightbox-steps on 1.2.4 web/: 11 / 13 fail</text>
+      <text x="360" y="104">The new test passes on the build and catches the old per-message steps.</text>
+    </g>
+  </svg>
+  <figcaption>T1 and V1 in two numbers.</figcaption>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Id</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1</td><td><code>npm test</code> on <code>git archive 47718f143</code> (agent JO_* unset), load 24-32</td><td>0 failures</td><td>438 tests, 438 pass, 0 fail (66 s)</td><td>Yes</td></tr>
+    <tr><td>V1b</td><td><code>package.json</code> version</td><td>1.3.1, unchanged, never lower</td><td>"1.3.1" in build and parent cf39ee0; package.json not in the diff</td><td>Yes</td></tr>
+    <tr><td>T1</td><td><code>test/lightbox-steps.test.mjs</code> pins L1-L3</td><td>2-message thread gives 3 steps in thread order = rail reversed; Missing left out; list fixed at open; agent view uses its own rail</td><td>13 tests: L1 (2), L2 (5, incl. agent and task view, form head chip, R&amp;D card), L3 (4: Missing, fixed at open, one file, offline), L4 focus (2) and the app.js wiring (1)</td><td>Yes</td></tr>
+    <tr><td>T1b</td><td>The test catches the bug: build copy with <code>web/app.js</code> and <code>web/files.js</code> of the parent <code>cf39ee0</code></td><td>Fails</td><td>11 of 13 fail; the 2 that pass are unchanged cases (one-file thread, view with no rail)</td><td>Yes</td></tr>
+    <tr><td>T1c</td><td>Tests that lift helpers by name (page-files, page-rail, video-chip, page-render, frame-limit, page-leadmsg) after <code>qVideo</code> now reads <code>S().chat</code></td><td>Pass</td><td>131 of 131 with lightbox-steps; none needed an edit</td><td>Yes</td></tr>
+    <tr><td>C1</td><td><code>node --check</code> web/files.js, web/app.js</td><td>OK</td><td>OK, OK</td><td>Yes</td></tr>
+    <tr><td>C2</td><td>Diff read: <code>web/files.js</code> stepsOf, chipAt, inView, close; <code>web/app.js</code> syncRail, filesCtx, qVideo</td><td>Matches L1-L4 and the M573/M577 decisions</td><td>Step list = rail list reversed with bytes null left out; rail entry and message chip find the same list; R&amp;D card or no rail falls back to the message's own list (1.2.4); list stored in <code>lb.list</code> at open, never rebuilt; focus to the last file's chip when in view, else the chip clicked</td><td>Yes</td></tr>
+    <tr><td>C3</td><td>Edge reasoning: Missing chip clicked; same file in two messages; form head chip</td><td>Opens nothing; the clicked message's copy; head chip in the list</td><td><code>s.at &lt; 0</code> returns for a Missing chip on both paths; nth copy by url per message; head chip matches by <code>msg</code> of its question message (both question posts live in <code>state.chat</code>: lib/room.mjs:26, lib/lead.mjs:47)</td><td>Yes</td></tr>
+    <tr><td>S1</td><td>No <code>lib/</code>, <code>roles/</code>, <code>skills/</code>, <code>templates/</code> change (Out of 1.2.5)</td><td>0 files</td><td>0 files in <code>git show --stat</code>; 30 files, all owned paths (web, test, docs, README, 1.2.4/qaqc, 1.2.5 document)</td><td>Yes</td></tr>
+    <tr><td>W1</td><td>The page on the old lib/: <code>git archive c40a68c</code> with the build's web/, scratch engine port 48771, Alpha seeded (R&amp;D R1 with 3 files + 1 Missing, Lead room with a picture and a form video); every chip clicked, ArrowRight x4, at 1440x900 and 390x844</td><td>0 console errors; steps n of 3</td><td>0 page errors, 0 console errors at both widths; R1 chips open 1 of 3, 2 of 3, 3 of 3 and wrap; Lead room 1 of 2, 2 of 2 (form head chip included)</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>Privacy, text: 1.2.4/qaqc (3 pages, 3 packed pages) and the 1.2.5 document, against a 29-entry names file and path, email, host, LAN IP patterns</td><td>0 hits</td><td>0 hits; the one <code>/Users/</code> match is 1.2.4 review.html:45 naming the pattern it checked</td><td>Yes</td></tr>
+    <tr><td>P2</td><td>Privacy, decoded packs: main.tsvg, source.tsvg (say lines), captions/en.vtt of 4 packs</td><td>0 hits</td><td>0 hits</td><td>Yes</td></tr>
+    <tr><td>P3</td><td>Privacy, pictures: 16 shots and 3 decoded pack pictures viewed and OCR'd (tesseract)</td><td>Placeholders only</td><td>Alpha, You, sketch.png, a.png, b.pdf, rnd-R1-*.html, placeholder text; 0 OCR hits; no PNG text metadata</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Notes (not 1.2.5 failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>The TSVG player's library and About links carry the owner's login, 2 lines in each of the 4 packed pages</td><td>1.2.4/qaqc/assets/*.html and 1.2.5/assets/walkthrough.html, lines 83 and 2461</td><td>Open 1.3.0 finding M1 (in every packed page since 1.0.3); the release document lists open 1.3.x findings as known</td></tr>
+    <tr><td>With a Missing file in the thread, the top bar says "Files 4" while the lightbox counts "n of 3"</td><td>W1 run, #/rnd/R1 with rnd-R1-9.html missing</td><td>A behaviour row (L2 "N = Files N" vs L3 "Missing not counted"): graded by the expect aspect, not here</td></tr>
+    <tr><td><code>qVideo</code> scans <code>S().chat</code> once per form card on every render</td><td>web/app.js:1728</td><td>Linear in chat length per form; no budget in the document</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <p>Scripts in <code>/tmp/a277</code>: <code>build</code> and <code>parent</code> archives, <code>mut</code> (build with the parent's two web files), <code>oldlib</code> (c40a68c with the build's web/), <code>s/run.sh</code>, <code>s/seed.mjs</code>, <code>s/w1.mjs</code>, privacy report <code>priv/report.json</code>.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.3.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.3.1</h1>
+  <p class="sub">1.3.1 "Patch of 1.3.0" · patched · QAQC 2 of 4 aspects passed · 19 findings became 4 (2 major) · 1.3.2 queued</p>
+
+  <iframe class="video" title="Video: what happened in 1.3.1" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in five minutes: jo attach, the Send menu and the double row are fixed; three blocker tasks went to one test-steadiness row, which still failed.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 3 added while building (blockers T5, T6, T7, all for C3), 7 of 7 done on the first attempt, 0 rejected, no dependencies</td></tr>
+    <tr><td>Time</td><td>3.9 h open to QAQC verdict: planning 0.1 h, tasking 0.1, build 2.9 (about 1.8 of it the three blockers), QAQC 0.8</td></tr>
+    <tr><td>Cost</td><td>$83.48: QAQC $34.72 (4 runs), developers $35.76 (build $34.32, 7 runs), task manager $8.10, product owner $4.91</td></tr>
+    <tr><td>QAQC</td><td>UI/UX pass, security pass (1 minor), product expectation fail (1 major), code review fail (1 major, 1 minor); F143 to F146</td></tr>
+    <tr><td>Checks</td><td>Product expectation 334 of 354; security 83; npm test 411 tests, 5 of 7 runs clean</td></tr>
+    <tr><td>Thread</td><td>67 items: 11 developer decisions (all accepted), 18 lessons to the product owner, 0 rejected, 7 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 talks</td></tr>
+    <tr><td>Persona Memory</td><td>developer +18 lines, QAQC +9, product owner +7, task manager +6</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>The patch fixed most of 1.3.0: findings went from 19 (8 major) to 4 (2 major). UI/UX and security pass. Left for 1.3.2:
+  an extra press on a disabled Send moves focus off the box (S1c, F146), npm test is not steady under load (C3, F144), and a docs line for
+  the Main agent's R&amp;D clones (F145). F143 (a test that fails with TMPDIR unset) is minor.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Planning</td><td>Plan and tasking in 0.2 h; 4 tasks split by file owner, parallel, done in about an hour</td></tr>
+    <tr><td>Double row (S1a)</td><td>0 frames with both rows, sampled every animation frame (1.3.0: 11 to 47% of sends)</td></tr>
+    <tr><td>Send menu (S5a, S6a)</td><td>A sheet with 44 px entries at 819, 600, 480 and 390 px; 0 target misses</td></tr>
+    <tr><td>jo attach (J1-J3)</td><td>Hard links refused, also after the engine's save; the Main agent posts home from any folder; roots limited</td></tr>
+    <tr><td>Live input (A3a)</td><td>A long line is marked delivered only when whole, a 66 KB line included</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>One row needed 3 blocker tasks</td><td>T5, T6, T7 (the release maximum), about 1.8 of 2.9 build hours; C3 still failed, 5 of 7 runs</td><td>C3 named 5 test files but its gate was the whole npm test; unowned flaky files and long-lived stand-ins were found one at a time while building; the engine's 1 s sender check runs out under load (L6, L7)</td></tr>
+    <tr><td>Focus fix missed the disabled button</td><td>1 major (F146), 13 to 18 of 20 bursts</td><td>A disabled button gets no mousedown or click, so the focus guard never ran</td></tr>
+    <tr><td>Session scope in a row</td><td>1 question, settled in 2 minutes (M476)</td><td>The row grouped the Setup Agent with the Main agent; it is a project session</td></tr>
+    <tr><td>Shared machine</td><td>1 incident (M498)</td><td>A developer's pkill stopped every load burner, other agents' too</td></tr>
+  </table>
+
+  <h2>How each is fixed next time</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>3 blockers for C3</td><td>Task manager: a steadiness row's gate is the whole suite; at tasking run npm test under burners once and own every failing file and stand-in at once. Product owner: such a row names its gate scope and "0 stand-ins alive after npm test".</td></tr>
+    <tr><td>Stand-ins and margins</td><td>Developer: stand-ins exit when their engine is gone; order tests by state marks, not time; ports from listen(0); fetch with agent:false.</td></tr>
+    <tr><td>Disabled Send focus</td><td>QAQC and developer: focus rows press a disabled button too; every early return of a handler puts focus back.</td></tr>
+    <tr><td>Session scope</td><td>Task manager and product owner: check each session kind's real scope before a row groups them.</td></tr>
+    <tr><td>Burners</td><td>Developer: run burners in bash with your own pid list, never pkill.</td></tr>
+  </table>
+  <p>Not fixed yet: the engine's 1 s tokenless sender check under load (jo later L6, L7) and the C3 gate itself; both go to 1.3.2.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document turned the 19 findings into rows S1a to O1. It changed three times, each from a remark: the Setup Agent attaches like a
+  project session (M476), the C3 gate is the whole npm test (M508), and how a send with no id is matched to its stored copy (M514). The Product
+  Knowledge did not change: it is updated when a patch passes QAQC.</p>
+
+  <h2>What is next</h2>
+  <p>1.3.2 fixes S1c (focus on a disabled Send), C3 (a steady suite) and the docs line. The restart note (O1) waits until a patch passes QAQC.</p>
+</main>
+</body>
+</html>

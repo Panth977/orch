@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.4</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.4</h1>
+  <p class="sub">1.2.4 "Patch of 1.2.3" · patched · QAQC 2 of 3 aspects passed · 1 major left (R1, F147) · 1.2.5 planning</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.4" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in five minutes: agent pages and videos are file chips that open full screen; the files an R&amp;D agent attaches still do not step together with its answer.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 1 added while building (blocker T3), 3 of 3 done on the first attempt, 0 reworked, 0 rejected</td></tr>
+    <tr><td>Time</td><td>1.0 h plan to QAQC verdict: planning 0.1 h, tasking under 0.1, build 0.6, QAQC 0.2; 0.9 h queued behind 1.3.1 before that</td></tr>
+    <tr><td>Cost</td><td>$27.80: QAQC $13.89 (3 runs), developers $9.11 (3 runs), product owner $3.05, task manager $1.75</td></tr>
+    <tr><td>QAQC</td><td>UI/UX pass, code review pass, product expectation fail (1 major, F147)</td></tr>
+    <tr><td>Checks</td><td>Product expectation 160 of 174; npm test 425 of 425; the new chip test fails 14 of 14 on the old page</td></tr>
+    <tr><td>Thread</td><td>24 items: 3 developer decisions and 1 path request (all accepted), 2 non-blocking questions to the product owner, 4 lessons</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 talks</td></tr>
+    <tr><td>Persona Memory</td><td>QAQC +6 lines, product owner +2, developer +1 (and 3 merged), task manager +1</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>The owner's bug F142 is fixed: every page or video an agent puts in a message (R&amp;D answer, VIDEO: line, form video) is a 48 px file
+  chip, 0 frames in every thread, counted in Files N and the rail; a click opens the full-screen lightbox in at most 154 ms. Left for 1.2.5:
+  a picture and a PDF an R&amp;D agent hands with jo attach show as chips but step 2 of 2 in their own message, and the answer's video chip
+  opens alone (R1, F147).</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Speed</td><td>About 1 hour from plan to verdict; page and docs tasks ran side by side</td></tr>
+    <tr><td>Chips (K1-K7)</td><td>0 iframes in any message at 1440 and 390 px; old messages render the new way, nothing migrated</td></tr>
+    <tr><td>Look</td><td>Chips match the 1.2.0 image chip (180 x 48); the lightbox fills the screen, a video at the largest 16:9</td></tr>
+    <tr><td>Tests</td><td>425 of 425 on the build; the chip test fails 14 of 14 on the old page</td></tr>
+    <tr><td>Production</td><td>No lib/ change, no restart for 1.2.4; version stays 1.3.1</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>A row assumed, never run</td><td>1 major (F147), a whole patch: 1.2.5</td><td>The document said R1 needs nothing new (jo attach exists); but jo attach posts its own message and the lightbox steps only inside one message. Tests seeded one message with all files; only QAQC ran a real R&amp;D session</td></tr>
+    <tr><td>A test outside the page task</td><td>1 blocker task (T3), a few minutes</td><td>test/page-rail.test.mjs lifts filesOf from web/app.js by name; T1 changed filesOf, and its paths were locked</td></tr>
+    <tr><td>Chip rules not in the document</td><td>4 developer decisions, 1 confirm to the product owner</td><td>How an .html chip reads Video or Page and its size source were unwritten; all accepted as built</td></tr>
+  </table>
+
+  <h2>How each is fixed next time</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>R1 assumed</td><td>QAQC: grade a "files step together" row with a real stand-in R&amp;D session that runs the build's jo attach; a seed hides it. Task manager: a row the document says needs nothing new still gets a real run in a task's acceptance.</td></tr>
+    <tr><td>Blocker T3</td><td>Task manager and developer: grep test/ for every function a task changes and own each file that lifts it by name.</td></tr>
+    <tr><td>Chip rules</td><td>Product owner: a display rule lists every content kind a message carries, the label and size rules of each chip, and every view and test that draws it.</td></tr>
+  </table>
+  <p>Not fixed yet: the restart for lib/ changes since 1.2.0 is still due; its note (O1) has never run because no patch has passed.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document turned F142 into rows K1 to K7, R1, T1, V1, W1, DOC and O1. It changed once, at tasking: the release story card
+  stays an inline video, as part of a release page (M547). The chip's kind and size rules were confirmed in the thread (M561), not in the
+  document. The Product Knowledge did not change: it is updated when a patch passes QAQC.</p>
+
+  <h2>What is next</h2>
+  <p>1.2.5 makes the attached files and the answer's video step together in the lightbox (R1). The restart is still due.</p>
+</main>
+</body>
+</html>

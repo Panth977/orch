@@ -166,7 +166,7 @@ test('C4: pages open in a sandbox with no same-origin access; a pdf only when it
   assert.ok(!/allow-same-origin/.test(JS));
   assert.equal((JS.match(/<iframe[^>]*sandbox="allow-scripts[^"]*"/g) ?? []).length, 2, 'video page and page frames sandboxed');
   // Chrome draws no pdf in a sandboxed frame: the pdf frame is framed only after its answer says application/pdf.
-  assert.match(JS, /=== 'pdf' && !\(await isPdf\(f\.url\)\)\) \{[^}]*stage\.innerHTML = plainBox\(f\);/);
+  assert.match(JS, /=== 'pdf' && !\(await isPdf\(f\.url\)\)\) \{[^}]*paint\(plainBox\(f\)\);/);
   assert.match(JS, /\/\^application\\\/pdf\\s\*\(;\|\$\)\/i\.test\(r\.headers\.get\('content-type'\)/);
   assert.ok(JS.includes('Not saved on this device. Open it once online to keep it.'));
   assert.ok(JS.includes('Download for the rest'));
@@ -206,7 +206,7 @@ test('F1: a page and a video page are read by the page (saved by the service wor
   assert.match(JS, /fr\.srcdoc = frameDoc\(got\.text, f\.url\)/);
   // Offline with no copy (the service worker's mark, or a read that fails offline): the document's words.
   assert.match(JS, /x-orch-offline'\) === 'not-saved'/);
-  assert.match(JS, /else if \(got\?\.missing \|\| !\(ctx\.online\?\.\(\) \?\? true\)\) stage\.innerHTML = notSaved\(f\);/);
+  assert.match(JS, /else if \(got\?\.missing \|\| !\(ctx\.online\?\.\(\) \?\? true\)\) paint\(notSaved\(f\)\);/);
 });
 
 test('F1: frameDoc puts a <base> on the file address and the focus guard after <head>, never before the doctype', () => {

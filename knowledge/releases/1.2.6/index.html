@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.6 Patch of 1.2.5</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.2.6 Patch of 1.2.5</h1>
+  <p class="sub">Patch · fixes F148: on a phone a swipe does not step while a PDF or a page is shown. After 1.2.6 a swipe steps on every kind of file, and the page or PDF keeps its own touches.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.6 Patch of 1.2.5" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">F148, where a swipe goes after the fix, and how QAQC checks it.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.2.5 L1 asked that at 390 px a swipe steps through all 3 files (a.png, b.pdf, the answer page) and wraps. It steps only
+  on the picture: a PDF and a page are frames that fill the lightbox stage, so the touch goes into the frame and the lightbox
+  never sees it; a swipe on the head bar is taken by the browser (pointercancel). Buttons and keys already pass.
+  1.2.6 gives the lightbox swipe areas of its own that work on every kind of file, and fixes the head bar. Nothing else changes.</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>S Swipe on every file</td><td>Under 820 px a swipe on the head bar or the step bar steps on every kind; on a picture, text or the Download box a swipe on the stage too; inside a page or PDF touches stay with it.</td><td>S1-S4</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>A test, version, the page on the old lib/, the docs line, one note to the owner.</td><td>T1, V1, W1, DOC, O1</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <p>F148 fails a row of 1.2.5 (L1) inside the owner's F142 decision ("open in full screen", with swipe since 1.2.0), so no
+  question went to the owner. The details:</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Should a swipe over the page or PDF itself step?</td><td>No. A page is often a playground or a compare page: the owner scrolls it, zooms it and moves its controls. Touches inside a frame stay with the frame.</td></tr>
+      <tr><td>Where does a swipe step, then?</td><td>On two areas of the lightbox itself: the head bar (name, size, "n of N", Download, Close) and a new step bar under the frame. On a picture, text and the Download box the whole stage also steps, as today.</td></tr>
+      <tr><td>The step bar</td><td>Under 820 px only, and only while a page or a PDF is shown. 48 px tall, full width, below the frame (the frame gets 48 px less height). It shows "2 of 3 · swipe to step" centred, 13 px, muted. It holds no buttons and a tap on it does nothing. With one file there is no counter and no step bar (as 1.2.5 L3).</td></tr>
+      <tr><td>What counts as a swipe</td><td>A horizontal move of at least 40 px that is more horizontal than vertical. Leftward = next, rightward = previous, as on the picture today. One swipe steps once. A tap on Download or Close on the head bar still does its job; a swipe that starts on them steps and does not press them.</td></tr>
+      <tr><td>The arrow buttons</td><td>Stay where they are, as in 1.2.5.</td></tr>
+      <tr><td>Desktop (820 px and wider)</td><td>No change: no step bar; buttons, keys and a swipe on picture, text or Download box as 1.2.5.</td></tr>
+      <tr><td>Version</td><td>package.json "version" stays as the tree has it (1.3.1 or later), never lower. The lead tags the build v1.2.6.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row holds on <code>git archive &lt;build commit&gt;</code>, on a scratch engine
+  (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>) with the
+  placeholder projects Alpha, Beta (ids proja, projb) and the stand-ins <code>test/fake-claude.mjs</code>,
+  <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>. Phone: 390 x 844 with real touch input (isMobile, hasTouch, touch events, not mouse events).</p>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>The F148 case: the 1.2.5 L1 thread (attach a.png b.pdf, then a VIDEO: page). At 390 px, from each of the 3 chips, a swipe on the head bar steps through all 3 in thread order and wraps, whatever kind is shown.</td><td>The F147/F148 run again. From each chip: 4 swipes left, then 4 swipes right, on the head bar, starting on the name.</td><td>From each chip: every swipe moves "n of 3" by one; 3 of 3 reached; wraps both ways; 0 pointercancel ends a swipe</td></tr>
+      <tr><td>S2</td><td>On b.pdf and on the answer page a step bar shows under the frame with "n of 3 · swipe to step"; a swipe on it steps and wraps. It is not there on a.png, and not at 1440 px.</td><td>Same run: 4 swipes each way on the step bar from b.pdf and from the page; look at a.png and at 1440 px.</td><td>Every swipe steps once; step bar 48 px tall; absent where written</td></tr>
+      <tr><td>S3</td><td>On a.png (picture), a text file and the Download box, a swipe on the stage still steps (as 1.2.5). Inside the page and the PDF, a swipe or scroll does not step: the page scrolls, its controls work.</td><td>Swipe on the a.png stage; seed a .md and a .zip and swipe on their stage; scroll inside the page and the PDF and tap a control in the page.</td><td>Stage steps on the 3 kinds; 0 steps from inside a frame; the frame scrolls</td></tr>
+      <tr><td>S4</td><td>Nothing else moves: a tap (move under 40 px) on the head bar or step bar does not step; a tap on Download and Close still works; a vertical drag does not step. Every 1.2.5 L row and 1.2.4 K row still holds (buttons, keys, rail list, Missing skipped, 0 iframes in messages, close and focus).</td><td>Tap tests at 390 px; repeat the 1.2.5 L1-L4 checks on the build.</td><td>All hold</td></tr>
+      <tr><td>T1</td><td>A test pins S1-S4 on the swipe rule: a 40 px horizontal move on the head bar or step bar steps once (left next, right previous); 39 px or a more vertical move does not; the step bar exists only for page and PDF and only under 820 px. New file <code>test/lightbox-swipe.test.mjs</code>.</td><td>Read the test; npm test.</td><td>Passes</td></tr>
+      <tr><td>V1</td><td>npm test passes on a clean copy of the build commit; package.json "version" is unchanged from the starting tree (never lower).</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>W1</td><td>The patched page works on the OLD lib/ the live engine runs (c40a68c): the fix is in web/ only.</td><td>Build's web/ served by c40a68c's lib/ on a scratch engine; S1 there.</td><td>0 console errors; S1 holds</td></tr>
+      <tr><td>DOC</td><td>The docs say where a swipe steps (table below).</td><td>Read each named file.</td><td>Every row</td></tr>
+      <tr><td>O1</td><td>The owner is told once (main room and the 1.2.6 release thread), exactly: "1.2.6: on the phone, swipe on the viewer's top bar, or on the strip under a page or PDF, to step through the thread's files. Reload every open orch tab. No restart needed for 1.2.6." Plus one sentence: the restart that 1.2.0 to 1.2.3 lib/ changes need is still due; restart orch when convenient, then reload the tabs; nothing is migrated. This replaces every earlier O1 carried from 1.2.0 to 1.2.5. The team never restarts the engine (no jo up, jo down, launchctl or kill).</td><td>Read both.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S The lightbox on a phone, after 1.2.6</h2>
+  <figure class="mocks">
+  <div class="phone">
+    <div class="ph-head"><b>b.pdf</b> · 1 KB · 2 of 3 · Download · X <span class="muted">(swipe here: steps)</span></div>
+    <div class="ph-stage" style="height:300px;border:1px dashed var(--muted,#888);padding:8px">PDF frame: scroll and zoom stay with the PDF (no step)</div>
+    <div class="ph-foot" style="height:48px;text-align:center;line-height:48px">2 of 3 · swipe to step</div>
+  </div>
+  <figcaption>390 px, b.pdf shown: the head bar and the 48 px step bar take swipes; the frame between them keeps its touches.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Shown file</th><th>Head bar swipe</th><th>Stage swipe</th><th>Step bar</th></tr></thead>
+    <tbody>
+      <tr><td>Picture (a.png)</td><td>Steps</td><td>Steps (as 1.2.5)</td><td>None</td></tr>
+      <tr><td>Text, Download box</td><td>Steps</td><td>Steps</td><td>None</td></tr>
+      <tr><td>PDF (b.pdf)</td><td>Steps</td><td>Stays with the PDF</td><td>Shown, swipe steps</td></tr>
+      <tr><td>Page or video page (rnd-R1-1.html)</td><td>Steps</td><td>Stays with the page</td><td>Shown, swipe steps</td></tr>
+      <tr><td>Any, 1440 px</td><td>As 1.2.5</td><td>As 1.2.5</td><td>None</td></tr>
+    </tbody>
+  </table>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>New wording</th></tr></thead>
+    <tbody>
+      <tr><td><code>docs/architecture.html</code> (test table)</td><td>A row for <code>test/lightbox-swipe.test.mjs</code>: "lightbox swipe: 40 px on the head bar or the step bar steps once; the step bar shows only for a page or PDF under 820 px".</td></tr>
+      <tr><td><code>README.md</code> (the line "The arrows step through ...")</td><td>Add: "On a phone, swipe on the viewer's top bar, or on the strip under a page or PDF."</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Owned paths</h2>
+  <p>Every file the build changes, by full path: <code>web/files.js</code>, <code>web/files.css</code>,
+  <code>test/lightbox-swipe.test.mjs</code> (new), <code>docs/architecture.html</code>, <code>README.md</code>, and this document,
+  <code>knowledge/releases/1.2.6/index.html</code> with <code>knowledge/releases/1.2.6/assets/walkthrough.html</code>
+  and <code>knowledge/releases/1.2.6/assets/doc.css</code>. Tests that lift web/files.js helpers by name
+  (<code>test/page-files.test.mjs</code>, <code>test/lightbox-steps.test.mjs</code>, <code>test/page-rail.test.mjs</code>,
+  <code>test/video-chip.test.mjs</code>) go to the same task if it renames or changes a helper they lift.
+  lib/ and roles/ do not change in 1.2.6.</p>
+
+  <h2>Out of 1.2.6</h2>
+  <ul>
+    <li>A swipe that steps from inside a page or a PDF frame.</li>
+    <li>Pinch zoom, swipe down to close, or any new gesture.</li>
+    <li>Any lib/ change, migration or engine restart for 1.2.6.</li>
+    <li>The open 1.3.x findings: known, not 1.2.6 failures.</li>
+  </ul>
+</main>
+</body>
+</html>

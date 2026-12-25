@@ -85,8 +85,9 @@
 .oflb.out .oflb-scrim, .oflb.out .oflb-box { opacity: 0; }
 .oflb.out .oflb-box { transform: scale(.96); }
 .oflb.out { pointer-events: none; }
+/* 1.2.6: the head bar and the step bar take a swipe themselves; the browser starts no pan there (no pointercancel). */
 .oflb-head {
-  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 8px 6px 16px;
+  touch-action: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 8px 6px 16px;
   background: var(--raised); border-bottom: 1px solid var(--line); color: var(--text);
 }
 .oflb-t { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 13px; line-height: 1.4; }
@@ -106,8 +107,9 @@
 .oflb-v { width: min(100%, calc((100dvh - 120px) * 16 / 9)); aspect-ratio: 16 / 9; }
 .oflb-v video, .oflb-v iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
 .oflb-frame { width: 100%; height: 100%; border: 0; background: var(--surface-2); }
+/* The text scrolls up and down; a swipe across it still steps (a scroll box of its own would let the browser take it). */
 .oflb-text {
-  align-self: stretch; justify-self: stretch; margin: 0; padding: 16px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  touch-action: pan-y pinch-zoom; align-self: stretch; justify-self: stretch; margin: 0; padding: 16px; overflow: auto; white-space: pre-wrap; word-break: break-word;
   font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--text); background: var(--bg);
 }
 .oflb-stage:has(.oflb-text) { display: flex; flex-direction: column; }
@@ -125,6 +127,11 @@
 .oflb-prev { left: 12px; }
 .oflb-next { right: 12px; }
 .oflb.one .oflb-prev, .oflb.one .oflb-next { display: none; }
+/* 1.2.6 the step bar: under a page or a PDF, under 820 px only, with more than one file (see the block below). */
+.oflb-bar {
+  display: none; touch-action: none; flex: none; height: 48px; align-items: center; justify-content: center;
+  background: var(--raised); border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; user-select: none;
+}
 
 /* D2: under 820 px every target is at least 44 x 44 px; the lightbox fills the screen. */
 @media (max-width: 819.98px) {
@@ -136,6 +143,7 @@
   .oflb-head { flex-wrap: wrap; padding: 4px 4px 4px 12px; }
   .oflb-prev { left: 4px; }
   .oflb-next { right: 4px; }
+  .oflb.framed:not(.one) .oflb-bar { display: flex; }
 }
 
 /* D5: reduced motion turns every motion off. */

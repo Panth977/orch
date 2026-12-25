@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.1 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.1 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>3c788032b</code> (T1 to T7) · checked 2026-12-25 on <code>git archive 3c788032b</code></p>
+
+  <iframe class="video" title="Video: 1.3.1 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, why C3 fails (agent-origin G1a under load), and the result.</p>
+
+  <h2>Result: fail, 1 major, 1 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review</td><td>Fail</td><td>0</td><td>1</td><td>1</td><td>12</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Seven npm test runs: runs 3 and 6 failed">
+    <g font-size="13" text-anchor="middle">
+      <rect x="10" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="55" y="60">1 pass</text>
+      <rect x="110" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="155" y="60">2 pass</text>
+      <rect x="210" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><text x="255" y="60">3 FAIL</text>
+      <rect x="310" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="355" y="60">4 pass</text>
+      <rect x="410" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="455" y="60">5 pass</text>
+      <rect x="510" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><text x="555" y="60">6 FAIL</text>
+      <rect x="610" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="655" y="60">7 pass</text>
+      <text x="255" y="105">plain, load 225</text><text x="605" y="105">runs 6, 7: 10 burners</text>
+    </g>
+  </svg>
+  <figcaption>C3: 5 of 7 npm test runs on the clean copy had 0 failures; the gate is 7 of 7. Both failures are test/agent-origin.test.mjs G1a.</figcaption>
+  </figure>
+
+  <h2>How</h2>
+  <ul>
+    <li><code>git archive 3c788032b</code> to a temp folder; npm test 5 times with a clean environment, 2 times with 10 <code>yes &gt; /dev/null</code> (one per core), once with this agent's JO_* kept (V1). Load is the 1-minute average at each run's end; other agents' work was running too.</li>
+    <li>C2 probe: a second copy of the build where <code>lib/engine.mjs</code> and <code>bin/jo.mjs</code> log every start without JO_CLAUDE_BIN, and the default <code>claudeBin</code> (<code>lib/config.mjs:38</code>) points at a sentinel that logs any call; whole npm test there.</li>
+    <li>A reviewer subagent read the T1 to T3 diffs and proved each with a small node script on a copy (<code>obLanded</code> lifted from the build, a real FIFO, a 20 s symlink swap race).</li>
+    <li>Comments, CSS and docs read at their lines.</li>
+  </ul>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>C1</td><td>refusal() comment</td><td>above refusal()</td><td>lib/commands.mjs:42-43, isRequest has its own comment at :35</td><td>yes</td></tr>
+    <tr><td>C1</td><td>attach handler outside the R&amp;D messages section</td><td>own header</td><td>attach at :576 under its own header; R&amp;D messages header at :595 above lead.message</td><td>yes</td></tr>
+    <tr><td>C1</td><td>.rmbar comment, dead .split .sp-send padding</td><td>0 leftovers</td><td>0 "rmbar" in web/app.css; glow keyframes comment names .step (:262); one padding line (:1271, 8 px)</td><td>yes</td></tr>
+    <tr><td>C2</td><td>engines started without JO_CLAUDE_BIN</td><td>0</td><td>0 engine starts logged; sentinel claude called 0 times (npm test 411/411 on the probe copy)</td><td>yes</td></tr>
+    <tr><td>C2</td><td>jo processes without JO_CLAUDE_BIN</td><td>none can reach claude</td><td>220 jo calls (lead-message 55, task 42, attach 30, ...); jo starts a process only in <code>jo up</code> (bin/jo.mjs:550), which no test runs</td><td>yes (note)</td></tr>
+    <tr><td>C3</td><td>npm test, 5 plain + 2 with burners</td><td>7 of 7, 0 failures</td><td>5 of 7 (runs 3 and 6 failed, 2 each); see F1</td><td>no</td></tr>
+    <tr><td>C3</td><td>ports</td><td>no shared ranges</td><td>every engine test takes a system port (listen 0, kept only at 50000 or above); 0 fixed or random ranges found</td><td>yes</td></tr>
+    <tr><td>C3</td><td>stand-ins left running</td><td>0 new with ppid 1</td><td>40 before and after every run (other agents'), 0 added</td><td>yes</td></tr>
+    <tr><td>V1</td><td>npm test with the agent's JO_* kept</td><td>0 failures, at least the 1.3.0 count</td><td>411 / 411 (run 8); package.json 1.3.1</td><td>yes</td></tr>
+    <tr><td>T1</td><td>outbox entry hidden only by its own cid; refused always shown</td><td>as the row</td><td>web/app.js:322-342 obLanded/waiting against state.cids (lib/server.mjs once()); 4 cases by script all right</td><td>yes</td></tr>
+    <tr><td>T3</td><td>marked delivered only after the whole line</td><td>as the row</td><td>real FIFO: 60124-byte line (20124 chars of a 3-byte sign) "part", second write "busy", then read back whole and settled "sent"; stalled write "failed", inputBroken; bytes counted with Buffer</td><td>yes</td></tr>
+    <tr><td>T2</td><td>nlink on the opened file, dev/ino around open</td><td>as the row</td><td>fstat nlink before and after read; 83947 symlink-swap tries in 20 s, 0 secret reads</td><td>yes</td></tr>
+    <tr><td>DOC</td><td>docs move with behaviour</td><td>docs say what the code does</td><td>bin/jo.mjs header, docs/cli.html, docs/api.html updated for J1, J2; Main agent's R&amp;D clones missing, see F2</td><td>no (minor)</td></tr>
+  </table>
+
+  <h2>Runs</h2>
+  <table>
+    <tr><th>Run</th><th>Env</th><th>Burners</th><th>Seconds</th><th>Load at end</th><th>Pass / tests</th><th>Failed</th></tr>
+    <tr><td>1</td><td>clean</td><td>0</td><td>238</td><td>132</td><td>411 / 411</td><td>-</td></tr>
+    <tr><td>2</td><td>clean</td><td>0</td><td>113</td><td>139</td><td>411 / 411</td><td>-</td></tr>
+    <tr><td>3</td><td>clean</td><td>0</td><td>521</td><td>225</td><td>409 / 411</td><td>agent-origin G1a (f117-no-wait, 178 reruns)</td></tr>
+    <tr><td>4</td><td>clean</td><td>0</td><td>105</td><td>165</td><td>411 / 411</td><td>-</td></tr>
+    <tr><td>5</td><td>clean</td><td>0</td><td>93</td><td>157</td><td>411 / 411</td><td>-</td></tr>
+    <tr><td>6</td><td>clean</td><td>10</td><td>265</td><td>149</td><td>409 / 411</td><td>agent-origin G1a (f115, 45 reruns)</td></tr>
+    <tr><td>7</td><td>clean</td><td>10</td><td>151</td><td>140</td><td>411 / 411</td><td>-</td></tr>
+    <tr><td>8 (V1)</td><td>agent JO_*</td><td>0</td><td>90</td><td>144</td><td>411 / 411</td><td>-</td></tr>
+    <tr><td>C2 probe</td><td>clean</td><td>0</td><td>-</td><td>-</td><td>411 / 411</td><td>-</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>F1 major: npm test is not steady under load (C3)</h3>
+  <ul>
+    <li><strong>Where</strong>: <code>test/agent-origin.test.mjs:611-618</code> (at most 10 rerun rounds of cases whose 1 s sender lookup ran out) and <code>:639</code> (every case must end "tokenless sender is agent"); the 1 s limit is <code>lib/server.mjs</code> ORIGIN_MS.</li>
+    <li><strong>Proof</strong>: run 3 (no burners, load 225): <code>not ok 16 - G1a ... error: 'f117-no-wait http root: ... lead.approve RM1 refused: tokenless sender is not known within 1 s'</code>, diagnostic "178 case runs had a lookup over 1 s and ran again". Run 6 (10 burners): same assert, case <code>f115 http root</code>, 45 reruns. Logs: /tmp/a250/run3.log:182-191, /tmp/a250/run6.log:182.</li>
+    <li><strong>Expected</strong>: 7 of 7 runs with 0 failures; no assert rests on a real-time margin a loaded machine can miss.</li>
+    <li><strong>Actual</strong>: 5 of 7; the G1a assert still rests on the engine answering the 1 s lookup in time within 10 tries, which a loaded machine misses.</li>
+  </ul>
+  <h3>F2 minor: docs leave out the Main agent's R&amp;D clones</h3>
+  <ul>
+    <li><strong>Where</strong>: <code>docs/cli.html</code> jo attach row and <code>docs/api.html</code> attach row: "The Main agent: a temp folder or the repository of any project orch knows"; <code>lib/commands.mjs:998</code> attachRoots also allows <code>rnd.clonesDir(c)</code> of every non-archived project.</li>
+    <li><strong>Proof</strong>: <code>lib/commands.mjs:998</code> <code>[...all.filter((x) =&gt; !x.archived).flatMap(({ c }) =&gt; [c.repo, rnd.clonesDir(c)]), ...temp]</code>; release row J3 says "the repository (or R&amp;D clone) of a project orch knows".</li>
+    <li><strong>Expected</strong>: docs move with behaviour (CLAUDE.md): the attach rows name the R&amp;D clones too.</li>
+    <li><strong>Actual</strong>: clones and the archived-project exclusion are not named.</li>
+  </ul>
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>Real-time asserts remain in files this release did not touch: <code>test/home-settings.test.mjs:240</code> (under 1 s), <code>test/room.test.mjs:153</code> (under 1 s), <code>test/speed.test.mjs:21</code> (under 9 s). None failed in 9 runs.</li>
+    <li><code>lib/server.mjs:323</code> once() stores the cid cut to 80 characters but looks up and the page compares the full one; page cids are about 20 characters, so not reachable (older than this diff).</li>
+    <li>T3: the writing mark is saved at the end of the tick, after the bytes are in the pipe; a crash in that window restarts with no mark. A3a restart cases are graded by the expect aspect.</li>
+  </ul>
+</main>
+</body>
+</html>

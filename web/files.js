@@ -227,7 +227,7 @@
   const plainBox = (f) => `<div class="oflb-msg"><span class="oflb-mark">${MARK[f.kind]}</span><p>${esc(f.name)}</p><p class="oflb-sub">${esc(line2(f))}</p><a class="oflb-btn" href="${esc(f.url)}" download="${esc(f.name)}">Download</a></div>`;
   function stageHtml(f) {
     const open = f.plain ? kindOf(f.name) : f.kind;
-    if (open === 'image') return `<img class="oflb-img" src="${esc(f.url)}" alt="${esc(f.name)}">`;
+    if (open === 'image') return `<img class="oflb-img" draggable="false" src="${esc(f.url)}" alt="${esc(f.name)}">`;
     if (open === 'video' && /\.(mp4|webm)$/i.test(f.name)) return `<div class="oflb-v"><video src="${esc(f.url)}" controls autoplay playsinline></video></div>`;
     // A TSVG video page plays in a frame that cannot reach this page (an opaque origin): its own scripts run.
     // Both frames are drawn with no address: show() reads the file through this page and gives it as srcdoc (F1).
@@ -320,6 +320,21 @@
       return r.ok && /^application\/pdf\s*(;|$)/i.test(r.headers.get('content-type') ?? '');
     } catch { return false; } finally { clearTimeout(timer); }
   }
+  // 1.2.6 (F148): a page or a PDF is a frame that keeps every touch on it, so the lightbox never sees a swipe there.
+  // A swipe steps on the head bar on every kind, on the step bar under a frame (under 820 px, files.css), and on
+  // the stage while it holds no frame (a picture, text, the Download box). One rule for every area: at least 40 px
+  // across and more across than up or down; leftward is the next file. 1 next, -1 previous, 0 no step.
+  const SWIPE_MIN = 40;
+  const swipeStep = (dx, dy) => (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : -1) : 0);
+  const hasFrame = (html) => /<iframe\b/i.test(String(html ?? ''));
+  // Where a touch starts decides if it may step: the head bar (Download and Close too: a swipe from them steps and
+  // does not press them), the step bar, or a stage with no frame and no zoomed picture (that one scrolls).
+  function swipeArea(t, el) {
+    if (!t?.closest) return false;
+    if (t.closest('.oflb-head, .oflb-bar')) return true;
+    const st = t.closest('.oflb-stage');
+    return !!st && !st.classList.contains('full') && !el.classList.contains('framed');
+  }
   function stopMedia(el) {
     for (const v of el?.querySelectorAll?.('video, audio') ?? []) { try { v.pause(); } catch {} v.removeAttribute('src'); try { v.load(); } catch {} }
     for (const fr of el?.querySelectorAll?.('iframe') ?? []) fr.remove();
@@ -336,23 +351,28 @@
     const dl = el.querySelector('.oflb-dl');
     dl.href = f.url;
     dl.setAttribute('download', f.name);
+    const bar = el.querySelector('.oflb-bar');
+    if (bar) bar.textContent = n > 1 ? `${i + 1} of ${n} · swipe to step` : '';
     const stage = el.querySelector('.oflb-stage');
+    // What the stage holds decides its swipes: a frame keeps its own touches and the step bar takes them instead.
+    const paint = (h) => { stage.innerHTML = h; el.classList.toggle('framed', hasFrame(h)); };
     stage.classList.remove('full');
     lb.ac?.abort();
     stopMedia(stage);
+    el.classList.remove('framed'); // the old frame is gone; a slow PDF check draws no stale step bar
     let saved = true;
     if (!(ctx.online?.() ?? true)) {
-      stage.innerHTML = '<div class="oflb-msg"><p class="oflb-sub">Looking for the saved copy</p></div>';
+      paint('<div class="oflb-msg"><p class="oflb-sub">Looking for the saved copy</p></div>');
       try { saved = await ctx.saved(f.url); } catch { saved = false; }
       if (!lb || lb.gen !== gen) return;
     }
     if (saved && (f.plain ? kindOf(f.name) : f.kind) === 'pdf' && !(await isPdf(f.url))) {
       if (!lb || lb.gen !== gen) return;
-      stage.innerHTML = plainBox(f);
+      paint(plainBox(f));
       return;
     }
     if (!lb || lb.gen !== gen) return;
-    stage.innerHTML = saved ? stageHtml(f) : notSaved(f);
+    paint(saved ? stageHtml(f) : notSaved(f));
     let fr = saved && framed(f) && stage.querySelector('iframe[data-frame]');
     if (fr) {
       let got = null;
@@ -361,11 +381,11 @@
       if (got?.text != null && /\.html?$/i.test(f.url.split('?')[0])) {
         // What the file is decides the frame: a TSVG page plays at 16:9, any other page fills the lightbox.
         const want = isTsvg(got.text) ? 'video' : 'page';
-        if (want !== (f.plain ? kindOf(f.name) : f.kind)) { stage.innerHTML = stageHtml({ ...f, kind: want, plain: false }); fr = stage.querySelector('iframe[data-frame]'); }
+        if (want !== (f.plain ? kindOf(f.name) : f.kind)) { paint(stageHtml({ ...f, kind: want, plain: false })); fr = stage.querySelector('iframe[data-frame]'); }
         if (learn(f.url, want)) { try { ctx.learned?.(); } catch {} }
       }
       if (got?.text != null) fr.srcdoc = frameDoc(got.text, f.url);
-      else if (got?.missing || !(ctx.online?.() ?? true)) stage.innerHTML = notSaved(f);
+      else if (got?.missing || !(ctx.online?.() ?? true)) paint(notSaved(f));
       else fr.src = f.url; // read failed online (too big, an old engine's answer): open it by its address, as 1.2.0
       return;
     }
@@ -379,7 +399,7 @@
         if (more) pre.insertAdjacentHTML('afterend', `<a class="oflb-btn oflb-rest" href="${esc(f.url)}" download="${esc(f.name)}">Download for the rest</a>`);
       } catch {
         if (!lb || lb.gen !== gen) return;
-        stage.innerHTML = plainBox(f);
+        paint(plainBox(f));
       }
     }
   }
@@ -397,29 +417,36 @@
 <div class="oflb-box">
   <div class="oflb-head">
     <div class="oflb-t"><b class="oflb-name"></b><span class="oflb-meta"></span></div>
-    <div class="oflb-act">${fromRail ? '<button type="button" class="oflb-btn" data-lb-go>Go to message</button>' : ''}<a class="oflb-btn oflb-dl" href="#">Download</a><button type="button" class="oflb-ic" data-lb-close aria-label="Close">${ICON.close}</button></div>
+    <div class="oflb-act">${fromRail ? '<button type="button" class="oflb-btn" data-lb-go>Go to message</button>' : ''}<a class="oflb-btn oflb-dl" href="#" draggable="false">Download</a><button type="button" class="oflb-ic" data-lb-close aria-label="Close">${ICON.close}</button></div>
   </div>
   <div class="oflb-stage" data-lb-stage></div>
+  <div class="oflb-bar" aria-hidden="true"></div>
   <button type="button" class="oflb-ic oflb-prev" data-lb-step="-1" aria-label="Previous file">${ICON.prev}</button>
   <button type="button" class="oflb-ic oflb-next" data-lb-step="1" aria-label="Next file">${ICON.next}</button>
 </div>`;
     el.addEventListener('click', (e) => {
       const t = e.target;
+      // The click a swipe ends with presses nothing: no download, no close, no second step.
+      if (Date.now() - swiped < 400) { e.preventDefault?.(); return; }
       if (t.closest?.('[data-lb-step]')) return step(Number(t.closest('[data-lb-step]').getAttribute('data-lb-step')));
       if (t.closest?.('[data-lb-go]')) { const f = lb.list[lb.i]; const k = f.msg ?? lb.key; close(); whenBack(() => ctx.goTo?.(k)); return; }
-      if (Date.now() - swiped < 400) return; // the click a swipe ends with
       if (t.closest?.('[data-lb-close]')) return close();
       if (t.hasAttribute?.('data-lb-stage') && !t.classList.contains('full')) return close();
       if (t.classList?.contains('oflb-img')) t.parentElement.classList.toggle('full');
     });
-    // A swipe on a phone steps; a zoomed picture scrolls instead.
-    let sx = null, sy = 0, swiped = 0;
-    el.addEventListener('pointerdown', (e) => { if (e.isPrimary) { sx = e.clientX; sy = e.clientY; } });
-    el.addEventListener('pointerup', (e) => {
-      if (sx == null || !lb) return;
-      const dx = e.clientX - sx, dy = e.clientY - sy;
+    // A swipe steps once, from where swipeArea() allows; a zoomed picture scrolls instead. The head bar and the step
+    // bar take no browser pan (touch-action: none in files.css), so a swipe there ends in pointerup, not pointercancel.
+    let sx = null, sy = 0, sid = null, swiped = 0;
+    el.addEventListener('pointerdown', (e) => {
       sx = null;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy) && !el.querySelector('.oflb-stage.full')) { swiped = Date.now(); step(dx < 0 ? 1 : -1); }
+      if (!e.isPrimary || !swipeArea(e.target, el)) return;
+      sx = e.clientX; sy = e.clientY; sid = e.pointerId;
+    });
+    el.addEventListener('pointerup', (e) => {
+      if (sx == null || !lb || e.pointerId !== sid) return;
+      const d = swipeStep(e.clientX - sx, e.clientY - sy);
+      sx = null;
+      if (d && lb.list.length > 1) { swiped = Date.now(); step(d); }
     });
     el.addEventListener('pointercancel', () => { sx = null; });
     return el;
@@ -543,5 +570,5 @@
     if (!now) to?.focus?.({ preventScroll: true });
   }
 
-  window.orchFiles = { kindOf, chips, rail, bind, open, close, sizeText, cutName, norm, framed, frameDoc, isTsvg, learned, isOpen: () => !!lb };
+  window.orchFiles = { swipeStep, swipeArea, hasFrame, kindOf, chips, rail, bind, open, close, sizeText, cutName, norm, framed, frameDoc, isTsvg, learned, isOpen: () => !!lb };
 })();

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.5</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.5</h1>
+  <p class="sub">1.2.5 "Patch of 1.2.4" · patched · QAQC 1 of 2 aspects passed · F147 fixed · 1 new major (swipe, F148) · 1.2.6 planning</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.5" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in five minutes: the R&amp;D files and the answer's video now step 3 of 3 together; on a phone a swipe still does nothing while a PDF or a page is shown.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, 0 reworked, 0 rejected</td></tr>
+    <tr><td>Time</td><td>0.9 h plan to QAQC verdict: planning 2 min, tasking 4 min, build 16 min, QAQC 29 min</td></tr>
+    <tr><td>Cost</td><td>$24.76: QAQC $13.59 (2 runs), developers $5.96 (2 runs), product owner $3.08, task manager $2.15</td></tr>
+    <tr><td>QAQC</td><td>Code review pass, product expectation fail (1 major, F148)</td></tr>
+    <tr><td>Checks</td><td>Product expectation 304 of 315; npm test 438 of 438; the new lightbox test fails 11 of 13 on the 1.2.4 page</td></tr>
+    <tr><td>Thread</td><td>12 items: 2 product questions at tasking (both answered), 1 developer decision (accepted), 1 lesson, 1 later item</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 talks</td></tr>
+    <tr><td>Persona Memory</td><td>QAQC +2 entries, product owner +2, task manager +3, developer 2 merged</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>F147 is fixed: in the real R&amp;D run (jo attach a.png b.pdf, then a VIDEO: answer) every chip opens the lightbox at "n of 3" and the
+  arrows and keys step to 3 of 3 and wrap, at 1440 and 390 px, also on the old lib/. The step list is the rail read in reverse, in the Lead
+  room, the R&amp;D thread, an agent view and a task view. Left for 1.2.6: at 390 px a swipe does not step while a PDF or a page is shown
+  (F148).</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Speed</td><td>Under 1 hour from plan to verdict, the fastest release so far</td></tr>
+    <tr><td>Tasking</td><td>2 product questions asked before splitting (step order, agent and task views), answered within tasking (M573)</td></tr>
+    <tr><td>Build</td><td>2 tasks side by side, both on the first attempt; 1 decision, accepted with no rework</td></tr>
+    <tr><td>Proof</td><td>A real stand-in R&amp;D session, as the 1.2.4 lesson asked; 438 of 438 tests; the new test fails 11 of 13 on 1.2.4</td></tr>
+    <tr><td>Production</td><td>No lib/ change, no restart for 1.2.5; version stays 1.3.1</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>A named input left out of the task</td><td>1 major (F148), a third patch for this feature: 1.2.6</td><td>Row L1 says "at 390 px also swipe"; T1's acceptance named buttons and keys only. A PDF or page frame fills the lightbox and takes the touch, so the listener never hears it</td></tr>
+    <tr><td>Two count rules that clash</td><td>1 later item (L1)</td><td>The document asks for "the same N as Files N" and "Missing not counted"; the rail counts a Missing chip, the lightbox does not</td></tr>
+    <tr><td>Restart note carried again</td><td>5 copies of O1, never run</td><td>The note runs only after QAQC passes; no 1.2.x patch has passed since 1.2.3</td></tr>
+  </table>
+
+  <h2>How each is fixed next time</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>Swipe left out</td><td>QAQC: swipe on every file kind, never only the picture; a frame eats the touch. Task manager: every input a row names goes word for word into the task's acceptance, on every file kind the viewer shows.</td></tr>
+    <tr><td>Rows that join two messages (the 1.2.4 cause, kept)</td><td>Product owner: a joining row says how each part is stored and which list steps them; a "same list and order as X" rule checks X's order first.</td></tr>
+    <tr><td>Privacy scan in zsh</td><td>Developer: run file-list scans in bash with an array and nullglob.</td></tr>
+  </table>
+  <p>Not fixed yet: the Files N count rule (L1) and the restart for lib/ changes since 1.2.0.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document turned F147 into rows L1 to L4, T1, W1, V1, DOC and O1. It changed once, at tasking (M573): the lightbox steps in
+  thread order, oldest first, so the step list is the rail reversed; agent and task views step their own rail. The docs got one README
+  sentence and one test row. The Product Knowledge did not change: it is updated when a patch passes QAQC.</p>
+
+  <h2>What is next</h2>
+  <p>1.2.6 makes a swipe step on PDFs and pages at 390 px (F148). The restart is still due.</p>
+</main>
+</body>
+</html>

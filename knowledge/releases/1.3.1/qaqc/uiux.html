@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.1 QAQC: UI/UX and accessibility</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.1 QAQC: UI/UX and accessibility</h1>
+  <p class="sub">Build commit <code>3c788032b</code> · checked 2026-12-25 on <code>git archive 3c788032b</code>, a scratch engine with placeholder projects Alpha, Beta, Gamma, Delta and owner "Owner"; control: <code>git archive c178eee</code> (1.3.0) on a second scratch engine. Headless Chromium at 390x844, 480, 600, 819, 820 and 1440x900. Every non-GET request was blocked in the page. Look and reach only; the behaviour of the S1 rows is the expect aspect's.</p>
+
+  <iframe class="video" title="Video: 1.3.1 UI/UX and accessibility" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">Every row this aspect grades passes: the sheet and 44 px entries under 820 px, the draw name box marked, the 1.3.0 look kept. 0 failures. Verdict pass.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Expectation</th><th>Verdict</th><th>Measured</th></tr></thead>
+    <tbody>
+      <tr><td>S5a</td><td>Under 820 px the dropdown is a sheet, full width minus 16 px, opening upward; 280 px from 820 px; long entry whole from 480 px</td><td>Pass</td><td>Menu width 374 / 464 / 584 / 803 at 390 / 480 / 600 / 819 (left 8, viewport minus 16); 280 at 820 and 1440; menu bottom above the Send part at every width; "Product owner A51 · add to its request" not cut at 390 to 819 (cut at 820, as 1.3.0)</td></tr>
+      <tr><td>S6a</td><td>Under 820 px every button.smi at least 44 x 44</td><td>Pass</td><td>20 of 20 entries 44 px tall (360 / 450 / 570 / 789 wide) at 390 / 480 / 600 / 819; 40 px at 820 and 1440, as 1.3.0</td></tr>
+      <tr><td>S6 sweep</td><td>Every a, button, input, [role=button] at least 44 x 44 under 820 px, every route, menu open</td><td>Pass</td><td>0 misses: 1083 targets at 819, 1158 at 600, 1188 at 480, 1219 at 390 (21 routes); no horizontal scroll; box 176 px wide at 390 (gate 160)</td></tr>
+      <tr><td>B1a</td><td>The web/draw.html name box carries the six no-autofill attributes; the test covers draw.html</td><td>Pass</td><td>6 of 6 from Attach &gt; Drawing and from a chip's mark-up, at 1440 and 390 (1.3.0 control: 0 of 6); test/no-autofill.test.mjs 4 of 4 pass on the build, 2 fail with 1.3.0's web/; every other box at 1440 and 390: 79 read, 0 missing</td></tr>
+      <tr><td>Look kept</td><td>S1a to S3a changes keep the 1.3.0 look: no layout shift, contrast</td><td>Pass</td><td>108 element boxes (composer, row, box, Send, target part, attach, last bubble, thread; 6 widths, Lead room and R&amp;D) identical to 1.3.0; layout shift on menu open 0 at every width; load shift equal to 1.3.0 (0.0023 at 820, 0.0008 at 1440); menu text contrast min 5.69:1 (heads 12 px), entries 14.24:1</td></tr>
+      <tr><td>S3a look</td><td>A box at its cap keeps scrolling inside after a composer redraw</td><td>Pass</td><td>30 lines at 1440 and 600: box 360 px, overflow-y auto before and after the menu opens and closes, scroll position 100 kept, wheel scrolls to 260 / 300 (1.3.0 control: overflow hidden, wheel does nothing)</td></tr>
+      <tr><td>B1 Safari, iPhone</td><td>Real Safari or iPhone pop-up check</td><td>Out of the patch</td><td>The owner checks after (release document)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Checks</h2>
+  <figure><svg viewBox="0 0 720 170" width="720" role="img" aria-label="Checks per row: all passed" style="max-width:100%;font:13px sans-serif">
+    <g fill="#888"><text x="0" y="30">S5a menu box (7 widths)</text><text x="0" y="70">S6a entries (35) and sweep (4 widths)</text><text x="0" y="110">B1a name box (4) and test (4)</text><text x="0" y="150">Look kept and S3a (28)</text></g>
+    <rect x="290" y="16" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="56" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="96" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="136" width="380" height="20" fill="#4cc38a"/>
+  </svg><figcaption>Green: passed. No row failed.</figcaption></figure>
+
+  <h3>S5a, S6a: the Send menu by width</h3>
+  <table>
+    <thead><tr><th>Width</th><th>Menu left, width</th><th>Expected width</th><th>Opens upward</th><th>Entries (w x h)</th><th>Long entry</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>390</td><td>8, 374</td><td>374</td><td>yes (bottom 780, Send top 792)</td><td>5 x 360 x 44</td><td>whole</td><td>yes</td></tr>
+      <tr><td>480</td><td>8, 464</td><td>464</td><td>yes</td><td>5 x 450 x 44</td><td>whole</td><td>yes</td></tr>
+      <tr><td>600</td><td>8, 584</td><td>584</td><td>yes</td><td>5 x 570 x 44</td><td>whole</td><td>yes</td></tr>
+      <tr><td>819</td><td>8, 803</td><td>803</td><td>yes</td><td>5 x 789 x 44</td><td>whole</td><td>yes</td></tr>
+      <tr><td>820</td><td>516, 280</td><td>280</td><td>yes</td><td>5 x 266 x 40</td><td>ellipsis (as 1.3.0)</td><td>yes</td></tr>
+      <tr><td>1440</td><td>816, 280</td><td>280</td><td>yes</td><td>5 x 266 x 40</td><td>ellipsis (as 1.3.0)</td><td>yes</td></tr>
+    </tbody>
+  </table>
+  <p>How: <code>getBoundingClientRect</code> of <code>#sendMenu</code> and every <code>button.smi</code> after a click on <code>#sendTo</code> in Alpha's Lead room, with an open request (A51) and two room agents injected into the payload. The rules sit in the <code>max-width: 819.98px</code> block (web/app.css:1265), so widths between 819 and 820 px (zoom, fractional viewports) get the sheet too; headless Chromium takes only whole CSS pixels, so 819.98 itself was read from the code.</p>
+  <figure><img src="shots/uiux-sheet-600.png" alt="Lead room at 600 px with the Send menu open as a full-width sheet, entries 44 px" width="300"> <img src="shots/uiux-sheet-819.png" alt="Lead room at 819 px with the Send menu as a sheet 803 px wide" width="410"> <img src="shots/uiux-popover-820.png" alt="Lead room at 820 px with the 280 px popover" width="410"><figcaption>The sheet at 600 and 819 px; the 280 px popover at 820 px.</figcaption></figure>
+
+  <h3>B1a: the drawing editor's name box</h3>
+  <table>
+    <thead><tr><th>Way in</th><th>Width</th><th>Build: attributes set</th><th>1.3.0 control</th></tr></thead>
+    <tbody>
+      <tr><td>Attach &gt; Drawing</td><td>1440</td><td>6 of 6, name search-attname</td><td>0 of 6</td></tr>
+      <tr><td>Attach &gt; Drawing</td><td>390</td><td>6 of 6</td><td>0 of 6</td></tr>
+      <tr><td>File chip &gt; mark-up</td><td>1440</td><td>6 of 6</td><td>0 of 6</td></tr>
+      <tr><td>File chip &gt; mark-up</td><td>390</td><td>6 of 6</td><td>0 of 6</td></tr>
+    </tbody>
+  </table>
+  <p>Read inside the <code>iframe</code> (web/draw.html): <code>autocomplete="off" autocorrect="off" autocapitalize="off" data-1p-ignore="" data-lpignore="true" data-form-type="other"</code>. Test: <code>node --test test/no-autofill.test.mjs</code> on the build archive, 4 pass; the same test with web/ from 1.3.0 fails tests 1 and 4, so it would have caught F137.</p>
+  <figure><img src="shots/uiux-draw-name-1440.png" alt="The drawing editor over the Lead room at 1440 px with its name box" width="720"><figcaption>The drawing editor at 1440 px; its name box carries the six attributes.</figcaption></figure>
+
+  <h3>Look kept (S1a to S3a)</h3>
+  <table>
+    <thead><tr><th>Check</th><th>Build</th><th>1.3.0</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>Composer row box at 390 / 480 / 600 / 819 / 820 / 1440</td><td>[10,792,370,44] / [10,848,460,44] / [10,848,580,44] / [12,838,795,44] / [284,842,512,40] / [284,842,812,40]</td><td>identical</td><td>yes</td></tr>
+      <tr><td>Attach menu box (moved anchor under 820 px)</td><td>290 x 128, left of the row, 8 px above</td><td>identical</td><td>yes</td></tr>
+      <tr><td>Layout shift when the menu opens</td><td>0 at every width</td><td>0</td><td>yes</td></tr>
+      <tr><td>Layout shift on load</td><td>0 to 0.0023</td><td>same values</td><td>yes</td></tr>
+      <tr><td>Menu contrast (min)</td><td>5.69:1 heads #8a94a2 on #151a21; entries 14.24:1</td><td>same</td><td>yes</td></tr>
+      <tr><td>S3a: overflow after the menu redraws the composer</td><td>auto, wheel scrolls</td><td>hidden, wheel does nothing</td><td>yes</td></tr>
+    </tbody>
+  </table>
+  <p>Notes: the "Waiting to send" row's look is unchanged (no CSS change for .obwait; S1a changed only which rows are drawn, graded by expect). Headless Chromium on macOS draws overlay scroll bars, so "scroll bar shown" was graded as overflow-y auto plus a working wheel scroll. The only page error on every route is the video frame's sandboxed service worker message, the same on 1.3.0.</p>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+</main>
+</body>
+</html>
