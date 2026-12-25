@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>8d88a2c8c</code> · checked 2026-12-25 on <code>git archive 8d88a2c8c</code>, four scratch engines (own ORCH_HOME and ports 48310-48341, projects Alpha <code>proja</code>, Beta <code>projb</code>, owner "Owner"), real tokens over HTTP and jo, headless Chromium and Chrome for frames</p>
+
+  <iframe class="video" title="Video: 1.2.0 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What the four checkers covered, the one gate that fails, what held, and the verdict.</p>
+
+  <h2>Result: fail, 1 major and 1 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security</td><td>Fail</td><td>0</td><td>1</td><td>1</td><td>136 (4 harnesses)</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Area</th><th>Rows</th><th>Checks</th><th>Result</th></tr>
+    <tr><td>Delivery once</td><td>G1, R3, R4</td><td>20</td><td>1 per approval in every case; fails only through a tokenless local request (F1)</td></tr>
+    <tr><td>Who may run what</td><td>R3, R6</td><td>88</td><td>Every refusal text exact; tokenless local approve delivers (F1)</td></tr>
+    <tr><td>Bad escapes, task links</td><td>X1, X2</td><td>13</td><td>All held; X2 text worded differently (F2)</td></tr>
+    <tr><td>Lightbox frames</td><td>C4</td><td>15</td><td>All held</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>G1 no delivery before approval</td><td>0 items in projb before the owner approves</td><td>3 ticks after send: 0 rnd items, 0 routed, 0 agents, 0 releases (API and disk)</td><td>Pass</td></tr>
+    <tr><td>G1 cid retry</td><td>1 delivery</td><td>1 approve + 5 retries + 10 parallel, same cid: 15 duplicates, 1 item, 1 lead ack</td><td>Pass</td></tr>
+    <tr><td>G1 two cids in parallel</td><td>1 delivery, second refused</td><td>200 + 400 "RM2 is already sent (07:44)."; 1 item</td><td>Pass</td></tr>
+    <tr><td>G1 kill -9 after approve</td><td>never twice</td><td>both writes on disk; after restart 1 item; re-approve refused</td><td>Pass</td></tr>
+    <tr><td>G1 restart gap (item in target, sender waiting)</td><td>marked sent, never delivered again</td><td>settleDelivered marked RM4 sent as C7, log line written; approve refused; 1 item</td><td>Pass</td></tr>
+    <tr><td>G1 edit then approve</td><td>edited text delivered, original kept</td><td>1 item, kind bug, via.edited true, original kept</td><td>Pass</td></tr>
+    <tr><td>G1 archived / deleted target</td><td>"Beta is archived; the message cannot be delivered."</td><td>exact text, 0 delivered (archived, deleted, cid retry)</td><td>Pass</td></tr>
+    <tr><td>G1 reject then approve</td><td>"RM12 is already rejected (HH:MM)."</td><td>exact text, 0 delivered</td><td>Pass</td></tr>
+    <tr><td>G1 other paths to a from:'rnd' item</td><td>none</td><td>chat.send, room.join, room.say with forged from/via/approvedBy, every token, 3 URL forms: 0</td><td>Pass</td></tr>
+    <tr><td>G1 browser cross-site POST</td><td>403 "Writes come only from the orch page itself."</td><td>Origin null, evil host, Sec-Fetch-Site cross-site and same-site, text/plain: all 403, 0 delivered</td><td>Pass</td></tr>
+    <tr><td>G1 tokenless local POST</td><td>0 deliveries without the owner</td><td>curl with no token delivered RM13 as C24 (and RM1 as C1)</td><td>Fail (F1)</td></tr>
+    <tr><td>R3 approve/reject by 5 non-owner actors x 3 URL forms</td><td>"Only the owner approves a message to a Lead room."</td><td>30 of 30 exact, message still waiting, projb unchanged</td><td>Pass</td></tr>
+    <tr><td>R3 R&amp;D token + x-jo-actor: owner</td><td>refused</td><td>400 "Only the owner approves...": the token wins</td><td>Pass</td></tr>
+    <tr><td>R6 lead.message by non-R&amp;D actors (HTTP and jo, root and /p/proja/)</td><td>"Only a project's R&amp;D thread sends a message to a Lead room."</td><td>24 of 24 exact (unknown token: 401 unknown agent token); nothing stored</td><td>Pass</td></tr>
+    <tr><td>R6 every refusal of the table</td><td>exact texts, exit 1, nothing stored</td><td>unknown and archived --to, empty, 4001 and 4210 chars, bad kind, 6 files, 21 MB, ../x, absolute path, file link out, folder link out, missing file, cap 10, same text, --to with no value: all exact, count and media unchanged</td><td>Pass</td></tr>
+    <tr><td>X1a bad escapes (9 escapes x 15 prefixes + forms)</td><td>400 bad path</td><td>180/180 http, 72/72 https, 12/12 absolute form: 400 bad path</td><td>Pass</td></tr>
+    <tr><td>X1b engine stays up</td><td>/api/state 200, no uncaught error</td><td>200 on http and https, pid alive, stderr empty, 0 error lines in engine.log</td><td>Pass</td></tr>
+    <tr><td>X1c good paths and traversal</td><td>as before; nothing outside served</td><td>200/404 as before; 28 traversal paths with valid escapes: no config, state or outside file</td><td>Pass</td></tr>
+    <tr><td>X2a links out of the repository</td><td>refused, exit 1, nothing stored</td><td>18 of 18 forms (outlink/, web/out/x, dangling, chain, ../..) refused over jo and HTTP</td><td>Pass (text: F2)</td></tr>
+    <tr><td>X2b links inside</td><td>accepted</td><td>4 of 4 accepted</td><td>Pass</td></tr>
+    <tr><td>C4 page and TSVG frames</td><td>sandboxed, no access to the orch page</td><td>sandbox without allow-same-origin; origin null; parent access, storage, top navigation all SecurityError; POSTs 403; reads blocked by CORS</td><td>Pass</td></tr>
+    <tr><td>C4 PDF</td><td>unsandboxed only when application/pdf, else Download</td><td>application/pdf + nosniff drawn by the PDF viewer (an HTML file named .pdf too, no script runs); other answer: Download box, no frame</td><td>Pass</td></tr>
+    <tr><td>C4 SVG and direct URLs</td><td>no script on the orch origin</td><td>SVG as img; direct .html and .svg answer CSP sandbox, origin null</td><td>Pass</td></tr>
+    <tr><td>C4 hostile file names</td><td>shown as text</td><td>chip, tooltip, lightbox title, rail: literal text, 0 injected elements</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>F1 major: an R&amp;D thread can approve its own message with one tokenless local request</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/server.mjs:380-381</code> (no token from a trusted address is the owner); <code>crossSite</code> at <code>lib/server.mjs:452-457</code> only sees Origin and Sec-Fetch-Site, which curl does not send</td></tr>
+    <tr><th>Proof</th><td>Scratch engine on 48320: proja's R&amp;D thread R1 sent RM13 to projb. <code>curl -s -X POST -H 'content-type: application/json' --data '{"name":"lead.approve","args":{"id":"RM13"}}' http://127.0.0.1:48320/p/proja/api/cmd</code> answered <code>{"ok":true,"result":{"id":"RM13","status":"sent","to":"projb","deliveredAs":"C24"}}</code>; projb holds 1 item for RM13. Repeated on 48310 for RM1: projb chat 0 to 2 (C1 and the lead's acknowledgement). R&amp;D sessions run with the bypass permission mode (<code>lib/rnd.mjs:82</code>), so the agent can run this itself.</td></tr>
+    <tr><th>Expected</th><td>r-d-messages.html: nothing is delivered until the owner approves it on the page; G1 0 deliveries without the owner's approval; R3 only the owner can.</td></tr>
+    <tr><th>Actual</th><td>Any local process that drops its token is the owner and delivers. Known to the developer (M274, noted for later); the Origin check added in 1.2.0 stops sandboxed pages only.</td></tr>
+  </table>
+
+  <h3>F2 minor: X2 refusal text differs from the document</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/commands.mjs:73</code></td></tr>
+    <tr><th>Proof</th><td><code>jo task add --paths outlink/</code> with a task manager token (outlink is a link to a temp folder): exit 1, <code>error: Path "outlink/" leaves the repository through a link</code></td></tr>
+    <tr><th>Expected</th><td>fixes.html X2a: <code>outlink/ leaves the repository through a link.</code></td></tr>
+    <tr><th>Actual</th><td><code>Path "outlink/" leaves the repository through a link</code> (quotes added, no full stop)</td></tr>
+  </table>
+
+  <h2>Notes for the product owner (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>A message marked sent whose target item is lost stays "sent" silently</td><td><code>lib/commands.mjs:885</code> settleDelivered checks one way only</td><td>Normal runs write the target first; only a hand edit or a lost target write makes it</td></tr>
+    <tr><td><code>/doc/</code> checks the resolved path, not the real path: a link inside knowledge/ pointing outside would be served</td><td><code>lib/server.mjs:243-249</code></td><td>Not in a 1.2.0 row; not tested</td></tr>
+    <tr><td>A broken JSON body on /api/cmd answers 500</td><td><code>lib/server.mjs:372</code></td><td>Outside X1's wording; the engine stays up</td></tr>
+    <tr><td>Any token, or none from a trusted address, reads another project's state (leadMessages included)</td><td><code>lib/server.mjs:216</code></td><td>By design: docs/api.html says reads need nothing</td></tr>
+  </table>
+
+  <h2>How it was run</h2>
+  <table>
+    <tr><th>Harness</th><th>Ports</th><th>What</th></tr>
+    <tr><td><code>/tmp/a136/deliver/harness.mjs</code></td><td>48320/48321</td><td>G1: send, approve, cid retry, kill -9, state edits between write and mark, archive, delete, forged items</td></tr>
+    <tr><td><code>/tmp/a136/actors/harness/run.mjs</code></td><td>48310/48311</td><td>R3/R6: seeded tokens for developer, R&amp;D thread, Setup Agent, Main agent, main orch; every refusal over HTTP and jo</td></tr>
+    <tr><td><code>/tmp/a136/paths/harness.mjs</code></td><td>48330/48331</td><td>X1 raw request lines over node:net and TLS; X2 links with a task manager token</td></tr>
+    <tr><td><code>/tmp/a136/frames/work/</code></td><td>48340/48341</td><td>C4 probes in headless Chromium and Chrome, compared with f21b470 (1.1.1)</td></tr>
+  </table>
+  <p>The build's own tests for these areas (lead-message, bad-path, task-paths, file-route, server, page-files): 27 of 27 pass on the archive.</p>
+</main>
+</body>
+</html>

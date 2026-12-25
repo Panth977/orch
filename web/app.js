@@ -354,7 +354,9 @@ const rel = (id) => S().releases.find((r) => r.id === id);
 const majors = () => S().releases.filter((r) => r.kind === 'major');
 const patchesOf = (id) => S().releases.filter((r) => r.parent === id);
 const agentsOf = (r) => S().agents.filter((a) => a.release === r.id);
-const running = () => S().agents.filter((a) => a.status === 'running');
+// E3: running = a live session, an agent standing by in the room for the owner included (take() shows it waiting),
+// the same count as home's summary and /api/state projects[].running.
+const running = () => S().agents.filter((a) => a.status === 'running' || a.inRoom);
 const isActive = (a) => ['running', 'waiting', 'resume', 'queued'].includes(a.status);
 const agent = (id) => S().agents.find((a) => a.id === id);
 /** Why an agent waits, in words: the owner's answer, or a persona's on a remark. */
@@ -546,7 +548,7 @@ function take(payload) {
     if (!HOME) data.state.rnd ??= { sessions: [], folders: [] };
     if (HOME) ui.home = { payload, at: Date.now() }; // home's own state is the switcher's list too
     // An agent that stands by in the main room (`jo room wait`) is running for the engine and waiting for the owner.
-    for (const t of data.state.talks ?? []) if (t.status === 'open' && t.asks_at) { const a = agent(t.agent); if (a?.status === 'running') Object.assign(a, { status: 'waiting', talk: t.id }); }
+    for (const t of data.state.talks ?? []) if (t.status === 'open' && t.asks_at) { const a = agent(t.agent); if (a?.status === 'running') Object.assign(a, { status: 'waiting', talk: t.id, inRoom: true }); }
     ansSettle();
     skew = Date.parse(data.now) - Date.now();
     bell();
@@ -605,7 +607,7 @@ function readHash() {
   }
   if (HOME && !ui.route.length) { ui.route = ['projects']; history.replaceState(null, '', '#/projects'); }
   if (!HOME && (!ui.route.length || ui.route[0] === 'agents')) { ui.route = ['chat']; history.replaceState(null, '', '#/chat'); }
-  if (!HOME && data && ui.route[0] === 'chat' && fresh()) { ui.route = ['setup']; history.replaceState(null, '', '#/setup'); } // a fresh project starts with the Setup Agent // no Overview or Agents page: the main room is home
+  if (!HOME && data && ui.route[0] === 'chat' && !ui.route[1] && fresh()) { ui.route = ['setup']; history.replaceState(null, '', '#/setup'); } // a fresh project starts with the Setup Agent // no Overview or Agents page: the main room is home
   const [a, b, c] = ui.route;
   if (data && a === 'r' && b) {
     openRelease(b);
@@ -617,7 +619,7 @@ function readHash() {
 window.addEventListener('hashchange', () => { ui.opFlash = null; readHash(); ui.last.main = ''; render(); $('#main').scrollTop = 0; });
 
 // ── frame ──────────────────────────────────────────────────────────────────
-const PHONE = matchMedia('(max-width: 820px)'); // the left tree is a drawer below this
+const PHONE = matchMedia('(max-width: 819.98px)'); // the left tree is a drawer below 820 px; 820 is desktop (D6)
 const TLPHONE = matchMedia('(max-width: 900px)'); // R&D's threads are a drawer below this
 if (localStorage.getItem('orch.side') === 'closed') document.body.classList.add('side-closed');
 function render() {
@@ -628,7 +630,7 @@ function render() {
   put($('#sidehead'), headHtml());
   // tree + view: put() changes only what differs, so iframes, scroll and typed text stay
   if (!ui.dragging) put($('#side'), tree());
-  ui.crumb = []; ui.actions = ''; ui.immersive = false;
+  ui.crumb = []; ui.actions = ''; ui.immersive = false; ui.hasRail = false;
   if (ui.room !== ui.route.join('/')) ui.arr.room = null; // a new route: every row in it counts as seen (no arrival replays)
   const main = view();
   // D3: the one top bar. A project's breadcrumb starts with its name; under 820 px the bar shows its logo and badge.
@@ -637,7 +639,8 @@ function render() {
   put($('#crumbs'), cb);
   const bl = $('#barlogo');
   if (bl) put(bl, HOME ? '' : logoBadge(data.project, 'sm', badgeState(ownCounts()), { key: 'bar', asOf: ui.offline ? ui.savedAt : null }));
-  if (railData()) ui.actions = `${ui.actions}${railButton()}`;
+  document.body.classList.toggle('has-rail', !!ui.hasRail);
+  if (ui.hasRail && railData()) ui.actions = `${ui.actions}${railButton()}`; // A4: only where a rail is drawn
   put($('#actions'), ui.actions);
   $('#main').classList.toggle('immersive', ui.immersive);
   const m = $('#main');
@@ -935,7 +938,7 @@ function swRows() {
 }
 function renderSwitcher() {
   let el = $('#switcher');
-  if (!el) { el = document.createElement('div'); el.id = 'switcher'; el.className = 'switcher'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Switch project'); document.body.append(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'switcher'; el.className = 'switcher'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Switch project'); document.body.append(el); void getComputedStyle(el).opacity; } // C5: a style to start from, so the first open after a load moves too (1.2.0 F65)
   // Opens with a fade and a scale from 0.98 at its top edge, closes the same (D4, 160 ms): the element stays, its
   // class changes; closed it is inert, so Tab never lands in it.
   el.classList.toggle('open', ui.swOpen);
@@ -1367,6 +1370,8 @@ function threadView(r) {
     }
   }
   items.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
+  // C6: a message that arrives while the thread is open moves in like one in a room (rows(), arrivals()).
+  const fresh = arrivals(`thread:${r.id}:${f}`, items.filter((x) => x.m).map((x) => `t-${x.m.id}`));
   let out = '';
   let lastDay = '';
   let prev = null;
@@ -1386,7 +1391,7 @@ function threadView(r) {
     } else {
       const m = x.m;
       const first = !prev || prev.by !== m.by || prev.agent !== m.agent || Date.parse(m.at) - Date.parse(prev.at) > 600_000;
-      out += msgView(m, r, first);
+      out += rows([[`t-${m.id}`, msgView(m, r, first), true]], fresh);
       prev = m;
     }
   }
@@ -1471,7 +1476,8 @@ function taskView(r, t) {
   const a = t.agent && S().agents.find((x) => x.id === t.agent);
   const msgs = r.thread.filter((m) => m.task === t.id);
   const after = r.tasks.filter((x) => x.deps.includes(t.id));
-  return `<div class="page">${crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['DEV', href('r', r.id, 'tasks')], [esc(t.id)])}
+  ui.immersive = true; // A2: the page scrolls inside the thread layout, beside its rail
+  return tlay(`<div class="page tpage">${crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['DEV', href('r', r.id, 'tasks')], [esc(t.id)])}
     <div class="rhead"><div><h1><span class="v">${esc(t.id)}</span> ${esc(t.title)}</h1><div class="row wrap gap8">${taskChip(t)}${t.attempts ? `<span class="faint">attempt ${t.attempts}</span>` : ''}${t.done_at ? `<span class="faint">done ${ago(t.done_at)}</span>` : ''}</div></div></div>
     <div class="cols">
       <div>
@@ -1485,7 +1491,7 @@ function taskView(r, t) {
         <dt>Paths</dt><dd>${t.paths.map((p) => `<code>${esc(p)}</code>`).join(' ')}</dd>
         <dt>Developer</dt><dd>${a ? `<a class="mono" href="${href('a', a.id)}">${esc(a.id)}</a> ${statusChip(a.status, waitsOn(a))}` : '<span class="faint">none yet</span>'}</dd></dl>
       </aside>
-    </div></div>`;
+    </div></div>`, ' tlpage');
 }
 
 function failureList(list) {
@@ -1508,7 +1514,7 @@ function todoNow(a) {
   const cur = l.find((t) => t.status === 'doing') ?? l.find((t) => t.status === 'todo');
   return { d: l.filter((t) => t.status === 'done' || t.status === 'skipped').length, n: l.length, cur: cur?.text ?? 'every step done' };
 }
-const todoBar = (a) => { const x = todoNow(a); return x ? `<div class="tdbar" title="${x.d} of ${x.n} steps"><span class="tdn">${x.d}/${x.n}</span><span class="tdtrack"><i style="width:${Math.round((100 * x.d) / x.n)}%"></i></span><span class="ell">${esc(x.cur)}</span></div>` : ''; };
+const todoBar = (a) => { const x = todoNow(a); return x ? `<div class="tdbar" title="${x.d} of ${x.n} steps"><span class="tdn">${x.d}/${x.n}</span><span class="tdtrack"><i style="transform:scaleX(${(x.d / x.n).toFixed(3)})"></i></span><span class="ell">${esc(x.cur)}</span></div>` : ''; };
 const TDMARK = { done: '<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>', doing: '<i></i>', skipped: '<svg viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', todo: '' };
 const todoList = (l) => `<ol class="todo">${l.map((t) => `<li data-s="${esc(t.status)}"><span class="tdbox">${TDMARK[t.status] ?? ''}</span><span>${esc(t.text)}</span></li>`).join('')}</ol>`;
 
@@ -1635,16 +1641,21 @@ function qForm(q, send = 'Send answers', lock = null) {
     <div class="qsend"><button class="btn primary" data-submit="${esc(q.id)}" disabled>${esc(sendLabel(0, form.length))}</button></div></div>`;
 }
 /** The owner's answer, waiting to be sent (or refused, or on its way): the picks and the note stay, locked. */
+// B2: an answer the engine has not taken 3 s after it was put in the outbox waits (the moment the X6 toast says so).
+// Read from the entry itself, so a reload, a discard or a change of answers never leaves a stale state.
+const ansWaits = (ob) => !!ui.offline || Date.now() - Date.parse(ob?.at ?? 0) >= 3000;
 function qLocked(q, form, ob) {
   const ans = ob.args?.answers ?? {};
-  const delivered = !obBad(ob) && ui.sentAns[q.id] === ob; // the engine has it; the state follows in a moment
+  // B2: online and on its way (or delivered, the state follows in a moment): "Sending...". The waiting text only offline
+  // or once the engine did not answer in time (the outbox holds it), never while the request is in flight.
+  const sending = !obBad(ob) && (ui.sentAns[q.id] === ob || !ansWaits(ob));
   return `<div class="qform locked" data-q="${esc(q.id)}" data-locked="1">${qHead(q, form).replace(/0 of (\d+) answered/, (z, n) => `${n} of ${n} answered`)}
     ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
     <ol class="qlist">${form.map((x, i) => `<li class="qitem decided" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
       <div class="qopts" role="radiogroup">${x.options.map((o, k) => `<button type="button" class="qopt${x.recommended === k ? ' rec' : ''}${ans[x.id] === o ? ' on' : ''}" role="radio" aria-checked="${ans[x.id] === o}" disabled>${esc(o)}</button>`).join('')}</div>
       ${ans[x.id] && !x.options.includes(ans[x.id]) ? `<div class="qother lockedv">${esc(ans[x.id])}</div>` : ''}</li>`).join('')}</ol>
     ${ob.args?.note ? `<div class="qnote lockedv">${esc(ob.args.note)}</div>` : ''}
-    <div class="qsend qlock${obBad(ob) ? ' bad' : ''}">${obBad(ob) ? obState(ob) : delivered ? '<span class="faint">Sending...</span>' : '<span class="obwait"><span class="clockic">◷</span> Answer waiting to send</span>'}</div></div>`;
+    <div class="qsend qlock${obBad(ob) ? ' bad' : ''}">${obBad(ob) ? obState(ob) : sending ? '<span class="faint">Sending...</span>' : '<span class="obwait"><span class="clockic">◷</span> Answer waiting to send</span>'}</div></div>`;
 }
 /** Sent, or settled with the recommended answers: the card folds to a summary (C5 states). */
 function qAnswered(q) {
@@ -1658,7 +1669,9 @@ function qAnswered(q) {
   return `<div class="qdone" data-q="${esc(q.id)}">${qHead(q, form).replace(/0 of (\d+) answered/, (z, n) => `${n} of ${n} answered`)}<ol>${form.map((x) => `<li><span class="faint">${esc(x.q)}</span><b>${esc(ans[x.id] ?? '')}</b></li>`).join('')}</ol>${note ? `<div class="faint small">Note: ${esc(note)}</div>` : ''}
     <div class="qsend">${line}${can && !DEMO ? `<button class="btn small" data-qchange="${esc(q.id)}">Change answers</button>` : ''}</div></div>`;
 }
-const qWithdrawn = (q) => `<div class="qform gone" data-q="${esc(q.id)}"><b class="qtitle">${esc(q.text)}</b><div class="faint">Withdrawn by ${esc(pname(q.from ?? 'product-owner').toLowerCase())} at ${clock(q.withdrawn_at)}</div></div>`;
+/** B3: "Withdrawn by the product owner at 06:59", the same for every persona ("the developer team", "the lead"). */
+const withdrawnText = (q) => `Withdrawn by the ${pname(q.from ?? 'product-owner').toLowerCase()} at ${hhmm(q.withdrawn_at)}`;
+const qWithdrawn = (q) => `<div class="qform gone" data-q="${esc(q.id)}"><b class="qtitle">${esc(q.text)}</b><div class="faint">${esc(withdrawnText(q))}</div></div>`;
 /** What the owner picked for one decision: their own words (Other..., not empty) win over a picked option. */
 function qValue(qid, id) {
   const open = ui.otherOpen.has(`${qid}/${id}`);
@@ -1718,14 +1731,15 @@ function roomSys(m) { // an agent comes in, an agent leaves with what was settle
   if (m.kind === 'join') return `<div class="sys join2">${avatar(m.role, true)}<span>${name} came in${a?.task ? ` from ${esc(a.task)}` : ''}: ${esc(m.text)}</span><span class="faint">${clock(m.at)}</span></div>`;
   return `<div class="sys left2" data-by="${esc(m.by)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${name} left${m.text ? `: ${isMe(m.by) ? 'you ended the talk' : rich(m.text, r)}` : ''}</span><span class="faint">${clock(m.at)}</span></div>`;
 }
-const isSound = (f) => /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(f);
+// F3: a .webm the server calls a video is a Video chip; a voice note the page recorded (voice-<time>.webm) plays inline.
+const isSound = (a) => { const n = attName(a); return /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(n) && !(a && typeof a === 'object' && a.kind === 'video' && !/^voice-/.test(n)); };
 // ── the thread layout (C1, C2): messages, and a 320 px right rail from 1280 px wide ─────────────────────────────
 // Below 1280 px the rail is a sheet ("Files N" in the top bar): from the right (360 px) down to 820 px, from the
 // bottom (80% high) under it. On a wide screen its head closes it; the choice is kept on this device. The rail's body
 // is web/files.js's (window.orchFiles.rail); without that file the rail lists plain names.
 const WIDE = matchMedia('(min-width: 1280px)');
 if (localStorage.getItem('orch.rail') === 'closed') document.body.classList.add('rail-closed');
-const tlay = (inner) => `<div class="tlay">${inner}<aside class="rail" id="rail" data-own aria-label="Files, people and progress"></aside></div>`;
+const tlay = (inner, cls = '') => (ui.hasRail = true) && `<div class="tlay${cls}">${inner}<aside class="rail" id="rail" data-own aria-label="Files, people and progress"></aside></div>`;
 /** A file as the rail lists it: the I5 object (or a plain path, old items) with the message it came with. */
 const fileUrl = (f) => `${BASE}/file/${encodeURIComponent(String(f).split('/').pop())}`;
 const attName = (a) => String((a && typeof a === 'object' ? a.name ?? a.url : a) ?? '').split('/').pop().replace(/^\d{13}-/, '');
@@ -1733,18 +1747,42 @@ const withMsg = (a, msg) => (a && typeof a === 'object' ? { ...a, msg } : { name
 // I5: the payload lists each item's files as { name, url, bytes, kind } beside its stored paths (an old lib/ has the
 // paths only: names, "File", no size).
 const attsOf = (m) => (Array.isArray(m?.files) ? m.files : Array.isArray(m?.attachments) ? m.attachments : []);
-const filesOf = (msgs) => msgs.flatMap((m) => attsOf(m).filter((a) => !isSound(attName(a))).map((a) => withMsg(a, m.id))).reverse(); // newest first
+const filesOf = (msgs) => msgs.flatMap((m) => attsOf(m).filter((a) => !isSound(a)).map((a) => withMsg(a, m.id))).reverse(); // newest first
 /** The release bars of the rail's Progress: DEV, QAQC, DEPLOY done / total. */
 function releaseBars(r) {
   if (!r) return '<p class="faint small">No release building</p>';
   const bar = (label, d, n) => `<div class="pbar"><span>${label}</span><span class="pbt"><i style="width:${n ? Math.round((100 * d) / n) : 0}%"></i></span><span class="mono">${d}/${n}</span></div>`;
   return `<div class="pbars"><a class="pbr" href="${href('r', r.id)}"><b class="v">${esc(r.id)}</b> ${stageChip(r.stage)}</a>${bar('DEV', r.tasks.filter((t) => t.status === 'done').length, r.tasks.length)}${bar('QAQC', r.qaqc.filter((q) => q.status === 'done').length, r.qaqcPlan?.length ?? 0)}${bar('DEPLOY', (r.ops ?? []).filter((o) => o.status === 'done').length, (r.ops ?? []).length)}</div>`;
 }
+// A1, A2: the rail of an agent (its drawer is open) and of a task. Agent: persona, id, state dot and word; Progress:
+// "Task list d / n" and every step with its state. An agent that left keeps its last task list.
+const AG_STATE = { running: 'running', waiting: 'waiting', resume: 'waiting', queued: 'waiting', done: 'done' };
+const agState = (a) => (a.inRoom ? 'waiting' : AG_STATE[a.status] ?? 'left');
+const AG_DOT = { running: 'running', waiting: 'waiting', done: 'done', left: 'left' };
+const railAgent = (a) => `<ul class="ofr-people"><li class="ofr-p" data-key="p-${esc(a.id)}"><span class="ofr-dot ${AG_DOT[agState(a)]}" title="${esc(agState(a))}"></span><span class="ofr-pn">${esc(pname(a.role))}</span><span class="ofr-pid">${esc(a.id)}</span><span class="ofr-ps">${esc(agState(a))}</span></li></ul>`;
+const railSteps = (l) => `<ol class="todo rsteps">${l.map((t) => `<li data-s="${esc(t.status)}"><span class="tdbox">${TDMARK[t.status] ?? ''}</span><span class="grow">${esc(t.text)}</span><span class="rsw">${esc(t.status)}</span></li>`).join('')}</ol>`;
+/** The task's state for a rail with no agent: todo, blocked (waits for a task not done), doing, done, ... */
+const taskState = (r, t) => (t.status === 'todo' && t.deps.some((x) => r.tasks.find((y) => y.id === x)?.status !== 'done') ? 'blocked' : t.status);
+/** Every file one agent attached in this project's threads (the room, every release thread, R&D), newest first. */
+const agentFiles = (id) => filesOf([...(S().chat ?? []), ...S().releases.flatMap((r) => r.thread), ...(S().rnd?.sessions ?? []).flatMap((x) => x.messages ?? [])].filter((m) => m.agent === id).sort((x, y) => Date.parse(x.at) - Date.parse(y.at)));
+function agentRailData(key, files, a, none) {
+  const l = a?.todo ?? [];
+  const d = l.filter((t) => t.status === 'done' || t.status === 'skipped').length;
+  return {
+    key, files, people: [],
+    agent: a ? railAgent(a) : '<p class="ofr-empty">No agent yet</p>',
+    progressTitle: l.length ? `Task list ${d} / ${l.length}` : 'Progress',
+    progress: l.length ? railSteps(l) : a ? '<p class="ofr-empty">No task list yet</p>' : none,
+  };
+}
 const todoProgress = (todo) => { const l = todo ?? []; const d = l.filter((t) => t.status === 'done').length; return l.length ? `<div class="pbar"><span>Steps</span><span class="pbt"><i style="width:${Math.round((100 * d) / l.length)}%"></i></span><span class="mono">${d}/${l.length}</span></div>${todoList(l)}` : '<p class="faint small">No task list yet</p>'; };
 /** What the rail holds for the thread on screen ("What the rail holds, per thread"), or null on a page with no rail. */
 function railData() {
   const [a, b, c, d] = ui.route;
   if (HOME && a !== 'rnd') return null;
+  // A1: while an agent's drawer is open, the rail is that agent's; closing it gives the thread's rail back.
+  const ag = !HOME && ui.drawer && agent(ui.drawer.id);
+  if (ag) return agentRailData(`agent:${ag.id}`, agentFiles(ag.id), ag, '');
   if (a === 'chat') {
     const talks = S().talks ?? [];
     const seen = new Set();
@@ -1763,10 +1801,12 @@ function railData() {
     for (const m of r.thread) { const k = m.agent ?? m.by ?? 'lead'; if (!by.has(k)) by.set(k, { role: m.by ?? 'lead', id: m.agent ?? null, name: pname(m.by ?? 'lead'), state: m.agent ? (agent(m.agent)?.status === 'running' ? 'running' : agent(m.agent)?.status === 'waiting' ? 'waiting' : null) : null }); }
     return { key: `thread:${r.id}`, files: filesOf(r.thread), people: [...by.values()], progress: releaseBars(r) };
   }
-  if (a === 'r' && c === 't') {
-    const t = rel(b)?.tasks.find((x) => x.id === d);
-    const ag = t?.agent && agent(t.agent);
-    return { key: `task:${b}:${d}`, files: [], people: ag ? [{ role: ag.role, id: ag.id, name: pname(ag.role), state: ag.status === 'running' ? 'running' : ag.status === 'waiting' ? 'waiting' : null }] : [], progress: ag ? todoProgress(ag.todo) : '<p class="faint small">No agent on it yet</p>' };
+  if (a === 'r' && c === 't') { // A2: the agent building the task; files of the task's remarks and notes
+    const r = rel(b);
+    const t = r?.tasks.find((x) => x.id === d);
+    if (!t) return null;
+    const ta = t.agent && agent(t.agent);
+    return agentRailData(`task:${b}:${d}`, filesOf(r.thread.filter((m) => m.task === t.id)), ta || null, `<p class="ofr-empty">Task ${esc(taskState(r, t))}</p>`);
   }
   if (a === 'rnd' || a === 'setup') {
     const s = rndCur();
@@ -1775,14 +1815,17 @@ function railData() {
     if (HOME || SETUP()) progress = todoProgress(s?.todo);
     else {
       const l = s ? leadMsgs().filter((m) => m.thread === s.id) : [];
-      progress = l.length ? `<ul class="rmlist">${l.map((m) => `<li><span class="mono">${esc(m.id)}</span> to ${esc(projName(m.to))} <span class="chip ts" data-s="${m.status === 'sent' ? 'done' : m.status === 'rejected' ? 'failed' : 'waiting'}">${esc(m.status)}</span></li>`).join('')}</ul>` : '<p class="faint small">No R&amp;D message from this thread</p>';
+      progress = l.length ? `<ul class="rmlist">${l.map((m) => `<li><span class="mono">${esc(m.id)}</span> to ${esc(projName(m.to, m.toName))} <span class="chip ts" data-s="${m.status === 'sent' ? 'done' : m.status === 'rejected' ? 'failed' : 'waiting'}">${esc(m.status)}</span></li>`).join('')}</ul>` : '<p class="faint small">No R&amp;D message from this thread</p>';
     }
     return { key: `rnd:${s?.id ?? 'new'}`, files: filesOf(s?.messages ?? []), people, progress };
   }
   return null;
 }
 /** The plain rail, while web/files.js is not there (I10): names only, never an error. */
-function plainRail({ files, people, progress }) {
+function plainRail({ files, people, progress, agent: ah, progressTitle }) {
+  if (ah != null) return `<div class="prail"><div class="prh"><b>Files <span class="n">${files.length}</span></b><button class="iconbtn" type="button" data-of-close-rail="1" aria-label="Close">${XMARK}</button></div>
+    <section><ul class="plain">${files.map((f) => `<li><a href="${esc(f.url ?? '')}" target="_blank" rel="noopener">${esc(attName(f))}</a></li>`).join('') || '<li class="faint">No files yet</li>'}</ul></section>
+    <section><h3>Agent</h3>${ah}</section><section><h3>${esc(progressTitle)}</h3>${progress}</section></div>`;
   return `<div class="prail"><div class="prh"><b>Files <span class="n">${files.length}</span></b><button class="iconbtn" type="button" data-of-close-rail="1" aria-label="Close">${XMARK}</button></div>
     <section><ul class="plain">${files.map((f) => `<li><a href="${esc(f.url ?? '')}" target="_blank" rel="noopener">${esc(attName(f))}</a></li>`).join('') || '<li class="faint">No files yet</li>'}</ul></section>
     <section><h3>People <span class="n">${people.length}</span></h3><ul class="plain">${people.length > 1 || people.some((p) => p.id) ? people.map((p) => `<li>${esc(p.name)}${p.id ? ` <span class="mono faint">${esc(p.id)}</span>` : ''}${p.state ? ` <span class="faint">${p.state}</span>` : ''}</li>`).join('') : '<li class="faint">No one else here</li>'}</ul></section>
@@ -1791,12 +1834,20 @@ function plainRail({ files, people, progress }) {
 const XMARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 function syncRail() {
   const el = $('#rail');
-  const rd = el ? railData() : null;
+  const rd = el && ui.hasRail ? railData() : null;
   if (!el || !rd) { document.body.classList.remove('rail-sheet'); return; }
   const F = window.orchFiles;
   let html = '';
-  if (F?.rail) { try { html = F.rail(rd); } catch (e) { console.error(e); html = plainRail(rd); } } else html = plainRail(rd);
+  if (F?.rail) { try { html = rd.agent != null ? agentRail(F.rail(rd), rd) : F.rail(rd); } catch (e) { console.error(e); html = plainRail(rd); } } else html = plainRail(rd);
   put(el, html);
+}
+/** web/files.js draws the head and the Files section; an agent's rail puts Agent and its task list after them. */
+function agentRail(base, rd) {
+  const i = base.indexOf('<section class="ofr-sec" data-key="ofr-people">');
+  if (i < 0) return plainRail(rd);
+  return `${base.slice(0, i)}<section class="ofr-sec" data-key="ofr-agent"><h3>Agent</h3>${rd.agent}</section>
+  <section class="ofr-sec" data-key="ofr-progress"><h3>${esc(rd.progressTitle)}</h3><div class="ofr-prog">${rd.progress}</div></section>
+</div>`;
 }
 const railCount = () => railData()?.files.length ?? 0;
 /** The top bar's "Files N": on a wide screen only while the rail is closed; under 1280 px it opens the sheet. */
@@ -1828,7 +1879,7 @@ function fileChips(l, key = '') {
   const list = Array.isArray(l) ? l : [];
   if (!list.length) return '';
   // a voice note keeps its inline player; every other file is a chip
-  const sounds = DEMO ? [] : list.filter((a) => isSound(attName(a)));
+  const sounds = DEMO ? [] : list.filter((a) => isSound(a));
   const rest = list.filter((a) => !sounds.includes(a));
   const urlOf = (a) => (a && typeof a === 'object' && a.url ? a.url : fileUrl(a));
   const off = (a) => { const st = savedOffline(urlOf(a)); return st === 'yes' ? '' : st === 'no' ? notSaved('file') : looking; };
@@ -1841,7 +1892,8 @@ function fileChips(l, key = '') {
   return `${sounds.length ? `<div class="audios">${sounds.map((a) => off(a) || `<audio controls preload="none" src="${esc(urlOf(a))}" title="${esc(attName(a))}"></audio>`).join('')}</div>` : ''}${chips}`;
 }
 /** The names of other projects, for the R&D cards (home's list, read once for the switcher). */
-const projName = (id) => (id === PROJ ? data.project?.name : (ui.home?.payload?.projects ?? []).find((p) => p.id === id)?.name) || id;
+// E1: the home list's name once it is read, before that (and offline with no saved list) the name stored with the item.
+const projName = (id, stored = null) => (id === PROJ ? data.project?.name : (ui.home?.payload?.projects ?? []).find((p) => p.id === id)?.name) || stored || id;
 const projArchived = (id) => !!(ui.home?.payload?.projects ?? []).find((p) => p.id === id)?.archived;
 /** A command whose refusal the caller shows itself (web/leadmsg.js): resolves the result, rejects { error, at }. */
 async function cmdStrict(name, args, opts = {}) {
@@ -1956,6 +2008,17 @@ function composeBox(ph) {
         <textarea id="chatText" rows="2" placeholder="${esc(ph)}" ${DEMO ? 'disabled' : ''}></textarea>
         <button class="btn primary" id="sendBtn">Send</button></div>`;
 }
+// B1: the composer keys follow the usual chat rule, by device. Desktop (820 px and up, not touch-only): Enter sends,
+// Shift+Enter is a new line. Phone (under 820 px or touch-only): Enter and Shift+Enter are new lines. Cmd/Ctrl+Enter
+// sends on both (as in 1.1.1). Enter while an input method composes (Japanese, Chinese) never sends.
+const desktopKeys = () => !matchMedia('(max-width: 819.98px)').matches && !matchMedia('(hover: none) and (pointer: coarse)').matches;
+/** 'send' when this key press sends the message, else null (the textarea does its own thing). */
+const composeKey = (e, desktop) => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return null;
+  if (e.metaKey || e.ctrlKey) return 'send';
+  if (e.shiftKey || e.altKey) return null;
+  return desktop ? 'send' : null;
+};
 const kindOf = (f) => (/^audio\//.test(f.type) || /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(f.name) && !/^video\//.test(f.type) ? 'audio' : /^image\//.test(f.type) ? 'image' : 'file');
 const blobUrl = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
 async function renameUpload(a) {
@@ -2396,7 +2459,7 @@ function engineAgent(a) {
 function engineSection() {
   const c = ownCounts();
   if (ui.pausing && (c.paused || Date.now() - ui.pausing > 15000)) ui.pausing = 0;
-  const live = S().agents.filter((a) => a.status === 'running' || a.status === 'waiting');
+  const live = running(); // E3: the rows are what the line counts
   return `<section class="card engine" data-key="engine"><div class="row gap12 wrap"><h3 class="h tight">Engine</h3><span class="estate" id="estate">${esc(engineLine(c))}</span><span class="grow"></span>${engineButton(c, { offline: !!ui.offline, pausing: !!ui.pausing })}</div>
     <div class="ealist">${live.length ? live.map(engineAgent).join('') : '<p class="faint small tight">No agent is running.</p>'}</div></section>`;
 }
@@ -2426,7 +2489,7 @@ function projectForm(p, id = null, inProject = false) {
 ${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60"></label>
       <label class="fl"><span>Repository folder</span><input id="pf-repo" class="mono" value="${v(p?.repo)}" placeholder="/Users/you/Dev/my-product" spellcheck="false"><small class="faint">An absolute path on this machine. Agents read and build here; the lead commits each release here.</small></label>
       <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two">${v(p?.desc)}</textarea></label>
-      <div class="fl"><span>Logo</span><div class="row gap12">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><label class="btn sm">Upload picture<input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(p?.color ?? accentHex())}"></label></div></div>
+      <div class="fl"><span>Logo</span><div class="row gap12 logorow">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><label class="btn sm">Upload picture<input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(p?.color ?? accentHex())}"></label></div></div>
 `}      <details class="fl"${p ? ' open' : ''}><summary>Release settings</summary>
         <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
         <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>Commit: the lead commits each release (only its own paths)</span></label>
@@ -2600,6 +2663,13 @@ function drawer() {
   document.body.classList.toggle('drawer-open', !!a);
   el.inert = !a;
   if (!a) return;
+  // A3: the drawer starts under the top bar (a banner or the offline strip may sit above it), so "Files N" and the
+  // crumbs stay clickable; on a phone the bottom sheet stops under the bar.
+  const bar = Math.max(0, Math.round($('#topbar')?.getBoundingClientRect().bottom ?? 0));
+  const top = PHONE.matches ? '' : `${bar}px`;
+  const max = PHONE.matches ? `calc(100dvh - ${bar}px)` : '';
+  if (el.style.top !== top) el.style.top = top;
+  if (el.style.maxHeight !== max) el.style.maxHeight = max;
   const why = waitsOn(a);
   const head = `<div class="dhead">${avatar(a.role)}<div class="grow"><div class="row gap8"><b>${esc(pname(a.role))}</b><span class="mono faint">${esc(a.id)}</span>${statusChip(a.status, why)}</div>
       <div class="dsub">${a.release ? `<a href="${a.task ? href('r', a.release, 't', a.task) : href('r', a.release, 'thread')}">${esc(a.release)} · ${esc(jobText(a))}</a>` : esc(jobText(a))}</div></div><button class="iconbtn x" data-close aria-label="Close the session"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
@@ -2963,6 +3033,7 @@ document.addEventListener('click', async (e) => {
     if (await cmd('rnd.delete', { session: t.dataset.rnddel }) && rndCur()?.id === t.dataset.rnddel) location.hash = '#/rnd';
     return;
   }
+  const typed = document.activeElement?.id === 'chatText';
   if (t.id === 'sendBtn' && (ui.route[0] === 'rnd' || SETUP())) {
     if (DEMO) return cmd();
     const v = $('#chatText').value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
@@ -2980,6 +3051,7 @@ document.addEventListener('click', async (e) => {
     ui.attach = [];
     if (!cur && !SETUP()) ui.route = ['rnd', 'new'];
     render();
+    if (typed) $('#chatText')?.focus({ preventScroll: true }); // B1: sending keeps the focus in the field
     return;
   }
   if (t.id === 'sendBtn') {
@@ -3064,7 +3136,11 @@ function goTo(id) {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && ui.drawer) return closeDrawer();
   if (e.target.classList?.contains('lt') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return e.target.classList.toggle('open'); }
-  if (e.target.id === 'chatText' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#sendBtn').click();
+  if (e.target.id === 'chatText' && composeKey(e, desktopKeys()) === 'send') {
+    e.preventDefault();
+    if (!e.target.value.trim() && !ui.attach.length) return; // empty, no files: Enter does nothing
+    $('#sendBtn')?.click();
+  }
 });
 
 setInterval(() => data && schedule(), 15000); // keep "ago" fresh

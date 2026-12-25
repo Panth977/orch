@@ -60,8 +60,9 @@
   // ── the look: injected once, so web/app.css needs nothing ──
   const CSS = `
 .oset { max-width: 860px; }
+.oset > h2 { font-size: 20px; }
 .oset .onav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
-.oset .onav a { color: var(--text2); text-decoration: none; font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg2); }
+.oset .onav a { color: var(--text2); text-decoration: none; font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg2); }
 .oset .onav a:hover, .oset .onav a.on { color: var(--text); border-color: var(--line2); background: var(--panel3); }
 .oset .osec { scroll-margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
 .oset .osec[hidden] { display: none; }
@@ -69,43 +70,49 @@
 .oset .osec > p { margin: -6px 0 0; }
 .oset .ofl { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .oset .ofl:first-child { border-top: 0; padding-top: 0; }
-.oset .ofl > label { color: var(--text2); font-weight: 550; font-size: 13.5px; }
+.oset .ofl > label { color: var(--text2); font-weight: 550; font-size: 13px; }
 .oset .ofl .oin { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.oset .ofl input[type=text], .oset .ofl input[type=number], .oset .ofl select { font: inherit; font-size: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.oset .ofl input[type=text], .oset .ofl input[type=number], .oset .ofl select { font: inherit; font-size: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 10px; min-width: 0; }
 .oset .ofl input[type=number] { width: 8em; }
 .oset .ofl input[type=text] { flex: 1 1 220px; }
-.oset .ofl input.path { font-family: var(--mono); font-size: 12.5px; flex: 1 1 320px; }
-.oset .ofl input:focus, .oset .ofl select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.oset .ofl input.path { font-family: var(--mono); font-size: 12px; flex: 1 1 320px; }
+/* The D2 ring (1.2.1): the 2 px --accent outline of web/app.css, never removed here; the border turns accent too. */
+.oset .ofl input:focus, .oset .ofl select:focus { border-color: var(--accent); }
+.oset .ofl input:focus-visible, .oset .ofl select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .oset .ofl input:disabled, .oset .ofl select:disabled, .oset .osw:disabled { opacity: .55; cursor: not-allowed; }
 .oset .ofl input.bad { border-color: var(--bad); }
 .oset .ofl small { grid-column: 2; color: var(--text3); font-size: 12px; }
-.oset .ost { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.oset .ost { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .oset .ost.ok { color: var(--ok); }
 .oset .ost.bad { color: var(--bad); white-space: normal; }
 .oset .ofl small.orule { color: var(--bad); }
 .oset .ofl small.orule:empty { display: none; }
 .oset .ofound { font-size: 12px; font-weight: 600; }
 .oset .ofound.y { color: var(--ok); } .oset .ofound.n { color: var(--warn); }
-.oset .osw { position: relative; width: 44px; height: 26px; border-radius: 999px; border: 1px solid var(--line2); background: var(--bg2); cursor: pointer; padding: 0; flex: none; }
-.oset .osw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text3); transition: transform .15s, background .15s; }
-.oset .osw[aria-checked=true] { background: var(--accent-soft); border-color: var(--accent); }
+/* A switch: the button is the tap target (44 px tall under 820 px), its track a 26 px layer of its own. */
+.oset .osw { position: relative; width: 44px; height: 26px; border-radius: 14px; border: 0; background: transparent; cursor: pointer; padding: 0; flex: none; }
+.oset .osw::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 26px; margin-top: -13px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--line2); background: var(--bg2); transition: background-color .15s, border-color .15s; }
+.oset .osw::after { content: ""; position: absolute; top: 50%; margin-top: -9px; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--text3); transition: transform .15s, background-color .15s; }
+.oset .osw[aria-checked=true]::before { background: var(--accent-soft); border-color: var(--accent); }
 .oset .osw[aria-checked=true]::after { transform: translateX(18px); background: var(--accent); }
 .oset .ooff { color: var(--warn); font-size: 13px; }
-.oset .ouse b { font-size: 15px; }
+.oset .ouse b { font-size: 16px; }
 .oset .ouse .warn { color: var(--warn); }
 .oset .obtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .oset [data-osoffline] { display: flex; flex-direction: column; gap: 14px; }
 .oset [data-osaddress] { display: flex; flex-direction: column; gap: 10px; }
 .oset [data-osaddress] h4 { margin: 6px 0 0; font-size: 14px; }
-.oset .oaddr { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 8px 16px; font-size: 13.5px; }
+.oset .oaddr { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 8px 16px; font-size: 13px; }
 .oset .oaddr > span:nth-child(odd) { color: var(--text2); font-weight: 550; }
-.oset .oaddr code { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
-.oset ol.osteps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
-.oset ol.osteps code { font-family: var(--mono); font-size: 12.5px; }
-@media (max-width: 820px) {
-  .oset .onav a { min-height: 44px; display: inline-flex; align-items: center; }
-  .oset .osw { height: 44px; border: 0; border-block: 9px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2); }
-  .oset .osw[aria-checked=true] { box-shadow: inset 0 0 0 1px var(--accent); }
+.oset .oaddr code { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+.oset ol.osteps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.oset ol.osteps code { font-family: var(--mono); font-size: 12px; }
+/* Under 820 px (the drawer, D6: 820 px is desktop) every target is at least 44 x 44 px (D1). */
+@media (max-width: 819.98px) {
+  .oset .onav a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .oset .osw { height: 44px; }
+  .oset .seg > * { min-width: 44px; min-height: 44px; }
+  .oset .ofl input[type=text], .oset .ofl input[type=number], .oset .ofl select { min-height: 44px; }
 }
 @media (max-width: 700px) {
   .oset .ofl { grid-template-columns: minmax(0, 1fr); }

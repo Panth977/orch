@@ -62,7 +62,8 @@ open http://localhost:4790/       # home: Projects and the Main agent
 node bin/jo.mjs project create --name "My app" --repo /path/to/my-app
 ```
 
-Then open the project, write what you want in its main room, and press **Start engine**. A new project starts paused.
+Then open the project, write what you want in its Lead room,
+and press **Start engine** in the project's Settings > Engine. A new project starts paused.
 
 `node bin/jo.mjs install` (macOS) keeps the engine and its watchdog running across reboots.
 

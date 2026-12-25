@@ -165,8 +165,9 @@
     if (open === 'image') return `<img class="oflb-img" src="${esc(f.url)}" alt="${esc(f.name)}">`;
     if (open === 'video' && /\.(mp4|webm)$/i.test(f.name)) return `<div class="oflb-v"><video src="${esc(f.url)}" controls autoplay playsinline></video></div>`;
     // A TSVG video page plays in a frame that cannot reach this page (an opaque origin): its own scripts run.
-    if (open === 'video' && /\.html?$/i.test(f.url.split('?')[0])) return `<div class="oflb-v"><iframe src="${esc(f.url)}" title="${esc(f.name)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" allow="autoplay; fullscreen"></iframe></div>`;
-    if (open === 'page') return `<iframe class="oflb-frame" src="${esc(f.url)}" title="${esc(f.name)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"></iframe>`;
+    // Both frames are drawn with no address: show() reads the file through this page and gives it as srcdoc (F1).
+    if (open === 'video' && /\.html?$/i.test(f.url.split('?')[0])) return `<div class="oflb-v"><iframe data-frame title="${esc(f.name)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" allow="autoplay; fullscreen"></iframe></div>`;
+    if (open === 'page') return `<iframe class="oflb-frame" data-frame title="${esc(f.name)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"></iframe>`;
     // A pdf: Chrome refuses to draw one in any sandboxed frame (the blocked-page mark), so the frame has no sandbox
     // and show() frames it only when the answer really is application/pdf: the browser's pdf viewer then draws it,
     // and no script of this page's origin runs in it. Anything else under a .pdf name gets the Download box.
@@ -195,6 +196,38 @@
       let at = 0;
       for (const p of parts) { const take = Math.min(p.length, all.length - at); all.set(p.subarray(0, take), at); at += take; if (at >= all.length) break; }
       return { text: new TextDecoder().decode(all), more };
+    } finally { clearTimeout(timer); }
+  }
+  // A page and a TSVG video page (1.2.1 F1). A sandboxed frame has an opaque origin, and the browser sends what it
+  // loads past the service worker: a page opened by its address was never saved and never answered offline. So this
+  // page reads the file itself (the service worker saves it as media, counts it in the 500 MB cap and answers it
+  // offline) and the frame gets the text as srcdoc, still sandboxed without same-origin access. A <base> keeps the
+  // page's own relative links on its address; a page too big to read at once (over 64 MB) opens by its address.
+  const FRAME_MAX = 64 * 1048576;
+  const framed = (f) => { const k = f.plain ? kindOf(f.name) : f.kind; return k === 'page' || (k === 'video' && /\.html?$/i.test(f.url.split('?')[0])); };
+  // Inside the frame, until the owner clicks or types in it, a script of the page cannot take the focus (F2): Escape
+  // and the arrows stay with the lightbox. After a click the page holds its own keys.
+  const GUARD = '<script>(()=>{let u=false;const on=(e)=>{if(e.isTrusted)u=true};addEventListener("pointerdown",on,true);addEventListener("keydown",on,true);'
+    + 'for(const P of [HTMLElement.prototype,SVGElement.prototype]){const f=P.focus;P.focus=function(...a){if(u)return f.apply(this,a)}}'
+    + 'const w=window.focus;window.focus=function(){if(u)return w.call(window)}})()</scr' + 'ipt>';
+  function frameDoc(html, url) {
+    let abs = url;
+    try { abs = new URL(url, globalThis.location?.href).href; } catch {}
+    const head = `<base href="${esc(abs)}">${GUARD}`;
+    const s = String(html ?? '');
+    const at = s.match(/<head\b[^>]*>/i) ?? s.match(/^\s*<!doctype[^>]*>/i);
+    // Nothing goes before the doctype: a page would fall into quirks mode.
+    return at ? s.slice(0, at.index + at[0].length) + head + s.slice(at.index + at[0].length) : head + s;
+  }
+  // { text } the file; { missing: true } when the service worker says it has no copy; throws when it cannot be read.
+  async function pageText(url, ac) {
+    const timer = setTimeout(() => ac.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ac.signal });
+      if (r.headers.get('x-orch-offline') === 'not-saved') { r.body?.cancel?.().catch?.(() => {}); return { missing: true }; }
+      if (!r.ok) throw new Error(String(r.status));
+      if (Number(r.headers.get('content-length') ?? 0) > FRAME_MAX) { r.body?.cancel?.().catch?.(() => {}); throw new Error('too big'); }
+      return { text: await r.text() };
     } finally { clearTimeout(timer); }
   }
   // The answer's type, read from its headers only (a GET, so the service worker answers it offline from its copy).
@@ -240,6 +273,16 @@
     }
     if (!lb || lb.gen !== gen) return;
     stage.innerHTML = saved ? stageHtml(f) : notSaved(f);
+    const fr = saved && framed(f) && stage.querySelector('iframe[data-frame]');
+    if (fr) {
+      let got = null;
+      try { lb.ac = new AbortController(); got = await pageText(f.url, lb.ac); } catch {}
+      if (!lb || lb.gen !== gen) return;
+      if (got?.text != null) fr.srcdoc = frameDoc(got.text, f.url);
+      else if (got?.missing || !(ctx.online?.() ?? true)) stage.innerHTML = notSaved(f);
+      else fr.src = f.url; // read failed online (too big, an old engine's answer): open it by its address, as 1.2.0
+      return;
+    }
     const pre = saved && stage.querySelector('[data-text]');
     if (pre) {
       try {
@@ -382,5 +425,5 @@
     if (!now) to?.focus?.({ preventScroll: true });
   }
 
-  window.orchFiles = { kindOf, chips, rail, bind, open, close, sizeText, cutName, norm, isOpen: () => !!lb };
+  window.orchFiles = { kindOf, chips, rail, bind, open, close, sizeText, cutName, norm, framed, frameDoc, isOpen: () => !!lb };
 })();

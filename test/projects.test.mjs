@@ -176,3 +176,40 @@ test('fill knows names with an underscore; a project can be starred; a repositor
   assert.equal(updateProject(home, p.id, { starred: true }).starred, true);
   assert.equal(getProject(home, p.id).starred, true);
 });
+
+// 1.2.1 E2 (F60): starring puts a project at the end of Starred, unstarring at the top of Others; the stored order
+// changes once (a second star changes nothing) and is what a fresh read (a restart) gives, through home's commands.
+test('E2: star Gamma among 9 projects: last of Starred; unstar: first of Others; stored, and unchanged by a repeat', () => {
+  const h = path.join(tmp, 'home-e2');
+  const names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota'];
+  for (const name of names) {
+    const r = path.join(tmp, 'e2', name);
+    fs.mkdirSync(r, { recursive: true });
+    createProject(h, { name, repo: r });
+  }
+  const run = homeApply({ cfg: { home: h } });
+  const owner = { kind: 'owner' };
+  run(newState(), 'project.update', { id: 'beta', starred: true }, owner);
+  run(newState(), 'project.update', { id: 'alpha', starred: true }, owner);
+  const shown = () => { const l = listProjects(h); return [...l.filter((p) => p.starred), '|', ...l.filter((p) => !p.starred)].map((p) => p.id ?? p); };
+  assert.deepEqual(shown(), ['beta', 'alpha', '|', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota'], 'each star goes to the end of Starred');
+  run(newState(), 'project.update', { id: 'gamma', starred: true }, owner);
+  assert.deepEqual(shown(), ['beta', 'alpha', 'gamma', '|', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota']);
+  run(newState(), 'project.update', { id: 'iota', starred: true }, owner);
+  assert.deepEqual(shown(), ['beta', 'alpha', 'gamma', 'iota', '|', 'delta', 'epsilon', 'zeta', 'eta', 'theta']);
+  const stored = () => listProjects(h).map((p) => `${p.id}:${p.order}${p.starred ? '*' : ''}`);
+  const once = stored();
+  assert.deepEqual(once, ['beta:0*', 'alpha:1*', 'gamma:2*', 'iota:3*', 'delta:4', 'epsilon:5', 'zeta:6', 'eta:7', 'theta:8']);
+  run(newState(), 'project.update', { id: 'gamma', starred: true }, owner);
+  assert.deepEqual(stored(), once, 'starring a starred project changes nothing');
+  run(newState(), 'project.update', { id: 'beta', starred: false }, owner);
+  assert.deepEqual(shown(), ['alpha', 'gamma', 'iota', '|', 'beta', 'delta', 'epsilon', 'zeta', 'eta', 'theta'], 'unstarred: first of Others');
+  run(newState(), 'project.update', { id: 'gamma', starred: false }, owner);
+  assert.deepEqual(shown(), ['alpha', 'iota', '|', 'gamma', 'beta', 'delta', 'epsilon', 'zeta', 'eta', 'theta']);
+  // What a restart reads: the project.json files themselves.
+  const files = names.map((n) => JSON.parse(fs.readFileSync(path.join(h, 'projects', n.toLowerCase(), 'project.json'), 'utf8')));
+  assert.deepEqual(files.sort((a, b) => a.order - b.order).map((p) => p.id), ['alpha', 'iota', 'gamma', 'beta', 'delta', 'epsilon', 'zeta', 'eta', 'theta']);
+  // A manual order (drag) still wins until the next star.
+  run(newState(), 'project.order', { ids: ['iota', 'alpha', 'gamma', 'beta', 'delta', 'epsilon', 'zeta', 'eta', 'theta'] }, owner);
+  assert.deepEqual(shown(), ['iota', 'alpha', '|', 'gamma', 'beta', 'delta', 'epsilon', 'zeta', 'eta', 'theta']);
+});

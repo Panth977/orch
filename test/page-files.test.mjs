@@ -10,7 +10,7 @@ const CSS = fs.readFileSync(new URL('../web/files.css', import.meta.url), 'utf8'
 
 function load(pathname = '/p/projA/') {
   const window = {};
-  const ctx = vm.createContext({ window, location: { pathname, href: `http://x${pathname}` }, console });
+  const ctx = vm.createContext({ window, location: { pathname, href: `http://x${pathname}` }, console, URL });
   ctx.globalThis = ctx;
   vm.runInContext(JS, ctx);
   return window.orchFiles;
@@ -188,4 +188,98 @@ test('the component loads without a document and does nothing until used', () =>
   f.bind(null, {});
   f.open([], 0, {});
   assert.equal(f.isOpen(), false);
+});
+
+// ── 1.2.1 F1: a Page and a TSVG video page are read through the page and framed as srcdoc ──
+test('F1: a page and a video page are read by the page (saved by the service worker) and framed by srcdoc, still sandboxed', () => {
+  const f = (name, url) => F.norm({ name, url: url ?? `/p/projA/file/${name}`, bytes: 10, kind: F.kindOf(name) });
+  assert.equal(F.framed(f('story.html')), true);
+  assert.equal(F.framed(f('q-sync.html', '/p/projA/media/q-sync.html')), true);
+  assert.equal(F.framed(f('clip.mp4')), false);
+  assert.equal(F.framed(f('spec.pdf')), false);
+  assert.equal(F.framed(f('v.tsvg.zip')), false, 'a .tsvg.zip is a video file, not a page');
+  assert.equal(F.framed(F.norm('1766000000000-story.html')), true, 'a plain path from an old lib/ too');
+  // Neither frame is drawn with an address: the frame's own request never reaches the service worker.
+  const frames = JS.match(/<iframe[^>]*sandbox="allow-scripts[^"]*"[^>]*>/g);
+  assert.equal(frames.length, 2);
+  for (const fr of frames) { assert.match(fr, /data-frame/); assert.doesNotMatch(fr, /\ssrc=/); assert.doesNotMatch(fr, /allow-same-origin/); }
+  assert.match(JS, /fr\.srcdoc = frameDoc\(got\.text, f\.url\)/);
+  // Offline with no copy (the service worker's mark, or a read that fails offline): the document's words.
+  assert.match(JS, /x-orch-offline'\) === 'not-saved'/);
+  assert.match(JS, /else if \(got\?\.missing \|\| !\(ctx\.online\?\.\(\) \?\? true\)\) stage\.innerHTML = notSaved\(f\);/);
+});
+
+test('F1: frameDoc puts a <base> on the file address and the focus guard after <head>, never before the doctype', () => {
+  const G = load('/p/projA/');
+  const a = G.frameDoc('<!doctype html><html><head><title>t</title></head><body>$& $\' x</body></html>', '/p/projA/file/story.html');
+  assert.ok(a.startsWith('<!doctype html><html><head><base href="http://x/p/projA/file/story.html"><script>'), a.slice(0, 120));
+  assert.ok(a.includes("<body>$& $' x</body>"), 'the page text is kept as it is');
+  const b = G.frameDoc('<!DOCTYPE html>\n<p>no head</p>', '/p/projA/media/q-sync.html');
+  assert.ok(b.startsWith('<!DOCTYPE html><base href="http://x/p/projA/media/q-sync.html"><script>'), b.slice(0, 80));
+  const c = G.frameDoc('<p>bare</p>', '/p/projA/file/a.html');
+  assert.ok(c.startsWith('<base href='));
+  assert.ok(c.endsWith('<p>bare</p>'));
+  const d = G.frameDoc('<html><head>', '/p/projA/file/a"b.html');
+  assert.doesNotMatch(d, /href="[^"]*"b/, 'the address cannot close the attribute');
+});
+
+// ── 1.2.1 F2: until the owner clicks in the frame, the framed page cannot take the focus ──
+test('F2: the guard in the frame blocks focus() until a real click or key in the frame, then lets it through', () => {
+  const G = load('/p/projA/');
+  const doc = G.frameDoc('<!doctype html><head>', '/p/projA/media/q-sync.html');
+  const src = doc.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const on = {};
+  const focused = [];
+  class HTMLElement { focus() { focused.push('el'); } }
+  class SVGElement { focus() { focused.push('svg'); } }
+  const win = { focus() { focused.push('win'); } };
+  const ctx = vm.createContext({ HTMLElement, SVGElement, addEventListener: (t, f) => { on[t] = f; } });
+  ctx.window = ctx;
+  ctx.focus = win.focus;
+  vm.runInContext(src, ctx);
+  const el = new HTMLElement();
+  el.focus(); new SVGElement().focus(); ctx.window.focus();
+  assert.deepEqual(focused, [], 'the player\'s own player.el.focus() at load does nothing');
+  on.pointerdown({ isTrusted: false });
+  el.focus();
+  assert.deepEqual(focused, [], 'an event the page made itself does not count');
+  on.pointerdown({ isTrusted: true });
+  el.focus(); ctx.window.focus();
+  assert.deepEqual(focused, ['el', 'win'], 'after the owner clicks, the page holds its own keys');
+  const k = {};
+  const ctx2 = vm.createContext({ HTMLElement, SVGElement, addEventListener: (t, f) => { k[t] = f; } });
+  ctx2.window = ctx2; ctx2.focus = () => {};
+  vm.runInContext(src, ctx2);
+  focused.length = 0;
+  k.keydown({ isTrusted: true });
+  el.focus();
+  assert.deepEqual(focused, ['el'], 'a key typed in the frame counts as well');
+  // The top window keeps the focus on open: the close button, never the frame.
+  assert.match(JS, /el\.querySelector\('\[data-lb-close\]\.oflb-ic'\)\.focus\(\{ preventScroll: true \}\);/);
+});
+
+// ── 1.2.1 C1, C2, C7, D6: the type, radius and motion scale, and the 820 px rule ──
+// Sizes 12/13/14/16/20 px; radii 6/10/14 px or 50% (0 only for a box that fills the screen); only transform and
+// opacity move (colour changes may fade in 120 to 150 ms); the drawer is max-width 819.98px, so 820 px is desktop.
+function scaleFaults(css) {
+  const bad = [];
+  for (const m of css.matchAll(/font-size: *([^;}]*)/g)) if (!/^(12|13|14|16|20)px$/.test(m[1].trim())) bad.push(`font-size ${m[1]}`);
+  for (const m of css.matchAll(/border-radius: *([^;}]*)/g)) for (const v of m[1].trim().split(/\s+/)) if (!/^(6px|10px|14px|50%|0)$/.test(v)) bad.push(`radius ${m[1]}`);
+  for (const m of css.matchAll(/transition: *([^;}]*)/g)) for (const part of m[1].split(',')) {
+    const prop = part.trim().split(/\s+/)[0];
+    const ms = (part.match(/(\d*\.?\d+)(m?s)\b/) ?? []);
+    const dur = ms[2] === 's' ? Number(ms[1]) * 1000 : Number(ms[1]);
+    if (!['transform', 'opacity', 'background-color', 'border-color', 'color'].includes(prop)) bad.push(`transition ${part.trim()}`);
+    else if (!['transform', 'opacity'].includes(prop) && !(dur >= 120 && dur <= 150)) bad.push(`colour transition ${part.trim()}`);
+  }
+  for (const m of css.matchAll(/@keyframes[^{]*\{((?:[^{}]*\{[^}]*\})*)[^}]*\}/g)) if (/width|box-shadow|filter|height/.test(m[1])) bad.push(`keyframes ${m[0]}`);
+  for (const m of css.matchAll(/@media \(max-width: *([\d.]+)px\)/g)) if (Number(m[1]) > 800 && Number(m[1]) < 900 && m[1] !== '819.98') bad.push(`media ${m[0]}`);
+  if (/min-width: *82[01]px\)/.test(css)) bad.push('min-width 820/821 media');
+  return bad;
+}
+
+test('C1 C2 C7 D6: web/files.css is on the scale; the lightbox fills the screen under 820 px', () => {
+  assert.deepEqual(scaleFaults(CSS), []);
+  assert.doesNotMatch(JS, /font-size|border-radius|style="/, 'files.js draws no styles of its own');
+  assert.match(CSS, /@media \(max-width: 819\.98px\) \{[^@]*\.oflb-box \{ width: 100vw; height: 100vh; height: 100dvh; border-radius: 0;/);
 });

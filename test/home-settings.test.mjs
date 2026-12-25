@@ -208,7 +208,7 @@ function sw(env) {
     URL, Response, Blob, Request, setTimeout, clearTimeout, structuredClone, console,
     location: new URL('https://localhost/'), indexedDB: env.idb, caches: env.caches,
     navigator: { storage: { estimate: async () => ({ usage: env.estimate }) } },
-    importScripts: () => {}, addEventListener: () => {}, fetch: async () => { throw new Error('offline'); },
+    importScripts: () => {}, addEventListener: (t, f) => { (env.on ??= {})[t] = f; }, fetch: (...a) => (env.fetch ? env.fetch(...a) : Promise.reject(new Error('offline'))),
   });
   ctx.self = ctx;
   ctx.self.clients = { matchAll: async () => [] };
@@ -323,4 +323,86 @@ test('S2: each refused commit author shows the engine\'s text in red under the f
   assert.equal(empty.parts['[data-oskey="commitAuthor"]'].value, 'orch <orch@noreply.invalid>', "'' sets the default again, and the field shows it");
   const css = fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8');
   assert.match(css, /\.oset \.ofl small\.orule \{ color: var\(--bad\); \}/, 'the line under is red');
+});
+
+// ── 1.2.1 F1: a Page and a TSVG video page the lightbox read online are saved, counted and answered offline ──
+// web/files.js reads the file through the page (the frame's own request never reaches the service worker), so the
+// read is an ordinary /file/ or /media/ GET: saved as media when it passes online, its bytes in the 500 MB total.
+async function swFetch(env, url) {
+  const waits = [];
+  let answer = null;
+  env.on.fetch({ request: new Request(`https://localhost${url}`), respondWith: (p) => { answer = p; }, waitUntil: (p) => waits.push(p) });
+  const r = await answer;
+  for (let i = 0; i < waits.length; i++) await waits[i]; // a wait may add another
+  return r;
+}
+const basic = (body, type) => { const r = new Response(body, { status: 200, headers: { 'content-type': type } }); Object.defineProperty(r, 'type', { value: 'basic' }); return r; };
+
+test('F1: story.html and q-sync.html read online are saved as media and open offline; one never read is "not saved"', async () => {
+  const env = { idb: fakeIdb(), caches: fakeCaches(), estimate: 0 };
+  const run = sw(env);
+  const page = '<!doctype html><title>story</title><h1>A page</h1>';
+  const video = `<!doctype html><script>player.el.focus()</script>${'v'.repeat(40 * 1024)}`;
+  env.fetch = async (req) => { const u = new URL(req.url ?? req).pathname; if (u.endsWith('story.html')) return basic(page, 'text/html'); if (u.endsWith('q-sync.html')) return basic(video, 'text/html'); throw new Error('no'); };
+  assert.equal(await (await swFetch(env, '/p/projA/file/story.html')).text(), page);
+  assert.equal(await (await swFetch(env, '/p/projA/media/q-sync.html')).text(), video);
+  const u = JSON.parse(JSON.stringify(await run('usage()')));
+  assert.equal(u.mediaItems, 2, 'both kept as media');
+  assert.equal(u.mediaBytes, new Blob([page]).size + new Blob([video]).size, 'their bytes count in the media total');
+  // The engine goes away: the saved copies answer, whole; a page never read answers "not saved".
+  env.fetch = async () => { throw new Error('offline'); };
+  const off = await swFetch(env, '/p/projA/file/story.html');
+  assert.equal(await off.text(), page);
+  assert.equal(off.headers.get('x-orch-offline'), null);
+  assert.equal(await (await swFetch(env, '/p/projA/media/q-sync.html')).text(), video);
+  const never = await swFetch(env, '/p/projA/file/never.html');
+  assert.equal(never.headers.get('x-orch-offline'), 'not-saved', 'web/files.js reads this mark and shows "Not saved on this device"');
+  // Clear saved media takes them too, and the total comes down by their bytes.
+  const after = JSON.parse(JSON.stringify(await run('clearMedia().then(usage)')));
+  assert.equal(after.mediaItems, 0);
+  assert.equal(after.mediaBytes, 0);
+});
+
+// ── 1.2.1 C1, C2, C7, D6: the type, radius and motion scale, and the 820 px rule ──
+// Sizes 12/13/14/16/20 px; radii 6/10/14 px or 50% (0 only for a box that fills the screen); only transform and
+// opacity move (colour changes may fade in 120 to 150 ms); the drawer is max-width 819.98px, so 820 px is desktop.
+function scaleFaults(css) {
+  const bad = [];
+  for (const m of css.matchAll(/font-size: *([^;}]*)/g)) if (!/^(12|13|14|16|20)px$/.test(m[1].trim())) bad.push(`font-size ${m[1]}`);
+  for (const m of css.matchAll(/border-radius: *([^;}]*)/g)) for (const v of m[1].trim().split(/\s+/)) if (!/^(6px|10px|14px|50%|0)$/.test(v)) bad.push(`radius ${m[1]}`);
+  for (const m of css.matchAll(/transition: *([^;}]*)/g)) for (const part of m[1].split(',')) {
+    const prop = part.trim().split(/\s+/)[0];
+    const ms = (part.match(/(\d*\.?\d+)(m?s)\b/) ?? []);
+    const dur = ms[2] === 's' ? Number(ms[1]) * 1000 : Number(ms[1]);
+    if (!['transform', 'opacity', 'background-color', 'border-color', 'color'].includes(prop)) bad.push(`transition ${part.trim()}`);
+    else if (!['transform', 'opacity'].includes(prop) && !(dur >= 120 && dur <= 150)) bad.push(`colour transition ${part.trim()}`);
+  }
+  for (const m of css.matchAll(/@keyframes[^{]*\{((?:[^{}]*\{[^}]*\})*)[^}]*\}/g)) if (/width|box-shadow|filter|height/.test(m[1])) bad.push(`keyframes ${m[0]}`);
+  for (const m of css.matchAll(/@media \(max-width: *([\d.]+)px\)/g)) if (Number(m[1]) > 800 && Number(m[1]) < 900 && m[1] !== '819.98') bad.push(`media ${m[0]}`);
+  if (/min-width: *82[01]px\)/.test(css)) bad.push('min-width 820/821 media');
+  return bad;
+}
+
+test('C1 C2 C7 D6: web/settings.js styles are on the scale; the drawer rule is the shared 819.98 px', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8');
+  const css = src.slice(src.indexOf('const CSS = `'), src.indexOf('`;', src.indexOf('const CSS = `')));
+  assert.deepEqual(scaleFaults(css), []);
+  assert.match(css, /@media \(max-width: 819\.98px\)/);
+  assert.doesNotMatch(css, /999px/, 'no round pills');
+  assert.match(css, /\.oset > h2 \{ font-size: 20px; \}/, 'C3: the page title is 20 px');
+  // A failing case for the checker itself.
+  assert.deepEqual(scaleFaults('a { font-size: 13.5px; border-radius: 999px; transition: width .3s, background .15s; } @media (max-width: 820px) {}').length, 5);
+});
+
+test('D2: every field of home Settings keeps the 2 px --accent ring; D1: 44 px targets under 820 px', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8');
+  const css = src.slice(src.indexOf('const CSS = `'), src.indexOf('`;', src.indexOf('const CSS = `')));
+  assert.doesNotMatch(css, /outline: *none/, 'no rule removes the ring');
+  assert.match(css, /\.oset \.ofl input:focus-visible, \.oset \.ofl select:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: 2px; \}/);
+  assert.doesNotMatch(css, /:focus[^-{]*\{[^}]*box-shadow/, 'no halo in place of the ring');
+  const ph = css.slice(css.indexOf('@media (max-width: 819.98px)'));
+  assert.match(ph, /\.oset \.onav a \{ min-height: 44px; min-width: 44px;/);
+  assert.match(ph, /\.oset \.osw \{ height: 44px; \}/);
+  assert.match(ph, /\.oset \.seg > \* \{ min-width: 44px; min-height: 44px; \}/, 'Voice > Speed 1x is 44 wide');
+  assert.match(css, /\.oset \.osw \{ position: relative; width: 44px;/);
 });

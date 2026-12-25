@@ -206,7 +206,7 @@ function homePage({ search = '?install=1', phone = false, ua = CHROME } = {}) {
     history: { state: null, replaceState: (s, _, url) => replaced.push(url) },
     navigator: { userAgent: ua, platform: 'MacIntel', maxTouchPoints: 0 },
     isSecureContext: true,
-    matchMedia: (q) => ({ matches: q === '(max-width: 820px)' ? phone : false }),
+    matchMedia: (q) => ({ matches: q === '(max-width: 819.98px)' ? phone : false }),
     localStorage: { getItem: () => null, setItem() {} },
     addEventListener: (ty, f) => { listeners[ty] = f; },
     document: {
@@ -294,4 +294,34 @@ test('highlight on a phone: the drawer opens while highlighted and stays open af
   }
   // No highlight: the drawer stays closed.
   assert.equal(runHighlight({ at: null, phone: true }).p.body.cls.has('side-open'), false);
+});
+
+// ── 1.2.1 C1, C2, C7, D6: the type, radius and motion scale, and the 820 px rule ──
+// Sizes 12/13/14/16/20 px; radii 6/10/14 px or 50% (0 only for a box that fills the screen); only transform and
+// opacity move (colour changes may fade in 120 to 150 ms); the drawer is max-width 819.98px, so 820 px is desktop.
+function scaleFaults(css) {
+  const bad = [];
+  for (const m of css.matchAll(/font-size: *([^;}]*)/g)) if (!/^(12|13|14|16|20)px$/.test(m[1].trim())) bad.push(`font-size ${m[1]}`);
+  for (const m of css.matchAll(/border-radius: *([^;}]*)/g)) for (const v of m[1].trim().split(/\s+/)) if (!/^(6px|10px|14px|50%|0)$/.test(v)) bad.push(`radius ${m[1]}`);
+  for (const m of css.matchAll(/transition: *([^;}]*)/g)) for (const part of m[1].split(',')) {
+    const prop = part.trim().split(/\s+/)[0];
+    const ms = (part.match(/(\d*\.?\d+)(m?s)\b/) ?? []);
+    const dur = ms[2] === 's' ? Number(ms[1]) * 1000 : Number(ms[1]);
+    if (!['transform', 'opacity', 'background-color', 'border-color', 'color'].includes(prop)) bad.push(`transition ${part.trim()}`);
+    else if (!['transform', 'opacity'].includes(prop) && !(dur >= 120 && dur <= 150)) bad.push(`colour transition ${part.trim()}`);
+  }
+  for (const m of css.matchAll(/@keyframes[^{]*\{((?:[^{}]*\{[^}]*\})*)[^}]*\}/g)) if (/width|box-shadow|filter|height/.test(m[1])) bad.push(`keyframes ${m[0]}`);
+  for (const m of css.matchAll(/@media \(max-width: *([\d.]+)px\)/g)) if (Number(m[1]) > 800 && Number(m[1]) < 900 && m[1] !== '819.98') bad.push(`media ${m[0]}`);
+  if (/min-width: *82[01]px\)/.test(css)) bad.push('min-width 820/821 media');
+  return bad;
+}
+
+test('C1 C2 C7 D1 D6: install.js styles on the scale, the banner close 44 x 44 under 820 px, the drawer at 819.98 px', () => {
+  const css = SRC.slice(SRC.indexOf('const CSS = `'), SRC.indexOf('`;', SRC.indexOf('const CSS = `')));
+  assert.deepEqual(scaleFaults(css), []);
+  assert.match(SRC, /const DRAWER_MQ = '\(max-width: 819\.98px\)';/);
+  assert.match(css, /@media \(max-width: 819\.98px\) \{ \.oibanner \.oix \{ width: 44px; height: 44px; \} \}/);
+  // The highlight pulses by the opacity of its own layer, never by box-shadow.
+  assert.match(css, /@keyframes oipulse \{ 50% \{ opacity: 1; \} \}/);
+  assert.match(css, /\.oislot \.btn\.oihl::after \{[^}]*animation: oipulse 1s ease-in-out 3;/);
 });

@@ -111,6 +111,19 @@ tree, and the selected view on the right.</p>
   at HH:MM (N min ago)"; messages and form answers wait on the device ("Waiting to send", "Answer waiting to send");
   everything else (Start, Pause, settings, project edits, star, order, new thread) says "Needs orch to be running".
   See <a href="offline.html">Offline</a>.</li>
+  <li><b>The composer keys</b> (1.2.1), the same in the Lead room, a release thread, an R&amp;D thread and the room talk.
+  Desktop is a window 820 px wide or more that is not a touch-only device; a phone is under 820 px or touch-only. Empty
+  text and no files: Enter does nothing. Sending empties the field and keeps the focus in it.
+  <div class="tbl"><table>
+  <tr><th>Key</th><th>Desktop (820 px and up, not touch-only)</th><th>Phone (under 820 px or touch-only)</th></tr>
+  <tr><td>Enter</td><td>Sends</td><td>New line</td></tr>
+  <tr><td>Shift+Enter</td><td>New line</td><td>New line</td></tr>
+  <tr><td>Cmd+Enter, Ctrl+Enter</td><td>Sends</td><td>Sends</td></tr>
+  <tr><td>Enter while an input method is composing (Japanese, Chinese)</td><td>Never sends</td><td>Never sends</td></tr>
+  </table></div></li>
+  <li><b>Starring order</b> (1.2.1). Starring a project puts it at the end of Starred; unstarring puts it first in
+  Others. The stored order changes once (<code>project.update</code> sets <code>order</code>), so home cards, the home
+  sidebar and the switcher show the same order, after a reload too.</li>
   <li><b>Voice.</b> The read-aloud voice is set for every project in home Settings; a project's old
   <code>#/tts</code> link opens home <code>#/settings/voice</code>.</li>
 </ul>

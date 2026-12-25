@@ -95,7 +95,7 @@
   <h2>R3 Approve, Edit, Reject</h2>
   <table>
     <tr><th>Button</th><th>What happens</th><th>Card after</th></tr>
-    <tr><td>Approve</td><td>Command <code>lead.approve { id }</code>, owner only. Delivered at once (R4).</td><td>Green chip "Sent to Beta · 18:06 · C51" linking to the target room message.</td></tr>
+    <tr><td>Approve</td><td>Command <code>lead.approve { id }</code>, owner only. Delivered at once (R4).</td><td>Green chip "Sent to Beta · 18:06 · C51" linking to the target room message: it opens the target project's Lead room (#/chat/&lt;id&gt;) with the delivered message in view, also when the target project is not set up yet (its Setup Agent room is not shown for this link; only the bare Lead room link still goes to Setup until setup is done). Decided in M311 (F59, 1.2.1).</td></tr>
     <tr><td>Edit</td><td>The quote turns into a text field holding the text (focus in it), kind switch Feature / Bug, buttons "Approve edited" and "Cancel". "Approve edited" sends <code>lead.approve { id, text, kind }</code>; the same text rules as R1 (1 to 4000 characters, refusal shown in red under the field).</td><td>"Sent to Beta · 18:07 · edited by You", the original text behind a "Show what R&amp;D wrote" toggle.</td></tr>
     <tr><td>Reject</td><td>A reason field opens (optional, up to 500 characters) with "Reject" and "Cancel". Sends <code>lead.reject { id, reason }</code>.</td><td>Grey chip "Rejected · 18:08", the reason under it.</td></tr>
   </table>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.0 QAQC: Code review and build</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.0 QAQC: Code review and build</h1>
+  <p class="sub">Build commit <code>8d88a2c8c</code> (63 files) · checked 2026-12-25 on <code>git archive 8d88a2c8c</code>, against <code>git archive f21b470</code> (1.1.1) in a temp folder</p>
+
+  <iframe class="video" title="Video: 1.2.0 code review and build" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The clean build, every check, the three minor failures and the verdict.</p>
+
+  <h2>Result: pass, 3 minor failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th></tr>
+    <tr><td>Code review and build</td><td>Pass</td><td>0</td><td>0</td><td>3</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1</td><td>Version</td><td>package.json 1.2.0, the only place</td><td><code>"version": "1.2.0"</code>; other 1.2.0 hits are test fixture release ids (test/page-design.test.mjs)</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>npm test, agent's JO_* set</td><td>0 failures, at least 183 plus new</td><td>258 tests, 258 pass, 0 fail (JO_URL, JO_TOKEN, JO_STATE_DIR, JO_MEMORY_DIR, JO_PROJECT, JO_AGENT set)</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>npm test, ORCH_HOME and JO_* point at a sentinel folder</td><td>0 failures, sentinel untouched</td><td>258 pass, 0 fail; <code>find</code> of the sentinel identical before and after</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>npm test, empty environment (<code>env -i</code>)</td><td>0 failures</td><td>257 pass, 1 skipped (whisper.cpp not found with an empty HOME), 0 fail</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>Control: 1.1.1 archive</td><td>183 tests</td><td>183 pass</td><td>Yes</td></tr>
+    <tr><td>V2</td><td>New files in the commit</td><td>10 of 10</td><td><code>git cat-file -e 8d88a2c8c:&lt;path&gt;</code>: test/lead-message, bad-path, page-design, page-files, page-leadmsg; web/files.js, files.css, leadmsg.js, leadmsg.css, avatars/owner.svg all present; <code>git status</code> clean, nothing untracked</td><td>Yes</td></tr>
+    <tr><td>W1</td><td>web/ files valid</td><td>0 syntax errors, page opens</td><td><code>node --check</code> on every web/, lib/, bin/, test/ script: 0 errors; index.html loads files.css, leadmsg.css, files.js, leadmsg.js; sw.js SHELL lists them; 30 of 30 routes render (control)</td><td>Yes</td></tr>
+    <tr><td>W2</td><td>New page on 1.1.1 lib/</td><td>Renders, 0 errors</td><td>30 of 30 routes (home, settings, chat, release, thread, tasks, doc, knowledge, qaqc, /demo/) at 1440x900 and 390x844: 0 page errors; a chip without the new info shows "note.txt File"</td><td>Yes</td></tr>
+    <tr><td>W2</td><td>1.1.1 page on new lib/</td><td>Renders, 0 errors</td><td>30 of 30 render; 0 page errors (one pre-existing note below)</td><td>Yes</td></tr>
+    <tr><td>W2</td><td>1.1.1 tab left open while the engine restarts onto new lib/</td><td>Keeps working</td><td>16 of 16 tabs render after restart, stream reconnected, a chat posted after restart arrives; only connection-refused lines during the 3 s gap</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>docs/cli.html</td><td>jo lead-message, --list, repeated --file, refusals; story keys</td><td>cli.html:154-176 and :134</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>bin/jo.mjs header and <code>jo help</code></td><td>Lists the new command</td><td>bin/jo.mjs:13-18; <code>jo help</code> prints both lead-message lines, contacts no engine</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>docs/api.html</td><td>lead.message, lead.list, lead.approve, lead.reject with who may run; new fields; 403 Origin; 400 bad path; refusal at</td><td>api.html:50, 54-57, 66-77, 108, 143, 161-171</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>docs/architecture.html</td><td>5 new tests, new web files, owner.svg, shell text</td><td>architecture.html:168, 175-182, 223-227</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>docs/offline.html</td><td>Shell list matches sw.js</td><td>offline.html:87-89 vs web/sw.js:46-48</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>README.md and other pages</td><td>Show the new page</td><td>README.md:65 and docs/concepts.html:158 not updated</td><td>No (F1, F2)</td></tr>
+    <tr><td>Rules</td><td>No dependency</td><td>No new package, import or URL</td><td>package.json: only the version; added imports are node: or relative; web/ adds only the SVG namespace URL</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>Comment style</td><td>Plain header comments, no JSDoc</td><td>Every new file opens with a plain header; no @param in the diff</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>Who may run</td><td>Each new command checks its actor</td><td>lib/commands.mjs:552 lead.message and :572 lead.list via rndThread() (:816); :579 lead.approve and :593 lead.reject isOwner; lib/home.mjs:87-90</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>One state writer</td><td>No state.json write outside the engine</td><td>bin/ and web/ add no file write; lib writes run in the engine process</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>lib/flow.mjs pure</td><td>No IO, time, randomness</td><td>Diff adds only <code>ROUTED_FROM = new Set(['owner', 'rnd'])</code></td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>No secrets or personal data in the diff</td><td>0 hits</td><td>Only orch@noreply.invalid and 127.0.0.1 in tests; base64 video data ignored (the privacy aspect decodes it)</td><td>Yes</td></tr>
+    <tr><td>X4</td><td>orch:keep wording</td><td>Only "no page sends it" or the old-page handler</td><td>docs/offline.html:92, :157; web/sw.js:34 (says no page sends it), :494 (handler)</td><td>Yes</td></tr>
+    <tr><td>X9</td><td>Old story key names gone</td><td>questions_to_owner, talks_with_owner only</td><td>bin/jo.mjs:623-624, docs/cli.html:134; old keys only in the test that asserts they are absent (test/jo-flags.test.mjs:134)</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>F1 minor: Repeating --file crashes single-file jo commands</h3>
+  <table>
+    <tr><th>Where</th><td><code>bin/jo.mjs:121</code> (parseArgs, MANY_FLAGS applies to every command), <code>bin/jo.mjs:150</code> (readJson)</td></tr>
+    <tr><th>Proof</th><td><code>node /tmp/A138/build/bin/jo.mjs qaqc plan --file a.json --file b.json</code> prints <code>node:path:1186 validateString(path, `paths[${i}]`)</code> (TypeError, Received an instance of Array). Same command on 1.1.1: no crash (last file used, "The engine is not answering"). jo chat and jo say now upload every --file, which docs/cli.html:75-76 does not say.</td></tr>
+    <tr><th>Expected</th><td>--file repeats only where a list is meant (jo lead-message, documented); elsewhere last wins or a plain refusal</td></tr>
+    <tr><th>Actual</th><td>A Node stack trace for jo qaqc plan, jo ops plan, jo wait --file</td></tr>
+  </table>
+  <h3>F2 minor: README quick start does not say where Start engine is</h3>
+  <table>
+    <tr><th>Where</th><td><code>README.md:65</code></td></tr>
+    <tr><th>Proof</th><td><code>65:Then open the project, write what you want in its main room, and press **Start engine**.</code> In 1.2.0 the sidebar has no engine button; it is in project Settings &gt; Engine (web/app.js:2310, docs/projects.html:49, docs/index.html:137 updated)</td></tr>
+    <tr><th>Expected</th><td>"press Start engine in the project's Settings &gt; Engine" (DOC: README where it shows the page)</td></tr>
+    <tr><th>Actual</th><td>No place named</td></tr>
+  </table>
+  <h3>F3 minor: docs/concepts.html and a lib/rnd.mjs comment still limit the R&amp;D key to jo todo</h3>
+  <table>
+    <tr><th>Where</th><td><code>docs/concepts.html:158</code>, <code>lib/rnd.mjs:91</code></td></tr>
+    <tr><th>Proof</th><td><code>158:&lt;tr&gt;&lt;td&gt;Its key may&lt;/td&gt;&lt;td&gt;only its own task list (&lt;code&gt;jo todo&lt;/code&gt;)</code>; <code>91: // R&amp;D's key does one thing: its own task list (jo todo)</code>. R1 gives the key lead.message and lead.list (lib/commands.mjs:552, :572)</td></tr>
+    <tr><th>Expected</th><td>Its task list and its messages to a Lead room (jo lead-message)</td></tr>
+    <tr><th>Actual</th><td>Only jo todo</td></tr>
+  </table>
+
+  <h2>Note (not a failure)</h2>
+  <p>A 1.1.1 page given the 1.2.0 Knowledge hash <code>#/k/</code> frames <code>/p/&lt;id&gt;/doc/</code> and gets 403 "only documents under the Product Knowledge folder". It does the same on the 1.1.1 engine, so it is old-page behaviour, reachable only by pasting a new link into an old tab. The old page's own link <code>#/k/knowledge/index.html</code> works on the new lib/.</p>
+
+  <h2>How it was run</h2>
+  <table>
+    <tr><th>Step</th><th>How</th></tr>
+    <tr><td>Build</td><td><code>git archive 8d88a2c8c | tar -x -C /tmp/A138/build</code>; 1.1.1 control from <code>git archive f21b470</code></td></tr>
+    <tr><td>Tests</td><td><code>npm test</code> four ways: agent env, sentinel ORCH_HOME and JO_*, <code>env -i</code>, and the 1.1.1 control</td></tr>
+    <tr><td>W2</td><td>Tree copies with web/ swapped, scratch engines on ports 47900-47906 with projects Alpha and Beta, owner Owner; headless Chromium at 1440x900 and 390x844 collecting pageerror and console errors; restart onto new lib with tabs left open</td></tr>
+    <tr><td>Review</td><td>Read of <code>git show 8d88a2c8c</code> against CLAUDE.md and the release document rows V1, V2, W1, W2, DOC, X4, X9</td></tr>
+  </table>
+</main>
+</body>
+</html>

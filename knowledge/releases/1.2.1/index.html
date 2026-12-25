@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.1 Patch of 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<main class="doc">
+  <h1>1.2.1 Patch of 1.2.0</h1>
+  <p class="sub">Patch · version <code>1.2.1</code> in <code>package.json</code> · fixes the 44 QAQC findings of 1.2.0 (F54 to F97)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.1 Patch of 1.2.0" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The seven groups of fixes, the decisions inside them, and how QAQC checks each.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.2.0 as its document meant it. Nothing new to learn. Every 1.2.0 row stays as written in
+  <code>knowledge/releases/1.2.0/</code>, except where a row below replaces it (named in the "Replaces" column).
+  Several findings are the same defect seen by two QAQC aspects; they share one row.</p>
+  <table>
+    <tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Findings</th><th>Weight</th></tr>
+    <tr><td>A Rails</td><td>An agent view and a task view have their own rail; "Files N" always opens something.</td><td>A1 to A4</td><td>F55, F56, F74</td><td>Gate</td></tr>
+    <tr><td>B Composer and forms</td><td>Enter sends on a desktop; "Sending..." while online; "Withdrawn by the ..."; readable withdrawn card.</td><td>B1 to B4</td><td>F57, F89, F69, F91, F70, F94, F78</td><td>Gate</td></tr>
+    <tr><td>C Look and motion</td><td>Type sizes and radii on the scale; 20 px titles; rows hover to --raised; switcher animates on first open; release threads get the arrival motion; only transform and opacity move.</td><td>C1 to C7</td><td>F62 to F68, F84, F85</td><td>Gate (times are targets)</td></tr>
+    <tr><td>D Reach and contrast</td><td>Every tap target 44 x 44 under 820 px; a 2 px focus ring on every field; text 4.5:1; the logo row wraps; the star does not cover the title; the sidebar from 820 px.</td><td>D1 to D8</td><td>F54, F72, F73, F76 to F83, F86, F93</td><td>Gate</td></tr>
+    <tr><td>E Names and counts</td><td>Display names never the id; starring goes to the end of Starred; one running count everywhere; a delivered R&amp;D message is visible in a project still in setup.</td><td>E1 to E4</td><td>F58 to F61, F87, F88, F95</td><td>Gate</td></tr>
+    <tr><td>F Files</td><td>Pages and video pages open offline once opened; Escape closes a video page; .webm video is a Video chip.</td><td>F1 to F3</td><td>F75, F90, F92</td><td>Gate</td></tr>
+    <tr><td>G Security and texts</td><td>An agent cannot approve its own R&amp;D message by dropping its token; X2 text as built.</td><td>G1, G2</td><td>F96, F97</td><td>Gate</td></tr>
+    <tr><td>Build and ship</td><td>README, docs, version, clean build, the restart.</td><td>DOC, V1, W1, O1</td><td>F71, patch rule</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every row on this page holds on <code>git archive &lt;build commit&gt;</code>, at 1440, 1024 and 390 px on a scratch engine with the placeholder projects (Alpha, Beta, Gamma). 1.2.0's gates G1 to G4, V1, P1 stay; this page replaces V1's version and G1's check.</p>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>G4</td><td>Every row A1 to G2 holds as written, and every 1.2.0 row still holds.</td><td>QAQC product expectation and UI/UX, re-running the 1.2.0 checks.</td><td>All rows</td></tr>
+    <tr><td>V1</td><td><code>package.json</code> "version" is 1.2.1. <code>test/answer-rules.test.mjs</code> asserts 1.2.1. npm test passes on a clean copy of the build commit; every new test file named on this page is in it.</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; npm test there.</td><td>0 failures</td></tr>
+    <tr><td>P1</td><td>No real names anywhere in the tree, packs and pictures (as 1.2.0 P1). Screenshots in <code>knowledge/releases/1.2.1/qaqc/</code> only of placeholder projects.</td><td>QAQC privacy scan.</td><td>0 hits</td></tr>
+    <tr><td>W1</td><td>Everything in <code>web/</code> works against the OLD <code>lib/</code> (the live engine before the owner restarts): no console error on any route; where a fix needs the new lib/ (E2 order, G1), the page shows what the old lib/ gives, nothing breaks.</td><td>Scratch engine started from the 1.2.0 build commit's lib/ with the 1.2.1 web/.</td><td>0 errors</td></tr>
+  </table>
+
+  <h2>A Rails (F55, F56, F74)</h2>
+  <p>Replaces the last line of 1.2.0's "What the rail holds" table. The rail is the same 320 px column (1280 px and up) or sheet (below 1280 px) as every other thread.</p>
+  <div class="mocks">
+    <div class="desk" style="width:440px">
+      <div style="display:flex;gap:6px;height:220px">
+        <div style="width:70px;background:#151a21;border-radius:6px"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <div style="height:16px;border-bottom:1px solid #2a313c;color:#8a94a2;font-size:9px">Alpha / 1.0.0 / T2</div>
+          <div style="height:12px;color:#e6e9ee;font-size:10px">T2 Build the rail</div>
+          <div style="height:60px;background:#1b212a;border-radius:6px"></div>
+          <div style="height:40px;background:#151a21;border-radius:6px"></div>
+        </div>
+        <div style="width:110px;background:#151a21;border-radius:6px;padding:5px;font-size:8px;color:#8a94a2">Files 2<br>shot.png<br>notes.md<br><br>Agent<br><span style="color:#e6e9ee">A3 Developer team</span> · running<br><br>Task list 1 / 3<br>done Read<br>doing Build<br>todo Test</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div style="display:flex;justify-content:space-between;color:#8a94a2"><span>= A / A3</span><span>Files 2</span></div>
+      <div style="margin-top:10px;height:60px;background:#1b212a;border-radius:6px"></div>
+      <div style="position:absolute;bottom:14px;left:14px;right:14px;height:150px;background:#151a21;border-radius:14px 14px 0 0;padding:8px;font-size:9px;color:#8a94a2">Files 2 · Agent A3 · Task list 1 / 3</div>
+    </div>
+  </div>
+  <p class="caption">The task view T2 at 1440 px with its rail, and the agent A3 at 390 px with its rail open as a sheet.</p>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>A1</td><td>Agent view <code>#/a/&lt;agent&gt;</code> (the agent drawer): while it is open, the rail (or the sheet) shows that agent. Files: every file the agent attached in this project's threads, newest first. Agent: persona name and id, state dot and word (running, waiting, done, left). Progress: "Task list d / n" and every todo step with its state (todo, doing, done, skipped). Closing the drawer gives the rail back to the thread behind it.</td><td>Scratch project, agent A3 with todo Read done, Build doing, Test todo: open <code>#/a/A3</code> at 1440; rail text.</td><td>"Task list 1 / 3", 3 steps</td></tr>
+    <tr><td>A2</td><td>Task view <code>#/r/&lt;v&gt;/t/&lt;T&gt;</code> has a rail at every width, the same as A1 for the agent building the task. Files: files attached in the task's remarks and notes. No agent yet: Agent says "No agent yet", Progress says the task's state (todo, blocked, done). The agent has no todo: "No task list yet".</td><td>T2 with agent A3; T5 with no agent. 1440 (rail), 1024 and 390 (sheet).</td><td>Rail present at 3 widths</td></tr>
+    <tr><td>A3</td><td>Below 1280 px the top bar stays above the agent drawer and can be clicked; "Files N" opens the rail sheet above the drawer. N is the number of files the open rail lists.</td><td>1024 and 390: open <code>#/a/A3</code>, click "Files 2".</td><td>Sheet opens, 0 blocked clicks</td></tr>
+    <tr><td>A4</td><td>"Files N" shows only on a view that draws a rail, and clicking it always opens that rail. Every other view (DEV, QAQC, DEPLOY, Settings, home) shows no Files button.</td><td>Every route of 1.2.0 D3 at 1024: button present means rail opens.</td><td>0 dead buttons</td></tr>
+  </table>
+  <p>Empty parts say so: "No files yet", "No agent yet", "No task list yet". An agent that left keeps its last task list.</p>
+
+  <h2>B Composer and forms (F57, F89, F69, F91, F70, F94, F78)</h2>
+  <p>Decided (the product owner, inside the owner's "better forms and thread"): the composer follows the usual chat rule, by device.</p>
+  <table>
+    <tr><th>Key</th><th>Desktop (820 px and up, not a touch-only device)</th><th>Phone (under 820 px or touch-only)</th></tr>
+    <tr><td>Enter</td><td>Sends</td><td>New line</td></tr>
+    <tr><td>Shift+Enter</td><td>New line</td><td>New line</td></tr>
+    <tr><td>Cmd+Enter, Ctrl+Enter</td><td>Sends (as in 1.1.1)</td><td>Sends</td></tr>
+    <tr><td>Enter while an input method is composing (Japanese, Chinese)</td><td>Never sends</td><td>Never sends</td></tr>
+  </table>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>B1</td><td>The composer keys follow the table above in the Lead room, a release thread, an R&amp;D thread and the room talk. Empty text and no files: Enter does nothing. Sending empties the field and keeps focus in it. Replaces 1.2.0 C6's "(Enter sends, Shift+Enter new line)".</td><td><code>test/page-render.test.mjs</code> (or a new <code>test/composer-keys.test.mjs</code>): key events at both widths, the sent commands. Browser at 1440 and 390.</td><td>Exact table</td></tr>
+    <tr><td>B2</td><td>Form card while the page is online and the answer is in flight: "Sending..." and locked pills, until the engine answers; then the sent state. "Answer waiting to send" shows only when the page is offline or the engine does not answer (the outbox holds it).</td><td>Scratch engine slowed to 3 s per answer: card text at 100 ms, 1 s, 2.5 s. Then offline: the waiting text.</td><td>0 "waiting" frames online</td></tr>
+    <tr><td>B3</td><td>Withdrawn card text: "Withdrawn by the product owner at HH:MM" (24-hour); every persona the same way: "by the developer team", "by the task manager", "by the lead". A lead-relayed question keeps folding into its one line as in 1.2.0.</td><td>Scratch questions from 3 personas.</td><td>Exact text</td></tr>
+    <tr><td>B4</td><td>The withdrawn card stays muted but its text is at least 4.5:1 on its background (no opacity on the text; a muted colour that passes).</td><td>Computed colours, contrast ratio.</td><td>4.5:1 or more</td></tr>
+  </table>
+
+  <h2>C Look and motion (F62 to F68, F84, F85)</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>C1</td><td>Every text <code>font-size</code> in <code>web/app.css</code>, <code>web/settings.js</code>, <code>web/files.js</code> and <code>web/leadmsg.js</code> styles is 12, 13, 14, 16 or 20 px. Times, day lines and chips 12; sidebar rows, breadcrumb, To: chips and secondary lines 13; body 14; card titles 16; page titles 20. Exempt only: a box that holds only an icon glyph or a logo/avatar initial; their selectors are listed in one comment at the top of <code>web/app.css</code>.</td><td><code>grep -oE 'font-size: *[^;]*'</code> over the four files, minus the listed selectors; computed sizes on the 1.2.0 D3 routes.</td><td>0 off-scale sizes</td></tr>
+    <tr><td>C2</td><td>Every <code>border-radius</code> is 6 (chips, pills, sidebar rows, To: chips), 10 (cards, tiles, task cards, bubbles, inputs), 14 (lightbox, sheets) or 50% (dots, avatars, logo badge). No 99 px pills, no 5, 7, 8, 9, 11, 12.</td><td>Same grep for border-radius; computed on .tile, .tcard, .tos .to, .node.</td><td>0 off-scale radii</td></tr>
+    <tr><td>C3</td><td>Every page title is 20 px: DEV, QAQC, DEPLOY, Activity and home Settings included. At 390 px the Lead room shows its muted first line under the title, as at 1440.</td><td>Computed size of each first line; 390 shot of <code>#/chat</code>.</td><td>20 px, line visible</td></tr>
+    <tr><td>C4</td><td>Hover on sidebar rows and switcher rows ends at <code>--raised</code>, like cards and chips, in 120 ms.</td><td>Computed background after hover.</td><td>--raised</td></tr>
+    <tr><td>C5</td><td>The switcher fades and scales in from 0.98 on EVERY open, the first one after a page load included (160 ms).</td><td>Fresh load, first open: getAnimations() or two frames differ.</td><td>Moves on open 1</td></tr>
+    <tr><td>C6</td><td>A new message in an open release thread (<code>#/r/&lt;v&gt;/thread</code>) arrives with the same motion as in a room and an R&amp;D thread. Decided: "the open thread" means every thread.</td><td>Post into an open release thread; one arrive animation.</td><td>1 per message</td></tr>
+    <tr><td>C7</td><td>Movement and size changes animate only transform and opacity (group open/close keeps its height motion). The R&amp;D todo bar grows by scaleX, the live dot pulses by opacity or scale of its own layer, the glow on progress cells and steps by opacity of its own layer. Colour changes (background, border, text colour, the focus ring) may transition at 120 to 150 ms; nothing animates width, box-shadow or filter.</td><td>grep transition and @keyframes in the four files; no width, box-shadow or filter in them.</td><td>0 such properties</td></tr>
+  </table>
+
+  <h2>D Reach and contrast (F54, F72, F73, F76 to F83, F86, F93)</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>D1</td><td>Under 820 px every tap target is at least 44 x 44 px, measured as its box: group chevrons "Open or close" (.tw), breadcrumb links (the short "Alpha" crumb too), segment buttons (Voice &gt; Speed 1x, 1.2x, 1.5x), system-line links in the Lead room, agent session links under a reply name ("A42 · T4"), the "Newest" jump button, the Details sheet progress link, plus every target 1.2.0 D2 listed. A target may grow by padding; the look of the text stays.</td><td>Every button and link on the 1.2.0 D3 routes at 390 px: getBoundingClientRect.</td><td>0 under 44</td></tr>
+    <tr><td>D2</td><td>Every field shows the 2 px <code>--accent</code> focus ring when reached with the keyboard (<code>:focus-visible</code>): inputs, textareas, selects and checkboxes in New project, project Settings, home Settings, the composer and forms. No field rule may remove it (no <code>outline: none</code> without the ring).</td><td>Tab through #/projects/new, #/settings (project and home); computed outline on each.</td><td>2 px --accent on all</td></tr>
+    <tr><td>D3</td><td>Text contrast at least 4.5:1 also for: the "todo" and "planned" state chips (on their tint over --surface and --surface-2), and on the owner's bubble: the meta line "You · HH:MM", the outcome line and the BUG tag.</td><td>Computed colours, contrast ratio.</td><td>4.5:1 or more</td></tr>
+    <tr><td>D4</td><td>The Logo row of New project and project Settings wraps at 390 px: swatch, text field, Upload picture and Colour all visible and usable, no part hidden.</td><td>390 px: each control inside the viewport; set a colour.</td><td>4 of 4 visible</td></tr>
+    <tr><td>D5</td><td>A starred R&amp;D row shows its star at the row's right end, never over the title; the title ends in an ellipsis before the star.</td><td>Starred row, not hovered, not current: star box and title box do not overlap.</td><td>0 px overlap</td></tr>
+    <tr><td>D6</td><td>From 820 px wide the 260 px sidebar shows; under 820 px it is the drawer. 820 px is desktop for every rule on this page and in 1.2.0.</td><td>Window at 819 and 820 px.</td><td>820 = sidebar</td></tr>
+  </table>
+
+  <h2>E Names and counts (F58 to F61, F87, F88, F95)</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>E1</td><td>An R&amp;D message's target is always shown by its display name ("RM1 to Beta's Lead room", the rail "RM1 to Beta"), from the first frame after a load and offline: the page uses the name stored with the message (<code>toName</code>) until the home project list says otherwise. Only a message with neither shows the id.</td><td>Load and read the card at 0 s, 1 s, 2 s; offline with no saved home list.</td><td>0 frames with the id</td></tr>
+    <tr><td>E2</td><td>Starring a project puts it at the end of Starred; unstarring puts it first in Others. Home cards, the home sidebar and the switcher show the same order. The stored order changes once and stays after a reload.</td><td><code>test/projects.test.mjs</code> (or the existing project test file): star Gamma among 9, read order. Browser on home.</td><td>Exact order</td></tr>
+    <tr><td>E3</td><td>"Running" counts agents with a live session, an agent waiting for the owner in the room included. The project's own sidebar row, top bar, switcher row, project Settings &gt; Engine line ("Running · 3 agents") and its rows, home cards and <code>/api/state projects[].running</code> show the same number.</td><td>Scratch project: 2 running plus 1 in the room with a question; read all six places.</td><td>Same number in 6 places</td></tr>
+    <tr><td>E4</td><td>A link to a Lead room item (<code>#/chat/&lt;C&gt;</code>, the R&amp;D Sent chip) opens the Lead room with that item in view even while the project is still in setup. A bare <code>#/chat</code> still goes to the Setup Agent room while setup is not done, as in 1.2.0.</td><td>Approve an R&amp;D message to a fresh project, click Sent.</td><td>Item in view</td></tr>
+  </table>
+
+  <h2>F Files (F75, F90, F92)</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>F1</td><td>A Page (an .html attachment) and a TSVG video page opened once online open offline the same way in the lightbox: the page shows, a video plays. They stay sandboxed as in 1.2.0. Never opened: "Not saved on this device. Open it once online to keep it." They count toward the 500 MB media cap like other media.</td><td>Open story.html and q-sync.html online; go offline; reload; open both.</td><td>2 of 2 open</td></tr>
+    <tr><td>F2</td><td>Escape closes the lightbox and the arrow keys step while a video page is open: opening it does not move focus into the frame. After the owner clicks inside the frame, the X, the scrim and Back close it (a framed page holds its own keys).</td><td>Open q-sync.html, press Escape at once.</td><td>Closes</td></tr>
+    <tr><td>F3</td><td>A .webm file is a Video chip when the server says kind video, and is listed in the rail Files; a voice note the page recorded still plays as a voice note.</td><td>Thread with a .webm video and a recorded voice note; rail count equals attachments.</td><td>Count matches</td></tr>
+  </table>
+
+  <h2>G Security and texts (F96, F97)</h2>
+  <p>Decided (the product owner): an agent that drops its token is still an agent. The owner's own terminal and the page keep working without a token.</p>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>G1a</td><td>A tokenless POST to <code>/api/cmd</code> (root and <code>/p/&lt;id&gt;/</code>) from a process the engine started (any agent session, or anything it runs) is never the owner. For <code>lead.approve</code>, <code>lead.reject</code> and the edit-then-approve command it is refused with "Only the owner can decide an R&amp;D message, on the page." and nothing changes.</td><td>New <code>test/agent-origin.test.mjs</code>: engine through HTTP, a child process of a stand-in agent posts lead.approve without a token.</td><td>0 deliveries</td></tr>
+    <tr><td>G1b</td><td>If the engine cannot tell within 1 s who sent a tokenless approve, reject or edit, it refuses with the same text. Other tokenless commands from this machine keep working as in 1.2.0.</td><td>Same test, the lookup made to fail.</td><td>Refused</td></tr>
+    <tr><td>G1c</td><td>The owner still approves from the page (desktop on this machine, phone on the secure name) and from a terminal they opened themselves.</td><td>Scratch engine: page approve; jo from a shell not started by the engine.</td><td>1 delivery per approval</td></tr>
+    <tr><td>G2</td><td>X2's refusal text is the one the engine gives today: <code>Path "outlink/" leaves the repository through a link</code> (the path in quotes, no full stop). This replaces 1.2.0 X2a's quoted words. Docs that quote it use the same text.</td><td><code>test/task-paths.test.mjs</code> asserts the exact text.</td><td>Exact text</td></tr>
+  </table>
+
+  <h2>Build and ship</h2>
+  <table>
+    <tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>DOC</td><td><code>README.md</code> quick start (line 65 today) says: open the project, write what you want in its Lead room, and press Start engine in the project's Settings &gt; Engine. <code>docs/projects.html</code> describes the composer keys of B1 and the starring order of E2. <code>docs/api.html</code> lists the G1 refusal. <code>docs/offline.html</code> says Pages and video pages open offline once opened (F1).</td><td>grep each page for the new wording.</td><td>4 pages</td></tr>
+    <tr><td>V1</td><td>As in Gates: version 1.2.1, <code>test/answer-rules.test.mjs</code> asserts 1.2.1, clean build.</td><td>git archive, npm test.</td><td>0 failures</td></tr>
+    <tr><td>O1</td><td>Restart due, told once: one short message to the owner in the main room and the release thread: 1.2.0 and 1.2.1 change <code>lib/</code> (R&amp;D messages, counts, the star order, who may approve); restart orch, then reload every open orch tab. Nothing is migrated: no stored value changes at the restart. Replaces 1.2.0 O1, which never ran.</td><td>The message in both places.</td><td>1 message each</td></tr>
+  </table>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>Any new look, screen, or setting; a light theme.</li>
+    <li>Keys inside a framed page (a video page keeps its own keys once clicked).</li>
+    <li>Isolating agents from the owner's files on this machine; G1 covers the engine's own commands only.</li>
+  </ul>
+
+  <h2>Release notes</h2>
+  <p>The product owner decided: Enter sends on a desktop and adds a line on a phone (B1); "the open thread" means every thread, release threads included (C6); starring goes to the end of Starred and unstarring to the top of Others (E2); running includes an agent waiting in the room (E3); a tokenless request from an engine-started process is never the owner (G1); the engine's X2 text stays (G2); 820 px is desktop (D6).</p>
+</main>
+</body>
+</html>

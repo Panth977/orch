@@ -28,7 +28,7 @@
   const HIGHLIGHT_MS = 3000;
   const HL_PARAM = 'install';
   const HL_WAIT_MS = 10000; // the button must come within this long after load, or nothing is highlighted
-  const DRAWER_MQ = '(max-width: 820px)'; // web/app.css: below this the sidebar is a drawer
+  const DRAWER_MQ = '(max-width: 819.98px)'; // web/app.css and app.js PHONE: under 820 px the sidebar is a drawer (D6)
 
   /** Plain http on a loopback address: the browser treats it as secure for real, so install and offline work there. */
   function loopbackHttp(origin) {
@@ -112,12 +112,13 @@
   }
 
   const CSS = `
-.oibanner { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: color-mix(in srgb, var(--warn) 12%, var(--panel)); border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); font-size: 13.5px; color: var(--text); }
+.oibanner { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: color-mix(in srgb, var(--warn) 12%, var(--panel)); border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); font-size: 13px; color: var(--text); }
 .oibanner .oit { flex: 1; min-width: 0; }
-.oibanner .oit b { font-family: var(--mono); font-size: 12.5px; }
+.oibanner .oit b { font-family: var(--mono); font-size: 12px; }
 .oibanner .btn { flex: none; }
-.oibanner .oix { flex: none; width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent; color: var(--text2); cursor: pointer; font-size: 18px; line-height: 1; }
+.oibanner .oix { flex: none; width: 32px; height: 32px; border-radius: 6px; border: 0; background: transparent; color: var(--text2); cursor: pointer; font-size: 16px; line-height: 1; }
 .oibanner .oix:hover { background: var(--panel3); color: var(--text); }
+@media (max-width: 819.98px) { .oibanner .oix { width: 44px; height: 44px; } }
 @media (max-width: 640px) {
   .oibanner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 6px; }
   .oibanner .oit { grid-column: 1; grid-row: 1; }
@@ -126,15 +127,17 @@
 }
 .oislot { padding: 8px 10px 10px; }
 .oislot .btn { width: 100%; justify-content: center; gap: 8px; }
-.oislot .btn.oihl { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 22px rgba(255, 159, 67, .45); animation: oipulse 1s ease-in-out 3; }
-@keyframes oipulse { 50% { box-shadow: 0 0 0 6px var(--accent-soft), 0 0 30px rgba(255, 159, 67, .6); } }
-dialog.oisheet { border: 1px solid var(--line2); border-radius: 16px; background: var(--panel); color: var(--text); padding: 22px 24px 18px; max-width: min(440px, calc(100vw - 24px)); width: 100%; box-shadow: var(--shadow); }
+/* The 3 s highlight: a still ring, and a glow on a layer of its own that pulses by opacity only (C7). */
+.oislot .btn.oihl { position: relative; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.oislot .btn.oihl::after { content: ""; position: absolute; inset: -4px; border-radius: 10px; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 26px rgba(255, 159, 67, .6); opacity: .4; pointer-events: none; animation: oipulse 1s ease-in-out 3; }
+@keyframes oipulse { 50% { opacity: 1; } }
+dialog.oisheet { border: 1px solid var(--line2); border-radius: 14px; background: var(--panel); color: var(--text); padding: 22px 24px 18px; max-width: min(440px, calc(100vw - 24px)); width: 100%; box-shadow: var(--shadow); }
 dialog.oisheet::backdrop { background: rgba(5, 6, 10, .6); }
-dialog.oisheet h3 { margin: 0 0 12px; font-size: 17px; }
-dialog.oisheet ol { margin: 0 0 16px; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; line-height: 1.45; }
-dialog.oisheet p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.45; }
+dialog.oisheet h3 { margin: 0 0 12px; font-size: 16px; }
+dialog.oisheet ol { margin: 0 0 16px; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
+dialog.oisheet p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
 dialog.oisheet .btn { width: 100%; justify-content: center; }
-@media (max-width: 640px) { dialog.oisheet { margin: auto auto 0; border-radius: 16px 16px 0 0; max-width: 100vw; } }`;
+@media (max-width: 640px) { dialog.oisheet { margin: auto auto 0; border-radius: 14px 14px 0 0; max-width: 100vw; } }`;
   function style() {
     if (!W || W.document.getElementById('orch-install-css')) return;
     const s = W.document.createElement('style');

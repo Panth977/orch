@@ -74,6 +74,10 @@ test('checkPaths: a link leaving the repository (X2a), a link inside it (X2b)', 
   for (const p of ['outlink/', 'outlink', 'outlink/x', 'outlink/new.mjs', 'web/out/x', 'web/out/', 'dangling/']) assert.throws(() => checkPaths([p], repo), { message: LINK(p) }, p);
   assert.throws(() => checkPaths(['lib/git.mjs', 'web/out/x'], repo), { message: LINK('web/out/x') });
   checkPaths(['inlink/', 'inlink/git.mjs', 'inlink/new.mjs', 'web/', 'web/new.js'], repo);
+  // 1.2.1 G2: the exact text the engine gives, written out: the path in quotes, no full stop.
+  let msg = '';
+  try { checkPaths(['outlink/'], repo); } catch (e) { msg = e.message; }
+  assert.equal(msg, 'Path "outlink/" leaves the repository through a link');
 });
 
 test('task.add and task.update --paths through jo with a task manager token', { timeout: 120_000 }, async () => {

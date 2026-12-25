@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.0 QAQC: Performance and steady render</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.0 QAQC: Performance and steady render</h1>
+  <p class="sub">Build commit <code>8d88a2c8c</code> · checked 2026-12-25 on <code>git archive 8d88a2c8c</code>, scratch engine with placeholder projects Alpha (projA) and Beta (projB), owner set to Owner</p>
+
+  <iframe class="video" title="Video: 1.2.0 performance and steady render" src="assets/perf.html" allowfullscreen></iframe>
+  <p class="caption">How it was measured, the G3 gate, the three targets and the one open trace.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th></tr>
+    <tr><td>Performance and steady render</td><td>Pass</td><td>0</td><td>0</td><td>0</td></tr>
+  </table>
+  <table>
+    <tr><th>Row</th><th>Kind</th><th>Budget</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>G3 / D6 steady render</td><td>Gate</td><td>0 rebuilds in 120 s idle; video keeps playing; no blink; no motion replay</td><td>0 rows rebuilt, 0 frame reloads, video kept playing, 0 blank frames, every arrival ran once</td><td>Pass</td></tr>
+    <tr><td>N3 badge follows a change</td><td>Gate 2 s, target 1 s</td><td>2 s</td><td>p50 0.33 s, p95 0.38 s, max 0.38 s (12 changes)</td><td>Pass</td></tr>
+    <tr><td>C4 lightbox open, 1440 px</td><td>Target</td><td>300 ms</td><td>p50 210 ms, p95 218 ms (fully open, real Chrome)</td><td>Met</td></tr>
+    <tr><td>Switch project</td><td>Target</td><td>300 ms</td><td>p50 91 ms, p95 119 ms (real Chrome)</td><td>Met</td></tr>
+    <tr><td>D4 no dropped frame, phone trace</td><td>Target</td><td>0 dropped frames</td><td>Not judged: a blank page drops 44% of frames on this machine (see below)</td><td>Open, to <code>jo later</code></td></tr>
+  </table>
+
+  <h2>How it was measured</h2>
+  <ul>
+    <li>Build: <code>git archive 8d88a2c8c</code> in <code>/tmp</code>, engine started from it with its own <code>ORCH_HOME</code> and port (48351, 48353), stand-in claude. Seed: demo data in two projects, a TSVG video (story-500, 71 s) and two images in the newest Lead room message.</li>
+    <li>Steady render: Playwright Chromium 1440 x 900 and 390 x 844 (dpr 3) side by side, a MutationObserver on the page, an <code>animationstart</code> listener, iframe <code>load</code> events, and a frame loop that reads the sent message state every frame. The video played at rate 0.5 with a mark on its window: a reload loses the mark.</li>
+    <li>Targets: real Chrome 159 (headed, temp profile) for the lightbox and the switch; Chromium headless for the badge. 10 runs each, 12 badge changes.</li>
+    <li>Machine load (1-minute average) while measuring: 4 to 6.5; earlier peaks of 26 from other agents.</li>
+  </ul>
+
+  <h2>G3 / D6: every check</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Desktop 1440</th><th>Phone 390</th><th>Pass</th></tr>
+    <tr><td>120 s idle, video playing: rows removed / moved / recreated</td><td>0</td><td>0 / 0 / 0 (40 of 40 rows kept)</td><td>0 / 0 / 0 (40 of 40)</td><td>Yes</td></tr>
+    <tr><td>120 s idle: <code>#main</code> or <code>#chatlog</code> replaced, iframe reloads</td><td>0</td><td>0, 0 (3 of 3 frames kept)</td><td>0, 0</td><td>Yes</td></tr>
+    <tr><td>120 s idle: video clock</td><td>Advances</td><td>0.67 to 60.67 s (rate 0.5)</td><td>0.51 to 60.49 s</td><td>Yes</td></tr>
+    <tr><td>6 messages arrive (2 owner, agent joins, says twice, leaves; lead replies): rows removed or recreated</td><td>0</td><td>0 removed, 9 added</td><td>0 removed, 9 added</td><td>Yes</td></tr>
+    <tr><td>Messages arrive: video</td><td>Keeps playing, no reload</td><td>Mark kept, 0 reloads, clock 3.97 to 10.80 s in 5 s in view</td><td>Mark kept, 0 reloads, 2.69 to 10.79 s</td><td>Yes</td></tr>
+    <tr><td>Arrival motion: runs per message</td><td>1, only messages from others</td><td>C35, C37, C38, C40, C41: 1 each; owner rows 0</td><td>Same</td><td>Yes</td></tr>
+    <tr><td>Engine stopped 30 s, then started: video</td><td>Keeps playing</td><td>3.37 to 15.23 s while away, 25.26 s 20 s after return; mark kept</td><td>3.55 to 15.22, 25.27 s; mark kept</td><td>Yes</td></tr>
+    <tr><td>Engine away and back: rows and frames</td><td>Only the outbox row changes</td><td>1 row removed (the outbox row <code>ob:...</code>), 0 frame reloads, 49 of 49 rows kept</td><td>Same</td><td>Yes</td></tr>
+    <tr><td>Waiting to send to sent, every frame</td><td>No frame without the message</td><td>absent, waiting (6.7 s), sent (30.97 s): never absent after waiting</td><td>waiting (7.1 s), sent (30.96 s)</td><td>Yes</td></tr>
+    <tr><td>Arrival motion after the engine returns</td><td>1 per new message</td><td>C44, C46: 1 each</td><td>Same</td><td>Yes</td></tr>
+    <tr><td>Another route (#/activity) and back: arrival motion replays</td><td>0</td><td>0 runs, 0 <code>.arrive</code> rows</td><td>0, 0</td><td>Yes</td></tr>
+    <tr><td>Control: move the video row and re-insert the last row with <code>.arrive</code></td><td>Counters see it</td><td>2 moves, 1 iframe reload, 1 motion replay caught</td><td>Same</td><td>Yes (probe works)</td></tr>
+  </table>
+  <p>Console errors during the run were only <code>ERR_CONNECTION_REFUSED</code> and <code>ERR_INCOMPLETE_CHUNKED_ENCODING</code> while the engine was stopped (14 desktop, 15 phone); the G2 error check belongs to UI/UX.</p>
+
+  <h2>Targets: numbers</h2>
+  <table>
+    <tr><th>Measure</th><th>Browser</th><th>Runs</th><th>p50</th><th>p95</th><th>Max</th><th>Target</th></tr>
+    <tr><td>Lightbox: pointerdown to lightbox and image on screen</td><td>Chrome headed</td><td>10</td><td>9 ms</td><td>10 ms</td><td>10 ms</td><td>-</td></tr>
+    <tr><td>Lightbox: pointerdown to fully open (opacity 1, scale 1, image loaded)</td><td>Chrome headed</td><td>10</td><td>210 ms</td><td>218 ms</td><td>218 ms</td><td>300 ms</td></tr>
+    <tr><td>Lightbox: same, headless</td><td>Chromium headless</td><td>10</td><td>357 ms</td><td>530 ms</td><td>530 ms</td><td>(headless runs 10 to 20 fps here)</td></tr>
+    <tr><td>Switch project: click on Beta row to its name painted</td><td>Chrome headed</td><td>10</td><td>91 ms</td><td>119 ms</td><td>119 ms</td><td>300 ms</td></tr>
+    <tr><td>Switch project: same, headless</td><td>Chromium headless</td><td>10</td><td>186 ms</td><td>349 ms</td><td>349 ms</td><td>300 ms</td></tr>
+    <tr><td>Badge: Start engine on Beta to badge "run" in Alpha's switcher</td><td>Chromium headless</td><td>6</td><td>0.33 s</td><td>0.38 s</td><td>0.38 s</td><td>1 s (gate 2 s)</td></tr>
+    <tr><td>Badge: Pause engine on Beta to badge "paused" in Alpha's switcher</td><td>Chromium headless</td><td>6</td><td>0.33 s</td><td>0.37 s</td><td>0.37 s</td><td>1 s (gate 2 s)</td></tr>
+    <tr><td>Badge: same changes on the home card in a second tab</td><td>Chromium headless</td><td>11</td><td>0.33 s</td><td>0.38 s</td><td>0.38 s</td><td>1 s (gate 2 s)</td></tr>
+  </table>
+  <figure><img src="shots/perf-lightbox-1440.png" alt="The lightbox open at 1440 px over Alpha's Lead room: shot-a.png, 134 KB, 1 of 2"><figcaption>The lightbox measured at 1440 px, open on a placeholder image (Alpha).</figcaption></figure>
+
+  <h2>D4 phone frame trace: why it stays open</h2>
+  <p>Frame gaps over 1.5 frames (27.6 ms) during each 500 ms motion, real Chrome headed at 390 x 844, each motion paired with a 500 ms idle window just before it on the same page.</p>
+  <table>
+    <tr><th>Window</th><th>Runs</th><th>Frames</th><th>Dropped</th><th>Max gap</th><th>Idle window before: dropped / frames</th></tr>
+    <tr><td>Blank page, idle 3 s</td><td>1</td><td>124</td><td>54</td><td>58.4 ms</td><td>-</td></tr>
+    <tr><td>Switcher open</td><td>10</td><td>300</td><td>0</td><td>25.2 ms</td><td>2 / 299</td></tr>
+    <tr><td>Switcher close</td><td>10</td><td>296</td><td>3</td><td>41.5 ms</td><td>1 / 298</td></tr>
+    <tr><td>Lightbox open</td><td>10</td><td>274</td><td>19</td><td>65.7 ms</td><td>79 / 230</td></tr>
+    <tr><td>Lightbox close</td><td>10</td><td>254</td><td>39</td><td>67.4 ms</td><td>88 / 220</td></tr>
+  </table>
+  <p>The page idles with as many drops as the motions, and a blank page drops 44% of frames on this machine (other agents' builds). The drops cannot be laid on the switcher or the lightbox, so this target is neither met nor missed: it is in <code>jo later</code> for a quiet machine. Statically, both motions animate only <code>opacity</code> and <code>transform</code> (<code>web/app.css:1042</code>, <code>web/files.css:76-81</code>), as D4 asks.</p>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+</main>
+</body>
+</html>

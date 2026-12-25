@@ -236,7 +236,7 @@ test('N5: the engine state line, the button and its offline and pausing states',
 });
 
 test('N5: no agent running says so; the project form opens with the Engine and ends with the orch Settings link', () => {
-  const g = lift(['esc', 'NEEDS', 'engineLine', 'engineButton', 'engineSection', 'ORCH_WIDE', 'orchWideLine'], {
+  const g = lift(['esc', 'NEEDS', 'engineLine', 'engineButton', 'running', 'engineSection', 'ORCH_WIDE', 'orchWideLine'], {
     ui: { offline: false, pausing: 0 }, S: () => ({ agents: [] }), ownCounts: () => ({ running: 0, paused: true }), engineAgent: () => '',
   });
   const html = g.engineSection();
@@ -267,8 +267,8 @@ test('N6: home lists Starred, a divider Others, then the rest, each card with it
 
 // ── C5: the form card ──
 function formVm() {
-  return lift(['esc', 'hhmm', 'clock', 'warn', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'formOf', 'OTHER_MAX', 'qHead', 'sendLabel', 'qForm', 'qLocked', 'qAnswered', 'qWithdrawn', 'ANSWER_TOAST', 'answerToast'], {
-    DEMO: false, ui: { sentAns: {} }, pname: (p) => ({ 'product-owner': 'Product owner' })[p] ?? p, mediaFrame: () => '', mediaUrl: (x) => x,
+  return lift(['esc', 'hhmm', 'clock', 'warn', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'formOf', 'OTHER_MAX', 'qHead', 'sendLabel', 'qForm', 'ansWaits', 'qLocked', 'qAnswered', 'withdrawnText', 'qWithdrawn', 'ANSWER_TOAST', 'answerToast'], {
+    DEMO: false, ui: { sentAns: {}, offline: false }, pname: (p) => ({ 'product-owner': 'Product owner' })[p] ?? p, mediaFrame: () => '', mediaUrl: (x) => x,
   });
 }
 const Q = { id: 'Q1', from: 'product-owner', text: 'Pick the look', form: [
@@ -301,11 +301,15 @@ test('C5: the send label counts down to Send answers', () => {
 test('C5 Waiting to send, Sending and Not delivered: the picks stay, locked', () => {
   const g = formVm();
   const ob = { cid: 'c-1', status: 'waiting', args: { answers: { a: 'Warm', b: 'Rail', c: 'my own words' }, note: 'hi' } };
+  g.ui.offline = true; // 1.2.1 B2: the waiting text only offline (or once the engine did not answer in time)
   const wait = g.qForm(Q, 'Send answers', ob);
   assert.match(wait, /Answer waiting to send/);
   assert.match(wait, /class="qopt on" role="radio" aria-checked="true" disabled>Warm</);
   assert.match(wait, /class="qother lockedv">my own words</);
   assert.match(wait, /3 of 3 answered/);
+  g.ui.offline = false;
+  assert.match(g.qForm(Q, 'Send answers', { ...ob, at: new Date().toISOString() }), /Sending\.\.\./, 'online and in flight');
+  assert.match(g.qForm(Q, 'Send answers', { ...ob, at: new Date(Date.now() - 4000).toISOString() }), /Answer waiting to send/, 'online, not taken within 3 s');
   g.ui.sentAns.Q1 = ob;
   assert.match(g.qForm(Q, 'Send answers', ob), /Sending\.\.\./);
   const bad = g.qForm(Q, 'Send answers', { ...ob, status: 'not-delivered', reason: 'the form settled at 17:40', reason_at: T(9, 5) });
@@ -324,7 +328,7 @@ test('C5 Sent, Went on with the recommended answers, Withdrawn', () => {
   const changed = g.qAnswered({ ...Q, defaulted: true, answers: {}, changed: { answers: { a: 'Warm' }, at: T(18, 1) }, answered_at: T(17, 42) });
   assert.match(changed, /Sent 18:01/);
   assert.doesNotMatch(changed, /Change answers/);
-  assert.match(g.qWithdrawn({ ...Q, withdrawn_at: T(8, 3) }), /Withdrawn by product owner at 08:03/);
+  assert.match(g.qWithdrawn({ ...Q, withdrawn_at: T(8, 3) }), /Withdrawn by the product owner at 08:03/);
 });
 
 test('X6: the answer toast says sent only once the engine confirmed it', () => {
@@ -369,4 +373,124 @@ test('M262: a first visit to an empty Lead room stores a mark, so its first mess
 test('X7: the answer toast puts the time a refusal names in the browser clock', () => {
   const g = formVm();
   assert.equal(g.answerToast({ error: 'settled at 12:33', at: T(18, 3) }), 'Not delivered: settled at 18:03');
+});
+
+// ── 1.2.1 C1, C2, C7, D2, D6: the scales and the motion rules, over every rule of web/app.css and web/leadmsg.css ──
+const LEADCSS = fs.readFileSync(path.join(WEB, 'leadmsg.css'), 'utf8');
+const SHEETS = [['app.css', CSS], ['leadmsg.css', LEADCSS]];
+const uncomment = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+/** Every innermost rule of a sheet (the rules inside @media too) as its selector and its declarations. */
+const rulesOf = (css) => [...uncomment(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+  sel: m[1].trim(),
+  decls: m[2].split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]),
+}));
+/** A list split at its top-level commas (not the ones inside brackets). */
+const commas = (s) => { const out = ['']; let depth = 0; for (const c of s) { if (c === '(') depth++; if (c === ')') depth--; if (c === ',' && !depth) out.push(''); else out[out.length - 1] += c; } return out.map((x) => x.trim()); };
+const EXEMPT = CSS.match(/^\/\* Type scale 12\/13\/14\/16\/20 px\. Exempt from it \(icon glyph or logo\/avatar initial only\): ([^*]+?) \*\//)?.[1].split(', ') ?? null;
+
+test('C1: every font size in app.css and leadmsg.css is 12, 13, 14, 16 or 20 px, but the exempt boxes the top comment lists', () => {
+  assert.deepEqual(EXEMPT, ['.plogo.sm', '.plogo.lg', '.swrow .plogo.sm'], 'the first comment of app.css lists the exempt selectors');
+  const off = [];
+  for (const [f, css] of SHEETS) for (const r of rulesOf(css)) {
+    if (f === 'app.css' && commas(r.sel).every((s) => EXEMPT.includes(s))) continue;
+    for (const [p, v] of r.decls) {
+      if (p === 'font-size' && !/^(12|13|14|16|20)px$|^inherit$/.test(v)) off.push(`${f} ${r.sel} { ${p}: ${v} }`);
+      if (p === 'font' && v !== 'inherit') {
+        const size = v.match(/(?:^|\s)(\d*\.?\d+)(px|em|rem|%)\b/);
+        if (!size || !/^(12|13|14|16|20)px$/.test(size[1] + size[2])) off.push(`${f} ${r.sel} { ${p}: ${v} }`);
+      }
+    }
+  }
+  assert.deepEqual(off, []);
+  // the titles of 1.2.1 C3 and the roles of C1
+  assert.match(CSS, /^h2 \{ font-size: 20px;/m);
+  assert.match(CSS, /^\.day \{[^}]*font: 600 12px/m);
+  assert.match(CSS, /^\.chip \{[^}]*font: 600 12px/m);
+  assert.match(CSS, /^\.tos \.to \{[^}]*font-size: 13px/m);
+});
+
+test('C2: every border radius is 0, 6 px, 10 px, 14 px or 50%; --r, --r-sm and --r-lg are 10, 6 and 14 px', () => {
+  const root = CSS.match(/^:root \{[\s\S]*?\n\}/m)[0];
+  for (const t of ['--r: 10px;', '--r-sm: 6px;', '--r-lg: 14px;']) assert.ok(root.includes(t), t);
+  const token = { 'var(--r)': '10px', 'var(--r-sm)': '6px', 'var(--r-lg)': '14px' };
+  const off = [];
+  for (const [f, css] of SHEETS) for (const r of rulesOf(css)) for (const [p, v] of r.decls) {
+    if (!/^border(-(top|bottom)-(left|right))?-radius$/.test(p) || v === 'inherit') continue;
+    for (const part of v.replace(/var\([^)]*\)/g, (t) => token[t] ?? t).split(/[\s/]+/)) if (!['0', '6px', '10px', '14px', '50%'].includes(part)) off.push(`${f} ${r.sel} { ${p}: ${v} }`);
+  }
+  assert.deepEqual(off, []);
+  assert.match(CSS, /^\.node \{[^}]*border-radius: 6px/m);
+  assert.match(CSS, /^\.tile \{[^}]*border-radius: 10px/m);
+  assert.match(CSS, /^\.tcard \{[^}]*border-radius: 10px/m);
+  assert.match(CSS, /^\.tos \.to \{[^}]*border-radius: 6px/m);
+});
+
+test('C7: transitions move only transform and opacity (and colours in 120 to 150 ms); keyframes only transform and opacity', () => {
+  const ms = { 'var(--t-hover)': 120, 'var(--t-pick)': 150, 'var(--t-fade)': 150 };
+  const colour = ['background-color', 'border-color', 'color', 'outline-color'];
+  const off = [];
+  for (const [f, css] of SHEETS) {
+    for (const r of rulesOf(css)) for (const [p, v] of r.decls) {
+      if (p !== 'transition' && p !== 'transition-property') continue;
+      for (const part of commas(v)) {
+        const [prop, time] = part.split(/\s+/);
+        // visibility only flips at the end of a sheet's slide; grid-template-rows is the group's open and close
+        if (!['transform', 'opacity', 'visibility', 'grid-template-rows', 'none', ...colour].includes(prop)) off.push(`${f} ${r.sel}: ${part}`);
+        if (colour.includes(prop)) {
+          const t = ms[time] ?? (/^(\d*\.?\d+)(ms|s)$/.test(time ?? '') ? parseFloat(time) * (time.endsWith('ms') ? 1 : 1000) : NaN);
+          if (!(t >= 120 && t <= 150)) off.push(`${f} ${r.sel}: ${part} (a colour moves in 120 to 150 ms)`);
+        }
+      }
+    }
+    for (const k of uncomment(css).matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)) {
+      for (const r of rulesOf(k[2])) for (const [p] of r.decls) if (!['transform', 'opacity'].includes(p)) off.push(`${f} @keyframes ${k[1]} ${r.sel}: ${p}`);
+    }
+  }
+  assert.deepEqual(off, []);
+  assert.doesNotMatch(uncomment(CSS + LEADCSS), /transition:[^;}]*\b(width|box-shadow|filter|all)\b/);
+  // the R&D todo bar grows by scaleX, the live dot and the glow pulse a layer of their own
+  assert.match(CSS, /^\.tdtrack i \{[^}]*width: 100%;[^}]*transform-origin: left center; transition: transform \.3s; \}/m);
+  assert.match(CSS, /^\.dot\.live::after \{[^}]*animation: pulse 2s infinite; \}/m);
+  assert.match(CSS, /^\.step\[data-state="now"\]::after \{[^}]*animation: glow 2s infinite; \}/m);
+});
+
+test('D2: no field rule drops the focus ring; the 2 px --accent ring on :focus-visible covers inputs, textareas, selects and checkboxes', () => {
+  const field = /\b(input|textarea|select)\b|\[type=|\.lm-field|\.qother|\.qnote|\.tname|\.attname/;
+  const off = [];
+  for (const [f, css] of SHEETS) for (const r of rulesOf(css)) for (const [p, v] of r.decls) {
+    if (!field.test(r.sel)) continue;
+    if (p === 'outline' && /^(none|0)$/.test(v)) off.push(`${f} ${r.sel} { outline: ${v} }`);
+    if (p === 'outline' && /:focus/.test(r.sel) && v !== '2px solid var(--accent)') off.push(`${f} ${r.sel} { outline: ${v} }`);
+  }
+  assert.deepEqual(off, []);
+  const ring = rulesOf(CSS).find((r) => ['input:focus-visible', 'textarea:focus-visible', 'select:focus-visible', '[type=checkbox]:focus-visible'].every((s) => commas(r.sel).includes(s)));
+  assert.ok(ring, 'one rule rings every field');
+  assert.deepEqual(ring.decls, [['outline', '2px solid var(--accent)'], ['outline-offset', '2px']]);
+});
+
+test('D6: 820 px is desktop: max-width 819.98px and min-width 820px, never 819, 820 or 821 the other way', () => {
+  for (const [f, css] of SHEETS) {
+    assert.doesNotMatch(css, /max-width: *(819|820)px|min-width: *(821|819\.98)px/, f);
+  }
+  assert.match(CSS, /@media \(max-width: 819\.98px\)/);
+  assert.match(CSS, /@media \(min-width: 820px\)/);
+  assert.match(LEADCSS, /@media \(max-width: 819\.98px\)/);
+});
+
+test('1.2.1 C3, C4, B4, D1, D4, D5: the first line shows on a phone, rows hover to --raised, the withdrawn card is muted by colour', () => {
+  assert.doesNotMatch(CSS, /\.rtitle > span\.faint \{ display: none; \}/, 'C3: the Lead room keeps its first line at 390 px');
+  assert.match(CSS, /^\.node:hover \{ background: var\(--raised\); \}/m, 'C4');
+  assert.match(CSS, /^\.swrow:hover, \.swrow:focus-visible \{ background: var\(--raised\); \}/m, 'C4');
+  // D3: the grey chips and the owner's bubble take lighter inks (the ratios are in the comments of app.css)
+  assert.match(CSS, /\.chip\.vd:not\(\[data-v="pass"\], \[data-v="fail"\]\) \{ color: color-mix\(in srgb, var\(--queued\) 60%, var\(--text\)\); \}/, 'D3');
+  assert.match(CSS, /^\.bub\.me \.bm, \.bub\.me \.outcome \{ color: color-mix\(in srgb, var\(--muted\) 70%, var\(--text\)\); \}/m, 'D3');
+  assert.match(CSS, /^\.bub\.me \.tag\[data-k="bug"\] \{ --c: color-mix\(in srgb, var\(--bad\) 70%, var\(--text\)\); \}/m, 'D3');
+  assert.match(CSS, /^\.bub\.gone \.bb \{ padding: 6px 12px; color: var\(--muted\); \}/m, 'B4: no opacity on the text');
+  const phone = [...CSS.matchAll(/@media \(max-width: 819\.98px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+  assert.match(phone, /\.tw, \.tw-sp \{ width: 44px; min-height: 44px; \}/, 'D1');
+  assert.match(phone, /\.crumbbar \.crumbs a \{ min-width: 44px; min-height: 44px;/, 'D1');
+  assert.match(phone, /\.seg > \* \{ min-width: 44px;/, 'D1');
+  assert.match(CSS, /^\.logorow \{ flex-wrap: wrap;/m, 'D4');
+  assert.doesNotMatch(CSS, /\.side \.trow:not\(:hover\):not\(\.on\) \.tacts \{[^}]*position: absolute/, 'D5: the star stays in the row');
+  assert.match(CSS, /\.tacts:has\(\.tb\.on\) \.tb:not\(\.on\) \{ display: none; \}/, 'D5');
 });

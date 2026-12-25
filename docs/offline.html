@@ -100,6 +100,10 @@ their css; the folder lists (<code>/api/docs</code>); persona memory and starter
 pictures and voice notes (<code>/file/</code>)</td><td>When you open one online (a document's videos and pictures when
 you open the page that shows them)</td><td>Yes: opened longest ago goes first</td></tr>
 </table></div>
+<p>Pages and video pages open offline once opened (1.2.1): a Page (an <code>.html</code> attachment) and a TSVG video
+page opened once online open offline the same way in the lightbox, still sandboxed: the page shows, a video plays. They
+count toward the 500 MB media cap like other media. Never opened: "Not saved on this device. Open it once online to keep
+it."</p>
 <p>Offline, every request is answered from what was saved. A request waits at most 4 s for the engine before the saved
 copy answers (a phone off the tailnet can hang). What was never saved shows in its place:</p>
 <ul>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.0</h1>
+  <p class="sub">1.2.0 "A better-looking page and R&amp;D messages" · patched · QAQC 3 of 6 aspects passed · patch 1.2.1 planning</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: a fast first-time build, then the look missed its own rules.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>5 planned, 2 added while building (blockers T6, T7), 7 of 7 done on the first attempt, 0 rejected, no dependencies</td></tr>
+    <tr><td>Time</td><td>2 h 20 min open to patched: planning 44 min, tasking 7, build 44, QAQC 45</td></tr>
+    <tr><td>Cost</td><td>$127.30: QAQC $64.93 (6 runs), developers $39.94 (7 runs), product owner $16.75 (plan $14.00), task manager $5.68</td></tr>
+    <tr><td>QAQC</td><td>6 aspects: 3 pass (performance, privacy, code review), 3 fail (product expectation 192/212, UI and UX 245/266, security); 48 findings, 9 major, 39 minor</td></tr>
+    <tr><td>Tests</td><td>258 of 258 on a clean archive of build commit 8d88a2c (183 in 1.1.1)</td></tr>
+    <tr><td>Thread</td><td>50 items: 9 developer decisions (all accepted), 13 lessons to the product owner, 4 later items</td></tr>
+    <tr><td>Owner</td><td>1 form (Q5, 5 decisions, all recommended answers), 1 talk</td></tr>
+    <tr><td>Persona Memory</td><td>qaqc +14 lines, product owner +11, task manager +6, developer +6</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.2.0 set out to redesign the page (the owner's C38) and let R&amp;D send messages to any project's Lead room after the
+  owner approves them. Seven tasks built it in 44 minutes, each on its first attempt. QAQC failed three aspects: the
+  redesign drifted from its own look rules, two rows were not built as written, and one known security hole broke row G1.
+  It did not ship; patch 1.2.1 takes the 44 findings of the three failed aspects. Release operation O1 (restart due) did not run.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>7 of 7 tasks on the first attempt; 9 of 9 developer decisions accepted; 0 tasks rejected.</li>
+    <li>Tests 258 of 258 (up from 183) on a clean archive with an agent's environment set.</li>
+    <li>Performance passed every target: lightbox 210 ms p50, project switch 91 ms p50, logo badge 0.33 s p50; steady render held.</li>
+    <li>Privacy: 0 real names in 534 files, 82 decoded packs and 275 pictures.</li>
+    <li>R&amp;D message life held: one delivery per approval through every retry and restart.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>The look drifted from the document: touch targets under 44 px, low-contrast chips, no focus ring, type and radius off the scale, motions missing</td><td>about 20 findings (4 major)</td><td>Most of patch 1.2.1</td><td>No task checked its screens against the D1 to D4 numbers before done</td></tr>
+    <tr><td>Rows not built as written: no right rail on agent and task threads (C1), Enter does not send (C6)</td><td>3 major, found by two aspects</td><td>Part of 1.2.1</td><td>The acceptance did not name every route of C1, and no real key press checked C6</td></tr>
+    <tr><td>A known security hole parked in later: any local shell can approve an R&amp;D message</td><td>1 major (G1), L2</td><td>Security failed</td><td>Found during the build but sent to later, though it breaks a row</td></tr>
+    <tr><td>Tasks added mid-build because tasking missed files</td><td>2 of 7 (T6 flow routing, T7 three docs pages)</td><td>About 10 min, both built first time</td><td>Tasking did not grep <code>lib/flow.mjs</code> or <code>docs/</code> for what the rows changed</td></tr>
+    <tr><td>Expectation and UI and UX checked the same things</td><td>about 10 findings counted twice</td><td>QAQC is half the cost ($64.93)</td><td>The QAQC plan let both aspects grade the same rows</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line in its memory</th></tr>
+    <tr><td>Sidebar row missed today's parts</td><td>Product owner</td><td>A redesign row lists every part a screen has today: stays, moves or removed</td></tr>
+    <tr><td>T6 routing, T7 docs</td><td>Product owner, task manager</td><td>A new sender has its routing written; at tasking grep the flow filter, tests that pin old answers, and <code>docs/</code> for every moved control</td></tr>
+    <tr><td>C6 Enter, D2 graded minor</td><td>QAQC</td><td>A key row gets a real key press; a missed gate number is major</td></tr>
+    <tr><td>Browser limits in security rows</td><td>Product owner, developer</td><td>A security line says what the browser can do (no PDF in a sandboxed frame in Chrome)</td></tr>
+    <tr><td>G1 parked in later</td><td>Task manager</td><td>A gap found while building that breaks a row is a blocker task, not later (added with this story)</td></tr>
+    <tr><td>Rows counted twice</td><td>Task manager</td><td>Each row graded by one QAQC aspect (added with this story)</td></tr>
+  </table>
+  <p>Not fixed yet: look drift has no rule that makes a task check its screens against the scale before done; 1.2.1 has to show whether the new lines are enough.</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: changed once, at tasking. Sidebar row N1 missed 5 parts of today's sidebar (Memory, Knowledge, Setup Agent, orch Settings, unread); the product owner answered all 5 into <code>sidebar-and-settings.html</code>.</li>
+    <li>Product Knowledge: unchanged; it is updated when a release is achieved (1.2.1).</li>
+  </ul>
+
+  <h2>Questions the owner answered</h2>
+  <p>One form, Q5, with 5 decisions: refined dark look, thread plus right rail, an approved R&amp;D message counts as the owner's feature or bug, approval in its R&amp;D thread with counts on home and the logo badge, and Approve, Edit or Reject. All 5 recommended answers.</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>Patch 1.2.1: the 44 findings of product expectation, UI and UX, and security (rail, Enter, 44 px targets, contrast, focus ring, G1).</li>
+    <li>The restart stays due; it runs as a release operation after 1.2.1 passes QAQC.</li>
+    <li>Later: L1 framed pages, L3 the old kind in a stored field name, L4 a quiet-machine frame trace.</li>
+  </ul>
+</main>
+</body>
+</html>

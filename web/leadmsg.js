@@ -36,7 +36,8 @@
   const IDLE = Object.freeze({ mode: 'view', text: '', kind: 'feature', reason: '', field: '', err: '', gone: false, busy: false, cid: null });
 
   const clockOf = (ctx) => ctx?.hhmm ?? ((t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; });
-  const nameOf = (ctx, id) => { try { return ctx?.name?.(id) || id; } catch { return id; } };
+  // E1: the name stored with the message (toName) until the page's own list says otherwise; the id only with neither.
+  const nameOf = (ctx, id, stored = null) => { try { return ctx?.name?.(id, stored) || stored || id; } catch { return stored || id; } };
   const kindName = (k) => (k === 'bug' ? 'Bug' : 'Feature');
   const online = (ctx) => { try { return ctx?.online ? !!ctx.online() : true; } catch { return false; } };
   const archived = (ctx, id) => { try { return !!ctx?.archived?.(id); } catch { return false; } };
@@ -76,7 +77,7 @@
     const waiting = (msg.status ?? 'waiting') === 'waiting';
     if (!waiting) ui.delete(id); // decided: whatever the owner was doing on it is over
     const s = waiting ? ui.get(id) ?? IDLE : IDLE;
-    const to = nameOf(ctx, msg.to);
+    const to = nameOf(ctx, msg.to, msg.toName);
     const where = msg.to === ctx.self ? "this project's Lead room" : `${esc(to)}'s Lead room`;
     const gone = waiting && (s.gone || archived(ctx, msg.to));
     const mode = gone && s.mode === 'edit' ? 'view' : s.mode;

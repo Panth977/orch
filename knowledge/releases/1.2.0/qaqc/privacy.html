@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.0 QAQC: Privacy</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.0 QAQC: Privacy</h1>
+  <p class="sub">Build commit <code>8d88a2c8c</code> · checked 2026-12-25 on <code>git archive 8d88a2c8c</code> in a temp folder. The names file stays outside the repository; no real name is written here. The old actor kind is written &lt;old kind&gt; on this page.</p>
+
+  <iframe class="video" title="Video: 1.2.0 privacy check" src="assets/privacy.html" allowfullscreen></iframe>
+  <p class="caption">What was scanned, 0 real names in text, packs and pictures, the one minor, the verdict.</p>
+
+  <h2>Result: pass, 1 minor (from before 1.2.0)</h2>
+  <table>
+    <tr><th>Check (P1)</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Real names, logins, host names in text (names file, 71 patterns from this machine and the live project list)</td><td>0 hits</td><td>0 real hits in 534 files and 82 decoded packs. Raw matches: the TSVG theme label and tool name (every pack); the public handle in the TSVG player links, the GitHub repository name and LICENSE (accepted since 1.0.2); 2 chance matches of one project name inside pure base64 of 2 packs unchanged since 1.1.1</td><td>Yes</td></tr>
+    <tr><td>Emails</td><td>Placeholders only</td><td>orch@noreply.invalid (110), dev@, beta@, start@, keep@, agent@example.com, a@b.cd</td><td>Yes</td></tr>
+    <tr><td>IP addresses</td><td>No LAN or Tailscale IP</td><td>127.0.0.1, 0.0.0.0, 192.168.1.20, 10.0.0.9, 100.64.0.x (test and doc examples); the rest are SVG path numbers and a Chrome version string; the machine's own IPs: 0</td><td>Yes</td></tr>
+    <tr><td>Home paths and hosts</td><td>No personal path or host</td><td>/Users/me, /Users/owner, /Users/you; /home/ only as ORCH_HOME/home; tailnet.ts.net, example.ts.net, host.local, t.local, v.local (placeholders and code)</td><td>Yes</td></tr>
+    <tr><td>Decoded packs: main.tsvg, source.tsvg, captions</td><td>0 hits</td><td>82 blobs, 76 zip packs, all grepped with the same patterns; 7 new 1.2.0 packs and the 1.1.1 what-happened pack each hold captions, main.tsvg, source.tsvg, voice: 0 hits</td><td>Yes</td></tr>
+    <tr><td>File names (git ls-tree, vendor excluded)</td><td>Only the allowed picture name</td><td>534 names; only web/avatars/&lt;old kind&gt;.svg (on the X3 allowed list)</td><td>Yes</td></tr>
+    <tr><td>Pictures</td><td>No real name on any picture</td><td>275 pictures (files and inside packs); sha1 of every one is in the 1.1.1 set (b81b103): 0 new. OCR of all 264 raster pictures: 0 names, only 127.0.0.1, tailnet.ts.net, example addresses</td><td>Yes</td></tr>
+    <tr><td>C38 screenshots never copied in</td><td>0 owner screenshots</td><td>The commit adds no raster file (git show --stat 8d88a2c8c); 0 picture sha1 new since 1.1.1</td><td>Yes</td></tr>
+    <tr><td>web/avatars/owner.svg (X3)</td><td>The kept drawing, no name</td><td>sha1 87df0d38... equals web/avatars/&lt;old kind&gt;.svg, unchanged</td><td>Yes</td></tr>
+    <tr><td>1.1.1 parent records by T5 committed and scanned</td><td>In the commit, 0 hits</td><td>knowledge/releases/1.1.1/index.html, what-happened.html, assets/what-happened.html in the commit and the archive; pack decoded: 0 hits</td><td>Yes</td></tr>
+    <tr><td>Old actor kind only in allowed places</td><td>Marked lines in lib/store.mjs, web/app.js, web/sw.js; test/actor-migration.test.mjs; the picture name; knowledge/releases/1.1.0/</td><td>Also inside a stored field name in 3 lib files and in one test regex (F1 below). Same lines as 1.1.1; the 1.1.1 check (grep -w) does not see a word joined by _</td><td>Minor</td></tr>
+  </table>
+
+  <figure><img src="shots/privacy-video-sheet.png" alt="The five scenes of the privacy video"><figcaption>The video in five scenes: what was scanned, text, pictures, the one minor, the verdict.</figcaption></figure>
+
+  <h2>F1 (minor): the old actor kind inside a stored field name</h2>
+  <table>
+    <tr><th>Where</th><th>Line</th></tr>
+    <tr><td><code>lib/bell.mjs:18</code></td><td><code>x.&lt;old kind&gt;_at ?? ... ?.&lt;old kind&gt;_at</code></td></tr>
+    <tr><td><code>lib/commands.mjs:179</code></td><td><code>{ asks_at: null, &lt;old kind&gt;_at: x.at, rung_at: null }</code></td></tr>
+    <tr><td><code>lib/commands.mjs:375</code></td><td><code>{ asks_at: null, &lt;old kind&gt;_at: at, rung_at: null }</code></td></tr>
+    <tr><td><code>lib/room.mjs:30</code></td><td><code>asks_at: null, &lt;old kind&gt;_at: null, rung_at: null</code></td></tr>
+    <tr><td><code>test/page-render.test.mjs:540</code></td><td>the word in a test regex (a check that no line holds it)</td></tr>
+  </table>
+  <p><b>Proof:</b> <code>grep -rnoiE 'P([^0-9]|$)'</code> (P = the old kind) over <code>git archive 8d88a2c8c</code>, vendor and knowledge/releases/1.1.0 excluded, prints these files beside the allowed ones. The same command on <code>git archive b81b103</code> prints the same lib and test lines (plus bin/jo.mjs and test/brain.mjs, removed by X9), so this is from before 1.2.0, not a regression.</p>
+  <p><b>Expected (P1):</b> the old actor kind, a part of the owner's login, only in the allowed places. <b>Actual:</b> it also names a stored talk field (when the owner was rung) in 3 lib files, and one test regex. Renaming the field needs a state migration, so it goes to <code>jo later</code>, not to this patch.</p>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Step</th><th>How</th></tr>
+    <tr><td>Build</td><td><code>git archive 8d88a2c8c | tar -x</code> to a temp folder (600 files, 534 outside web/vendor); 1.1.1 control from <code>git archive b81b103</code></td></tr>
+    <tr><td>Names file</td><td>Rebuilt in /tmp from whoami, the computer and local host names, the Tailscale name and IPs, the LAN IP, the git identity, the live project ids, names and folder names (read only), and the 30 patterns of the earlier QAQC file</td></tr>
+    <tr><td>Packs</td><td>Every base64 script body and data: URI in html, svg, js, css, md, json decoded and unzipped; a second pass over the decoded files found no nested blob</td></tr>
+    <tr><td>Greps</td><td>Fixed-string names file, case-insensitive; emails, IPv4, /Users/ and /home/ paths, .local and .ts.net hosts; the old kind with and without word bounds; each match printed with its context to tell code and placeholders from names</td></tr>
+    <tr><td>Pictures</td><td>sha1 of every picture against the 1.1.1 set; OCR (tesseract) of every raster picture; owner.svg compared byte for byte</td></tr>
+    <tr><td>Screenshots</td><td>None taken: this aspect needed no screen. This page's video was decoded and grepped like every other pack: 0 hits.</td></tr>
+  </table>
+  <p class="note">Not in the build commit: the screenshots other QAQC aspects are adding to knowledge/releases/1.2.0/qaqc/shots while this check ran. They were not scanned here; each aspect checks its own shots.</p>
+</main>
+</body>
+</html>

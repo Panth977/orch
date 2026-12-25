@@ -465,7 +465,7 @@ test('S7c: Discard in a Not delivered row is a 44 x 44 px target on a phone, the
   const g = chatPage('en-US');
   assert.match(g.obState({ cid: 'c-3', status: 'not-delivered', reason: 'question settled' }), /<button class="idl obdrop" data-obdrop="c-3">Discard<\/button>/);
   const css = fs.readFileSync(path.join(WEB, 'app.css'), 'utf8');
-  const phone = [...css.matchAll(/@media \(max-width: 820px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+  const phone = [...css.matchAll(/@media \(max-width: 819\.98px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
   const rule = phone.match(/button\.obdrop \{([^}]*)\}/)?.[1] ?? '';
   assert.match(rule, /min-width: 44px/);
   assert.match(rule, /min-height: 44px/);
@@ -586,4 +586,91 @@ test('D6: only a message from someone else that arrives while the thread is open
   assert.deepEqual(log, []);
   assert.doesNotMatch(draw('rnd:alpha:S1', b), /arrive/, 'opening another thread starts with every row seen');
   assert.doesNotMatch(draw('room:alpha', b), /arrive/, 'and coming back too');
+});
+
+// ── 1.2.1 ──
+// C6: the release thread draws its messages as rows with the arrival motion (threadView), like rooms and R&D.
+test('1.2.1 C6: a message posted into an open release thread arrives once with the motion', () => {
+  const src = pick('threadView');
+  assert.match(src, /const fresh = arrivals\(`thread:\$\{r\.id\}:\$\{f\}`/);
+  assert.match(src, /out \+= rows\(\[\[`t-\$\{m\.id\}`, msgView\(m, r, first\), true\]\], fresh\);/);
+});
+
+// B3: "Withdrawn by the <persona> at HH:MM", word for word, for every persona.
+test('1.2.1 B3: withdrawn card text names the persona with "the", 24-hour time', () => {
+  const g = vm.createContext({});
+  vm.runInContext(`${['esc', 'hhmm', 'OLD_OWNER', 'actorOf', 'P', 'pname', 'withdrawnText', 'qWithdrawn'].map(pick).join('\n')}\nthis.w = withdrawnText; this.q = qWithdrawn;`, g);
+  const at = new Date(2026, 11, 25, 6, 59).toISOString();
+  assert.equal(g.w({ from: 'product-owner', withdrawn_at: at }), 'Withdrawn by the product owner at 06:59');
+  assert.equal(g.w({ from: 'developer', withdrawn_at: at }), 'Withdrawn by the developer team at 06:59');
+  assert.equal(g.w({ from: 'task-manager', withdrawn_at: at }), 'Withdrawn by the task manager at 06:59');
+  assert.equal(g.w({ from: 'lead', withdrawn_at: at }), 'Withdrawn by the lead at 06:59');
+  assert.equal(g.w({ withdrawn_at: at }), 'Withdrawn by the product owner at 06:59', 'no from: the product owner');
+  assert.match(g.q({ id: 'Q6', text: 'Old question', from: 'product-owner', withdrawn_at: at }), /<div class="faint">Withdrawn by the product owner at 06:59<\/div>/);
+});
+
+// B2: online and in flight the locked card says "Sending..."; the waiting text only offline or once the engine did
+// not answer in time.
+test('1.2.1 B2: "Sending..." online while in flight, "Answer waiting to send" only offline or 3 s after it was put', () => {
+  const g = vm.createContext({ ui: { offline: false, sentAns: {} } });
+  const stubs = `const qHead = () => '<b>Q</b>'; const mediaFrame = () => ''; const mediaUrl = () => ''; const obState = () => 'BAD';`;
+  vm.runInContext(`${['esc', 'obBad', 'ansWaits', 'qLocked'].map(pick).join('\n')}\n${stubs}\nthis.l = qLocked;`, g);
+  const q = { id: 'Q1', text: 'Q' };
+  const form = [{ id: 'd1', q: 'Pick', options: ['A', 'B'] }];
+  const ob = { id: 'c1', status: 'sending', at: new Date(Date.now() - 2500).toISOString(), args: { answers: { d1: 'A' } } };
+  const words = (h) => (h.includes('Answer waiting to send') ? 'waiting' : h.includes('Sending...') ? 'sending' : 'other');
+  assert.equal(words(g.l(q, form, ob)), 'sending', 'online, in flight for 2.5 s');
+  const old = { ...ob, at: new Date(Date.now() - 4000).toISOString() };
+  assert.equal(words(g.l(q, form, old)), 'waiting', 'the engine did not take it within 3 s (also after a reload)');
+  g.ui.sentAns.Q1 = old;
+  assert.equal(words(g.l(q, form, old)), 'sending', 'delivered, the state follows');
+  g.ui.sentAns = {};
+  g.ui.offline = true;
+  assert.equal(words(g.l(q, form, ob)), 'waiting', 'offline');
+  assert.match(g.l(q, form, { ...ob, status: 'not-delivered', reason: 'no' }), /BAD/, 'refused: the refusal');
+});
+
+// E1: a project's name from the home list, else the name stored with the item, else the id.
+test('1.2.1 E1: projName uses the stored toName until the home list is read; the id only with neither', () => {
+  const g = vm.createContext({ PROJ: 'alpha', data: { project: { name: 'Alpha' } }, ui: { home: null } });
+  vm.runInContext(`${pick('projName')}\nthis.n = projName;`, g);
+  assert.equal(g.n('beta', 'Beta'), 'Beta', 'first frame and offline with no saved list');
+  assert.equal(g.n('beta'), 'beta', 'neither: the id');
+  g.ui.home = { payload: { projects: [{ id: 'beta', name: 'Beta Two' }] } };
+  assert.equal(g.n('beta', 'Beta'), 'Beta Two', 'the home list says otherwise');
+  assert.equal(g.n('alpha', 'x'), 'Alpha');
+  assert.match(APP, /to \$\{esc\(projName\(m\.to, m\.toName\)\)\}/, 'the R&D rail Progress passes toName');
+});
+
+// F3: a .webm the server calls video is a Video chip, a recorded voice note (voice-<time>.webm) plays inline.
+test('1.2.1 F3: .webm of kind video is a file chip in the rail; a recorded voice note stays a voice note', () => {
+  const g = vm.createContext({ BASE: '' });
+  vm.runInContext(`${['attName', 'fileUrl', 'withMsg', 'attsOf', 'isSound', 'filesOf'].map(pick).join('\n')}\nthis.s = isSound; this.f = filesOf;`, g);
+  const clip = { name: 'clip.webm', url: '/file/1700000000000-clip.webm', bytes: 9, kind: 'video' };
+  const voice = { name: 'voice-20261225-1742.webm', url: '/file/1700000000001-voice-20261225-1742.webm', bytes: 9, kind: 'video' };
+  assert.equal(g.s(clip), false);
+  assert.equal(g.s(voice), true);
+  assert.equal(g.s('/s/inbox/1700000000000-clip.webm'), true, 'an old lib/ (a plain path, no kind): as before');
+  assert.equal(g.s({ name: 'n.m4a', kind: 'file' }), true);
+  const l = g.f([{ id: 'C9', files: [clip, voice, { name: 'a.png', url: '/file/a.png', kind: 'image' }] }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(l.map((x) => x.name))), ['a.png', 'clip.webm']);
+});
+
+// E4: a link to a Lead room item opens the Lead room while setup is not done; a bare #/chat goes to the Setup Agent.
+test('1.2.1 E4: #/chat/<C> stays the Lead room in a fresh project; bare #/chat goes to setup', () => {
+  assert.match(pick('readHash'), /ui\.route\[0\] === 'chat' && !ui\.route\[1\] && fresh\(\)/);
+});
+
+// C5: the switcher gets a style to start from when it is made, so its first open animates.
+test('1.2.1 C5: the switcher reads its style once when it is created, before the open class', () => {
+  const src = pick('renderSwitcher');
+  const made = src.indexOf('document.body.append(el); void getComputedStyle(el).opacity;');
+  assert.ok(made > 0, 'a style read right after the element is made');
+  assert.ok(made < src.indexOf("el.classList.toggle('open', ui.swOpen)"));
+});
+
+// D6: 820 px is desktop for the page's own query.
+test('1.2.1 D6: the drawer query is max-width 819.98px', () => {
+  assert.match(APP, /^const PHONE = matchMedia\('\(max-width: 819\.98px\)'\);/m);
+  assert.doesNotMatch(APP, /max-width: 820px|min-width: 821px/);
 });

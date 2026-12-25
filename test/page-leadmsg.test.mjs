@@ -347,13 +347,13 @@ test('delivered(): "R&D · Alpha / Check 1.1 numbers approved by You · Feature 
 
 test('no hex colour in web/leadmsg.css or web/leadmsg.js; motion only on opacity and transform, off under reduced motion', () => {
   for (const [f, s] of [['leadmsg.css', CSS], ['leadmsg.js', SRC]]) assert.doesNotMatch(s, /#[0-9a-fA-F]{3,8}\b(?![-\w])/, f);
-  for (const m of CSS.matchAll(/transition:([^;]+);/g)) for (const part of m[1].split(',')) assert.match(part.trim(), /^(opacity|transform|none)\b/, part);
+  for (const m of CSS.matchAll(/transition:([^;]+);/g)) for (const part of m[1].split(',')) assert.match(part.trim(), /^(opacity|transform|none|background-color|border-color|color|outline-color)\b/, part); // 1.2.1 C7: colours may fade
   assert.match(CSS, /@keyframes lm-fade \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
   assert.match(CSS, /animation: lm-fade 150ms/);
   const reduce = CSS.slice(CSS.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert.match(reduce, /\.lm-chip \{ animation: none; \}/);
   assert.match(reduce, /\.lm-btn \{ transition: none; \}/);
-  const phone = CSS.slice(CSS.indexOf('@media (max-width: 820px)'));
+  const phone = CSS.slice(CSS.indexOf('@media (max-width: 819.98px)'));
   assert.match(phone, /\.lm-btn \{ min-height: 44px; min-width: 44px;/);
   assert.match(CSS, /\.lm-btn:focus-visible[^{]*\{\s*outline: 2px solid var\(--accent\)/);
 });
@@ -362,4 +362,22 @@ test('no file: a page without window.orchLeadMsg draws nothing and does not thro
   const window = {};
   const card = (m) => window.orchLeadMsg?.card(m, {}) ?? '';
   assert.equal(card(msg()), '');
+});
+
+// 1.2.1 E1 (F58): the card names the target by the name stored with the message from the first frame (the home list
+// is read 1.5 s later, and never offline with nothing saved); the page's list wins once read; the id only with neither.
+test('1.2.1 E1: "RM3 to Beta\'s Lead room" from the first frame, from toName, before the home list is read', () => {
+  const L = load();
+  const lookup = { list: null };
+  const name = (id, stored) => lookup.list?.[id] || stored || id; // what web/app.js projName does
+  const { ctx } = ctxOf({ name });
+  assert.match(plain(L.card(msg({ to: 'beta', toName: 'Beta' }), ctx)), /^RM3 to Beta's Lead room/);
+  assert.match(plain(L.card(msg({ to: 'beta' }), ctx)), /^RM3 to beta's Lead room/, 'neither: the id');
+  lookup.list = { beta: 'Beta Two' };
+  assert.match(plain(L.card(msg({ to: 'beta', toName: 'Beta' }), ctx)), /^RM3 to Beta Two's Lead room/);
+  // an older page's ctx.name that knows nothing of toName still gets the stored name
+  const { ctx: old } = ctxOf({ name: (id) => id });
+  assert.match(plain(L.card(msg({ to: 'beta', toName: 'Beta' }), old)), /^RM3 to beta's Lead room|^RM3 to Beta's Lead room/);
+  const { ctx: none } = ctxOf({ name: () => '' });
+  assert.match(plain(L.card(msg({ to: 'beta', toName: 'Beta' }), none)), /^RM3 to Beta's Lead room/);
 });

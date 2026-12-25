@@ -178,7 +178,8 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
       for (const who of [{ token: 'tok-dev' }, { token: 'tok-rnd' }, { token: 'tok-main' }, { main: true }]) {
         for (const name of ['lead.approve', 'lead.reject']) {
           r = await cmd(url, name, { id: 'RM1' }, who);
-          assert.deepEqual([r.status, r.body.error], [400, ONLY_OWNER], `${name} ${JSON.stringify(who)} at ${url}`);
+          // 1.2.1 G1a: the main orch sends no token, so it gets the tokenless refusal.
+          assert.deepEqual([r.status, r.body.error], [400, who.main ? 'Only the owner can decide an R&D message, on the page.' : ONLY_OWNER], `${name} ${JSON.stringify(who)} at ${url}`);
         }
       }
     }
