@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.1 QAQC: UI of the changed views (R1d, P1a2, P1b)</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.1 QAQC: UI of the changed views (R1d, P1a2, P1b)</h1>
+  <p class="sub">Build commit <code>5202e4fc1</code> · checked 2026-12-25 on <code>git archive 5202e4fc1</code> against <code>git archive bbf3e04cd</code> (1.1.0), two scratch engines, headless Chromium, phone 390x844 and desktop 1280x900</p>
+
+  <iframe class="video" title="Video: 1.1.1 UI of the changed views" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">The remark settled by the owner, the demo's owner bubbles on both builds, and the known-gaps video after its repack.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Check</th><th>Expected (release document)</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1d owner, stored <code>owner</code></td><td>Thread &gt; remark reply reads "You", no <code>#/a/</code> link</td><td>Reply text "You Phone and desktop only in 5.0.0; ...", <code>&lt;b&gt;You&lt;/b&gt;</code> (weight 700, text colour), owner picture 26x26 px, 0 links to <code>#/a/</code>, at 390 and 1280</td><td>Yes</td></tr>
+    <tr><td>R1d owner, stored the old kind</td><td>Same output as <code>owner</code> (offline copies of older pages)</td><td>Same text, picture and box as the <code>owner</code> case at both widths (desktop 318x33 px; phone 318x70.5 px), 0 links</td><td>Yes</td></tr>
+    <tr><td>R1d agent settler</td><td>Shows as before</td><td><code>A4</code> link <code>#/a/A4</code>, green mono, Product owner picture; box identical to 1.1.0 (phone 318x51 px, desktop 318x33 px)</td><td>Yes</td></tr>
+    <tr><td>R1d control on 1.1.0</td><td>The old page showed the bug (proves the probe sees it)</td><td>1.1.0: no picture, link <code>#/a/owner</code> or <code>#/a/</code>+old kind, the raw kind as name</td><td>Yes</td></tr>
+    <tr><td>P1a2 owner bubbles, main room</td><td>/demo/ looks as in 1.1.0: owner bubbles say "You", same place and look, texts unchanged</td><td>9 of 9 <code>.bub.me</code> identical on 1.1.0 and 1.1.1 (text, "You" meta, avatar, right offset, width, height, background, colour, radius), phone and desktop</td><td>Yes</td></tr>
+    <tr><td>P1a2 owner bubbles, Agent sessions R1 and R2</td><td>Same</td><td>3 of 3 identical (R2: 2, R1: 1), phone and desktop</td><td>Yes</td></tr>
+    <tr><td>P1a2 remarks in the demo threads</td><td>Same</td><td>5 of 5 replies (5.0.0 M3, M5, M12; 5.1.0 M19, M21): innerHTML and box identical, phone and desktop</td><td>Yes</td></tr>
+    <tr><td>P1a2 whole view</td><td>Same</td><td>Visible text of #main identical (times masked) on 6 of 6 views; pixel diff 0 to 558 of 1,152,000 px, from live clocks and the demo's running agent log</td><td>Yes</td></tr>
+    <tr><td>P1b video opens</td><td>knowledge/assets/known-gaps.html still opens</td><td>Player ready in 71 to 77 ms (1.1.0: 74 to 211 ms), 0 page errors, 0 console errors, desktop and phone</td><td>Yes</td></tr>
+    <tr><td>P1b video plays</td><td>Still plays</td><td>Duration 66.36 s (1.1.0: 66.36 s); after 3 s of play t = 2.92 s and 2.93 s, playing true</td><td>Yes</td></tr>
+    <tr><td>P1b tile label</td><td>The swapped label shows without breaking the scene</td><td>"the old actor kind" drawn from 0:09.75 (same time as 1.1.0), 191 px wide at 1280, centred under its tile, no overlap with GitHub history above or 1.0.3 later L1 to the left</td><td>Yes</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 170" role="img" aria-label="Remark reply per stored settler, 1.1.0 against 1.1.1" style="max-width:720px;width:100%;font-family:sans-serif;font-size:14px">
+    <text x="10" y="22" font-weight="700">stored settler</text><text x="220" y="22" font-weight="700">1.1.0 shows</text><text x="470" y="22" font-weight="700">1.1.1 shows</text>
+    <text x="10" y="62">owner</text><rect x="215" y="44" width="230" height="28" rx="6" fill="#fdecea"/><text x="225" y="63">link #/a/owner, no picture</text><rect x="465" y="44" width="240" height="28" rx="6" fill="#e6f6ea"/><text x="475" y="63">You, owner picture, no link</text>
+    <text x="10" y="102">the old kind</text><rect x="215" y="84" width="230" height="28" rx="6" fill="#fdecea"/><text x="225" y="103">link to the old kind</text><rect x="465" y="84" width="240" height="28" rx="6" fill="#e6f6ea"/><text x="475" y="103">You, owner picture, no link</text>
+    <text x="10" y="142">agent A4</text><rect x="215" y="124" width="230" height="28" rx="6" fill="#eef0f4"/><text x="225" y="143">link #/a/A4, picture</text><rect x="465" y="124" width="240" height="28" rx="6" fill="#eef0f4"/><text x="475" y="143">link #/a/A4, picture (same)</text>
+  </svg>
+  <figcaption>R1d: what the reply under remark 5.0.0 M3 shows for each stored settler, measured on both builds.</figcaption>
+  </figure>
+
+  <h2>How it was measured</h2>
+  <ul>
+    <li>Two engines from the archives (1.1.1 on 48130, 1.1.0 on 48132), own <code>ORCH_HOME</code>, owner "Owner", service workers blocked; listeners checked with <code>lsof</code> before use and stopped after.</li>
+    <li>R1d: the demo remark 5.0.0 M3 rewritten in <code>/demo/api/state</code> and in every stream message (init script around EventSource) to each settler value; the reply measured with <code>getBoundingClientRect</code>, links and picture read from the DOM.</li>
+    <li>P1a2: the demo payloads of both builds compared field by field: equal except the owner kind (12 places) and the demo's running agent log. Then every owner bubble scrolled into view and measured on both builds.</li>
+    <li>P1b: the page opened from the archive with <code>file://</code>; <code>window.player</code> seek, play and time read; <code>fillText</code> hooked to find the frame and width of the label.</li>
+  </ul>
+
+  <h2>Screens (1.1.1)</h2>
+  <figure>
+  <img src="shots/uiux-R1d-phone-owner.png" alt="Remark reply resolved by the owner: You, owner picture, no link, phone">
+  <img src="shots/uiux-R1d-phone-oldkind.png" alt="Remark reply stored with the old kind: same You output, phone">
+  <img src="shots/uiux-R1d-phone-agent.png" alt="Remark reply resolved by agent A4: link kept, phone">
+  <figcaption>R1d, phone 390: owner settler, old-kind settler (same output), agent settler.</figcaption>
+  </figure>
+  <figure>
+  <img src="shots/uiux-R1d-desktop-owner.png" alt="Remark reply resolved by the owner, desktop">
+  <img src="shots/uiux-R1d-desktop-agent.png" alt="Remark reply resolved by agent A4, desktop">
+  <figcaption>R1d, desktop 1280: owner and agent.</figcaption>
+  </figure>
+  <figure>
+  <img src="shots/uiux-P1a2-phone-chat.png" alt="Demo main room owner bubble, phone">
+  <img src="shots/uiux-P1a2-desktop-chat.png" alt="Demo main room owner bubble, desktop">
+  <img src="shots/uiux-P1a2-phone-rnd.png" alt="Demo Agent session owner bubble, phone">
+  <figcaption>P1a2: the first owner bubble of the demo main room (phone, desktop) and of Agent session R2.</figcaption>
+  </figure>
+  <figure>
+  <img src="shots/uiux-P1b-tile.png" alt="Known gaps video frame at 0:10 with the tile label the old actor kind">
+  <figcaption>P1b: the known-gaps video at 0:10, the swapped tile label.</figcaption>
+  </figure>
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>At 390 px the owner reply wraps to 3 lines where the agent reply takes 2 ("You" is set in the body font, bold; "A4" is mono). The box grows 19.5 px; nothing overlaps.</li>
+    <li>Screenshots of 1.1.0 frames show the old word and stay out of the repository.</li>
+  </ul>
+</main>
+</body>
+</html>

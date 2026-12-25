@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.1 QAQC: Clean build and version (V1)</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.1 QAQC: Clean build and version (V1)</h1>
+  <p class="sub">Build commit <code>5202e4fc1</code> · checked 2026-12-25 on <code>git archive 5202e4fc1</code> in a temp folder, agent variables set</p>
+
+  <iframe class="video" title="Video: 1.1.1 build and version" src="assets/build.html" allowfullscreen></iframe>
+  <p class="caption">The clean copy, the test run with every agent variable set, the version, and the owned paths.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1 version</td><td>package.json "version" is 1.1.1</td><td><code>"version": "1.1.1"</code> in the archive</td><td>Yes</td></tr>
+    <tr><td>V1 tests, agent variables as an agent has them</td><td>npm test on a clean copy, JO_* left set: 0 failures, at least 179 tests</td><td>tests 183, pass 183, fail 0, cancelled 0, skipped 0; 18.3 s; exit 0 (JO_URL, JO_AGENT, JO_TOKEN, JO_FLAG, JO_STATE_DIR, JO_MEMORY_DIR, JO_PROJECT set)</td><td>Yes</td></tr>
+    <tr><td>V1 tests, ORCH_HOME set too</td><td>Same run with ORCH_HOME, JO_STATE_DIR, JO_MEMORY_DIR on sentinel folders: 0 failures, nothing written there</td><td>tests 183, pass 183, fail 0; 18.0 s; sentinel folders hold 0 files after the run (<code>find sent -mindepth 2</code>)</td><td>Yes</td></tr>
+    <tr><td>New R1 cases pass</td><td>The new R1 tests are among the passing ones</td><td>ok 5 R1a, ok 6 R1b, ok 7 R1c (store migrated by 1.1.0, copy stays, then 0), ok 8 R1c engine log, ok 130 page shows You for both stored values</td><td>Yes</td></tr>
+    <tr><td>Version test</td><td>test/answer-rules.test.mjs asserts 1.1.1 and passes</td><td>line 113 asserts <code>'1.1.1'</code> (diff: '1.1.0' to '1.1.1'); ok 13 "V1: the version is 1.1.1"</td><td>Yes</td></tr>
+    <tr><td>Changed files owned</td><td>Every file in <code>git show --stat 5202e4fc1</code> is in the owned-paths table or the 1.1.0 records (T3)</td><td>69 of 69 files owned; 0 outside. lib/commands.mjs not changed (optional for R1e)</td><td>Yes</td></tr>
+    <tr><td>Syntax</td><td><code>node --check</code> on every changed .mjs/.js</td><td>7 of 7 ok: bin/jo.mjs, demo/make.mjs, lib/store.mjs, web/app.js, 3 test files</td><td>Yes</td></tr>
+    <tr><td>Commit complete</td><td>Test files in the archive equal those in the commit; nothing left untracked</td><td>26 <code>*.test.mjs</code> in the archive, 26 in <code>git ls-tree -r</code>; <code>git status --short</code> empty</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Changed files by owner</h2>
+  <table>
+    <tr><th>Owner (row)</th><th>Files in the commit</th></tr>
+    <tr><td>R1 (T1)</td><td>lib/store.mjs, web/app.js, test/actor-migration.test.mjs, test/page-render.test.mjs</td></tr>
+    <tr><td>P1a, P1b (T2)</td><td>demo/make.mjs, knowledge/known-gaps.html, knowledge/assets/known-gaps.html, knowledge/build-test-and-ship.html, knowledge/releases/1.0.3/index.html, knowledge/releases/1.0.2/qaqc/security.html</td></tr>
+    <tr><td>D1, D2, V1 (T3)</td><td>bin/jo.mjs, docs/cli.html, docs/api.html, docs/architecture.html, package.json, test/answer-rules.test.mjs</td></tr>
+    <tr><td>1.1.0 records (T3)</td><td>knowledge/releases/1.1.0/: index.html, engine-and-cli.html, the-page.html, what-happened.html, assets/walkthrough.html, assets/what-happened.html, qaqc/ (7 pages, 7 videos, 30 shots)</td></tr>
+    <tr><td>Doc</td><td>knowledge/releases/1.1.1/index.html, assets/walkthrough.html, assets/doc.css</td></tr>
+  </table>
+
+  <h2>How it was run</h2>
+  <pre>git archive 5202e4fc1 | tar -x -C /tmp/a111/build
+cd /tmp/a111/build &amp;&amp; npm test        # agent env as is
+ORCH_HOME=sent/home JO_STATE_DIR=sent/state JO_MEMORY_DIR=sent/mem npm test
+git show --name-only --format= 5202e4fc1   # compared with the owned-paths table</pre>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+</main>
+</body>
+</html>

@@ -10,14 +10,16 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime · as of 1.0.3</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.1.1</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Today</th><th>Where</th></tr>
     <tr><td>A job</td><td>One headless <code>claude -p</code> run in the repository, its own process group, a log file; resumed in the same session</td><td><code>lib/runner.mjs</code></td></tr>
-    <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads them with <code>jo settings</code></td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
+    <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 18 keys (<code>commitAuthor</code> included) with <code>jo settings</code>, only the owner changes one</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
+    <tr><td>The owner as an actor</td><td>Kind <code>owner</code>: agents, <code>jo show</code> and the main room name the owner so; an agent token (R&amp;D included) is never the owner</td><td><code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file</td><td><code>test/test-env.mjs</code></td></tr>
     <tr><td>Something goes wrong</td><td>Stopped and resumed, or the main orch is woken</td><td><code>runTimeoutMin</code> 120, <code>maxResumes</code> 4</td></tr>
     <tr><td>The main room</td><td>Agents join to talk to the owner; messages reach them in 3 ways; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
     <tr><td>The doctor</td><td>Every 2 minutes: restarts a dead engine, renews the certificate, wakes the main orch</td><td><code>lib/doctor.mjs</code></td></tr>
@@ -31,13 +33,22 @@
   its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The outcome is
   <code>{ status: done|waiting|failed, summary, question_id? }</code>; <code>flow.finish</code> reads it. A resume uses
   <code>--resume &lt;session&gt;</code>. Agents talk to the engine only through <code>jo</code>, with their own token.</p>
+  <p>A job's environment carries the agent's <code>JO_*</code> variables and <code>ORCH_HOME</code>. When an agent runs
+  <code>npm test</code>, <code>test/test-env.mjs</code> (preloaded by <code>scripts.test</code> in <code>package.json</code>) clears
+  every one of them before each test file, and <code>loadConfig</code> keeps a test's own home, state, memory, repository and
+  commit folders over them, so a test writes only into its own temp folders and never into the live inbox or state
+  (<code>test/test-env.test.mjs</code>; 183 tests in 1.1.1).</p>
+  <p>The engine runs the <code>lib/</code> it loaded at its start. 1.1.0 and 1.1.1 change <code>lib/</code>, so a restart by the
+  owner is due; until then the live engine runs the older <code>lib/</code>. At that restart, once, each scope's
+  <code>state.json</code> is copied to <code>state.pre-1.1.0.json</code>, every stored old actor kind becomes <code>owner</code>
+  (the log says "actor kind owner: N items migrated" per scope), and the lead commits with <code>commitAuthor</code>.</p>
 
   <h2>Settings at each job</h2>
   <p>Model, team size and the other agent settings are orch-wide: one value for every project, set by the owner on
   home Settings or with <code>jo settings set</code>, stored in <code>ORCH_HOME/config.json</code>. The engine reads that file
   again when it changes, so a change applies from each project's next job, without a restart; a job already running
   keeps the values it started with. A project keeps only <code>major</code>, <code>ship</code>, <code>commit</code>,
-  <code>knowledge</code>.</p>
+  <code>knowledge</code>. There are 18 orch-wide keys; the agent ones are below.</p>
   <table>
     <tr><th>Setting</th><th>Default</th><th>Used for</th></tr>
     <tr><td><code>model</code> / <code>rndModel</code></td><td>opus / same as model</td><td>every job / R&amp;D threads</td></tr>
@@ -48,22 +59,28 @@
     <tr><td><code>remarkBatchMin</code></td><td>30</td><td>remarks wait while building</td></tr>
     <tr><td><code>buildCache</code></td><td>on</td><td>shared build caches</td></tr>
     <tr><td><code>rndClones</code></td><td><code>&lt;repo&gt;-rnd</code></td><td>where R&amp;D threads clone</td></tr>
+    <tr><td><code>commitAuthor</code></td><td>orch &lt;orch@noreply.invalid&gt;</td><td>author and committer of every commit the lead makes (a repository with its own git email keeps it)</td></tr>
   </table>
   <p>Every agent reads them with <code>jo settings</code> (command <code>settings.show</code>, read only, holds no secret): the
   Main agent, every project agent (product owner, task manager, developer, QAQC, main orch) and an R&amp;D session, each with its
   own token, whether the request goes to the root <code>/api/cmd</code> or to <code>/p/&lt;id&gt;/api/cmd</code>. Changing them
-  stays the owner's: every agent gets "Only the owner changes orch-wide settings." (tested through the engine's routing with
+  stays the owner's: every agent token, R&amp;D included, gets "Only the owner changes orch-wide settings." for
+  <code>commitAuthor</code> and every other key (tested through the engine's routing with
   real tokens in <code>test/settings-routing.test.mjs</code>).</p>
   <figure>
     <pre>$ jo settings            # a developer's token
 model            opus
 maxDevs          4
 rndClones        &lt;repo&gt;-rnd
-... (every orch-wide setting)
+commitAuthor     orch &lt;orch@noreply.invalid&gt;
+... (all 18 orch-wide settings)
 
 $ jo settings set maxDevs 3
+Only the owner changes orch-wide settings.
+
+$ jo settings set commitAuthor "Alpha &lt;orch@noreply.invalid&gt;"
 Only the owner changes orch-wide settings.</pre>
-    <figcaption class="caption">What an agent sees: it reads every orch-wide setting, and may not change one.</figcaption>
+    <figcaption class="caption">What an agent sees: it reads all 18 orch-wide settings, and may not change one.</figcaption>
   </figure>
 
   <h2>When something goes wrong</h2>
@@ -78,7 +95,8 @@ Only the owner changes orch-wide settings.</pre>
 
   <h2>The main room</h2>
   <p><code>lib/room.mjs</code>. An agent that needs the owner joins (<code>jo room join</code>, or <code>jo ask</code> with a
-  form and a video) and leaves with what was settled (<code>jo room leave</code>), which goes to the release thread.</p>
+  form and a video) and leaves with what was settled (<code>jo room leave</code>), which goes to the release thread. In the room, in
+  <code>jo show</code> and in what agents are told, the owner is an actor of kind <code>owner</code>; an agent is never one.</p>
   <table>
     <tr><th>The agent is</th><th>The owner's message reaches it by</th></tr>
     <tr><td>standing by in <code>jo room wait</code></td><td>the held request returning at once</td></tr>

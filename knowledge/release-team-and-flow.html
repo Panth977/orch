@@ -9,8 +9,9 @@
 <body>
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html" class="on">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
+<main class="doc">
   <h1>Release team and flow</h1>
-  <p class="sub">Orch · Release team and flow · as of 1.0.3</p>
+  <p class="sub">Orch · Release team and flow · as of 1.1.1</p>
   <iframe class="video" title="Video: Release team and flow" src="assets/release-team-and-flow.html"></iframe>
 
   <h2>Summary</h2>
@@ -20,18 +21,19 @@
     <tr><td>How agents answer the owner</td><td>Rules R1 to R5: a video, a video and summary table per document page, playgrounds, tables, short text</td><td><code>roles/_common.md</code>, <code>roles/setup.md</code>, <code>templates/memory/*.md</code></td></tr>
     <tr><td>Stages</td><td>queued, planning, tasking, build, qaqc, deploy, knowledge, achieved (or patched); one release in flight</td><td><code>lib/store.mjs</code>, <code>lib/flow.mjs</code></td></tr>
     <tr><td>Questions</td><td>One video and one form; with a recommended answer for every decision, the work goes on after <code>defaultAnswerMin</code> (20)</td><td><code>jo ask</code></td></tr>
-    <tr><td>Versions</td><td><code>N1.N2.N3</code>; a patch raises N3 and runs the whole cycle again</td><td><code>nextMajor</code>, <code>nextPatch</code></td></tr>
+    <tr><td>Task paths</td><td><code>jo task add</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path, and a path that matches nothing</td><td><code>lib/commands.mjs</code> <code>checkPaths</code></td></tr>
+    <tr><td>Versions</td><td><code>N1.N2.N3</code>; a patch raises N3 and runs the whole cycle again. orch is at <code>1.1.1</code></td><td><code>nextMajor</code>, <code>nextPatch</code>, <code>package.json</code></td></tr>
     <tr><td>Patches</td><td>Opened by the lead from QAQC failures (or a confirmed owner bug), carrying the failures and the parent's operations that never ran</td><td><code>lib/flow.mjs</code></td></tr>
     <tr><td>Release operations</td><td>Run by one developer in the deploy stage, after QAQC passes, never skipped</td><td><code>jo ops plan</code>, <code>jo ops done</code></td></tr>
-    <tr><td>Git</td><td>The lead commits only the paths tasks own (exact paths, or a prefix in its folder), tags <code>v&lt;version&gt;</code>, runs ship</td><td><code>lib/git.mjs</code> <code>releasePaths</code></td></tr>
+    <tr><td>Git</td><td>The lead commits only the paths tasks own, signed with <code>commitAuthor</code> (or the repository's own git email), tags <code>v&lt;version&gt;</code>, runs ship</td><td><code>lib/git.mjs</code></td></tr>
   </table>
 
   <h2>The team</h2>
   <table>
     <tr><th>Persona</th><th>Is</th><th>Does</th><th>Brief</th></tr>
     <tr><td>Lead</td><td>a script</td><td>routes the owner's messages, opens releases and patches, commits, tags, ships, says "achieved"</td><td><code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code></td></tr>
-    <tr><td>Product owner</td><td>agent</td><td>intake, roadmap, release document, Product Knowledge after each release; never reads code</td><td><code>roles/product-owner.md</code></td></tr>
-    <tr><td>Task manager</td><td>agent</td><td>tasks with disjoint paths, the QAQC plan, the release operations, the release story</td><td><code>roles/task-manager.md</code></td></tr>
+    <tr><td>Product owner</td><td>agent</td><td>intake, roadmap, release document, Product Knowledge after each release (a patch's job covers the whole chain); never reads code</td><td><code>roles/product-owner.md</code></td></tr>
+    <tr><td>Task manager</td><td>agent</td><td>tasks with disjoint, exact paths (<code>jo task add</code> refuses the rest), the QAQC plan, the release operations, the release story</td><td><code>roles/task-manager.md</code></td></tr>
     <tr><td>Developers</td><td>up to <code>maxDevs</code> agents</td><td>one task each; decisions, rejections, release operations, lessons</td><td><code>roles/developer.md</code></td></tr>
     <tr><td>QAQC</td><td>one agent per aspect</td><td>a QAQC document and a verdict; every failure needs where and proof; reproduces the owner's bugs</td><td><code>roles/qaqc.md</code>, <code>skills/qaqc.md</code></td></tr>
     <tr><td>Main orch</td><td>agent, woken by the doctor</td><td>repairs the engine or a stuck job</td><td><code>roles/main.md</code></td></tr>
@@ -40,8 +42,9 @@
   <p>Every agent's system prompt is <code>roles/_common.md</code> + its role + <code>skills/&lt;persona&gt;.md</code> + the
   project's <code>brief.md</code> + its Persona Memory + the Product Knowledge index (<code>lib/prompts.mjs</code>), with
   placeholders <code>{{OWNER}}</code>, <code>{{PROJECT}}</code>, <code>{{REPO}}</code>, ... filled per project.
-  QAQC takes screenshots only on a scratch engine with placeholder projects (projA, projB shown as Alpha, Beta) and owner
-  "Owner", and looks at each shot for a real name before saving it (<code>skills/qaqc.md</code>).</p>
+  The owner is stored as actor kind <code>owner</code> in every item. QAQC takes screenshots only on a scratch engine with
+  placeholder projects (projA, projB shown as Alpha, Beta) and owner "Owner", and looks at each shot for a real name before
+  saving it (<code>skills/qaqc.md</code>).</p>
 
   <h2>How agents answer the owner</h2>
   <p>Every agent of every project answers by five rules. The owner watches and decides; they do not read long text.</p>
@@ -59,7 +62,7 @@
     <tr><td><code>roles/setup.md</code></td><td>The same rules for the Setup Agent, and its first Product Knowledge follows R2.</td></tr>
     <tr><td><code>templates/memory/*.md</code> (developer, home, main, product-owner, qaqc, rnd, setup, task-manager)</td><td>Section "How {{OWNER}} reads (orch 1.0.0)": R1 to R5 worded for that persona. A new project's memory starts with it.</td></tr>
     <tr><td><code>templates/doc/</code></td><td>The <code>.playground</code> frame, full width and 520 px tall, for R3 in every new document.</td></tr>
-    <tr><td><code>bin/answer-rules.mjs</code></td><td>Appends the section to every existing Persona Memory file (every project, archived too, and the home Main agent memory), once; <code>--dry-run</code> first. At the 1.0.3 deploy it changed 118 files; a second run changes 0.</td></tr>
+    <tr><td><code>bin/answer-rules.mjs</code></td><td>Appends the section to every existing Persona Memory file (every project, archived too, and the home Main agent memory), once; <code>--dry-run</code> first; a second run changes 0 files.</td></tr>
   </table>
 
   <h2>Stages</h2>
@@ -70,7 +73,7 @@
     <tr><th>Stage</th><th>Who</th><th>Must produce</th></tr>
     <tr><td>intake</td><td>product owner</td><td>a roadmap (<code>jo roadmap set</code>) and the first release (<code>jo release start</code>)</td></tr>
     <tr><td>planning</td><td>product owner</td><td>the release document in <code>knowledge/releases/&lt;v&gt;/</code>, a video per page</td></tr>
-    <tr><td>tasking</td><td>task manager</td><td>tasks with exact <code>--paths</code>, the QAQC plan, the release operations (or <code>--none "why"</code>)</td></tr>
+    <tr><td>tasking</td><td>task manager</td><td>tasks with exact <code>--paths</code> that <code>jo task add</code> accepts, the QAQC plan, the release operations (or <code>--none "why"</code>)</td></tr>
     <tr><td>build</td><td>developers</td><td>every task done; then the lead's build commit</td></tr>
     <tr><td>qaqc</td><td>QAQC</td><td>one verdict per aspect on the build commit, checked on <code>git archive</code> of it</td></tr>
     <tr><td>deploy</td><td>one developer</td><td>each release operation done (skipped when there are none)</td></tr>
@@ -89,55 +92,63 @@
   <figure>
     <div class="mocks">
       <div class="desk">
-        <b>Lead · main room</b><br>
-        Product owner asks: one decision before the patch<br>
+        <b>Lead · main room</b> <span style="color:#8a91a3">14:05</span><br>
+        Product owner asks: two decisions before the build<br>
         <span style="color:#8a91a3">[video: every decision explained]</span><br><br>
-        <b>D1 &lt;the decision&gt;</b><br>
-        (x) Option A <span style="color:#e8730c">recommended</span><br>
-        ( ) Option B<br>
-        <span style="color:#8a91a3">why: one line</span><br><br>
+        <b>D1 Who signs the commits</b><br>
+        (x) orch &lt;orch@noreply.invalid&gt; <span style="color:#e8730c">recommended</span><br>
+        ( ) The repository's own git identity only<br>
+        <span style="color:#8a91a3">why: no machine name in a public history</span><br><br>
         1 to 12 decisions, 2 to 5 options each<br>
         Goes on with the recommended answers in 20 min · [ Send ]
       </div>
     </div>
-    <figcaption class="caption">The shape of a question: a title, one video, a form with a recommended option per decision. In 1.0.2 the owner answered one (Q3): rewrite the local commits before the first push (O4).</figcaption>
+    <figcaption class="caption">The shape of a question: a title, one video, a form with a recommended option per decision. In 1.1.0 the owner answered one (Q4, 2 decisions): commits signed <code>orch &lt;orch@noreply.invalid&gt;</code>, and the local commits rewritten once before the push, with a backup ref.</figcaption>
   </figure>
 
   <h2>Versions and patches</h2>
   <p><code>N1.N2.N3</code> (<code>nextMajor</code>, <code>nextPatch</code> in <code>lib/store.mjs</code>). N1 is the
   project's <code>major</code> setting and never changes; the first release is <code>N1.0.0</code>; each release raises
-  N2; a patch raises N3. orch's own version is only in <code>package.json</code>; it is <code>1.0.3</code> today.</p>
+  N2; a patch raises N3. orch's own version is only in <code>package.json</code>; it is <code>1.1.1</code> today.</p>
   <table>
     <tr><th>QAQC outcome</th><th>The lead does</th></tr>
-    <tr><td>A failed aspect, a QAQC run that failed, or any critical or major failure</td><td>Opens a patch (thread line "QAQC says 1.0.2 needs a patch (...). Opened 1.0.3.") and marks the release <code>patched</code></td></tr>
-    <tr><td>Pass, with release operations</td><td>Moves to <code>deploy</code> ("QAQC says 1.0.3 works. Developer team: run the 4 release operations")</td></tr>
+    <tr><td>A failed aspect, a QAQC run that failed, or any critical or major failure</td><td>Opens a patch (thread line "QAQC says &lt;v&gt; needs a patch (...). Opened &lt;patch&gt;.") and marks the release <code>patched</code></td></tr>
+    <tr><td>Pass, with release operations</td><td>Moves to <code>deploy</code> ("QAQC says &lt;v&gt; works. Developer team: run the N release operations")</td></tr>
     <tr><td>Pass, no operations</td><td>Moves straight to <code>knowledge</code></td></tr>
     <tr><td>Any failure, even minor</td><td>Starts a developer lessons job: root cause with file:line, a rule in the developer memory, or a remark</td></tr>
     <tr><td>The owner reports a bug and QAQC confirms it (<code>jo bug confirm</code>)</td><td>Opens a patch of the last achieved release</td></tr>
   </table>
-  <p>A patch carries "Failures to fix": each with an id (F41), severity, aspect, where, proof, expected and actual. It
-  also carries every release operation of the parent that never ran, listed as "from 1.0.2/O1 (never ran)". Its release
-  document lists the fixes; where it differs from the parent's document, the patch wins. orch's own chain so far:</p>
+  <p>A patch carries "Failures to fix": each with an id (F44), severity, aspect, where, proof, expected and actual. It
+  also carries every release operation of the parent that never ran, listed as "from 1.1.0/O1 (never ran)". Its release
+  document lists the fixes; where it differs from the parent's document, the patch wins. A patched release has no
+  knowledge stage of its own: the Product Knowledge job after the patch is achieved covers the whole chain (for 1.1.1:
+  what 1.1.0 and 1.1.1 added). orch's own chain:</p>
   <table>
     <tr><th>Release</th><th>QAQC</th><th>Outcome</th></tr>
     <tr><td>1.0.0 Steady, installable, offline orch</td><td>10 aspects, 7 failed, 26 failures</td><td>patched by 1.0.1</td></tr>
     <tr><td>1.0.1</td><td>8 aspects, 3 failed, 5 failures</td><td>patched by 1.0.2</td></tr>
     <tr><td>1.0.2</td><td>4 aspects, 1 failed (security), 3 failures</td><td>patched by 1.0.3</td></tr>
-    <tr><td>1.0.3</td><td>3 aspects, all pass</td><td>deployed: O1 to O4 done; now in knowledge</td></tr>
+    <tr><td>1.0.3</td><td>3 aspects, all pass</td><td>achieved, tag <code>v1.0.3</code>, on GitHub</td></tr>
+    <tr><td>1.1.0 Safe and clean 1.0 (rows S1 to S10)</td><td>7 aspects, 2 failed (privacy, code review), 6 failures (F44 to F49)</td><td>patched by 1.1.1 (F44 to F48; F49 waits in later)</td></tr>
+    <tr><td>1.1.1 Patch of 1.1.0 (rows R1, P1a, P1b, D1, D2, V1)</td><td>5 aspects, all pass</td><td>deployed: O1 to O3 done; knowledge covers 1.1.0 and 1.1.1</td></tr>
   </table>
 
   <h2>Release operations (after QAQC)</h2>
   <p>Every change to production is a release operation, planned at tasking (<code>jo ops plan --file ops.json</code>, or
   <code>--none "why"</code>). They run only in the deploy stage, after QAQC passes, by one developer, in order, each
   recorded with <code>jo ops done O1 --text "what I did, how I checked"</code> or <code>jo ops fail</code>. Deploy cannot finish
-  while one is not done; one that cannot be done goes to the owner in the main room, never skipped. The team never
-  restarts the live engine: an operation tells the owner a restart is due.</p>
+  while one is not done; one that cannot be done goes to the owner in the main room, never skipped.</p>
   <table>
-    <tr><th>1.0.3 operation</th><th>What</th><th>Result</th></tr>
-    <tr><td>O1 Secure name check</td><td>Read only: request the secure name on the https port</td><td>200, certificate trusted; nothing changed</td></tr>
-    <tr><td>O2 Answer rules into every project's memory</td><td><code>node bin/answer-rules.mjs --dry-run</code>, then the run, append only</td><td>118 files changed; second dry run 0</td></tr>
-    <tr><td>O3 Restart due</td><td>Tell the owner in the main room the engine must restart to load <code>lib/</code> of 1.0.0 to 1.0.2</td><td>Message sent; the owner restarts</td></tr>
-    <tr><td>O4 Keep the private data off GitHub</td><td>Rewrite the 5 local commits once before the first push; backup ref <code>refs/orch-backup/pre-1.0.3</code></td><td>5 rewritten, 0 private hits, npm test 147 of 147; origin/main untouched, no force push</td></tr>
+    <tr><th>Pattern</th><th>The rule</th></tr>
+    <tr><td>Restart due</td><td>The team never restarts the live engine. When a release changes <code>lib/</code>, one operation tells the owner in the main room; what happens at that restart is written in the operation.</td></tr>
+    <tr><td>Repository identity</td><td>The repository gets its own git identity with <code>git config --local</code> before the next commit and tag; global and system config stay untouched.</td></tr>
+    <tr><td>Rewrite before the push</td><td>Written by rule, counted when it runs: every commit in <code>origin/main..main</code>. A backup ref is written first (the operation stops if it exists), a counted dry run comes first, trees, dates and messages stay. Pushed commits and tags stay as they are: never a force push.</td></tr>
+  </table>
+  <table>
+    <tr><th>1.1.1 operation (1.1.0's, never ran)</th><th>What</th><th>Result</th></tr>
+    <tr><td>O1 Restart due</td><td>One line to the owner: "1.1.1 changes lib/: restart orch to use it." At that restart, once: each scope's <code>state.json</code> copied to <code>state.pre-1.1.0.json</code>, every stored old actor kind (<code>resolved_by</code> included) becomes <code>owner</code>, the log says "actor kind owner: N items migrated"; a second restart logs 0.</td><td>Message sent; the owner restarts</td></tr>
+    <tr><td>O2 This repository's identity</td><td><code>git config --local</code> user.name <code>orch</code>, user.email <code>orch@noreply.invalid</code></td><td>Set; global config untouched</td></tr>
+    <tr><td>O3 Local commits rewritten before the push</td><td>Author and committer of every commit in <code>origin/main..main</code> set to <code>orch &lt;orch@noreply.invalid&gt;</code>; backup ref <code>refs/orch-backup/pre-1.1.0</code>; timeout 300 s</td><td>The 1.1.0 and 1.1.1 build commits rewritten; <code>origin/main</code> and <code>v1.0.3</code> untouched, no force push</td></tr>
   </table>
 
   <h2>Rules the engine enforces</h2>
@@ -145,27 +156,45 @@
     <tr><th>Rule</th><th>What</th><th>Where</th></tr>
     <tr><td>Scope freeze</td><td>Once building, a new task needs <code>--blocker</code> (at most 3); the rest is <code>jo later add</code></td><td><code>task.add</code>, <code>later.add</code></td></tr>
     <tr><td>No chains, no finale task</td><td>A task waits only on one with overlapping paths; none depends on all others</td><td><code>noChain</code>, <code>noFinale</code> in <code>lib/commands.mjs</code></td></tr>
+    <tr><td>Exact task paths</td><td><code>jo task add</code> and <code>jo task update --paths</code> refuse a bad path (table below); one bad path refuses the whole command</td><td><code>checkPaths</code> in <code>lib/commands.mjs</code></td></tr>
     <tr><td>Remark batching</td><td>Remarks wait up to <code>remarkBatchMin</code> while building</td><td><code>remarksDue</code></td></tr>
     <tr><td>Questions go on</td><td>Recommended answers after <code>defaultAnswerMin</code>, unless <code>--must-answer</code></td><td><code>defaultAnswers</code></td></tr>
     <tr><td>Video per page</td><td>Release documents, Product Knowledge and spawned document jobs</td><td><code>videoGap</code> in <code>lib/flow.mjs</code></td></tr>
     <tr><td>Agents never commit</td><td>Only the lead commits, tags and ships</td><td><code>lib/git.mjs</code></td></tr>
   </table>
 
+  <h2>Task paths: what jo task add accepts</h2>
+  <table>
+    <tr><th>Path</th><th>Accepted?</th><th>Refusal text</th></tr>
+    <tr><td>An existing file or folder in the repository (<code>lib/git.mjs</code>, <code>docs/</code>, <code>web/vendor</code>)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>A new file whose last part has an extension (<code>test/task-paths.test.mjs</code>)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>A new folder written with a trailing <code>/</code> (<code>web/fonts/</code>)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Anything else: a prefix or a name that matches nothing (<code>test/page</code>)</td><td>No</td><td>Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /</td></tr>
+    <tr><td>Absolute, or with a <code>..</code> part</td><td>No</td><td>Path "/x/y" must be inside the repository</td></tr>
+    <tr><td>With <code>*</code>, <code>?</code> or <code>[</code></td><td>No</td><td>Path "web/*.png" has a wildcard: name each file</td></tr>
+  </table>
+  <p>The refusal exits 1 and names the first bad path; no task is made or changed. Tests: <code>test/task-paths.test.mjs</code>.</p>
+
   <h2>Git: how the lead commits a release</h2>
   <p>Build done: the lead commits "<code>&lt;project&gt; &lt;v&gt;: &lt;title&gt;</code>" with <code>git commit -- &lt;paths&gt;</code>
-  (never <code>-a</code>): every task's <code>--paths</code> and <code>knowledge/releases/&lt;v&gt;</code>. Nothing a task does not own goes in.</p>
+  (never <code>-a</code>): every task's <code>--paths</code> and <code>knowledge/releases/&lt;v&gt;</code>. Nothing a task does
+  not own goes in: other folders, ignored files and untracked files outside every owned path stay out. Tasks own every file
+  they change by full path, a deleted file and the product owner's own planning edits included, so no fix is left out.</p>
   <table>
-    <tr><th>An owned path that is</th><th>Takes</th><th>Example</th></tr>
-    <tr><td>An existing file or folder</td><td>It as is (a folder with all it holds)</td><td><code>skills/qaqc.md</code></td></tr>
-    <tr><td>A name that is not a path (no trailing <code>/</code>)</td><td>The new or changed files in its folder whose names start with it, from <code>git ls-files --others --modified --exclude-standard</code></td><td><code>test/outbox</code> takes <code>test/outbox.test.mjs</code></td></tr>
-    <tr><td>Anything else</td><td>Nothing: other folders, ignored files and untracked files outside every owned path stay out</td><td>another agent's work</td></tr>
+    <tr><th>Who signs a commit</th><th>When</th></tr>
+    <tr><td>The repository's own git identity, unchanged</td><td><code>git config user.email</code> gives a value (set by a person, in the repository, global or system config). The owner's other projects keep theirs.</td></tr>
+    <tr><td>The orch-wide setting <code>commitAuthor</code> ("Name &lt;email&gt;", default <code>orch &lt;orch@noreply.invalid&gt;</code>), as author and committer</td><td>Otherwise. Only the owner sets it (home Settings, or <code>jo settings set commitAuthor</code>); a change applies from the next commit.</td></tr>
+    <tr><td>Never</td><td>The identity git makes up from the login and the machine name.</td></tr>
   </table>
-  <p>The prefix rule is in <code>lib/git.mjs</code> <code>releasePaths</code> (tested in <code>test/git.test.mjs</code>); an engine uses
-  it once it is started on that code. Tasks own every file they change by full path, a deleted file and the product owner's
-  own planning edits included, so no fix is left out of the commit. Achieved: the lead commits the Product Knowledge,
-  makes the annotated tag <code>v&lt;v&gt;</code>, then runs <code>ship</code> with <code>JO_VERSION</code>, <code>JO_TAG</code>,
-  <code>JO_SHA</code> (default <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>, 10 minute limit). A failure
-  escalates; <code>jo release git &lt;v&gt; build|ship</code> retries. With <code>commit: false</code> the lead does no git at all.</p>
+  <p>At the build commit, for each owned path that matches no file (an old task, a deleted file), the lead posts one thread
+  note and the commit goes on: "Commit: T3 owns test/page, which matches nothing; nothing from it was committed."
+  (<code>lib/git.mjs</code>, <code>lib/lead.mjs</code>.) Achieved: the lead commits the Product Knowledge, makes the annotated tag
+  <code>v&lt;v&gt;</code>, then runs <code>ship</code> with <code>JO_VERSION</code>, <code>JO_TAG</code>, <code>JO_SHA</code>
+  (default <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>, 10 minute limit). A failure escalates;
+  <code>jo release git &lt;v&gt; build|ship</code> retries. With <code>commit: false</code> the lead does no git at all.</p>
+  <p class="note">The live engine runs the older <code>lib/</code> until the owner restarts it; until then this repository's
+  commits are signed by its local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (O2), after it by the same value
+  through <code>commitAuthor</code>.</p>
 </main>
 </body>
 </html>

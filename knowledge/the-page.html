@@ -10,20 +10,22 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.0.3</p>
+  <p class="sub">Orch · The page · as of 1.1.1</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
-  <p class="caption">The page in five chapters: one page that updates in place, the project switcher, home Settings and a project's settings, Install orch and the banner, the routes.</p>
+  <p class="caption">The page in six chapters: one page that updates in place, times and the owner as You, home Settings with Commit author, the project switcher, Install orch and the banner, offline on the page.</p>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Now</th><th>Where</th></tr>
     <tr><td>One page</td><td>Home, every project and the demo, no framework; the state comes live over <code>/api/stream</code>; routes live in the hash.</td><td><code>web/index.html</code>, <code>web/app.js</code>, <code>web/app.css</code></td></tr>
     <tr><td>Steady render</td><td>A view updates in place: only what changed is redrawn; a video keeps playing, scroll and draft stay. Drawn fresh only on a route change.</td><td><code>put(el, html)</code> in <code>web/app.js</code></td></tr>
+    <tr><td>Times</td><td>Every time of day is 24-hour <code>HH:MM</code> whatever the browser's language or region, from one helper. Dates and "3 min ago" stay as they are.</td><td><code>hhmm()</code> in <code>web/app.js</code></td></tr>
+    <tr><td>The owner</td><td>Shown as "You", also for items stored with the old actor kind (old offline copies, queued outbox items). A remark the owner resolved says "Resolved by You" as plain text; an agent that resolved one keeps its link.</td><td><code>settledBy(m)</code> in <code>web/app.js</code></td></tr>
     <tr><td>Project switcher</td><td>The logo and name at the top of a project's sidebar open every project; one click switches. Filter above 8 projects, keyboard, a sheet on a phone, a saved copy offline.</td><td><code>web/app.js</code>, <code>web/app.css</code></td></tr>
-    <tr><td>Settings</td><td>Home Settings (<code>/#/settings</code>) holds the orch-wide settings in six sections; a project's Settings holds only major, commit, ship, knowledge.</td><td><code>web/settings.js</code></td></tr>
+    <tr><td>Settings</td><td>Home Settings (<code>/#/settings</code>) holds the 18 orch-wide settings in six sections, Commit author among them; a project's Settings holds only major, commit, ship, knowledge.</td><td><code>web/settings.js</code></td></tr>
     <tr><td>Install orch</td><td>A button at the bottom of the home sidebar with six states, one per browser and place.</td><td><code>web/install.js</code>, <code>web/manifest.webmanifest</code></td></tr>
     <tr><td>Secure-address banner</td><td>On any address that is not the secure name: one button to the secure name, or to Settings > Address when there is none.</td><td><code>web/install.js</code></td></tr>
-    <tr><td>Offline</td><td>The strip, placeholders and the outbox on screen; what is saved and how: <a href="voice-and-offline.html">Voice and offline</a>.</td><td><code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Offline</td><td>The strip, placeholders and the outbox on screen; back online within 10 s even with the cursor in a field; the outbox Discard is at least 44 x 44 px on a phone; what is saved and how: <a href="voice-and-offline.html">Voice and offline</a>.</td><td><code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -47,6 +49,46 @@
     <tr><td>A message queued offline</td><td>"Waiting to send", then the sent row; never absent in between. Same for a form answer.</td><td>0 ms absent, 12 of 12 each</td></tr>
   </table>
 
+  <h3>Times, the owner and resolved remarks</h3>
+  <p>Every time of day the page shows comes from one helper, <code>hhmm()</code> in <code>web/app.js</code>: 24-hour <code>HH:MM</code>,
+  two digits each, in an en-US browser as in an en-GB one. That covers messages, remarks, questions and form answers, the offline
+  strip, the switcher's "Status as of", Settings > Offline "last full save" and run logs. Dates and "10 h ago" stay as they are.</p>
+  <p>The owner's actor kind is <code>owner</code>. The page shows the owner as <b>You</b> with the owner's picture, and reads an item
+  stored with the old actor kind the same way (a marked line in <code>web/app.js</code>), so an old offline copy, a queued outbox item or
+  an old tab still shows You. A remark the owner resolved says <b>Resolved by You</b> as plain text with no agent link
+  (<code>settledBy(m)</code>), for both stored values; a remark an agent resolved keeps its link to that agent
+  (<code>#/a/&lt;agent&gt;</code>).</p>
+  <table>
+    <tr><th>Shown</th><th>Rule</th><th>Measured (QAQC)</th></tr>
+    <tr><td>A time of day</td><td>24-hour <code>HH:MM</code>, never AM or PM</td><td>0 AM or PM in 10 views x 2 locales; 02:11 and 14:14 shown as such</td></tr>
+    <tr><td>Discard in a "Not delivered" outbox row</td><td>At least 44 x 44 px on a phone; unchanged on a desktop</td><td>67 x 44 px under a form, 59 x 44 px in a message bubble at 390 px</td></tr>
+    <tr><td>A remark the owner resolved</td><td>"Resolved by You", plain text, 0 links; same for the old actor kind</td><td>Same text, picture and box for both values at both widths</td></tr>
+    <tr><td>A remark an agent resolved</td><td>"Resolved by A4", a link to the agent</td><td>Link kept</td></tr>
+  </table>
+
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto">
+        <b>M12</b> remark from <b>You</b> to task manager · 14:14<br>
+        "Name the owning task in the answer."<br>
+        <span style="color:#8a91a3">Resolved by <b style="color:#e6e8ee">You</b> · 17:42</span><br><br>
+        <b>M13</b> remark from <b>You</b> to Developer A4 · 02:11<br>
+        "Keep the old link working."<br>
+        <span style="color:#8a91a3">Resolved by <a href="#" style="color:#e8730c">A4</a> · 02:40</span>
+      </div>
+      <figcaption>Desktop: a release thread's remarks; the owner's resolve is plain text, the agent's a link.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone">
+        <b>Lead</b> · 02:11<br>1.1.1 is deployed<br><br>
+        <b>You</b> · 14:14<br><span style="color:#b7791f">Waiting to send</span><br><br>
+        <span style="color:#ff6b6b">Not delivered: this question was already settled with the recommended answers at 18:03.</span>
+        <div style="border:1px solid #2a2f3d;border-radius:6px;min-height:44px;min-width:67px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;margin-top:6px">Discard</div>
+      </div>
+      <figcaption>Phone: 24-hour times and a Discard of 67 x 44 px.</figcaption>
+    </figure>
+  </div>
+
   <h2>Home (<code>/</code>)</h2>
   <p>The home sidebar lists <b>Projects</b>, <b>Main agent</b> threads and <b>Settings</b>, with <b>Install orch</b> at its bottom.</p>
   <table>
@@ -63,17 +105,25 @@
   <p><code>web/settings.js</code> draws one page, sections in this order, each with its own anchor. A field saves when it loses focus,
   on Enter, or at once for a switch or a choice; "Saved" shows beside it for 2 s. A value outside the rule shows the rule in red
   ("Between 1 and Agents at once (8). Not saved.") and nothing is stored. Saving goes through the home command
-  <code>settings.set</code> (owner only) into <code>ORCH_HOME/config.json</code>; it applies from every project's next job, no restart.
+  <code>settings.set</code> (owner only; an agent token is refused) into <code>ORCH_HOME/config.json</code>; it applies from every project's next job, no restart.
   Offline the fields are read only with "Needs orch to be running".</p>
   <table>
     <tr><th>Section</th><th>Fields (setting)</th></tr>
     <tr><td>Agents</td><td>Model (<code>model</code>), R&amp;D model (<code>rndModel</code>), Permission mode (<code>permissionMode</code>), Agents at once (<code>maxAgents</code>, 1 to 16), Developers at once (<code>maxDevs</code>, 1 to Agents at once), Run limit (<code>runTimeoutMin</code>), Forms go on after (<code>defaultAnswerMin</code>), Remark batch (<code>remarkBatchMin</code>), Shared build caches (<code>buildCache</code>), R&amp;D clones (<code>rndClones</code>: <code>&lt;repo&gt;</code> followed by a name ending, for example <code>&lt;repo&gt;-rnd</code>)</td></tr>
     <tr><td>Voice</td><td>One heading "Voice": the read-aloud provider and rate, the TSVG player (<code>tsvgPlayer</code>, Found / Not found), Try it, then the voice list.</td></tr>
     <tr><td>Voice notes</td><td>whisper (<code>whisperBin</code>), whisper model (<code>whisperModel</code>), ffmpeg (<code>ffmpegBin</code>), each with Found / Not found.</td></tr>
-    <tr><td>Bell</td><td>Ring when the owner is needed (<code>bell</code>), Ring again every (<code>bellEveryMin</code>, 5 to 1440 minutes).</td></tr>
+    <tr><td>Bell</td><td>Ring when the owner is needed (<code>bell</code>), Ring again every (<code>bellEveryMin</code>, 5 to 1440 minutes), then Commit author (<code>commitAuthor</code>, see below).</td></tr>
     <tr><td>Offline</td><td>Saved on this device, Save everything now, Clear saved media (<a href="voice-and-offline.html">Voice and offline</a>).</td></tr>
     <tr><td>Address</td><td>Read only: the secure name (or "None"), its certificate's end date, the http and https ports, and how to set one up (turn on HTTPS in Tailscale, set <code>tailscaleCert</code>, run <code>jo doctor --fix</code>).</td></tr>
   </table>
+
+  <p><b>Commit author</b> is a text field under Bell with the hint "Used when a repository has no git email of its own." It takes
+  <code>Name &lt;email&gt;</code> (a name of 1 to 100 characters without &lt; or &gt;, an email with one @ and no spaces, 200 characters in
+  all); anything else shows "Commit author must look like: Name &lt;email&gt;" in red under the hint and the old value stays. An empty
+  field sets the default <code>orch &lt;orch@noreply.invalid&gt;</code> again. Every commit the lead makes carries it as author and
+  committer unless the repository has its own git email. The same setting is <code>jo settings set commitAuthor</code>. It is the 18th
+  orch-wide setting (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>); <code>jo help</code>, <code>docs/cli.html</code> and
+  <code>docs/api.html</code> list all 18.</p>
 
   <div class="mocks">
     <figure>
@@ -89,9 +139,14 @@
           <span style="color:#ff6b6b">Between 1 and Agents at once (8). Not saved.</span><br>
           Agents at once <span style="border:1px solid #2a2f3d;padding:0 6px">8</span><br>
           R&amp;D clones <span style="border:1px solid #2a2f3d;padding:0 6px">&lt;repo&gt;-rnd</span><br><br>
-          <span style="color:#8a91a3">Voice · Voice notes · Bell · Offline · Address below</span></div>
+          <span style="color:#8a91a3">Voice · Voice notes below</span><br><br>
+          <b>Bell</b><br>
+          Ring again every <span style="border:1px solid #2a2f3d;padding:0 6px">30</span> minutes<br>
+          Commit author <span style="border:1px solid #2a2f3d;padding:0 6px">orch &lt;orch@noreply.invalid&gt;</span><br>
+          <span style="color:#8a91a3">Used when a repository has no git email of its own.</span><br><br>
+          <span style="color:#8a91a3">Offline · Address below</span></div>
       </div>
-      <figcaption>Desktop: home Settings, one field just saved, one refused.</figcaption>
+      <figcaption>Desktop: home Settings, one field just saved, one refused, Commit author under Bell.</figcaption>
     </figure>
     <figure>
       <div class="phone">
@@ -101,9 +156,12 @@
         TSVG player <span style="color:#2b8a3e">Found</span><br>
         <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px">Try it</span><br><br>
         Voice list ...<br><br>
+        <b>Bell</b><br>Commit author<br><span style="border:1px solid #2a2f3d;padding:0 4px;display:block">orch &lt;ab&gt;</span>
+        <span style="color:#8a91a3">Used when a repository has no git email of its own.</span><br>
+        <span style="color:#ff6b6b">Commit author must look like: Name &lt;email&gt;</span><br><br>
         <b>Address</b><br>Secure name: &lt;secure name&gt;<br>Certificate ends &lt;date&gt;<br>http 4790 · https 4791
       </div>
-      <figcaption>Phone: the Voice section in order, and Address.</figcaption>
+      <figcaption>Phone: the Voice section in order, a refused Commit author, and Address.</figcaption>
     </figure>
   </div>
 
@@ -227,8 +285,10 @@
 
   <h2>Offline on the page</h2>
   <p>The page counts itself offline when the stream is lost and a <code>HEAD /api/state</code> fails. Within 5 s a strip at the top of
-  every view reads "Offline · showing what was saved at HH:MM (N min ago)", also on a cold start; messages show "Waiting to send", a
-  form answered offline "Answer waiting to send", every other action "Needs orch to be running". What is saved, the cap and the
+  every view reads "Offline · showing what was saved at HH:MM (N min ago)", also on a cold start (24-hour, from <code>hhmm()</code>); messages show "Waiting to send", a
+  form answered offline "Answer waiting to send", every other action "Needs orch to be running". When the engine answers again the
+  page leaves offline within 10 s even while the cursor is in a field (measured p50 2.15 s): the pill goes and Save enables, and the
+  field's text, caret and focus stay. A "Not delivered" row's Discard is at least 44 x 44 px on a phone. What is saved, the cap and the
   outbox: <a href="voice-and-offline.html">Voice and offline</a>.</p>
 
   <h2>The drawing editor and the demo</h2>

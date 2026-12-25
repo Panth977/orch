@@ -10,17 +10,20 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.0.3</p>
+  <p class="sub">Orch · CLI and API · as of 1.1.1</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Now</th><th>Where</th></tr>
     <tr><td>One command</td><td><code>jo</code> for the owner and every agent; its header is <code>jo help</code>.</td><td><code>bin/jo.mjs</code>, <code>docs/cli.html</code></td></tr>
-    <tr><td>Orch-wide settings</td><td><code>jo settings</code> (the owner and every agent read them), <code>jo settings set &lt;key&gt; &lt;value&gt;</code> (the owner only).</td><td>home commands <code>settings.show</code>, <code>settings.set</code> in <code>lib/home.mjs</code></td></tr>
+    <tr><td>Orch-wide settings</td><td><code>jo settings</code> lists the 18 keys (the owner and every agent read them), <code>jo settings set &lt;key&gt; &lt;value&gt;</code> (the owner only), <code>commitAuthor</code> included.</td><td>home commands <code>settings.show</code>, <code>settings.set</code> in <code>lib/home.mjs</code></td></tr>
     <tr><td>Addresses</td><td><code>jo url</code> prints the secure name first; <code>jo project open</code> opens it.</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Every change</td><td><code>POST /api/cmd { name, args, cid }</code>; a client id is applied once.</td><td><code>lib/server.mjs</code>, <code>lib/commands.mjs</code></td></tr>
-    <tr><td>Who may do what</td><td>Checked in each command; a refusal says why.</td><td><code>allow(actor, ...)</code> in <code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>Who may do what</td><td>Checked in each command; a refusal says why. The owner is the actor kind <code>owner</code>.</td><td><code>allow(actor, ...)</code> in <code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>File links</td><td><code>/file/</code> and <code>/media/</code>: 200 for a normal file, 404 for a symlink or a missing file, 400 for a malformed name, never 500.</td><td><code>fileName</code>, <code>openPlain</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Task paths</td><td><code>jo task add|update --paths</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path and a path that matches nothing; at commit the lead notes an owned path that matches nothing.</td><td><code>checkPaths</code> in <code>lib/commands.mjs</code>, <code>lib/git.mjs</code>, <code>lib/lead.mjs</code></td></tr>
+    <tr><td>Value flags</td><td>A flag that takes a value, given none, exits 1 with <code>--&lt;flag&gt; needs a value (use --&lt;flag&gt; '' to remove it)</code> and sends nothing.</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Answer rules deploy step</td><td><code>bin/answer-rules.mjs</code> appends R1-R5 to every Persona Memory once.</td><td><code>bin/answer-rules.mjs</code></td></tr>
   </table>
 
@@ -45,12 +48,16 @@
 model            opus
 maxDevs          4
 rndClones        &lt;repo&gt;-rnd
-... (17 settings)
+commitAuthor     orch &lt;orch@noreply.invalid&gt;
+... (18 settings)
 
 $ jo settings set maxDevs 3        # the owner only; the same rules as home Settings
 $ jo settings set maxDevs 0
 Between 1 and Agents at once (8). Not saved.
 $ jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'
+$ jo settings set commitAuthor orch
+Commit author must look like: Name &lt;email&gt;
+$ jo settings set commitAuthor ''  # the default again: orch &lt;orch@noreply.invalid&gt;
 
 $ jo project update proja --model sonnet
 model is an orch-wide setting: set it in orch Settings (jo settings set model sonnet)
@@ -62,12 +69,43 @@ http://127.0.0.1:4790/ ... (home, demo, the current project)
 $ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, else the local http address</code></pre>
   <table>
     <tr><th>Command</th><th>What</th></tr>
-    <tr><td><code>jo settings</code></td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
+    <tr><td><code>jo settings</code></td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor: 18 keys, the same list as the <code>jo help</code> header, <code>docs/cli.html</code> and <code>orch.settings</code> in <code>docs/api.html</code>. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
     <tr><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only. Saved into <code>ORCH_HOME/config.json</code>; applies to every project from its next job, no restart. A refused value prints the rule and nothing changes.</td></tr>
     <tr><td><code>jo project create|update</code></td><td>A project sets only <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code> (plus name, repo, logo, colour, description, brief). A flag of an orch-wide setting is refused with the line above. <code>--major</code> is refused once the project has a release.</td></tr>
     <tr><td><code>jo url</code></td><td>The secure name first (<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, where install and offline work), then the home, demo and current project addresses.</td></tr>
     <tr><td><code>jo project open &lt;id&gt;</code></td><td>The project's page on the secure name when there is one, else the local http address.</td></tr>
   </table>
+
+  <h3>Value flags and bare flags</h3>
+  <p><code>bin/jo.mjs</code> knows which flags take a value (<code>--ship</code>, <code>--major</code>, <code>--commit</code>,
+  <code>--knowledge</code>, <code>--name</code>, <code>--repo</code>, <code>--logo</code>, <code>--paths</code>,
+  <code>--title</code>, ...) and which are bare (such as <code>--all</code>, <code>--fix</code>). A value flag with no value,
+  or followed straight by another flag, is refused before anything is sent (<code>test/jo-flags.test.mjs</code>):</p>
+  <pre><code>$ jo project update proja --ship
+--ship needs a value (use --ship '' to remove it)
+$ echo $?
+1
+$ jo project update proja --ship ''   # removes the project setting
+$ jo project update proja --logo
+--logo needs a value (use --logo '' to remove it)
+$ jo project update proja --logo ''   # clears the logo</code></pre>
+
+  <h3>Task paths</h3>
+  <p><code>jo task add</code> and <code>jo task update --paths</code> check every path in the engine command
+  (<code>checkPaths</code> in <code>lib/commands.mjs</code>), so the API refuses too. One bad path refuses the whole
+  command (exit 1, no task made or changed); the text names the first bad path (<code>test/task-paths.test.mjs</code>).</p>
+  <table>
+    <tr><th>Path</th><th>Accepted?</th><th>Refusal text</th></tr>
+    <tr><td>An existing file or folder in the repository (<code>lib/git.mjs</code>, <code>docs/</code>, <code>bin/jo</code>)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>A new file whose last part has an extension</td><td>Yes</td><td>-</td></tr>
+    <tr><td>A new folder written with a trailing <code>/</code> (<code>web/fonts/</code>)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>A prefix or anything else that matches nothing (<code>test/page</code>, <code>a.b/c</code>)</td><td>No</td><td><code>Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /</code></td></tr>
+    <tr><td>Absolute, or with a <code>..</code> part</td><td>No</td><td><code>Path "/x/y" must be inside the repository</code></td></tr>
+    <tr><td>With <code>*</code>, <code>?</code> or <code>[</code></td><td>No</td><td><code>Path "web/*.png" has a wildcard: name each file</code></td></tr>
+  </table>
+  <p>At the build commit, for each owned path that matches no file (an old task, a deleted file), the lead posts one
+  thread note and the commit goes on (<code>lib/git.mjs</code>, <code>lib/lead.mjs</code>):
+  <code>Commit: T3 owns test/page, which matches nothing; nothing from it was committed.</code></p>
 
   <h2>HTTP API</h2>
   <p>Per scope (<code>lib/server.mjs</code>), each under its own prefix (<code>/</code>, <code>/p/&lt;id&gt;/</code>,
@@ -78,10 +116,25 @@ $ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, e
     <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid? }</code>: every change. Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a cid already applied, or 400 <code>{ error }</code>.</td></tr>
     <tr><td><code>/api/log/&lt;agent&gt;</code></td><td>An agent's run log, readable.</td></tr>
     <tr><td><code>/api/docs</code>, <code>/api/persona</code>, <code>/api/memory</code></td><td>Document pages, a persona's starter context, memory files.</td></tr>
+    <tr><td><code>/file/&lt;name&gt;</code>, <code>/media/&lt;name&gt;</code></td><td>Thread files and media pages, on the root and on <code>/p/&lt;id&gt;/</code>; see the table below.</td></tr>
     <tr><td><code>/api/upload</code>, <code>/api/upload/rename</code></td><td>Attachments (trusted addresses only).</td></tr>
     <tr><td><code>/api/room/next</code></td><td>The held request behind <code>jo room wait</code>.</td></tr>
     <tr><td><code>/api/tts</code>, <code>/api/tts/voices</code></td><td>The orch-wide read-aloud voice (the same in every scope) and Kokoro's voices.</td></tr>
   </table>
+
+  <h3>File links</h3>
+  <p><code>lib/server.mjs</code> checks the name (<code>fileName</code>) and opens the file without following links
+  (<code>openPlain</code>). No name answers 500 (<code>test/file-route.test.mjs</code>, <code>test/server.test.mjs</code>).</p>
+  <table>
+    <tr><th>Request</th><th>Answer</th></tr>
+    <tr><td>A normal file inside its folder</td><td>200, the file</td></tr>
+    <tr><td>No such file</td><td>404 <code>Not found</code></td></tr>
+    <tr><td>A symlink, or a name whose real path leaves the folder</td><td>404 <code>Not found</code> (not told apart from missing)</td></tr>
+    <tr><td>Malformed: bad percent-encoding (<code>%E0%A4%A</code>), a NUL byte, a <code>..</code> part, a backslash, empty</td><td>400 <code>Bad file name</code></td></tr>
+    <tr><td><code>/media/</code> with a name not ending in <code>.html</code></td><td>404</td></tr>
+  </table>
+  <p>Still open (Known gaps): bad percent-encoding in a <code>/p/&lt;id&gt;/</code>, <code>/doc/</code> or <code>/logo/</code>
+  path, outside <code>/file/</code> and <code>/media/</code>, still throws.</p>
 
   <h3>Form answers and messages applied once</h3>
   <p>The page's outbox sends <code>chat.send</code>, <code>rnd.send</code> and <code>question.answer</code> with a client
@@ -112,12 +165,13 @@ $ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, e
   <h2>Commands and who may run them</h2>
   <p><code>lib/commands.mjs</code> holds every project command and <code>lib/home.mjs</code> the home ones; each checks its
   actor (<code>allow(actor, ...)</code>). Actors: an agent (<code>{ kind: 'agent', id, role }</code>, by its bearer token),
-  an R&amp;D or Main agent thread (by its session token), the main orch (<code>x-jo-actor: main</code>), the owner (no
-  token, a trusted address).</p>
+  an R&amp;D or Main agent thread (by its session token), the main orch (<code>x-jo-actor: main</code>), the owner (<code>{ kind: 'owner' }</code>,
+  no token, a trusted address; built in <code>lib/commands.mjs</code> and <code>lib/home.mjs</code>). A stored item with
+  the old actor kind is still read as the owner.</p>
   <table>
     <tr><th>Command</th><th>Who may</th><th>Anyone else gets</th></tr>
     <tr><td><code>settings.show</code></td><td>The owner, the main orch, the Main agent, every project agent and every R&amp;D session, on the root <code>/api/cmd</code> and on <code>/p/&lt;id&gt;/api/cmd</code> (a project agent's call is answered by its project with the same check, wrapped in <code>lib/engine.mjs</code>)</td><td>The lead: <code>only the owner or an agent reads the orch-wide settings</code></td></tr>
-    <tr><td><code>settings.set</code></td><td>The owner only</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td><code>settings.set</code> (all 18 keys, <code>commitAuthor</code> included)</td><td>The owner only</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
     <tr><td><code>project.update</code> settings</td><td>Owner, main, Main agent; only major, commit, ship, knowledge</td><td><code>&lt;key&gt; is an orch-wide setting: set it in orch Settings (jo settings set &lt;key&gt; &lt;value&gt;)</code>; major once a release exists is refused</td></tr>
     <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused</td></tr>
     <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main</td><td>Refused</td></tr>

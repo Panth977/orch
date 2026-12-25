@@ -25,16 +25,17 @@
   <h2>Today, in one table</h2>
   <table>
     <tr><th>What</th><th>Where</th></tr>
-    <tr><td>Version</td><td><code>1.0.3</code> in <code>package.json</code> (the only place that holds it). The lead tags each release <code>v&lt;version&gt;</code> when it is achieved: <code>v1.0.0</code> to <code>v1.0.3</code>; the older tag <code>v0.1.0</code> stays.</td></tr>
-    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1, 1.0.2, 1.0.3, each built, QAQC passed and deployed. Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
+    <tr><td>Version</td><td><code>1.1.1</code> in <code>package.json</code> (the only place that holds it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags today: <code>v0.1.0</code> and <code>v1.0.3</code> (there is no <code>v1.0.0</code>, <code>v1.0.1</code>, <code>v1.0.2</code> or <code>v1.1.0</code> tag); <code>v1.1.1</code> comes with its Product Knowledge commit.</td></tr>
+    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1, 1.0.2, 1.0.3; 1.1.0 "Safe and clean 1.0" (S1 to S10) and its patch 1.1.1 (R1, P1a, P1b, D1, D2, V1), which passed QAQC on 5 of 5 aspects and is deployed. Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
     <tr><td>Stack</td><td>Node.js 20+ ESM, standard library only, no build step. One vendored library: Excalidraw in <code>web/vendor/excalidraw</code>.</td></tr>
-    <tr><td>Tests</td><td>147 tests in <code>test/</code>, all passing on a clean <code>git archive</code> of the 1.0.3 build (<code>npm test</code>).</td></tr>
+    <tr><td>Tests</td><td>183 tests in <code>test/</code>, all passing on a clean <code>git archive</code> of the 1.1.1 build (<code>npm test</code>), even with an agent's <code>JO_*</code> and <code>ORCH_HOME</code> set: <code>test/test-env.mjs</code> clears them before every test file.</td></tr>
     <tr><td>Process</td><td>One engine process (<code>lib/engine.mjs</code>) serves every page on port 4790 (http) and 4791 (https) and ticks every project.</td></tr>
     <tr><td>Address</td><td>The secure name <code>https://&lt;secure name&gt;:4791/</code> (the machine's Tailscale name, set in <code>tailscaleCert</code>): <code>jo url</code> prints it first; any other address shows a banner.</td></tr>
     <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, orch-wide settings in <code>config.json</code>, never in the code folder.</td></tr>
     <tr><td>Users</td><td>The owner (on the page, by phone or desktop, online or offline) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
     <tr><td>Docs</td><td><code>docs/</code>: a static site served at <code>/docs/</code>, the reference for every command, route and setting.</td></tr>
-    <tr><td>History</td><td>9 commits on <code>main</code>. 4 from 2026-12-21 to 2026-12-22, up to <code>d4f069a</code> (the last one on GitHub): multi-project engine and PWA, https certificates, imported engines, the Setup Agent. Then 5 on 2026-12-25: baseline <code>77a902b</code>, 1.0.0 <code>adf74db</code>, 1.0.1 <code>0277121</code>, 1.0.2 <code>ebeb6a1</code>, 1.0.3 <code>54765a7</code>. These 5 local commits were rewritten once before the first push to keep private data off GitHub (the old main is kept at <code>refs/orch-backup/pre-1.0.3</code>).</td></tr>
+    <tr><td>History</td><td>12 commits on <code>main</code>. On GitHub (<code>origin/main</code> and tag <code>v1.0.3</code>) up to <code>ac5be57</code>, the 1.0.3 Product Knowledge commit: the first 4 (multi-project engine and PWA, https certificates, imported engines, the Setup Agent), then baseline <code>77a902b</code>, 1.0.0 <code>adf74db</code>, 1.0.1 <code>0277121</code>, 1.0.2 <code>ebeb6a1</code>, 1.0.3 <code>54765a7</code>, <code>ac5be57</code>. Local, not yet pushed: 1.1.0 <code>f83e7e9</code> and 1.1.1 <code>f21b470</code>; the lead pushes them with the <code>v1.1.1</code> tag. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
+    <tr><td>Commit identity</td><td>The lead's commits carry the orch-wide <code>commitAuthor</code> setting as author and committer (default <code>orch &lt;orch@noreply.invalid&gt;</code>), unless a repository has its own git email. This repository has the local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>); <code>f83e7e9</code> and <code>f21b470</code> carry it. Commits on GitHub up to <code>ac5be57</code> keep their machine author.</td></tr>
   </table>
 
   <h2>What 1.0.x added</h2>
@@ -70,6 +71,35 @@
   (<code>lib/git.mjs</code>), read-aloud uses the orch-wide voice, Clear saved media lowers the total, and R&amp;D clones
   always land beside the repository (<code>rndClones</code> is <code>&lt;repo&gt;-rnd</code> or <code>&lt;repo&gt;</code> plus a name ending).</p>
 
+  <h2>What 1.1.x added</h2>
+  <table>
+    <tr><th>Item</th><th>What the owner gets</th><th>Where</th></tr>
+    <tr><td>S1 Tests never touch live data</td><td><code>npm test</code> run by an agent never writes into the live <code>ORCH_HOME</code>: a caller's home, state, memory, repo and commit win over <code>JO_*</code> and <code>ORCH_HOME</code>, and a preload clears every one of them before each test file.</td><td><code>lib/config.mjs</code> loadConfig, <code>test/test-env.mjs</code>, <code>package.json</code> scripts.test, <code>test/test-env.test.mjs</code></td></tr>
+    <tr><td>S2 Commit author</td><td>One orch-wide setting <code>commitAuthor</code> (<code>Name &lt;email&gt;</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>, the 18th orch-wide key) is the author and committer of every commit the lead makes, never the automatic <code>&lt;login&gt;@&lt;machine&gt;.local</code>. A repository with its own git email keeps it. Only the owner sets it (home Settings or <code>jo settings set</code>).</td><td><code>lib/settings.mjs</code> ORCH_KEYS, <code>lib/git.mjs</code>, <code>web/settings.js</code>, <code>test/commit-author.test.mjs</code></td></tr>
+    <tr><td>S3 The owner's kind is <code>owner</code></td><td>Every new item stores the actor kind <code>owner</code>. At the restart onto 1.1.x the store rewrites the old actor kind in every actor field once (who resolved a remark included), keeps a copy <code>state.pre-1.1.0.json</code> and logs the count. A remark the owner resolved says "Resolved by You", plain text. Message bodies are never rewritten.</td><td><code>lib/store.mjs</code> migrateOwnerKind, <code>lib/commands.mjs</code>, <code>lib/home.mjs</code>, <code>web/app.js</code> settledBy, <code>demo/make.mjs</code>, <code>test/actor-migration.test.mjs</code></td></tr>
+    <tr><td>S4 Safe file links</td><td><code>/file/</code> and <code>/media/</code> (root and <code>/p/&lt;id&gt;/</code>) answer 404 for a symlink, 400 for a malformed name, 200 for a normal file, never 500.</td><td><code>lib/server.mjs</code> fileName, openPlain, <code>test/file-route.test.mjs</code></td></tr>
+    <tr><td>S5 Task paths that match</td><td><code>jo task add</code> refuses a path that is a prefix, a wildcard, absolute, outside the repository or matches nothing, each with its reason; at the build commit the lead posts one note per owned path that matched nothing.</td><td><code>lib/commands.mjs</code> checkPaths, <code>lib/git.mjs</code>, <code>lib/lead.mjs</code>, <code>test/task-paths.test.mjs</code></td></tr>
+    <tr><td>S6 Value flags</td><td>A value flag with no value exits 1 with "--&lt;flag&gt; needs a value (use --&lt;flag&gt; '' to remove it)" and sends nothing; <code>--ship ''</code> removes, <code>--logo ''</code> clears.</td><td><code>bin/jo.mjs</code>, <code>test/jo-flags.test.mjs</code></td></tr>
+    <tr><td>S7 24-hour times, a real Discard</td><td>Every time on the page is 24-hour HH:MM whatever the locale; the outbox Discard button is at least 44 x 44 px on a phone (67 x 44 at 390 px).</td><td><code>web/app.js</code> hhmm()</td></tr>
+    <tr><td>S8 Back online while typing</td><td>With the cursor in a field, the page leaves offline within 10 s of the engine answering (p50 2.15 s); text, caret and focus stay.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>S9, S10 One progress shape</td><td>One progress message shape between the service worker and the page; Save everything now still counts projects; the text size shown is the service worker's own tally.</td><td><code>web/sw.js</code>, <code>web/app.js</code>, <code>docs/offline.html</code></td></tr>
+    <tr><td>1.1.1 fixes</td><td>The migration also rewrites who resolved a remark (R1); the demo names the owner <code>owner</code> (P1a) and the documents say "the old actor kind" (P1b); every list of orch-wide settings has all 18 keys (D1); the test table names <code>test/test-env.mjs</code> (D2); version 1.1.1 and a clean build (V1). The old actor kind now stays only on 3 marked lines, one test, the owner's picture file name and <code>knowledge/releases/1.1.0/</code>.</td><td><code>lib/store.mjs</code>, <code>demo/make.mjs</code>, <code>bin/jo.mjs</code>, <code>docs/cli.html</code>, <code>docs/api.html</code>, <code>docs/architecture.html</code></td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk mock">
+        <b>Release thread</b><br><br>
+        <b>M12</b> remark from <b>You</b> to task manager: "Name the owning task in the answer."<br>
+        Resolved by <b>You</b> · 17:42<br><br>
+        Lead · 1.1.1 is deployed · 09:05<br><br>
+        <div style="background:#3a2f12;border-radius:6px;padding:4px 6px">Outbox · refused 21:30 <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 10px">Discard</span></div></div>
+      <div class="phone mock">
+        <b>Home &gt; Settings</b><br><br>Model<br>Team size<br>Voice<br>Commit author<br><span style="opacity:.7">orch &lt;orch@noreply.invalid&gt;</span><br><br>
+        <div style="background:#1a2a3a;border-radius:6px;padding:5px">$ jo project update --ship<br>--ship needs a value (use --ship '' to remove it)</div></div>
+    </div>
+    <figcaption>What 1.1.x shows: "Resolved by You" and 24-hour times in the thread, a full-size Discard, the Commit author field on home Settings, and a refused value flag.</figcaption>
+  </figure>
+
   <h2>The areas</h2>
   <div class="cards">
     <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, orch-wide settings.</a>
@@ -93,8 +123,11 @@
   <h2>orch builds orch</h2>
   <p class="note">This project is orch itself. The live engine (launchd job <code>dev.orch.engine</code>) runs
   <code>lib/engine.mjs</code> from this repository. Node loads <code>lib/</code> once, so code changes take effect only when
-  the owner restarts the engine (after 1.0.3 the team told the owner a restart is due for <code>lib/</code> of 1.0.0 to
-  1.0.2; 1.0.3 changed no <code>lib/</code> file). <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and
+  the owner restarts the engine. A restart is due now: 1.1.0 and 1.1.1 change <code>lib/</code>, and the team told the owner in the
+  main room. At that restart, once, every scope's <code>state.json</code> is copied to <code>state.pre-1.1.0.json</code> beside it,
+  every stored old actor kind (who resolved a remark included) becomes <code>owner</code>, and the log says per scope
+  "actor kind owner: N items migrated"; a second restart logs 0. From then on the lead commits with <code>commitAuthor</code>.
+  Until then the live engine runs the older <code>lib/</code>. <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and
   <code>web/</code> are read live, per job or per request, so a change there reaches the running team and the owner's page at once.</p>
 </main>
 </body>

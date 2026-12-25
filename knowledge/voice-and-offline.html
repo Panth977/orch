@@ -10,9 +10,9 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html" class="on">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Voice and offline</h1>
-  <p class="sub">Orch · Voice and offline · as of 1.0.3</p>
+  <p class="sub">Orch · Voice and offline · as of 1.1.1</p>
   <iframe class="video" title="Video: Voice and offline" src="assets/voice-and-offline.html"></iframe>
-  <p class="caption">Read aloud and voice notes set once for orch, what the service worker saves, the outbox, the offline strip and Settings > Offline, and the https that makes it work.</p>
+  <p class="caption">Read aloud and voice notes set once for orch, what the service worker saves and how it counts, the outbox with old items, the offline strip and back online while typing, Settings > Offline and its one progress message, and the https that makes it work.</p>
 
   <h2>Summary</h2>
   <table>
@@ -20,9 +20,9 @@
     <tr><td>Read aloud</td><td>One orch-wide voice (browser, tiny-voca or Kokoro) for home and every project, set in home Settings > Voice.</td><td><code>web/say.js</code>, <code>lib/tts.mjs</code></td></tr>
     <tr><td>Voice notes</td><td>Written out on the machine with whisper.cpp after ffmpeg; the three paths are orch-wide.</td><td><code>lib/stt.mjs</code></td></tr>
     <tr><td>Offline store</td><td>All text of home and every project, media once opened; 500 MB cap, media evicted oldest-opened first down to 450 MB, text never.</td><td><code>web/sw.js</code></td></tr>
-    <tr><td>Outbox</td><td>Messages and form answers wait on the device and are applied once; a refusal shows the engine's reason and Discard.</td><td><code>web/outbox.js</code>, <code>once()</code> in <code>lib/server.mjs</code></td></tr>
-    <tr><td>Offline strip</td><td>"Offline · showing what was saved at HH:MM (N min ago)", within 5 s, on a cold start too; 24-hour time.</td><td><code>web/app.js</code></td></tr>
-    <tr><td>Settings > Offline</td><td>What is saved, Save everything now, Clear saved media.</td><td><code>web/settings.js</code></td></tr>
+    <tr><td>Outbox</td><td>Messages and form answers wait on the device and are applied once; a refusal shows the engine's reason and Discard (at least 44 x 44 px on a phone). Items queued by an older page, and offline copies holding the old actor kind, still show as the owner and send.</td><td><code>web/outbox.js</code>, <code>once()</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Offline strip</td><td>"Offline · showing what was saved at HH:MM (N min ago)", within 5 s, on a cold start too; 24-hour time. Back online within 10 s while the cursor is in a field (p50 2.15 s); text, caret and focus kept.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>Settings > Offline</td><td>What is saved (text from the service worker's own tally), Save everything now ("Saving N of M projects" from one progress message shape), Clear saved media.</td><td><code>web/settings.js</code>, <code>web/sw.js</code>, <code>docs/offline.html</code></td></tr>
     <tr><td>https</td><td>The same page on <code>httpsPort</code> (4791); the Tailscale certificate makes the secure name, where install and offline work.</td><td><code>lib/tls.mjs</code>, <code>tailscaleCert</code></td></tr>
   </table>
 
@@ -69,7 +69,7 @@
   <h3>The 500 MB cap</h3>
   <table>
     <tr><th>Rule</th><th>Value</th></tr>
-    <tr><td>Counts</td><td>Everything orch saves in the browser for this address: shell, text, documents, pictures, media. Text is the service worker's own tally of its text cache; media from its media records.</td></tr>
+    <tr><td>Counts</td><td>Everything orch saves in the browser for this address: shell, text, documents, pictures, media. Text and documents are the service worker's own tally of what it saved (the sizes in IndexedDB <code>orch-store</code>); media comes from its <code>orch-media</code> records. Never the browser's <code>storage.estimate()</code>. <code>docs/offline.html</code> says the same.</td></tr>
     <tr><td>Over 500 MB</td><td>Media opened longest ago is removed until the total is at most 450 MB. Opening a saved item again (online or offline) makes it recent.</td></tr>
     <tr><td>Text</td><td>Never removed. Text alone over 500 MB: every media item goes and Settings > Offline says "Text alone is over 500 MB" in the warning colour.</td></tr>
     <tr><td>Per address</td><td>Each address is its own store (the browser's rule).</td></tr>
@@ -104,7 +104,15 @@
     <tr><td>Already answered or changed</td><td>this question was already answered at HH:MM. (the earlier answer's time, 24-hour)</td></tr>
     <tr><td>Its thread was deleted</td><td>this question is gone (its thread was deleted)</td></tr>
   </table>
-  <p>An answer made on the "Change answers" form after the recommended answers is a change and goes on.</p>
+  <p>An answer made on the "Change answers" form after the recommended answers is a change and goes on. Every HH:MM in a reason is
+  24-hour. On a phone (under 820 px) Discard is at least 44 x 44 px (measured 67 x 44 px at 390 px); on a desktop it keeps its small
+  look.</p>
+  <h3>Old items and old copies</h3>
+  <p>An outbox item holds no actor: the engine sets it, so a message or form answer queued by an older page is sent and applied once
+  by the current engine (QAQC: 4 of 4 queued items delivered once, 0 lost, 0 doubled). Offline copies and stored items that still name
+  the owner with the old actor kind are read as the owner: they show "You" and the owner's picture, online and on a cold offline start
+  (the marked lines "// actor kind before 1.1.0" in <code>web/app.js</code> and <code>web/sw.js</code>). A tab still running a page
+  from before 1.1.0 across the engine's restart shows the owner's messages as Lead until it is reloaded.</p>
 
   <h2>The offline strip</h2>
   <table>
@@ -114,8 +122,17 @@
     <tr><td>A page or media never saved</td><td>"Not saved offline yet. It opens when orch is back." / "This video was not saved offline. It opens when orch is back." (picture, file the same). A video already loaded keeps playing.</td></tr>
     <tr><td>Any other action</td><td>Start, Pause, settings, project edits, star, order, room close, withdraw, new thread, an upload outside a message: disabled, "Needs orch to be running". Nothing typed is lost.</td></tr>
     <tr><td>Engine back</td><td>"Back online · sending N waiting", then hidden 3 s after the last one is sent; "Back online" when nothing waits.</td></tr>
+    <tr><td>Engine back, the cursor in a field</td><td>The page leaves offline within 10 s of the engine's first answer whatever has focus: the pill goes, Save and every button that needs the engine enable. The field being typed in is not redrawn: its text, caret position and focus stay, and Save then saves what was typed. Going offline with focus shows the pill within 10 s too.</td></tr>
   </table>
-  <p>Every save time reads 24-hour HH:MM in the strip, the switcher's "Status as of" and Settings > Offline.</p>
+  <p>Every save time reads 24-hour HH:MM (<code>hhmm()</code> in <code>web/app.js</code>) in the strip, the switcher's "Status as of"
+  and Settings > Offline, whatever the browser's language.</p>
+  <table>
+    <tr><th>Back online with the cursor in</th><th>Measured (QAQC, from the engine's first answer)</th></tr>
+    <tr><td>Home > Projects > Alpha > Edit > Name</td><td>2.14, 2.21, 2.15 s (p50 2.15 s; gate 10 s, target 5 s); "Alpha Dev", caret 9, focus kept; Save stored it</td></tr>
+    <tr><td>The main room's message box</td><td>p50 1.63 s; text and caret kept</td></tr>
+    <tr><td>Home Settings fields (Commit author, Agents at once)</td><td>p50 1.23 s and 2.29 s; value, caret and focus kept; Enter saved</td></tr>
+    <tr><td>Going offline with focus</td><td>The pill in 0.41 to 0.53 s</td></tr>
+  </table>
 
   <div class="mocks">
     <figure>
@@ -123,7 +140,7 @@
         <div style="background:#3a2a12;border-radius:6px;padding:6px">Offline · showing what was saved at 17:42 (12 min ago)</div><br>
         <b>R1</b><br><span style="border:1px solid #2a2f3d;padding:2px 6px;display:inline-block">TSVG video (saved) · 0:46 / 1:30 · plays</span><br><br>
         <b>A9 qaqc</b><br><span style="color:#8a91a3">This video was not saved offline. It opens when orch is back.</span><br><br>
-        Me: "ship it tonight" <span style="color:#b7791f">Waiting to send</span><br><br>
+        You · 17:51: "ship it tonight" <span style="color:#b7791f">Waiting to send</span><br><br>
         <span style="border:1px solid #2a2f3d;padding:2px 6px;color:#8a91a3">Start</span> <span style="color:#8a91a3">Needs orch to be running</span>
       </div>
       <figcaption>Desktop: a thread offline, a saved and an unsaved video, a message waiting.</figcaption>
@@ -134,16 +151,26 @@
         <b>3 decisions before 1.1.0</b><br>Banner text: <b>Short</b><br>Cap: <b>500 MB</b><br>
         <span style="color:#b7791f">Answer waiting to send</span><br><br>
         <div style="border-top:1px solid #2a2f3d;padding-top:6px"><span style="color:#ff6b6b">Not delivered: this question was already settled with the recommended answers at 18:03.</span><br>
-        <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px">Discard</span></div><br>
+        <span style="border:1px solid #2a2f3d;border-radius:6px;min-height:44px;min-width:67px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;margin-top:6px">Discard</span></div><br>
         <div style="background:#16301e;border-radius:6px;padding:6px">Back online · sending 2 waiting</div>
+        <div style="border:1px solid #2a2f3d;padding:2px 6px;margin-top:6px">Name <span style="border-bottom:1px solid #e8730c">Alpha Dev|</span> <span style="color:#8a91a3">focus kept</span></div>
       </div>
-      <figcaption>Phone: a form answered offline, a refused one, back online.</figcaption>
+      <figcaption>Phone: a form answered offline, a refused one with a 44 px Discard, back online with the cursor still in a field.</figcaption>
     </figure>
   </div>
 
   <h2>Settings > Offline</h2>
-  <p>On home (<code>#/settings/offline</code>), from <code>web/settings.js</code> talking to <code>web/sw.js</code> with messages
-  <code>orch:usage</code>, <code>orch:save-all</code>, <code>orch:clear-media</code>.</p>
+  <p>On home (<code>#/settings/offline</code>), from <code>web/settings.js</code> talking to <code>web/sw.js</code>. Every message between the
+  page and the service worker has one shape, written as a table of message, sender and fields in <code>docs/offline.html</code>; a reply
+  carries <code>type</code> and the asker's <code>id</code> (or <code>null</code>). The table there also has <code>orch:keep</code> and
+  <code>orch:tick</code>. "Save everything now" reads the same progress shape the service worker sends.</p>
+  <table>
+    <tr><th>Message</th><th>Sent by</th><th>Fields</th></tr>
+    <tr><td><code>orch:usage</code></td><td>Page; the service worker answers</td><td><code>textBytes</code>, <code>mediaBytes</code>, <code>mediaItems</code>, <code>lastFullSave</code>, <code>cap</code>, <code>textOver</code></td></tr>
+    <tr><td><code>orch:save-all</code> progress</td><td>Service worker, while it saves</td><td><code>{ type: 'orch:save-all', id, done, of, saving: true }</code>, first with <code>done</code> 0</td></tr>
+    <tr><td><code>orch:save-all</code> end</td><td>Service worker</td><td><code>{ done, of, lastFullSave, saving: false }</code>; on a failure <code>{ saving: false, error }</code></td></tr>
+    <tr><td><code>orch:clear-media</code></td><td>Page</td><td>Removes the <code>orch-media</code> cache and its records</td></tr>
+  </table>
   <figure>
     <div class="desk" style="height:auto">
       <b>Offline</b><br>Saved on this device: <b>212 MB of 500 MB</b><br>
@@ -155,7 +182,7 @@
   </figure>
   <table>
     <tr><th>Control</th><th>Does</th></tr>
-    <tr><td>Save everything now</td><td>Saves the text of every scope at once; "Saving 7 of 19 projects" while it runs, then the new time. Disabled offline.</td></tr>
+    <tr><td>Save everything now</td><td>Saves the text of every scope at once; "Saving 7 of 19 projects" while it runs (counted from the progress messages), then the new 24-hour time. Disabled offline. Measured on Alpha and Beta: "Saving 0 of 2 projects", 1 of 2, 2 of 2, then "last full save" within 0.4 s.</td></tr>
     <tr><td>Clear saved media</td><td>Removes every media item; within 1 s the total drops by what was cleared, text stays, media reads 0 MB (0 items), the same after a reload. A clear never evicts or warns.</td></tr>
     <tr><td>No service worker on this address</td><td>"Offline is off on this address." with a link to Settings > Address.</td></tr>
   </table>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.1 QAQC: Privacy of the public repository</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.1 QAQC: Privacy of the public repository</h1>
+  <p class="sub">Build commit <code>5202e4fc1</code> · checked 2026-12-25 on <code>git archive 5202e4fc1</code> in a temp folder; the names file stays outside the repository and no real name is written here. The old actor kind is written &lt;old kind&gt; on this page.</p>
+
+  <iframe class="video" title="Video: 1.1.1 privacy check" src="assets/privacy.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, where the old kind is left (only the allowed places), 0 real names, and the note on commit identities.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P1 old kind, files</td><td>grep -rnwi &lt;old kind&gt; over the whole archive (vendor excluded, demo/ included): only the allowed list</td><td>536 files. Hits only in lib/store.mjs:46, web/app.js:71, web/sw.js:48 (each with // actor kind before 1.1.0), test/actor-migration.test.mjs:1 and :20, and knowledge/releases/1.1.0/ (engine-and-cli.html, index.html, qaqc/uiux.html, qaqc/offline.html, qaqc/review.html). demo/make.mjs: 0 lines (P1a1). The 4 documents of P1b: 0 lines. 0 binary files hit.</td><td>Yes</td></tr>
+    <tr><td>P1 old kind, packs</td><td>Every decoded pack (main.tsvg, source.tsvg, captions): only the allowed list</td><td>63 packs decoded (54 in 1.1.0 plus 9 new), all unzip -t intact. Hits only in 4 packs under knowledge/releases/1.1.0/ (engine-and-cli, walkthrough, qaqc offline, qaqc uiux). knowledge/assets/known-gaps.html pack: 0 hits (P1b repack).</td><td>Yes</td></tr>
+    <tr><td>P1 file names</td><td>git ls-tree -r --name-only: only web/avatars/&lt;old kind&gt;.svg</td><td>1 name: web/avatars/&lt;old kind&gt;.svg (allowed). Names-file match on file names: the same 1.</td><td>Yes</td></tr>
+    <tr><td>Names file, text</td><td>0 real names, projects, login, host, LAN IP, email, home path in any file</td><td>Names file of 30 patterns (owner's name and login, machine and tailnet names, LAN prefix, email domain, 19 project names, home path). 0 real hits. Raw matches all explained: the TSVG player font stack ('Noto Sans Gujarati', in every pack page since 1.0.0), 3 chance matches inside pure base64 (1.0.0 and 1.0.1 packs, unchanged), /Users/me, /Users/owner, /Users/you placeholders. The login appears only in the public TSVG player links (jsr, GitHub), the GitHub repository name and LICENSE, as allowed in 1.1.0.</td><td>Yes</td></tr>
+    <tr><td>Names file, packs</td><td>0 hits in decoded tsvg, captions, json</td><td>0 real hits. 256 matches of "TaskManager", all the TSVG theme label (choice id tm) in every pack, not a project reference; 2 chance matches inside binary m4a voice files.</td><td>Yes</td></tr>
+    <tr><td>Pictures</td><td>No real name, login, home path, host, IP or email in any picture</td><td>237 pictures (files and inside packs, vendor excluded). 203 byte-identical to the 1.1.0 build. The 34 new ones (30 shots in knowledge/releases/1.1.0/qaqc/shots, 4 inside 1.1.0 QAQC packs) all viewed: Alpha, Beta, Delta, Owner, /tmp scratch paths, orch@noreply.invalid, dev@example.com only. tesseract OCR on all 227 raster pictures: 0 names-file hits; others only 127.0.0.1, tailnet.ts.net placeholder, example.com, noreply.invalid.</td><td>Yes</td></tr>
+    <tr><td>Extra greps</td><td>Emails, IPs, hosts are placeholders</td><td>Emails: orch@noreply.invalid, example.com addresses, a@b.cd. IPs: 192.168.1.20, 10.0.0.9, 100.64.0.x (examples). Hosts: tailnet.ts.net, example.ts.net, v.local and t.local (code).</td><td>Yes</td></tr>
+    <tr><td>Commit message</td><td>No names in the build commit's message</td><td>git log -1 --format=%B 5202e4fc1: 0 names-file hits.</td><td>Yes</td></tr>
+  </table>
+
+  <figure><svg role="img" aria-label="Lines holding the old actor kind, by place: allowed places 3, 2, 26 and 13; demo/make.mjs 0; anywhere else 0" viewBox="0 0 760 240" width="760" style="max-width:100%"><text x="0" y="16" font-size="15" font-weight="600" fill="currentColor">Lines holding the old kind, by place (git archive 5202e4fc1)</text><text x="0" y="46" font-size="14" fill="currentColor">Marked lines (lib, web/app.js, web/sw.js)</text><rect x="330" y="32" width="42" height="20" fill="#3b82f6"/><text x="378" y="47" font-size="14" fill="currentColor">3</text><text x="0" y="80" font-size="14" fill="currentColor">test/actor-migration.test.mjs</text><rect x="330" y="66" width="28" height="20" fill="#3b82f6"/><text x="364" y="81" font-size="14" fill="currentColor">2</text><text x="0" y="114" font-size="14" fill="currentColor">knowledge/releases/1.1.0/ files</text><rect x="330" y="100" width="364" height="20" fill="#3b82f6"/><text x="700" y="115" font-size="14" fill="currentColor">26</text><text x="0" y="148" font-size="14" fill="currentColor">knowledge/releases/1.1.0/ packs</text><rect x="330" y="134" width="182" height="20" fill="#3b82f6"/><text x="518" y="149" font-size="14" fill="currentColor">13</text><text x="0" y="182" font-size="14" fill="currentColor">demo/make.mjs</text><rect x="330" y="168" width="2" height="20" fill="#16a34a"/><text x="338" y="183" font-size="14" fill="currentColor">0 (budget 0)</text><text x="0" y="216" font-size="14" fill="currentColor">Anywhere else</text><rect x="330" y="202" width="2" height="20" fill="#16a34a"/><text x="338" y="217" font-size="14" fill="currentColor">0 (budget 0)</text></svg><figcaption>Blue: allowed places. Green: places with budget 0, both at 0.</figcaption></figure>
+
+  <figure><img src="shots/privacy-video-sheet.png" alt="The four scenes of the privacy video: what was checked, the old kind only in allowed places, 0 real names, the verdict"><figcaption>The video in four scenes: 536 files, 63 packs, 237 pictures; old kind only in allowed places; 0 real names; pass.</figcaption></figure>
+
+  <h2>Note for the release operations (not a build failure)</h2>
+  <table>
+    <tr><th>What</th><th>Measured</th><th>Covered by</th></tr>
+    <tr><td>Author and committer of 5202e4f and bbf3e04 are the machine identity (login at host.local)</td><td>git log origin/main..main lists exactly these 2 commits, both still local. Made by the live lead, which runs 1.0.3 lib/ until the restart.</td><td>O2 (local identity) and O3 (rewrite origin/main..main before the push). O3's check must show orch &lt;orch@noreply.invalid&gt; for both before any push.</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Step</th><th>How</th></tr>
+    <tr><td>Tree</td><td>git archive 5202e4fc1 and bbf3e04cd into temp folders. Never the working tree.</td></tr>
+    <tr><td>Decode</td><td>Every base64 blob over 100 chars in every .html (data: URIs and script bodies), zips tested and unzipped.</td></tr>
+    <tr><td>Text</td><td>grep -rnwi for the old kind; grep -rniIE -f names.txt over files and decoded packs; each raw match located and its context printed with the match masked.</td></tr>
+    <tr><td>Pictures</td><td>sha1 of every picture against the 1.1.0 build's set; the new ones tiled into contact sheets and viewed; tesseract OCR on all raster pictures, grepped with the names file and for emails, IPs and hosts.</td></tr>
+    <tr><td>Screenshots</td><td>None taken: this aspect needed no screen. The video on this page shows text only and was decoded and grepped like every other pack.</td></tr>
+  </table>
+</main>
+</body>
+</html>

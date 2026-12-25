@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.1 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.1 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>5202e4fc1</code> · checked 2026-12-25 on <code>git archive 5202e4fc1</code> in /tmp, against <code>git archive bbf3e04cd</code> (1.1.0) and the 1.0.3 build, on scratch engines (own ORCH_HOME, JO_PORT, JO_HTTPS_PORT, JO_STATE_DIR, ports 49110 to 49139), projects Alpha and Beta, owner Owner. Never the live engine. This page writes "the old kind" for the actor kind used before 1.1.0.</p>
+
+  <iframe class="video" title="Video: 1.1.1 product expectation" src="assets/expect.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How it was checked, the migration numbers, the page, the verdict.</p>
+
+  <h2>Result: pass</h2>
+  <p>All 16 rows (R1a to R1e, P1a1, P1a2, D1, D2, 1.1.0's S3a to S3f) meet their budgets. 0 failures. npm test on the clean archive: 183 of 183.</p>
+
+  <table>
+    <tr><th>Area</th><th>Rows</th><th>Key number</th><th>Verdict</th></tr>
+    <tr><td>R1 resolved_by migration and page</td><td>R1a-R1e</td><td>loads 1.1.0 then 1.1.1 then 1.1.1: 1/6/6, then 0/1/1, then 0/0/0; copy sha1 unchanged; same HTML for both values</td><td>pass</td></tr>
+    <tr><td>P1a demo owner</td><td>P1a1-P1a2</td><td>0 lines in demo/make.mjs (12 in 1.1.0); owner bubbles equal in 12 of 12 view and size pairs</td><td>pass</td></tr>
+    <tr><td>D1 settings lists</td><td>D1</td><td>18 of 18 ORCH_KEYS in jo help, docs/cli.html, docs/api.html; commitAuthor last</td><td>pass</td></tr>
+    <tr><td>D2 test table</td><td>D2</td><td>docs/architecture.html:221 test-env.mjs row</td><td>pass</td></tr>
+    <tr><td>S3 owner actor kind (1.1.0)</td><td>S3a-S3f</td><td>whole-tree grep: 0 other hits (1.1.0: 16); 1.0.3 outbox items sent once, 0 lost</td><td>pass</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Row</th><th>Expected</th><th>How</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1a</td><td>resolved_by old kind becomes owner, counted</td><td>migrateOwnerKind from the build and from 1.1.0 on hand-made states (/tmp/a109/r1ab.mjs); test file</td><td>remark by + resolved_by old: count 2, both owner (1.1.0: count 1, resolved_by left). Also chat and home lists: count 3. Test R1a passes</td><td>yes</td></tr>
+    <tr><td>R1b</td><td>agent id, persona, owner and message bodies unchanged</td><td>same script, 4 cases</td><td>A12, lead, owner: count 0, unchanged; text and resolution holding the word: unchanged</td><td>yes</td></tr>
+    <tr><td>R1c</td><td>store migrated by 1.1.0 fixed on next load; N logged; copy unchanged; then 0</td><td>1.0.3 engine writes home, proja, projb (owner resolves a remark); real 1.1.0 engine starts, then 1.1.1 twice; engine log, count script, sha1 of state.pre-1.1.0.json</td><td>log 1/6/6 (1.1.0, resolved_by left 1 per project), then 0/1/1 (= the remaining resolved_by), then 0/0/0; copies byte-equal to the 1.0.3 states over all loads; texts with the word unchanged (2/6/6). Test file has the 3-load test, 8 of 8 pass</td><td>yes</td></tr>
+    <tr><td>R1d</td><td>"You", no #/a/ link, for owner and old kind; agent keeps link</td><td>page-render test; Chromium on a 1.1.1 scratch engine, M13's resolved_by fed as the old kind through the stream; 1280x900 and 390x844</td><td>M12 and M13 .rrep outerHTML equal, "You Done, named in the answer.", 0 links, box 247x33 (desktop), 253x39 (phone); M14 &lt;a href="#/a/A12"&gt;. Test passes (31 of 31)</td><td>yes</td></tr>
+    <tr><td>R1e</td><td>owner resolve stores "owner"</td><td>fresh 1.1.1 scratch engine: tokenless remark.resolve; read state.json</td><td>resolved_by "owner"; an agent token stores its id "A2"</td><td>yes</td></tr>
+    <tr><td>P1a1</td><td>0 lines of the old kind in demo/make.mjs</td><td>grep -nwi on the archive</td><td>0 (1.1.0: 12)</td><td>yes</td></tr>
+    <tr><td>P1a2</td><td>/demo/ as in 1.1.0 at phone and desktop</td><td>1.1.0 and 1.1.1 engines started together; 6 views x 2 sizes; every owner bubble's text, label, avatar, box; pixel diff</td><td>owner bubble lists identical in 12 of 12 (9 main room, 2 R2, 1 R1, all "You"); 0 px differ in 9 views, 8 px anti-alias specks in 3 desktop views (sidebar logo corner, top bar), never on a bubble</td><td>yes</td></tr>
+    <tr><td>D1</td><td>18 of 18 keys in 3 lists</td><td>script compares ORCH_KEYS with jo help output, docs/cli.html:68, docs/api.html:62</td><td>18 of 18 each, commitAuthor last</td><td>yes</td></tr>
+    <tr><td>D2</td><td>test-env.mjs row</td><td>grep -n test-env.mjs docs/architecture.html</td><td>line 221, wording as the document gives it</td><td>yes</td></tr>
+    <tr><td>S3a</td><td>whole tree (vendor excluded, demo included): only marked lines, the test file, knowledge/releases/1.1.0/</td><td>grep -rnwiI over the archive; git ls-tree for names</td><td>0 other hits (control on 1.1.0: 16 in 5 files). Marked lines: lib/store.mjs:46, web/app.js:71, web/sw.js:48. File name web/avatars/&lt;old kind&gt;.svg (allowed)</td><td>yes</td></tr>
+    <tr><td>S3b</td><td>new items store owner; owner-only refusals same texts as 1.0.3</td><td>1.1.1 scratch engine writes; refuse.sh on 1.0.3 and 1.1.1 with an agent and an R&amp;D token</td><td>0 old-kind values in new items; 15 agent and 10 R&amp;D refusals word-equal</td><td>yes</td></tr>
+    <tr><td>S3c</td><td>old kind and owner items look the same</td><td>page-render test; Chromium with C1 rewritten to the old kind</td><td>both bub me, "You", x 1042, w 187 (same as 1.1.0)</td><td>yes</td></tr>
+    <tr><td>S3d-A</td><td>1.0.3 offline copy and outbox item work on the 1.1.1 engine</td><td>s3d.mjs: 1.0.3 engine, queue offline, 1.1.1 engine on same ORCH_HOME</td><td>sent once, 0 lost; resolved remark reads "You", no link, offline and online</td><td>yes</td></tr>
+    <tr><td>S3d-B</td><td>same with 1.1.1 web/ on a 1.0.3 engine</td><td>web/ swapped under the running 1.0.3 engine</td><td>sent once, 0 lost; remark "You" though the engine still sends the old kind</td><td>yes</td></tr>
+    <tr><td>S3e</td><td>first load copies and migrates; second 0</td><td>1.0.3 home loaded straight into 1.1.1, twice</td><td>log 1/7/7 then 0/0/0; copies equal to 1.0.3 states; an existing copy never overwritten</td><td>yes</td></tr>
+    <tr><td>S3f</td><td>jo show and docs name the owner owner</td><td>docs/api.html:52; jo show 1.0.0 on fresh and migrated scratch engines</td><td>owner in both; 0 old-kind words in docs/api.html</td><td>yes</td></tr>
+  </table>
+
+  <h2>Screens</h2>
+  <img src="shots/expect-R1d-desktop.png" alt="Release thread at 1280 px: M12 and M13 resolved by You with no link, M14 resolved by A12 with its link">
+  <p class="caption">R1d, desktop 1280x900: M12 (owner) and M13 (old kind) read "You"; M14 keeps A12's link. Phone: shots/expect-R1d-phone.png.</p>
+  <img src="shots/expect-P1a2-chat-desktop.png" alt="The demo main room at 1280 px with the owner's bubbles shown as You">
+  <p class="caption">P1a2, /demo/ main room on 1.1.1, the same as 1.1.0. All 12 views: shots/expect-P1a2-*.png.</p>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>Notes</h2>
+  <ul>
+    <li>R1c's test simulates the 1.1.0 load in-process; this check also ran the real 1.1.0 engine and got the same counts.</li>
+    <li>Outside the rows: bin/jo.mjs:598-599 has two storyFacts output key names holding the old word, unchanged since 1.0.3. They are not stored actor values; the privacy aspect owns the P1 grep of names.</li>
+  </ul>
+</main>
+</body>
+</html>

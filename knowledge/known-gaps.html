@@ -20,21 +20,20 @@
     <tr><td>Some pages show two top bars; DEPLOY is a flat page while DEV and QAQC open as sidebar groups. Planned: 1.2.0.</td><td><code>web/app.js</code></td><td>owner C38</td></tr>
     <tr><td>The project switcher lists projects in another order than home and shows no starred / not starred divider. Running agents and Pause engine take sidebar space instead of a badge on the project logo and Settings. Planned: 1.2.0.</td><td><code>web/app.js</code></td><td>owner C38</td></tr>
     <tr><td>An R&amp;D agent cannot send a message to a project's Lead room. Planned for 1.2.0: it sends one, the owner approves it on the page, only then it is delivered.</td><td><code>lib/commands.mjs</code>, <code>bin/jo.mjs</code>, <code>web/app.js</code></td><td>owner C38</td></tr>
-    <tr><td>Every commit's author email is <code>&lt;login&gt;@&lt;machine&gt;.local</code>: the machine's host name goes public with each push.</td><td>git author of the lead's commits (no <code>user.email</code> set for the repository)</td><td>1.0.3 later L1</td></tr>
+    <tr><td>The commits on GitHub up to <code>ac5be57</code> keep the machine identity as author (<code>&lt;login&gt;@&lt;machine&gt;.local</code>); orch never force-pushes, so that history stays. New commits carry <code>commitAuthor</code>.</td><td>git history on GitHub</td><td>1.0.3 later L1</td></tr>
     <tr><td>A real project name stays in the GitHub history of the two demo videos since <code>f35badb</code>; orch never force-pushes.</td><td><code>demo/docs/media/story-500.html</code>, <code>demo/docs/knowledge/releases/5.1.0/assets/walkthrough.html</code> (history only; the tree says Alpha)</td><td>1.0.3 out of this patch</td></tr>
-    <tr><td>The owner's actor kind is the old actor kind in code (47 lines): a first name in public code.</td><td><code>lib/*.mjs</code>, <code>web/app.js</code>, <code>web/sw.js</code>, a test, the stored state</td><td>1.0.2 later L2</td></tr>
-    <tr><td><code>/file/</code> follows a symlink in the inbox and answers 500 on a malformed name.</td><td><code>lib/server.mjs</code></td><td>1.0.1 later L4</td></tr>
+    <tr><td>A badly percent-encoded name in a <code>/p/&lt;id&gt;/</code>, <code>/doc/</code> or <code>/logo/</code> path throws: a 500 or an uncaught error.</td><td><code>lib/server.mjs</code>, <code>lib/engine.mjs</code></td><td>1.1.0 later L1</td></tr>
+    <tr><td>The owner's picture file under <code>web/avatars/</code> still has the old actor kind as its name (marked); the rename waits.</td><td><code>web/avatars/</code>, <code>web/sw.js</code></td><td>1.1.0 later L2</td></tr>
+    <tr><td>A task path through a symlink that leaves the repository is accepted by <code>jo task add</code>.</td><td><code>lib/commands.mjs</code> <code>checkPaths</code></td><td>1.1.0 later L3</td></tr>
+    <tr><td><code>jo story</code> output keeps the old actor kind inside two key names (<code>questions_to_&lt;old kind&gt;</code>, <code>talks_with_&lt;old kind&gt;</code>).</td><td><code>bin/jo.mjs</code> <code>storyFacts</code></td><td>1.1.1 later L1</td></tr>
     <tr><td>Read access is open to anyone who reaches the port (writes are limited); there is no login.</td><td><code>lib/engine.mjs</code></td><td>1.0.0 out</td></tr>
     <tr><td>Offline, only messages and form answers work; Start, Pause, settings and project edits need the engine. Agent run logs are not saved; a video is saved only once opened.</td><td><code>web/outbox.js</code>, <code>web/sw.js</code></td><td>1.0.0 out</td></tr>
-    <tr><td>With the cursor in a form field when the engine comes back, the page stays offline (pill on, Save disabled) for 39 s and more, until a click outside. Nothing typed is lost.</td><td><code>web/app.js</code> <code>schedule()</code></td><td>1.0.1 later L3</td></tr>
     <tr><td>macOS first: launchd install and the bell (<code>afplay</code>, <code>osascript</code>) have no Linux or Windows equivalent.</td><td><code>lib/doctor.mjs</code>, <code>lib/config.mjs</code> <code>bellCmd</code></td><td>1.0.0 out</td></tr>
     <tr><td>Machine-specific defaults: <code>whisperBin</code> and <code>ffmpegBin</code> under <code>/opt/homebrew/bin</code>, <code>whisperModel</code> under <code>~/.cache</code>, <code>tsvgPlayer</code> a local <code>tsvg-player.js</code>. The owner changes them once on home Settings.</td><td><code>lib/config.mjs</code> DEFAULTS, <code>docs/config.html</code></td><td>open</td></tr>
     <tr><td>Only the Tailscale secure name: no public or Cloudflare name (such as <code>orch.example.com</code>), no push notifications.</td><td><code>tailscaleCert</code> setting</td><td>1.0.0 out</td></tr>
-    <tr><td>The version (<code>1.0.3</code>) is not shown in the page or by <code>jo</code>.</td><td><code>package.json</code></td><td>1.0.0 out</td></tr>
+    <tr><td>The version (<code>1.1.1</code>) is not shown in the page or by <code>jo</code>.</td><td><code>package.json</code></td><td>1.0.0 out</td></tr>
     <tr><td><code>web/app.js</code> is one file for every view.</td><td><code>web/app.js</code></td><td>1.0.0 out</td></tr>
-    <tr><td>A change to <code>lib/</code> reaches the live engine only after the owner restarts it; the engine does not say a restart is due (the team says it, as the release operation "Restart due").</td><td><code>lib/engine.mjs</code></td><td>open</td></tr>
-    <tr><td>A task path that matches nothing at commit is neither refused by <code>jo task add</code> nor warned about by the lead.</td><td><code>bin/jo.mjs</code>, <code>lib/git.mjs</code></td><td>1.0.0 later L3</td></tr>
-    <tr><td><code>npm test</code> run by an agent obeys its <code>JO_STATE_DIR</code>/<code>JO_MEMORY_DIR</code> and writes test uploads into the live <code>~/.orch</code>; run it with those unset.</td><td><code>lib/config.mjs</code> <code>loadConfig</code>, <code>test/</code></td><td>1.0.0 later L1</td></tr>
+    <tr><td>A change to <code>lib/</code> reaches the live engine only after the owner restarts it; the engine does not say a restart is due (the team says it, as the release operation "Restart due"). A restart is due now for 1.1.0 and 1.1.1: until the owner restarts, the live engine runs the older <code>lib/</code>, the stored old actor kind is not yet migrated and the lead commits without <code>commitAuthor</code>.</td><td><code>lib/engine.mjs</code></td><td>open</td></tr>
     <tr><td>Other projects' existing Knowledge pages have no videos yet (their next release adds them); <code>jo doc check</code> does not ask for a summary table.</td><td>each project's knowledge folder, <code>bin/jo.mjs</code></td><td>1.0.0 out</td></tr>
     <tr><td>No lint or type check; only <code>node --check</code> and the tests. No CI.</td><td>repository</td><td>open</td></tr>
   </table>
@@ -44,9 +43,11 @@
   <p>Each is rough, none loses work. They wait in <code>jo later</code> or in the QAQC notes of the release named.</p>
   <table>
     <tr><th>What</th><th>Where</th><th>From</th></tr>
-    <tr><td>Message times are 12-hour (Lead · 02:11 AM) beside 24-hour save times (17:42); Discard in a refused outbox row is 51 x 14 px on a phone.</td><td><code>web/app.js</code> <code>clock()</code></td><td>1.0.1 later L2</td></tr>
-    <tr><td><code>jo project update --ship</code> with no value stores ship <code>"true"</code>.</td><td><code>bin/jo.mjs</code></td><td>1.0.1 later L1</td></tr>
-    <tr><td>The page's <code>swAsk</code> treats only type <code>progress</code> as progress; the service worker sends <code>{saving: true}</code>. Nothing breaks today.</td><td><code>web/app.js</code>, <code>web/sw.js</code></td><td>1.0.0 later L2</td></tr>
+    <tr><td><code>docs/offline.html</code> and the <code>web/sw.js</code> header still say the page posts <code>orch:keep</code>.</td><td><code>docs/offline.html</code>, <code>web/sw.js</code></td><td>1.1.0 later L4</td></tr>
+    <tr><td>A refused home ask leaves a <code>q-*.html</code> file in <code>home/media</code>.</td><td><code>lib/home.mjs</code></td><td>1.1.0 later L5</td></tr>
+    <tr><td>Offline, a form answer's toast says "Answers sent" while the card says it waits to send.</td><td><code>web/app.js</code>, <code>web/outbox.js</code></td><td>1.1.0 later L6</td></tr>
+    <tr><td>Times inside a refusal reason use the engine's time zone; the bubble's time uses the browser's.</td><td><code>lib/commands.mjs</code>, <code>web/app.js</code></td><td>1.1.0 later L7</td></tr>
+    <tr><td>The main room's empty state names release 5.0.0 whatever the project's major.</td><td><code>web/app.js</code></td><td>1.1.0 later L8</td></tr>
     <tr><td>After a fitting <code>rndClones</code> value saves with Enter, the red rule stays under the field until it loses focus.</td><td>home Settings, <code>web/settings.js</code></td><td>1.0.2 QAQC UI/UX, minor</td></tr>
     <tr><td><code>jo ... --project &lt;id&gt;</code> is ignored when <code>JO_URL</code> is set.</td><td><code>bin/jo.mjs</code></td><td>1.0.0 QAQC note</td></tr>
     <tr><td>The offline strip's "min ago" lags up to 20 s; a defaulted form says "No answer in 20 min" whatever <code>defaultAnswerMin</code> is; Star is not disabled offline (a click says "Needs orch to be running").</td><td><code>web/app.js</code></td><td>1.0.0 QAQC note</td></tr>
@@ -72,11 +73,20 @@
     <tr><th>Was a gap</th><th>Now</th><th>Closed by</th></tr>
     <tr><td>Only messages worked offline</td><td>The whole app opens offline; form answers queue too; 500 MB cap</td><td>1.0.0 item 4, 1.0.1 P5-P7</td></tr>
     <tr><td>The thread blinked every 10 s</td><td>Views update in place; videos keep playing, offline and back included</td><td>1.0.0 item 1, 1.0.1 P3, P4</td></tr>
-    <tr><td>Version 0.1.0, no record of changes</td><td><code>1.0.3</code>; the lead tags <code>v1.0.0</code> to <code>v1.0.3</code>; release documents in <code>knowledge/releases/</code></td><td>1.0.0 to 1.0.3</td></tr>
+    <tr><td>Version 0.1.0, no record of changes</td><td><code>1.1.1</code>; the lead tags each achieved release (<code>v0.1.0</code> and <code>v1.0.3</code> today, <code>v1.1.1</code> next); release documents in <code>knowledge/releases/</code></td><td>1.0.0 to 1.1.1</td></tr>
     <tr><td>Settings per project; agents could not read them</td><td>Orch-wide on home; every agent runs <code>jo settings</code></td><td>1.0.0 item 5, 1.0.2 R1</td></tr>
     <tr><td>Real names in files, screenshots and inside video packs</td><td>Placeholders everywhere in the tree; local commits rewritten before the first push</td><td>1.0.1 P14, 1.0.2 R2-R4, 1.0.3 V-A to V-C</td></tr>
     <tr><td>The build left owned files out</td><td>The lead's commit takes every owned path</td><td>1.0.1 P1 (<code>lib/git.mjs</code>)</td></tr>
     <tr><td>R&amp;D clones could land inside or above a repository</td><td><code>rndClones</code> is <code>&lt;repo&gt;</code> plus a name ending, default <code>&lt;repo&gt;-rnd</code></td><td>1.0.2 R5</td></tr>
+    <tr><td>Every new commit's author email was <code>&lt;login&gt;@&lt;machine&gt;.local</code></td><td>The lead commits as <code>commitAuthor</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>; this repository has that local identity</td><td>1.1.0 S2, 1.1.1 D1</td></tr>
+    <tr><td>The owner's actor kind was the old actor kind in code and state</td><td>Kind <code>owner</code> for every new item; a one-time migration at the restart (who resolved a remark included); the old kind only on 3 marked reader lines, one test, the picture file name and <code>knowledge/releases/1.1.0/</code></td><td>1.1.0 S3, 1.1.1 R1, P1a, P1b</td></tr>
+    <tr><td><code>/file/</code> followed a symlink and answered 500 on a malformed name</td><td>404 for a symlink, 400 for a malformed name, never 500; <code>/media/</code> too</td><td>1.1.0 S4</td></tr>
+    <tr><td>With the cursor in a field, the page stayed offline 39 s and more</td><td>Leaves offline within 10 s of the engine answering (p50 2.15 s); text, caret and focus stay</td><td>1.1.0 S8</td></tr>
+    <tr><td>A task path that matched nothing was neither refused nor warned about</td><td><code>jo task add</code> refuses it with a reason; the lead posts a note per owned path that matched nothing at commit</td><td>1.1.0 S5</td></tr>
+    <tr><td><code>npm test</code> run by an agent wrote into the live <code>~/.orch</code></td><td><code>test/test-env.mjs</code> clears every <code>JO_*</code> and <code>ORCH_HOME</code> before each test file; a caller's paths win</td><td>1.1.0 S1, 1.1.1 D2</td></tr>
+    <tr><td>12-hour message times; a 51 x 14 px Discard on a phone</td><td>Every time 24-hour HH:MM; Discard at least 44 x 44 px</td><td>1.1.0 S7</td></tr>
+    <tr><td><code>jo project update --ship</code> with no value stored "true"</td><td>A value flag with no value exits 1 and sends nothing; <code>--ship ''</code> removes</td><td>1.1.0 S6</td></tr>
+    <tr><td>The page's <code>swAsk</code> and the service worker used two progress shapes</td><td>One progress message shape, written in <code>docs/offline.html</code></td><td>1.1.0 S9, S10</td></tr>
   </table>
 </main>
 </body>

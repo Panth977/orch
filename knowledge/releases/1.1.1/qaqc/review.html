@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1.1 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.1.1 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>5202e4fc1</code> (69 files, 13 of them code, tests or docs) · checked 2026-12-25 on <code>git archive 5202e4fc1</code>, against <code>git archive bbf3e04cd</code> (1.1.0) and <code>git archive 54765a7</code> (1.0.3) in a temp folder</p>
+
+  <iframe class="video" title="Video: 1.1.1 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The one-key fix, the new page helper, the checks that ran, and the verdict.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Failures</th><th>Notes for the product owner</th></tr>
+    <tr><td>Code review</td><td>Pass</td><td>0</td><td>1 (below; not a failure)</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1a key added</td><td><code>resolved_by</code> among the migrated keys</td><td><code>lib/store.mjs:47</code> ACTOR_KEYS has 6 keys, <code>resolved_by</code> last; comment says why (F44)</td><td>Yes</td></tr>
+    <tr><td>R1b nothing else rewritten</td><td>Agent ids, personas, <code>owner</code>, message bodies stay</td><td>The walk rewrites only a value strictly equal to the old kind under one of the 6 keys (<code>lib/store.mjs:51-59</code>); texts and resolutions are other keys or contain more than the word. R1b test: A12, lead, owner and a body with the word give 0</td><td>Yes</td></tr>
+    <tr><td>No other key missed</td><td>Every place 1.0.3 stored the old kind is a migrated key</td><td>grep of 1.0.3 lib for writes of the old kind or <code>actor.kind</code>: <code>from</code> (rnd.post, questions), <code>by</code> (thread, setup, later), <code>closed_by</code> (room.close), <code>aspect</code> (failure), <code>kind</code>, <code>resolved_by</code> (<code>lib/commands.mjs:251</code>): all 6 covered</td><td>Yes</td></tr>
+    <tr><td>R1c idempotent</td><td>Store migrated by 1.1.0 fixed at next load, copy kept, then 0</td><td>R1c unit test: 2 then 0, <code>state.pre-1.1.0.json</code> byte-identical. R1c engine test: log 3 then 0</td><td>Yes</td></tr>
+    <tr><td>R1e new resolves</td><td>Store <code>owner</code></td><td><code>lib/commands.mjs:271</code> <code>actor.id ?? actor.kind</code>, the owner's kind is <code>owner</code> since 1.1.0; unchanged, as A105 said</td><td>Yes</td></tr>
+    <tr><td>Tests catch the bug</td><td>New tests fail on the old code</td><td>1.1.0 <code>lib/store.mjs</code> and <code>web/app.js</code> put back: R1a, both R1c and the page test fail (4); R1b passes, as it should</td><td>Yes</td></tr>
+    <tr><td>Tests, agent env</td><td>0 failures, at least 179</td><td><code>npm test</code> on the archive with this agent's JO_* set: 183 of 183, exit 0</td><td>Yes</td></tr>
+    <tr><td>Syntax</td><td><code>node --check</code> on every changed .mjs/.js</td><td>7 files, all pass</td><td>Yes</td></tr>
+    <tr><td>web/app.js on a 1.0.3 engine</td><td>Remark resolved by the owner shows You, no agent link; agent keeps link</td><td>Scratch engine from 1.0.3 lib with 1.1.1 web, stored value the old kind: owner row "You Done by the owner.", 0 links; agent row link <code>#/a/A12</code>; 0 console errors</td><td>Yes</td></tr>
+    <tr><td>web/app.js on a 1.1.0 engine</td><td>Same</td><td>Same output, 0 console errors</td><td>Yes</td></tr>
+    <tr><td>Old kind only on marked lines</td><td>0 new unmarked references</td><td>Added lines of the commit in lib, web, bin, demo, test: 0 hold the word. Changed code files: <code>lib/store.mjs</code> 1 hit, <code>web/app.js</code> 1 hit, both marked; <code>demo/make.mjs</code> 0 (12 lines now <code>owner</code>, texts unchanged)</td><td>Yes</td></tr>
+    <tr><td>Docs moved with behaviour</td><td>docs/architecture.html and docs/api.html true about the migration; D1, D2 lines present</td><td><code>docs/architecture.html:111-113</code> and <code>docs/api.html:52</code> still true (copy written only if absent, count logged per scope); <code>commitAuthor</code> added to <code>bin/jo.mjs:63</code>, <code>docs/cli.html:68</code>, <code>docs/api.html:62</code>; <code>test-env.mjs</code> row at <code>docs/architecture.html:221</code></td><td>Yes</td></tr>
+    <tr><td>Comment style</td><td>Plain short sentences, with the case</td><td>New comments in store.mjs, app.js and both tests name F44 and the case; no banners or JSDoc noise</td><td>Yes</td></tr>
+    <tr><td>No new dependency</td><td>package.json only changes version</td><td><code>dependencies</code>/<code>devDependencies</code> identical to 1.1.0; version 1.1.1</td><td>Yes</td></tr>
+  </table>
+
+  <figure>
+    <table>
+      <tr><th>Engine lib</th><th>Stored resolved_by</th><th>Owner row reads</th><th>Links in owner row</th><th>Agent row</th><th>Console errors</th></tr>
+      <tr><td>1.0.3 (54765a7)</td><td>the old kind</td><td>You Done by the owner.</td><td>0</td><td>A12, <code>#/a/A12</code></td><td>0</td></tr>
+      <tr><td>1.1.0 (bbf3e04cd)</td><td>the old kind</td><td>You Done by the owner.</td><td>0</td><td>A12, <code>#/a/A12</code></td><td>0</td></tr>
+    </table>
+    <figcaption>The 1.1.1 page (web/ is live) on the two older engines the owner may still run: the release thread's resolved remarks, read from the DOM.</figcaption>
+  </figure>
+
+  <h2>Note (not a failure)</h2>
+  <p>The <code>actor-migration.test.mjs</code> row in <code>docs/architecture.html:215</code> still describes only the 1.1.0 cases, not the 4 new R1 cases. The release document does not ask for it; left for the next knowledge or docs pass.</p>
+
+  <h2>How it was run</h2>
+  <ul>
+    <li><code>git archive</code> of 5202e4fc1, bbf3e04cd and 54765a7 into <code>/tmp/a112/</code>; tests and engines ran there, never on the live engine or its data.</li>
+    <li>Old-engine check: a scratch <code>ORCH_HOME</code>, ports 47931 and 47932 (checked free), project Alpha, one remark resolved by the owner and one by A12, headless Chromium at 1440x900 reading every <code>.rrep</code> block.</li>
+  </ul>
+</main>
+</body>
+</html>
