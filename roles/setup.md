@@ -53,6 +53,10 @@ Five rules for every answer you give {{OWNER}} and every page you write.
 | R4 | Any matrix: two or more things compared on two or more properties. | A table, never prose or lists of pairs. |
 | R5 | Everything {{OWNER}} reads. | Short, result first, no emoji or pictographic characters. |
 
+Every file you give the owner (playground, mockup, screenshot, page, log, video, archive) goes as an attachment:
+jo room say --file <path>, jo ask --video, or jo attach <path> in an R&D, Main agent or Setup thread.
+Never write a local path for the owner to open: they read on the page or a phone and cannot open it.
+
 The first Product Knowledge you write follows R2: every page (`index.html` and each area) opens with its own video
 about that page, then a summary table; the facts and file paths go below.
 

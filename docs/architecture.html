@@ -75,7 +75,7 @@ every project's loop. The lifecycle is pure functions over a JSON state, so test
   <li>If the project is enabled: <code>ring</code> the bell; <code>flow.decide</code> picks the jobs (nothing when paused);
   <code>syncGit</code> does the commits and ships marked due (before new agents start); each job starts
   (<code>startJob</code>) or resumes (<code>resumeAgent</code>).</li>
-  <li><code>syncFlags</code> writes or removes the room flag file of each running agent; the state is saved.</li>
+  <li>Live input (1.3.0): each new message for a working session is written into its input pipe; <code>syncFlags</code> writes or removes the room flag file of each running agent for what still goes by the hook; the state is saved.</li>
 </ol>
 <p>An error in one project's tick is stored in <code>state.engine.error</code> and the engine log; the other projects go on,
 and the doctor sees it. A command (<code>onCommand</code>) wakes the loop at once; ticks never overlap.</p>
@@ -98,14 +98,19 @@ secure name while its certificate is valid, the ports).</p>
 <h3>Agents</h3>
 <p><code>lib/runner.mjs</code> starts each job as <code>claude -p &lt;job prompt&gt; --output-format stream-json
 --json-schema &lt;outcome&gt; --append-system-prompt-file &lt;brief&gt; --session-id &lt;uuid&gt;</code> in the
-repository, detached, in its own process group, niced 11 more than the engine (every process it starts keeps that,
-whatever session or environment it takes, and only root can undo it: <code>lib/server.mjs</code> reads it to tell an
-agent's tokenless request from the owner's), writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The
+repository, detached, niced 11 more than the engine: the agent mark (every process it starts keeps it, whatever
+session or environment it takes; the engine tells an agent's tokenless request from the owner's by it; git and the
+ship command the engine runs carry it too, 1.3.0), writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The
 environment carries <code>JO_URL</code>, <code>JO_AGENT</code>, <code>JO_TOKEN</code>, <code>JO_FLAG</code>,
 <code>JO_PROJECT</code> and <code>bin/</code> on <code>PATH</code>. The outcome is
 <code>{ status: done|waiting|failed, summary, question_id? }</code>. A resume uses <code>--resume &lt;session&gt;</code>.
-A PostToolUse hook (<code>jo room hook</code>, only when the flag file exists) brings the owner's messages into a running
-session.</p>
+Live input (1.3.0): every session reads its user messages as stream-json lines (<code>--input-format stream-json</code>)
+from its own named pipe <code>state/input/&lt;agent&gt;.in</code>; the first line is its prompt, and a message the owner
+sends while it works is one more line, written within 2 s and logged in its run log as a user message. Claude Code
+queues it and the agent reads it at its next step. When the session is gone the write finds no reader and the message
+takes the resume path; a message after the session gave its result resumes it, never written in. A PostToolUse hook
+(<code>jo room hook</code>, only when the flag file exists) still brings a form answer, the owner ending the talk, and
+every message to a session started before 1.3.0; each item is taken once.</p>
 
 <h2 id="state">State</h2>
 <p>Each scope has one <code>state.json</code> (<code>lib/store.mjs</code>). Only the engine process writes it, atomically
@@ -141,12 +146,13 @@ older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor 
 <tr><td><code>flow.mjs</code></td><td>The lifecycle: <code>decide</code>, <code>claim</code>, <code>finish</code>; default answers, remark batching, escalations, the video check.</td></tr>
 <tr><td><code>commands.mjs</code></td><td>Every change agents and the owner can make, with who may make it.</td></tr>
 <tr><td><code>lead.mjs</code></td><td>The lead script: posts, opens releases and patches, says achieved, stops.</td></tr>
-<tr><td><code>store.mjs</code></td><td>The state file, stages, versions, task tree checks.</td></tr>
-<tr><td><code>runner.mjs</code></td><td>Runs <code>claude</code> headless: start, resume, time limit, crash, usage limit, adoption, shared build caches.</td></tr>
+<tr><td><code>store.mjs</code></td><td>The state file, stages, versions, task tree checks; the migrations at load: the owner's actor kind (1.1.0) and the talk field <code>owner_at</code> (1.3.0: renamed once on every talk, a copy <code>state.pre-1.3.0.json</code> first, the log line <code>talk field owner_at: N talks migrated</code>; the next load finds 0 and logs nothing).</td></tr>
+<tr><td><code>runner.mjs</code></td><td>Runs <code>claude</code> headless: start, resume, time limit, crash, usage limit, adoption, shared build caches; live delivery (1.3.0): a message for a working session is written into it within 2 s, once.</td></tr>
 <tr><td><code>prompts.mjs</code></td><td>The system prompt (common brief, role, skills, project brief, memory, Product Knowledge index) and each job's prompt.</td></tr>
-<tr><td><code>room.mjs</code></td><td>The main room: talks between the owner and agents; how a message reaches an agent.</td></tr>
+<tr><td><code>room.mjs</code></td><td>The main room: talks between the owner and agents; how a message reaches an agent (1.3.0: working, into its running session; in <code>jo room wait</code>, returned at once; ended, resumed with it; each message once).</td></tr>
 <tr><td><code>rnd.mjs</code></td><td>R&amp;D and Main agent threads: sessions, runs, answers with a video, delete.</td></tr>
 <tr><td><code>git.mjs</code></td><td>The lead's git: commit a release's paths, tag, ship.</td></tr>
+<tr><td><code>runner.mjs</code>, <code>git.mjs</code>: the agent mark</td><td>Every agent session and every git command and ship command the engine runs carry the agent mark, so whatever they start, at any depth, is an agent: only the owner, on the page or from a terminal they opened, may decide an R&amp;D message; a tokenless decision from an agent is refused <code>400 Only the owner can decide an R&amp;D message, on the page.</code> (the commit itself is still made). An engine started too nice to place the mark logs once <code>agent mark off: engine runs at nice N; restart orch at normal priority</code> and refuses every tokenless decision.</td></tr>
 <tr><td><code>doctor.mjs</code></td><td>The watchdog, the main orch wake, launchd install.</td></tr>
 <tr><td><code>bell.mjs</code></td><td>Rings on this machine while something waits for the owner.</td></tr>
 <tr><td><code>mdfy.mjs</code></td><td>HTML documents to compact Markdown; document pages and checks.</td></tr>
@@ -222,15 +228,23 @@ older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor 
 <tr><td><code>test-env.test.mjs</code></td><td>What a caller passes to <code>loadConfig</code> wins over an agent's <code>JO_*</code> variables; the tests never touch live data.</td></tr>
 <tr><td><code>commit-author.test.mjs</code></td><td>Who signs the lead's commits: git's own identity, else the <code>commitAuthor</code> setting.</td></tr>
 <tr><td><code>jo-flags.test.mjs</code></td><td>Value flags of <code>jo</code> need a value; flags without one still work alone.</td></tr>
-<tr><td><code>test/lead-message.test.mjs</code></td><td>R&amp;D messages to a Lead room (1.2.0): <code>lead.message</code>, <code>lead.approve</code>, <code>lead.reject</code> through the engine with real tokens, refusal texts, one delivery per approval.</td></tr>
-<tr><td><code>test/agent-origin.test.mjs</code></td><td>Tokenless requests from a process the engine started (1.2.1 G1): through the engine over HTTP, a child of a stand-in agent posts <code>lead.approve</code>, <code>lead.reject</code> and Edit then approve without a token and gets <code>Only the owner can decide an R&amp;D message, on the page.</code>, 0 deliveries; a lookup that fails refuses the same; the owner still approves. (1.2.2 G1d): detached through sh, env -i with the parent gone, node, direct child and depth 5: all refused; E3 engine count on the flow.mjs state. (1.2.3 G1d, G1e): perl setsid then exec curl with the environment kept, with env -i, with no wait, and node detached curl with the environment kept and empty: all refused; the owner's own process and a zsh background job of it approve; on real ps a setsid chain from a session started like the engine's is an agent.</td></tr>
-<tr><td><code>test/composer-keys.test.mjs</code></td><td>The composer keys (1.2.1 B1), in a vm: Enter, Shift+Enter, Cmd/Ctrl+Enter and an input method composing at desktop and phone widths and on a touch-only device, empty text, the sent commands, focus kept.</td></tr>
+<tr><td><code>test/lead-message.test.mjs</code></td><td>R&amp;D messages to a Lead room (1.2.0; 1.3.0 L2: the lead reacts, no acknowledgement message): <code>lead.message</code>, <code>lead.approve</code>, <code>lead.reject</code> through the engine with real tokens, refusal texts, one delivery per approval.</td></tr>
+<tr><td><code>test/agent-origin.test.mjs</code></td><td>Tokenless requests from a process the engine started (1.2.1 G1): through the engine over HTTP, a child of a stand-in agent posts <code>lead.approve</code>, <code>lead.reject</code> and Edit then approve without a token and gets <code>Only the owner can decide an R&amp;D message, on the page.</code>, 0 deliveries; a lookup that fails refuses the same; the owner still approves. (1.2.2 G1d): detached through sh, env -i with the parent gone, node, direct child and depth 5: all refused; E3 engine count on the flow.mjs state. (1.2.3 G1d, G1e): perl setsid then exec curl with the environment kept, with env -i, with no wait, and node detached curl with the environment kept and empty: all refused; the owner's own process and a zsh background job of it approve; on real ps a setsid chain from a session started like the engine's is an agent. (1.3.0 G1f, G1g): a tokenless decision from a git hook during the lead's commit, from the ship command and from <code>core.fsmonitor</code> is refused with 0 deliveries and the commit made; an engine started too nice logs <code>agent mark off:</code> once and refuses every tokenless decision.</td></tr>
+<tr><td><code>test/composer-keys.test.mjs</code></td><td>The composer keys (1.3.0 S2, replaces 1.2.1 B1: no key sends), in a vm: Enter, Shift+Enter, Cmd/Ctrl+Enter and an input method composing at desktop and phone widths and on a touch-only device add a new line or nothing and never send; only the Send button sends.</td></tr>
 <tr><td><code>test/frame-limit.test.mjs</code></td><td>The 64 MB frame limit without a size header (1.2.2 F1).</td></tr>
-<tr><td><code>test/page-rail.test.mjs</code></td><td>The right rail per thread (1.2.1 A1 to A4), in a vm: room, R&amp;D, release thread, agent thread and task, what each rail holds, and the top bar's Files button only when its rail is drawn.</td></tr>
+<tr><td><code>test/page-rail.test.mjs</code></td><td>The right rail per thread (1.2.1 A1 to A4 and E3), in a vm: room, R&amp;D, release thread, agent thread and task, what each rail holds, and the top bar's Files button only when its rail is drawn.</td></tr>
 <tr><td><code>test/bad-path.test.mjs</code></td><td>Bad percent-encoding in a path (1.2.0 X1): a 400 answer, never a crash.</td></tr>
 <tr><td><code>test/page-design.test.mjs</code></td><td>The redesigned page (1.2.0): look tokens, top bar, sidebar, badge, switcher, thread layout, form and composer, in a vm.</td></tr>
 <tr><td><code>test/page-files.test.mjs</code></td><td>web/files.js in a vm: file chips, the rail's body and the lightbox's rules.</td></tr>
 <tr><td><code>test/page-leadmsg.test.mjs</code></td><td>web/leadmsg.js in a vm: the approval card, its actions and the delivered line.</td></tr>
+<tr><td><code>test/composer-send.test.mjs</code></td><td>One Send (1.3.0 S1, S3, S4, S5, S7), in a vm: one press posts once, the box grows to 40% then scrolls, one row, the Send menu targets, offline once with its target.</td></tr>
+<tr><td><code>test/releases-group.test.mjs</code></td><td>The sidebar Releases group (1.3.0 R1-R4), in a vm: one row per minor ("1.2.x") with its versions inside, the last patch's status chip opening that patch, no roadmap colour bar, every state.</td></tr>
+<tr><td><code>test/no-autofill.test.mjs</code></td><td>No browser autofill pop-up (1.3.0 B1): no filter, search or text box on any route opens the browser's password, autofill or saved-values pop-up.</td></tr>
+<tr><td><code>test/session-delivery.test.mjs</code></td><td>Live delivery (1.3.0 A1-A6), on a scratch engine with the stand-in: a message to a working agent written into its session within 2 s, once and in order; room wait and resume as before; add to a running product owner request; the job that ended first goes to the lead.</td></tr>
+<tr><td><code>test/lead-reaction.test.mjs</code></td><td>The lead's thumbs-up (1.3.0 L1, L2): a reaction on the owner's feature or bug item, no "Feature noted." message.</td></tr>
+<tr><td><code>test/owner-files.test.mjs</code></td><td>Files for the owner (1.3.0 F2, F3): a named local path refused with its text, through jo and raw <code>/api/cmd</code>; <code>jo attach</code> limits and refusals; a thread answer naming a file sent back once, then attached.</td></tr>
+<tr><td><code>test/talk-field-migration.test.mjs</code></td><td>The talk field <code>owner_at</code> (1.3.0 M1): the old field renamed once with a copy and the log line, idempotent, the bell still quiet after the owner wrote.</td></tr>
+<tr><td><code>test/answer-rules.test.mjs</code></td><td>How agents answer (1.0.0 R1-R5) in every brief and memory; the version (1.3.0 V1); the files rule word for word in every brief (1.3.0 F1).</td></tr>
 <tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
 </table></div>

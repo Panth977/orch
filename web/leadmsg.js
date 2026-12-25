@@ -22,6 +22,8 @@
 // ctx and that state: the same input gives the same html (steady render, D6).
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // B1: no browser autofill pop-up on any box (the same attributes as web/app.js NOFILL; test/no-autofill.test.mjs)
+  const NOFILL = 'autocomplete="off" autocorrect="off" autocapitalize="off" data-1p-ignore data-lpignore="true" data-form-type="other"';
   const TEXT_MAX = 4000; // the same rule as jo lead-message (R1, R6)
   const REASON_MAX = 500;
   const OFF = 'Needs orch to be running';
@@ -95,7 +97,7 @@
 
     let body;
     if (waiting && mode === 'edit') {
-      body = `<label class="lm-lab" for="lm-t-${esc(id)}">Message</label><textarea id="lm-t-${esc(id)}" class="lm-field" data-lm-in="text" data-lm="${esc(id)}" rows="5"${s.field ? ` aria-invalid="true" aria-describedby="lm-fe-${esc(id)}"` : ''}>\n${esc(s.text)}</textarea>
+      body = `<label class="lm-lab" for="lm-t-${esc(id)}">Message</label><textarea id="lm-t-${esc(id)}" class="lm-field" data-lm-in="text" data-lm="${esc(id)}" name="search-lm-text" ${NOFILL} rows="5"${s.field ? ` aria-invalid="true" aria-describedby="lm-fe-${esc(id)}"` : ''}>\n${esc(s.text)}</textarea>
 <div class="lm-err" id="lm-fe-${esc(id)}" data-key="lm-fe" role="alert">${esc(s.field)}</div>
 <div class="lm-kind" role="group" aria-label="Kind">${btn('kind', 'Feature', id, { pressed: s.kind !== 'bug', value: 'feature', off })}${btn('kind', 'Bug', id, { pressed: s.kind === 'bug', value: 'bug', off })}</div>`;
     } else {
@@ -111,7 +113,7 @@
       if (mode === 'edit') row = btn('send-edit', 'Approve edited', id, { primary: true, off }) + btn('cancel', 'Cancel', id, { off: s.busy });
       else if (mode === 'reject') {
         row = btn('send-reject', 'Reject', id, { primary: true, off }) + btn('cancel', 'Cancel', id, { off: s.busy });
-        acts += `<label class="lm-lab" for="lm-r-${esc(id)}">Reason (optional)</label><textarea id="lm-r-${esc(id)}" class="lm-field lm-why" data-lm-in="reason" data-lm="${esc(id)}" rows="2" maxlength="${REASON_MAX}"${s.field ? ` aria-invalid="true" aria-describedby="lm-fe-${esc(id)}"` : ''}>\n${esc(s.reason)}</textarea>
+        acts += `<label class="lm-lab" for="lm-r-${esc(id)}">Reason (optional)</label><textarea id="lm-r-${esc(id)}" class="lm-field lm-why" data-lm-in="reason" data-lm="${esc(id)}" name="search-lm-reason" ${NOFILL} rows="2" maxlength="${REASON_MAX}"${s.field ? ` aria-invalid="true" aria-describedby="lm-fe-${esc(id)}"` : ''}>\n${esc(s.reason)}</textarea>
 <div class="lm-err" id="lm-fe-${esc(id)}" data-key="lm-fe" role="alert">${esc(s.field)}</div>`;
       } else row = (gone ? '' : btn('approve', 'Approve', id, { primary: true, off }) + btn('edit', 'Edit', id, { off })) + btn('reject', 'Reject', id, { off });
       if (gone) acts += `<div class="lm-err lm-gone">${esc(to)} is archived; the message cannot be delivered.</div>`;

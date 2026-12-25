@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.0 One Send and live agents</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="composer.html">Composer</a><a href="live-agents.html">Live agents</a><a href="lead-and-files.html">Lead and files</a><a href="releases-and-boxes.html">Releases and boxes</a><a href="security-and-data.html">Security and data</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>1.3.0 One Send and live agents</h1>
+  <p class="sub">Minor release · version <code>1.3.0</code> in <code>package.json</code> · release 4 of 4 on the roadmap · the owner's C65, C68, C71, C74, C77, C80 plus carried fixes</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.3.0 One Send and live agents" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What 1.3.0 delivers, page by page, and how QAQC checks it.</p>
+
+  <h2>What the owner gets</h2>
+  <table>
+    <thead><tr><th>Owner's words</th><th>1.3.0 delivers</th><th>Rows</th><th>Page</th></tr></thead>
+    <tbody>
+      <tr><td>C65 "on send it goes 2 times", "on enter it adds new line", box height, "Lead-Feature Lead-Bug" in a group button</td><td>One press sends once; no key sends; the box grows; one row with a split Send button and its dropdown</td><td>S1-S7</td><td><a href="composer.html">Composer</a></td></tr>
+      <tr><td>C68 "behave as close to claude code as possible"</td><td>A message to a working agent goes into its running session within 2 s, once</td><td>A1-A4</td><td><a href="live-agents.html">Live agents</a></td></tr>
+      <tr><td>C80 "choose that agent and send the msg to them"</td><td>"Product owner A51 · add to its request" in the dropdown; no second job</td><td>A5, A6, S5</td><td><a href="live-agents.html">Live agents</a></td></tr>
+      <tr><td>C74 "instead it can just send me ThumbsUp"</td><td>A thumbs-up mark under the owner's message; no "Feature noted." text</td><td>L1, L2</td><td><a href="lead-and-files.html">Lead and files</a></td></tr>
+      <tr><td>C77 "not sending things as attachments"</td><td>Briefs say attach; a path to an unattached file is refused; thread sessions get jo attach</td><td>F1-F3</td><td><a href="lead-and-files.html">Lead and files</a></td></tr>
+      <tr><td>C68 "fix the bars", "make the version nested"</td><td>No colour bar; 1.2.x with v0..v3 inside; last patch's chip; click opens it</td><td>R1-R4</td><td><a href="releases-and-boxes.html">Releases and boxes</a></td></tr>
+      <tr><td>C71 "native pass widget" on search</td><td>No box opens a password or autofill pop-up</td><td>B1</td><td><a href="releases-and-boxes.html">Releases and boxes</a></td></tr>
+      <tr><td>Carried from jo later</td><td>Engine-run git and ship marked, too-nice engine refuses; talk field renamed owner_at; tick colour token; drawer Tab stops; 13 px heads; agent-mark docs</td><td>G1f-G1h, M1, D1, X1-X3</td><td><a href="security-and-data.html">Security and data</a>, <a href="releases-and-boxes.html">Releases and boxes</a></td></tr>
+      <tr><td>Every release</td><td>Version, clean build, privacy, the page on the old lib/, docs, restart note</td><td>V1, P1, W1, DOC, O1</td><td><a href="build-and-ship.html">Build and ship</a></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Expectations</h2>
+  <p>QAQC grades on <code>git archive &lt;build commit&gt;</code>, on a scratch engine (own <code>ORCH_HOME</code>,
+  <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>), with the placeholder projects Alpha, Beta,
+  Gamma (proja, projb, projc) and the stand-ins <code>test/fake-claude.mjs</code> and <code>test/brain.mjs</code>; the
+  real <code>claude</code> only for the one "A1 real" check. Gate rows fail the release; Target rows are measured and a
+  miss goes to <code>jo later</code>.</p>
+  <table>
+    <thead><tr><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>S1 one press, one message</td><td>Single, double, 5-in-1-s presses in the Lead room, R&amp;D thread, room talk, desktop and phone; slow engine; reload</td><td>1 message per send, 0 outbox left</td></tr>
+      <tr><td>S2 no key sends</td><td>Enter, Shift+Enter, Cmd+Enter, Ctrl+Enter, IME Enter in every message box</td><td>0 sends</td></tr>
+      <tr><td>S3 box grows</td><td>1, 3, 8, 30, 200 lines at 1440 x 900 and 390 x 844</td><td>Up to 40% of the visual viewport, then scroll; 1 line after send</td></tr>
+      <tr><td>S4-S6 one row, split Send, dropdown, keyboard</td><td>Mockups on composer.html; Tab order; 44 px under 820 px</td><td>As written</td></tr>
+      <tr><td>S7 offline</td><td>Send offline to each target, come back</td><td>1 waiting row, 1 sent message</td></tr>
+      <tr><td>A1-A4 live delivery</td><td>Stand-in session recording input; room, R&amp;D, Main agent, Setup, product owner job</td><td>Within 2 s; exactly 1 delivery; in order</td></tr>
+      <tr><td>A5, A6 add to request</td><td>Running and just-ended product owner job</td><td>0 new jobs / 1 new job with the note line</td></tr>
+      <tr><td>L1, L2 thumbs-up</td><td>Owner feature and bug on the scratch engine; desktop, phone, offline copy</td><td>Mark within 2 s; 0 acknowledgement texts</td></tr>
+      <tr><td>F1-F3 files</td><td>Briefs grep; jo commands and raw POST with a path; stand-in R&amp;D answer; jo attach limits</td><td>Exact refusal texts; 0 posts when refused</td></tr>
+      <tr><td>R1-R4 Releases group</td><td>A project with 1.0.0-1.0.3, 1.1.0-1.1.1, 1.2.0-1.2.3, 1.3.0 building; no releases; nothing open</td><td>As the mockup and state table</td></tr>
+      <tr><td>B1 no autofill</td><td>Safari and Chrome on macOS, 1440 and 390 px, every box; test of every box on every route</td><td>0 pop-ups</td></tr>
+      <tr><td>X1, X2 carried page fixes</td><td>grep %23; 20 Tab presses at 390 px</td><td>0 hits; focus always visible</td></tr>
+      <tr><td>X3 13 px heads and help lines</td><td>getComputedStyle at 1440, 1024, 390 px</td><td>Target</td></tr>
+      <tr><td>G1f-G1h agent mark</td><td>Hook, fsmonitor and ship running the F117 one-liner; engine under nice 19</td><td>Refused, 0 deliveries; one log line</td></tr>
+      <tr><td>M1 owner_at</td><td>test/talk-field-migration.test.mjs; bell after migration</td><td>Migrated once; idempotent</td></tr>
+      <tr><td>V1, P1, W1, DOC, O1</td><td>build-and-ship.html</td><td>0 failures, 0 hits, 0 console errors</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Inner interfaces</h2>
+  <p>Interfaces between tasks, with the file that writes and the file that reads each. Names are fixed; the rest of the
+  mechanism is the developer's.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Interface</th><th>Written by</th><th>Read by</th><th>Edges</th></tr></thead>
+    <tbody>
+      <tr><td>I1</td><td>Chat item <code>reactions: [{ by: 'lead', kind: 'thumbsup', at }]</code></td><td>lib/lead.mjs</td><td>web/app.js (draw), web/sw.js (offline copy)</td><td>Missing = no reaction; old items untouched</td></tr>
+      <tr><td>I2</td><td><code>chat.send</code> args <code>{ text, files, kind: 'feature'|'bug', to?: '&lt;agent id&gt;' }</code> and outbox items with the same <code>to</code>, <code>kind</code></td><td>web/app.js, web/outbox.js</td><td>lib/commands.mjs, lib/flow.mjs</td><td><code>to</code> absent = the lead (as today); <code>to</code> an agent with a live session = A1/A5; ended = A6 (product owner) or A4 (room agent); unknown id: refused "No such agent: A99"</td></tr>
+      <tr><td>I3</td><td>Payload <code>openRequests: [{ agent: 'A51', persona: 'product-owner', chat: 'C80', title }]</code></td><td>lib/engine.mjs or lib/server.mjs (project payload)</td><td>web/app.js (dropdown)</td><td>Only intake and feature jobs from an owner item with a live session; absent on an old engine</td></tr>
+      <tr><td>I4</td><td>Live input into a session (deliver a message to a running agent)</td><td>lib/room.mjs, lib/rnd.mjs, lib/flow.mjs callers</td><td>lib/runner.mjs</td><td>Within 2 s; exactly once; falls back to resume; keeps the agent mark</td></tr>
+      <tr><td>I5</td><td>Owner-facing path check (one function) and <code>attach</code> command</td><td>lib/commands.mjs</td><td>bin/jo.mjs, lib/rnd.mjs (session answers)</td><td>Texts on lead-and-files.html F2, F3</td></tr>
+      <tr><td>I6</td><td>Talk field <code>owner_at</code>, the old-name constant, the migration</td><td>lib/store.mjs</td><td>lib/bell.mjs, lib/commands.mjs, lib/room.mjs, the test</td><td>security-and-data.html M1</td></tr>
+      <tr><td>I7</td><td>Agent mark for engine-run git and ship</td><td>lib/runner.mjs (spawnSession or its helper)</td><td>lib/git.mjs, the ship call, lib/server.mjs originOf</td><td>security-and-data.html G1f, G1g</td></tr>
+    </tbody>
+  </table>
+  <p>Who wires it in: each row counts only when it runs in the shipped build, on the restarted engine (QAQC's scratch
+  engine runs the build's lib/).</p>
+
+  <h2>Decided by the product owner</h2>
+  <p>Details inside the owner's decisions, settled here (one line each):</p>
+  <ul>
+    <li>The box grows to 40% of the visible height, then scrolls; back to one line after a send.</li>
+    <li>The split button's right part shows the target's short name ("Feature", "Bug", "A51"); the choice stays until
+    changed or its target ends.</li>
+    <li>While agents are in the room, the default target is the agent that joined last, as the To picker did.</li>
+    <li>Cmd+Enter and Ctrl+Enter no longer send either ("only on send it should send").</li>
+    <li>Switcher filter Enter (open first match) and Settings Enter (save) stay: they do not send.</li>
+    <li>Roadmap bar removed; the minor row shows its last patch's chip ("remove it or show the last patch status": both
+    where they fit).</li>
+    <li>The thumbs-up also confirms a message added to a product owner job.</li>
+    <li>The path refusal covers what the owner reads in the room, forms and R&amp;D; thread posts and remarks stay free for
+    agents' scratch paths.</li>
+    <li>Thread sessions get <code>jo attach</code>, since they had no way to attach a file at all.</li>
+    <li>Only intake and feature product owner jobs can be added to.</li>
+  </ul>
+
+  <h2>Deferred items</h2>
+  <table>
+    <thead><tr><th>Item</th><th>1.3.0?</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>1.2.3/L1 G1f/G1g</td><td>In: G1f, G1g</td><td>Decided, small, security</td></tr>
+      <tr><td>1.2.3/L2 tick colour</td><td>In: X1</td><td>1.3.0 touches web/</td></tr>
+      <tr><td>1.2.2/L7, 1.2.0/L3 talk field rename</td><td>In: M1</td><td>Feature release, needs the restart anyway</td></tr>
+      <tr><td>1.2.2/L5 drawer Tab stops</td><td>In: X2</td><td>Sidebar is changed here</td></tr>
+      <tr><td>1.2.2/L3, L4 12 px heads and help lines</td><td>In: X3 (Target)</td><td>Two CSS lines</td></tr>
+      <tr><td>1.2.2/L2, 1.2.1/L2 docs</td><td>In: D1</td><td>Same docs pages change</td></tr>
+      <tr><td>1.2.0/L1 framed POST, 1.2.0/L2 local owner</td><td>Closed already</td><td>Closed in 1.2.0 to 1.2.3</td></tr>
+      <tr><td>1.2.1/L3, 1.2.2/L1 owner beyond the process tree, hand-off to a service</td><td>Out, known limit</td><td>Needs a separate user or a page-only secret</td></tr>
+      <tr><td>1.2.1/L1 voice note kind by file name</td><td>Out, later</td><td>Not felt; no row touches it</td></tr>
+      <tr><td>1.2.2/L6 service worker caches a page whole</td><td>Out, later</td><td>The page's 64 MB limit holds</td></tr>
+      <tr><td>1.2.0/L4 phone frame trace on a quiet machine</td><td>Out, later</td><td>Needs a quiet machine; no budget changes</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out of this release</h2>
+  <ul>
+    <li>Interrupting an agent mid tool call; adding to planning, tasking or knowledge jobs.</li>
+    <li>Reactions by the owner or by agents other than the lead; other reaction kinds.</li>
+    <li>A real iPhone check of B1 (the owner checks after the release).</li>
+    <li>Any change to how a release thread looks (it has no composer).</li>
+    <li>Known, not 1.3.0 failures: the hand-off to another service (1.2.2 L1), the service worker's whole-page cache
+    (1.2.2 L6), the voice note kind (1.2.1 L1), the phone frame trace (1.2.0 L4), the old owner picture file name
+    (web/avatars/, 1.1.0 L2).</li>
+    <li>Rewriting pushed git history; restarting the engine (the owner restarts).</li>
+  </ul>
+</main>
+</body>
+</html>

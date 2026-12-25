@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.3</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.3</h1>
+  <p class="sub">1.2.3 "Patch of 1.2.2" · achieved · QAQC 3 of 3 aspects passed · tagged v1.2.3 and pushed · 1.3.0 planning</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.3" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The patch in under five minutes: G1 closed with the nice mark after three failing releases; two late holes moved to the next release.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, no dependencies</td></tr>
+    <tr><td>Time</td><td>2 h 5 min open to achieved: planning 4 min, tasking 2, build 15, QAQC 18, deploy under 1, Product Knowledge 85</td></tr>
+    <tr><td>Cost</td><td>$70.80 (1.2.2: $50.64): QAQC $29.09 (3 runs), Product Knowledge $28.71, developers $6.51, product owner $3.56, task manager $2.92</td></tr>
+    <tr><td>QAQC</td><td>3 aspects, 3 pass (security, product expectation 292/323, code review); 3 minor findings, 0 major (1.2.2: 1 major, 2 minor)</td></tr>
+    <tr><td>Security</td><td>234 of 234 tokenless agent decisions refused, 0 deliveries; 8 of 8 owner approvals delivered</td></tr>
+    <tr><td>Tests</td><td>333 of 333 on a clean archive of build commit c40a68c (314 in 1.2.2)</td></tr>
+    <tr><td>Thread</td><td>33 items: 1 developer decision, 3 remarks to the task manager, 3 to the product owner, 4 lessons, 2 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 1 talk (restart due)</td></tr>
+    <tr><td>Persona Memory</td><td>product owner +10 lines, QAQC +6, rnd +5, task manager +4, developer +3</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.2.3 set out to close gate G1 (an agent is never the owner) after it failed in 1.2.0, 1.2.1 and 1.2.2, and to
+  remove 2 test lines with the old actor kind (F117, F118). It changed the idea instead of patching the guess again:
+  every session the engine starts runs niced 11 above the engine (<code>lib/runner.mjs</code> spawnSession), a mark every
+  child keeps, and <code>originOf</code> in <code>lib/server.mjs</code> reads a sender at that nice as an agent. Two tasks
+  built it in 15 minutes. QAQC passed all three aspects. It was tagged v1.2.3 and pushed to GitHub (checked with
+  <code>git ls-remote</code>). The restart is due: the owner restarts orch and reloads every tab.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>The fastest release so far: 39 minutes from open to QAQC passed.</li>
+    <li>2 tasks, both first attempt, 0 added while building.</li>
+    <li>Security passed for the first time in the 1.2 line, including the exact 1.2.2 trick (perl setsid, then curl).</li>
+    <li>The owner's own approvals still work on the page at 1440 and 390 px and from the owner's terminal.</li>
+    <li>No question to the owner while it built.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Two holes found after the build: engine-run git and ship run hooks an agent can plant without the mark (G1f); an engine started too nice turns the mark off (G1g)</td><td>2 rows</td><td>Not built; moved to jo later L1</td><td>The developer's review came after the task was done; the product owner's answer (M392) landed at the build commit, when tasks can no longer be added</td></tr>
+    <tr><td>A carried minor graded again: checkbox colour in <code>web/app.css:1237</code> (F122 = 1.2.2 F119)</td><td>1 minor</td><td>Small, aspect passed</td><td>The document put web/ out of scope without naming the known case</td></tr>
+    <tr><td>Two review minors: a nice cap written as 19 (macOS allows 20), a test tag that could prefix-match another run</td><td>2 minor (F120, F121)</td><td>Small, aspect passed</td><td>A system limit written from memory; a short tag compared by prefix</td></tr>
+    <tr><td>Product Knowledge as costly as QAQC</td><td>$28.71, 85 min</td><td>40% of the cost</td><td>It brought in 4 releases at once (1.2.0 to 1.2.3): 9 pages and 9 videos</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line in its memory</th></tr>
+    <tr><td>Late holes</td><td>Task manager</td><td>At tasking a process-mark gate, grep lib/ for every spawn the engine runs (git, ship, restart) and ask which are in the row; a blocker question goes while a task still runs</td></tr>
+    <tr><td>Late holes</td><td>Product owner</td><td>A gate on "a process an agent started" names code the engine runs from agent-written files and what turns the mark off; an answer after the build commit goes to Out, not the open document</td></tr>
+    <tr><td>Carried minor</td><td>Product owner, task manager</td><td>A patch that puts an area out lists every carried failure there by id and file:line in Out and in the QAQC plan, as a known case</td></tr>
+    <tr><td>Review minors</td><td>Developer</td><td>Measure a system limit on this machine and pin it in a test; test process tags are unique and compared whole</td></tr>
+    <tr><td>Nice mark</td><td>QAQC</td><td>Run the origin tests under nice 11 too, plus a mutation with the nice line removed</td></tr>
+  </table>
+  <p>Not fixed yet: G1f and G1g are not built (jo later L1), and the checkbox colour waits for the next release that touches web/ (jo later L2).</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: changed twice after the build. G1f and G1g were added (M392), then moved to Out because no task built them (M400); Out now also names the carried F119/F122 as a known case.</li>
+    <li>Product Knowledge: brought up to 1.2.3 in one job, covering 1.2.0 to 1.2.3: all 9 pages and their 9 videos rewritten, privacy grep 0 hits.</li>
+  </ul>
+
+  <h2>Questions the owner answered</h2>
+  <p>None. One talk: the restart is due (O1). While the Product Knowledge was written, the owner set 1.3.0 (C65 to C80).</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>The owner restarts orch, then reloads every open tab; from then on agents run at nice 11.</li>
+    <li>1.3.0 "One Send and live agents" is planning, with L1 (G1f, G1g) and L2 (checkbox colour) waiting.</li>
+  </ul>
+</main>
+</body>
+</html>

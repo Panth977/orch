@@ -186,6 +186,10 @@ engine. A form answered offline keeps its picks and note, locked, with "Answer w
   <li><b>Attachments are queued as blobs.</b> A file attached while the engine is away stays in the item as a blob; it is
   uploaded first (<code>/api/upload</code>), its path is saved in the item (a retry does not upload it again), then the
   command goes out with the paths.</li>
+  <li><b>Each message keeps its target</b> (1.3.0). A main-room message carries <code>to</code> and
+  <code>kind</code> in its <code>args</code>, as the Send button picked them (Lead · Feature, Lead · Bug, an agent, a
+  running product owner job); it waits once and is sent once to that target. Older items without them send to the
+  lead, as before. A message for a product owner job that ended while it waited goes to the lead as a feature.</li>
   <li><b>Order is kept.</b> Items go oldest first. When one item of a scope must wait, the rest of that scope waits too.</li>
   <li><b>"Try later" or "no".</b> No answer, 408, 429 or 5xx means try later: the entry stays waiting. Any other answer
   is a refusal: the entry turns <code>not-delivered</code> with the engine's reason (for a form: "this question was

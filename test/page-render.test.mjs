@@ -428,9 +428,9 @@ function localeDate(locale) {
 /** bubble() (a main room message), pendingBubble() (a queued one), logLine() (a run log) and the persona names,
  *  read out of web/app.js, with stand-ins for what a plain message does not use. */
 function chatPage(locale) {
-  const g = vm.createContext({ Date: localeDate(locale), Number, String, Set, Map, JSON, ONE: {}, S: () => ({ questions: [] }), sayBtn: () => '', fileChips: () => '', attsOf: (m) => m.files ?? m.attachments ?? [],
+  const g = vm.createContext({ Date: localeDate(locale), Number, String, Set, Map, JSON, S: () => ({ questions: [] }), sayBtn: () => '', fileChips: () => '', attsOf: (m) => m.files ?? m.attachments ?? [],
     agent: () => null, tidy: (x) => x, mdx: (x) => x, href: (...p) => `#/${p.join('/')}` });
-  vm.runInContext(['esc', 'hhmm', 'clock', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'short', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'pendingBubble', 'logLine', 'bubble'].map(pick).join('\n')
+  vm.runInContext(['esc', 'hhmm', 'clock', 'OLD_OWNER', 'isMe', 'actorOf', 'P', 'pname', 'avatar', 'ONE', 'short', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'pendingBubble', 'logLine', 'toLine', 'rerouteText', 'THUMB', 'leadMark', 'bubble'].map(pick).join('\n')
     + '\nthis.bubble = bubble; this.pending = pendingBubble; this.logLine = logLine; this.pname = pname; this.avatar = avatar; this.obState = obState;', g);
   return g;
 }
@@ -774,4 +774,52 @@ test('1.2.2 C1: help lines, sidebar rows and times are on the scale', () => {
   assert.match(CSS, /^\.grp > \.gh > \.gname \{[^}]*font: inherit; font-size: 13px;/m);
   assert.match(CSS, /^\.sys > \.faint, \.ev > \.faint \{ font-size: 12px; \}$/m);
   assert.match(APP, /<small class="faint">An absolute path/, 'the help line is a small inside label.fl');
+});
+
+// ── 1.3.0 L1, S4, A5, A6 (knowledge/releases/1.3.0/lead-and-files.html, composer.html, live-agents.html) ──
+const PICTO = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
+test('L1: a lead thumbs-up draws the SVG pill right of the time, "Lead: taken", "Lead took it at HH:MM"; no emoji', () => {
+  for (const locale of ['en-US', 'en-GB']) {
+    const g = chatPage(locale);
+    const taken = new Date(2026, 11, 25, 12, 27).getTime();
+    const html = g.bubble({ id: 'C80', from: 'owner', kind: 'feature', status: 'new', text: 'Check the numbers page.', at: at(12, 26), attachments: [], reactions: [{ by: 'lead', kind: 'thumbsup', at: taken }] });
+    assert.match(html, /You · 12:26<span class="react" role="img" aria-label="Lead: taken" title="Lead took it at 12:27"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="[^"]+"/, locale);
+    assert.doesNotMatch(html, PICTO, 'never an emoji or pictographic character');
+    assert.doesNotMatch(html, /AM|PM/);
+    // an ISO time works the same; an item without reactions, or with another one, draws none
+    assert.match(g.bubble({ id: 'C81', from: 'owner', text: 'x', at: at(1, 2), attachments: [], reactions: [{ by: 'lead', kind: 'thumbsup', at: at(14, 5) }] }), /title="Lead took it at 14:05"/);
+    assert.doesNotMatch(g.bubble({ id: 'C82', from: 'owner', text: 'x', at: at(1, 2), attachments: [] }), /class="react"/);
+    assert.doesNotMatch(g.bubble({ id: 'C83', from: 'owner', text: 'x', at: at(1, 2), attachments: [], reactions: [{ by: 'A51', kind: 'thumbsup', at: 1 }] }), /class="react"/);
+  }
+  const css = fs.readFileSync(path.join(WEB, 'app.css'), 'utf8');
+  const rule = css.match(/^\.react \{([^}]*)\}/m)[1];
+  for (const d of ['height: 20px', 'border: 1px solid var(--ok)', 'color: var(--ok)', 'animation: reactin 160ms']) assert.ok(rule.includes(d), d);
+  assert.match(css, /^\.react svg \{ width: 16px; height: 16px;/m);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.react \{ animation: none; \} \}/);
+});
+
+test('L1: the thumbs-up is kept in the offline copy: web/sw.js saves the payload as it came', async () => {
+  const SW = fs.readFileSync(path.join(WEB, 'sw.js'), 'utf8');
+  const keepNow = SW.slice(SW.indexOf('async function keepNow('), SW.indexOf('\n}\n', SW.indexOf('async function keepNow(')) + 2);
+  const saved = new Map();
+  const g = vm.createContext({ TEXT: 't', JSON, caches: { open: async () => ({}) }, keepText: async (c, url, text) => { saved.set(url, text); } });
+  vm.runInContext(`${keepNow}\nthis.keepNow = keepNow;`, g);
+  const reactions = [{ by: 'lead', kind: 'thumbsup', at: 1766665620000 }];
+  await g.keepNow('/p/proja', { now: 'x', state: { chat: [{ id: 'C80', from: 'owner', text: 'a', reactions }] } });
+  assert.deepEqual(JSON.parse(saved.get('/p/proja/api/state')).state.chat[0].reactions, reactions);
+});
+
+test('S4, A5, A6: where a message went: "To Developer A187", "To Product owner A51 · added to its request", rerouted', () => {
+  const g = chatPage('en-GB');
+  const base = { from: 'owner', text: 'and billing info too', at: at(12, 28), attachments: [] };
+  assert.match(g.bubble({ id: 'C90', ...base, kind: 'talk', to: ['A187'], toRole: 'developer' }), /<div class="bb">\s*<div class="toline">To Developer A187<\/div>/);
+  assert.match(g.bubble({ id: 'C91', ...base, kind: 'talk', to: 'A187', toRole: 'developer' }), /<div class="toline">To Developer A187<\/div>/, 'one id (1.3.0) or a list (1.2.x)');
+  assert.match(g.bubble({ id: 'C92', ...base, kind: 'feature', to: 'A51', toRole: 'product-owner', added: true }), /<div class="toline">To Product owner A51 · added to its request<\/div>/);
+  const re = g.bubble({ id: 'C93', ...base, kind: 'feature', status: 'new', rerouted: 'A51', reactions: [{ by: 'lead', kind: 'thumbsup', at: at(12, 29) }] });
+  assert.match(re, /<div class="rerouted">A51 had finished, so this went to the lead as a feature\.<\/div>/);
+  assert.doesNotMatch(re, /class="toline"/, 'it went to the lead, not to A51');
+  assert.match(re, /class="react"/, 'with the lead\'s thumbs-up');
+  assert.doesNotMatch(g.bubble({ id: 'C94', ...base, kind: 'feature' }), /toline|rerouted/, 'a message to the lead names no one');
+  // the 1.2.x "Feature noted." from an older lead still shows as a message (W1)
+  assert.match(g.bubble({ id: 'C95', from: 'lead', kind: 'ack', text: 'Feature noted. The product owner takes it from here; I will bring you their questions.', at: at(12, 27), attachments: [] }), /Feature noted\./);
 });

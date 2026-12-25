@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releases and boxes</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="composer.html">Composer</a><a href="live-agents.html">Live agents</a><a href="lead-and-files.html">Lead and files</a><a href="releases-and-boxes.html" class="on">Releases and boxes</a><a href="security-and-data.html">Security and data</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Releases and boxes</h1>
+  <p class="sub">1.3.0 One Send and live agents · the owner's C68 (Releases group) and C71 (no autofill pop-up), plus four carried page fixes</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Releases and boxes" src="assets/releases-and-boxes.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Versions nest under their minor with the last patch's status; no box opens the browser's password pop-up.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What the owner gets</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>No red / green / yellow roadmap bar in the Releases group.</td><td>Gate</td></tr>
+      <tr><td>R2</td><td>One row per minor ("1.2.x") with v0, v1, v2, v3 inside it.</td><td>Gate</td></tr>
+      <tr><td>R3</td><td>A minor row shows its last patch's status chip; a click opens that patch's release page.</td><td>Gate</td></tr>
+      <tr><td>R4</td><td>What is open, and the states (none yet, one release, building, failed and patching).</td><td>Gate</td></tr>
+      <tr><td>B1</td><td>No filter, search or text box opens the browser's password, autofill or saved-values pop-up.</td><td>Gate</td></tr>
+      <tr><td>X1</td><td>The checkbox tick colour comes from the token, not a URL-encoded hex (1.2.3 F122, later L2).</td><td>Gate</td></tr>
+      <tr><td>X2</td><td>On a phone the closed sidebar drawer takes no Tab stops (1.2.2 later L5).</td><td>Gate</td></tr>
+      <tr><td>X3</td><td>Sidebar heads Releases and Memory and home Settings help lines are 13 px (1.2.2 later L3, L4).</td><td>Target</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner</h2>
+  <p>C68: "in roadmap plz fix the bars, it shows red, green yellow, remove it completely or plz show the last patch
+  versions status. and on click open the last patch release's page. also can we make the version nested. so 1.2.X then
+  inside there is v0 v1 v2 v3 like that." The product owner picked "show the last patch's status" and removes the bar.</p>
+  <p>C71: "there is this bug too, where on search it shows me this native pass widget." (Safari's "Enable Password
+  AutoFill" pop-up over the switcher filter.)</p>
+
+  <h2>Inventory: today's Releases group</h2>
+  <table>
+    <thead><tr><th>Part today</th><th>1.3.0</th></tr></thead>
+    <tbody>
+      <tr><td>Head "Releases" with chevron and "roadmap N of M"</td><td>Stays (text only)</td></tr>
+      <tr><td>Roadmap bar: one coloured cell per version, patches included</td><td>Removed (R1)</td></tr>
+      <tr><td>"N more planned · &lt;version&gt;" line</td><td>Stays, under the head</td></tr>
+      <tr><td>One row per release, newest first, version + title + stage chip</td><td>Moves inside its minor row as "v&lt;patch&gt;" (R2)</td></tr>
+      <tr><td>Inside a release: Release document, Thread (count), DEV, QAQC, DEPLOY groups</td><td>Stay, inside each v row, unchanged</td></tr>
+      <tr><td>"No release yet" when there is none</td><td>Stays</td></tr>
+      <tr><td>Open release expanded, others collapsed (follows the stage)</td><td>R4</td></tr>
+    </tbody>
+  </table>
+
+  <h2>R1 to R3 Nested versions</h2>
+  <div class="mocks">
+    <div class="desk" style="width:300px">
+      <div style="font-size:10px;line-height:19px">
+        <div style="color:#8a94a2">v RELEASES <span style="float:right">roadmap 3 of 4</span></div>
+        <div style="color:#8a94a2;font-style:italic">1 more planned · 1.4.0</div>
+        <div>v <b>1.3.x</b> One Send and live... <span style="float:right;border:1px solid #f2c14e;color:#f2c14e;border-radius:8px;padding:0 4px;line-height:14px">BUILDING</span></div>
+        <div style="padding-left:14px">v <b>v0</b> <span style="color:#8a94a2">One Send and...</span> <span style="float:right;border:1px solid #f2c14e;color:#f2c14e;border-radius:8px;padding:0 4px;line-height:14px">BUILDING</span></div>
+        <div style="padding-left:30px;color:#c5cbd3">Release document<br>Thread 12<br>DEV 3/6<br>QAQC 0/4<br>DEPLOY 0/1</div>
+        <div>&gt; <b>1.2.x</b> A better-looking... <span style="float:right;border:1px solid #4cc38a;color:#4cc38a;border-radius:8px;padding:0 4px;line-height:14px">ACHIEVED</span></div>
+        <div>&gt; <b>1.1.x</b> Safe and clean 1.0 <span style="float:right;border:1px solid #4cc38a;color:#4cc38a;border-radius:8px;padding:0 4px;line-height:14px">ACHIEVED</span></div>
+        <div style="color:#8a94a2;border-top:1px solid #2a313c;margin-top:6px">1.2.x opened:</div>
+        <div style="padding-left:14px">&gt; <b>v3</b> <span style="color:#8a94a2">Patch of 1.2.2</span> <span style="float:right;color:#4cc38a">ACHIEVED</span></div>
+        <div style="padding-left:14px">&gt; <b>v2</b> <span style="color:#8a94a2">Patch of 1.2.1</span> <span style="float:right;color:#ef6b6b">PATCHED</span></div>
+        <div style="padding-left:14px">&gt; <b>v1</b> <span style="color:#8a94a2">Patch of 1.2.0</span> <span style="float:right;color:#ef6b6b">PATCHED</span></div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">A better-looking...</span> <span style="float:right;color:#ef6b6b">PATCHED</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">The sidebar at 260 px. Chips use the stage names and colours they use today.</p>
+  <ul>
+    <li><strong>R1</strong>: the coloured bar is gone on every width, the drawer included. Nothing replaces it; the head
+    keeps "roadmap N of M".</li>
+    <li><strong>R2 minor row</strong>: one per MAJOR.MINOR that has a release, newest first: chevron, "&lt;major&gt;.&lt;minor&gt;.x"
+    in bold, the title of its .0 release (ellipsis), the chip. A minor with only its .0 still gets a minor row with one v0
+    inside.</li>
+    <li><strong>R2 v rows</strong>: inside a minor, one row per release of it, newest patch first: chevron, "v&lt;patch&gt;"
+    in bold ("v0" for 1.2.0, "v3" for 1.2.3), the release's title muted (ellipsis), its own chip. Accessible name and
+    hover title: the full version and title ("1.2.3 Patch of 1.2.2"). Inside a v row: exactly today's release parts.</li>
+    <li><strong>R3 chip</strong>: the minor row's chip is the chip of its newest release (its last patch), the same word
+    and colour as that v row's chip. A failed release that is being patched shows the patch's chip (for example
+    BUILDING), never the red PATCHED of the failed one.</li>
+    <li><strong>R3 click</strong>: a click on the minor row's label opens its newest release's document
+    (<code>#/r/1.2.3/doc</code>); the chevron only opens or closes. A click on a v row's label opens that release's
+    document; its chevron opens or closes it. 44 px rows under 820 px (1.2.0 rule).</li>
+  </ul>
+
+  <h2>R4 Open and states</h2>
+  <table>
+    <thead><tr><th>State</th><th>Shows</th></tr></thead>
+    <tbody>
+      <tr><td>No release yet</td><td>"No release yet" under the head (as today); no minor rows</td></tr>
+      <tr><td>A release open (queued to deploy)</td><td>Its minor row and its v row open; DEV, QAQC, DEPLOY follow the stage (as today); every other minor closed</td></tr>
+      <tr><td>Nothing open</td><td>The newest minor open with its newest v row closed; the rest closed</td></tr>
+      <tr><td>Owner opened or closed a minor or v row</td><td>Kept on the device (localStorage <code>orch.groups.&lt;project&gt;</code>, as R&amp;D and Memory) until the stage of that release changes</td></tr>
+      <tr><td>Before the first payload / offline</td><td>From the saved copy, the same rows; no saved copy: the head only</td></tr>
+    </tbody>
+  </table>
+  <p>The badge, unread counts and every other sidebar group are unchanged. The same nesting applies in every project's
+  sidebar (other projects' versions, for example 5.1.x).</p>
+
+  <h2>B1 No autofill pop-up</h2>
+  <ul>
+    <li>No text box on the page opens the browser's password pop-up ("Enable Password AutoFill", a key icon, iCloud
+    Passwords), a saved-logins list, a contact or address autofill, or a list of earlier entries. Only a real password
+    field may; the page has none today.</li>
+    <li>Boxes it covers (every <code>input</code>, <code>textarea</code> and editable element on every route): the
+    switcher "Filter projects", every composer box, form "Other..." and "Add a note (optional)", R&amp;D approval Edit and
+    Reject reason, every home Settings field, every project Settings field, New project form fields, the lightbox, and any
+    box that 1.3.0 adds.</li>
+    <li>How (autocomplete attributes, field names, types) is the developer's choice; a test lists every box on every route
+    and checks each carries the chosen attributes, so a new box without them fails.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Browser</th><th>How QAQC checks</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>Safari on macOS (Passwords enabled, one saved login for the scratch address)</td><td>Focus and type in every box above at 1440 px and in responsive mode at 390 px</td><td>No pop-up, no key icon</td></tr>
+      <tr><td>Chrome on macOS (one saved address and one saved login)</td><td>Same, at 1440 px and 390 px emulation</td><td>No pop-up, no saved-values list</td></tr>
+      <tr><td>Safari on an iPhone</td><td>Not measured by QAQC (no device); the owner checks after the release</td><td>Recorded as not measured</td></tr>
+    </tbody>
+  </table>
+
+  <h2>X1 to X3 Carried page fixes</h2>
+  <table>
+    <thead><tr><th>Row</th><th>From</th><th>Expectation</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>X1</td><td>1.2.3 later L2, F119 / F122</td><td>The checkbox tick colour is <code>var(--accent-ink)</code>; no URL-encoded colour (<code>%23</code>) in a <code>data:</code> URL anywhere in web/ CSS. The tick looks the same as today.</td><td>grep <code>%23</code> in web/*.css = 0; screenshot of a checked box at 1440 px before and after match</td></tr>
+      <tr><td>X2</td><td>1.2.2 later L5</td><td>Under 820 px, with the drawer closed, Tab never lands on a sidebar control: from the top bar the next Tab stop is in the content. With the drawer open, Tab moves through it and Escape closes it and returns focus to the menu button.</td><td>390 px, every route: 20 Tab presses from the top, focus always visible on screen</td></tr>
+      <tr><td>X3</td><td>1.2.2 later L3, L4</td><td>Sidebar section heads (Releases, Memory) and home Settings help lines have a computed size of 13 px.</td><td>getComputedStyle at 1440, 1024, 390 px (Target: a miss goes to jo later)</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

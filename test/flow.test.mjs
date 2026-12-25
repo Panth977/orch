@@ -48,7 +48,8 @@ test('paused, or no message from the owner yet: nothing starts', () => {
 test('a whole release: intake, question, roadmap, plan, tasking with a remark, build, QAQC, knowledge, next', () => {
   const s = fresh();
   apply(s, 'chat.send', { text: 'Build me this product', attachments: ['/tmp/repo.zip'] }, OWNER);
-  assert.match(lastChat(s), /product owner/);
+  assert.equal(lastChat(s), 'Build me this product', 'no "Feature noted." message (1.3.0 L2)');
+  assert.deepEqual(s.chat.at(-1).reactions.map((r) => [r.by, r.kind]), [['lead', 'thumbsup']], 'the lead took it (L1)');
   let [j] = only(decide(s, cfg), 'product-owner', 'intake');
   const po = start(s, j);
   // A question goes to the owner's chat through the lead; their reply resumes the product owner.
@@ -326,7 +327,8 @@ test("The owner's bug goes to QAQC; confirmed, it becomes a patch of the achieve
   r.stages.achieved = { started_at: new Date().toISOString() };
   r.next_asked = true;
   apply(s, 'chat.send', { text: 'the dock flickers', kind: 'bug' }, OWNER);
-  assert.match(lastChat(s), /QAQC/);
+  assert.equal(lastChat(s), 'the dock flickers', 'no "Bug noted." message (1.3.0 L2)');
+  assert.equal(s.chat.at(-1).reactions[0].kind, 'thumbsup');
   const [j] = only(decide(s, cfg), 'qaqc', 'bug');
   const a = start(s, j);
   assert.throws(() => apply(s, 'chat.send', { text: 'x' }, as(a)), /jo room say/);

@@ -19,6 +19,11 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createProject, updateProject } from '../lib/projects.mjs';
 import { openStore } from '../lib/store.mjs';
+import { markOff } from '../lib/runner.mjs';
+
+// The approvals here come from the test, tokenless, as the owner's terminal would. An engine started by a test that
+// itself runs at nice 11 (inside an agent session) has the agent mark off (1.3.0 G1g) and refuses them all.
+const MARK_OFF = markOff() && `this test runs at nice ${os.getPriority()}: its engine has the agent mark off (G1g) and refuses the owner's tokenless approvals too; run it at normal priority`;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,6 +35,7 @@ const ONLY_RND = "Only a project's R&D thread sends a message to a Lead room.";
 const ONLY_OWNER = 'Only the owner approves a message to a Lead room.';
 const NOT_TO = (id) => `No project ${id} to send to (jo project list shows them).`;
 const CAP = '10 messages already wait for the owner; send more once they are decided.';
+// The acknowledgement texts before 1.3.0: never posted again (L2), and an approved R&D message gets no thumbs-up (L1).
 const ACK_FEATURE = 'Feature noted. The product owner takes it from here; I will bring you their questions.';
 const ACK_BUG = 'Bug noted. QAQC reproduces it first, then it becomes a patch release.';
 const MB = 1024 * 1024;
@@ -77,7 +83,7 @@ function engine(home, port) {
   return p;
 }
 
-test('R&D messages: send, refusals, approve, edit, reject, delivered once, counts, outcome, restart', { timeout: 240_000 }, async () => {
+test('R&D messages: send, refusals, approve, edit, reject, delivered once, counts, outcome, restart', { timeout: 240_000, skip: MARK_OFF }, async () => {
   const { dir, home, clone } = scratch();
   const port = 47100 + Math.floor(Math.random() * 800);
   const ROOT = `http://127.0.0.1:${port}`;
@@ -209,8 +215,8 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
     assert.match(it.files[0].url, /^\/p\/projb\/media\/lm-/);
     assert.equal(await (await fetch(`${ROOT}${it.files[0].url}`)).text(), 'png-bytes');
     const bChat = (await state(B)).chat;
-    const ack = bChat[bChat.indexOf(bChat.find((m) => m.id === c1)) + 1];
-    assert.deepEqual([ack.from, ack.kind, ack.text], ['lead', 'ack', ACK_FEATURE], 'the same acknowledgement as an owner feature');
+    assert.equal(bChat.filter((m) => m.from === 'lead' && [ACK_FEATURE, ACK_BUG].includes(m.text)).length, 0, 'no acknowledgement message (1.3.0 L2)');
+    assert.equal(bChat.find((m) => m.id === c1).reactions, undefined, 'not the owner\'s: no thumbs-up (1.3.0 L1)');
     let m1 = (await msgs()).find((m) => m.id === 'RM1');
     assert.equal(m1.status, 'sent');
     assert.equal(m1.deliveredAs, c1);
@@ -241,7 +247,8 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
     items = await rndItems();
     assert.equal(items.length, 2);
     assert.deepEqual([items[1].kind, items[1].text, items[1].via.edited, items[1].attachments.length], ['bug', 'The cache keeps the oldest video.', true, 5]);
-    assert.equal((await state(B)).chat.filter((m) => m.kind === 'ack' && m.text === ACK_BUG).length, 1);
+    assert.equal((await state(B)).chat.filter((m) => m.kind === 'ack' && [ACK_FEATURE, ACK_BUG].includes(m.text)).length, 0);
+    assert.ok((await state(B)).chat.filter((m) => m.from === 'rnd').every((m) => !m.reactions), 'no thumbs-up on an approved R&D message');
 
     // ── Reject with a reason (up to 500) ──
     r = await cmd(A, 'lead.reject', { id: 'RM3', reason: 'r'.repeat(501) });

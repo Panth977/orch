@@ -63,7 +63,7 @@ test('a crash is resumed in the same session, then gives up and wakes the main o
   assert.equal(calls.length, 3);
   assert.ok(calls[1].args.includes('--resume'));
   assert.equal(calls[1].args[calls[1].args.indexOf('--resume') + 1], a.session_id);
-  assert.match(calls[1].args[1], /stopped unexpectedly/);
+  assert.match(calls[1].prompt, /stopped unexpectedly/);
 });
 
 test('the time limit stops a run and resumes it with "carry on"', async () => {
@@ -173,7 +173,7 @@ test('waiting on a question, then the answer resumes it', async () => {
   resumeAgent(cfg, state, state.agents.find((x) => x.id === j.resume));
   await settle(cfg, state, a);
   assert.equal(a.status, 'done');
-  assert.match(plan().calls[1].args[1], /This one/);
+  assert.match(plan().calls[1].prompt, /This one/);
 });
 
 test('after an engine restart a dead agent is resumed, a finished one is read', async () => {

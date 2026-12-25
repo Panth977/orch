@@ -34,7 +34,8 @@ test('api: tokens, sanitizing, demo read-only, files, upload', async () => {
     assert.equal(r.status, 400); // an agent cannot write in the owner's chat
     r = await post('/api/cmd', { name: 'chat.send', args: { text: 'Build it', kind: 'feature' } }); // The owner, from this Mac
     assert.equal(r.status, 200);
-    assert.equal(store.state.chat.at(-1).from, 'lead'); // the lead acknowledges
+    assert.equal(store.state.chat.at(-1).from, 'owner'); // the lead takes it with a thumbs-up, no message (1.3.0 L1, L2)
+    assert.deepEqual(store.state.chat.at(-1).reactions.map((x) => x.kind), ['thumbsup']);
     const up = await (await fetch(`${base}/api/upload?name=repo.zip`, { method: 'POST', body: 'PK' })).json();
     assert.ok(fs.existsSync(up.path));
 

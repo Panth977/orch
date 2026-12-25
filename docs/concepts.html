@@ -121,13 +121,21 @@ resolved. A remark to a persona becomes that persona's next job. While a release
 and talks to them directly; the lead only opens the door. Several agents can be in the room; each message of the owner
 names who it is for. An agent leaves with what was settled (<code>jo room leave</code>), which goes to the release thread,
 and to the product owner with <code>--product</code>.</p>
-<p>The owner's message reaches an agent three ways (<code>lib/room.mjs</code>):</p>
+<p>The owner's message reaches an agent by the state the agent is in (1.3.0, <code>lib/room.mjs</code>,
+<code>lib/runner.mjs</code>):</p>
+<p>Working: written into its running session at once; standing by in jo room wait: returned at once; ended: resumed with it. Each message once.</p>
 <ol>
+  <li>it works (its <code>claude</code> process runs and has not given its outcome): the message is written into
+  that session within 2 s, with a first line saying who it is from and where to answer; Claude Code decides when the
+  agent reads it, and orch keeps no queue of its own;</li>
   <li>it stands by in <code>jo room wait</code>: the held request returns at once;</li>
-  <li>it is busy: a hook after its next tool call shows the message (one flag file per agent);</li>
   <li>its run ended: its session is resumed with the message, before any other job.</li>
 </ol>
-<p>While a form or an agent in the room waits for the owner, the engine rings on its machine at once and then every
+<p>The same holds for the owner's messages in an R&amp;D, Main agent or Setup thread. A message reaches the agent once,
+in the order sent; if writing into the session fails, it takes the ended path. In the Lead room, while a product owner
+job started from an owner message works, the Send menu offers "Product owner A51 · add to its request": the message
+goes into that running session and no second product owner job starts. If the job ended first, the message goes to
+the lead as a normal feature, and the room says "A51 had finished, so this went to the lead as a feature."</p><p>While a form or an agent in the room waits for the owner, the engine rings on its machine at once and then every
 <code>bellEveryMin</code> (60) minutes (<code>lib/bell.mjs</code>), but not within 5 minutes of the owner's last message
 in that talk. An open page on another device rings too, after the first click on it.</p>
 

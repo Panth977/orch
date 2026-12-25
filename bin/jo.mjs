@@ -30,6 +30,18 @@
 //   jo room wait [--min 9]                        stand by until they write (Bash timeout 600000); prints what they wrote
 //   jo room leave --text "what was settled" [--product]   settled: leave. --product: they decided something about the
 //                                                 product; the product owner gets it as a remark
+//   jo room hook                                  (Claude Code runs it after a tool call when news waits that was not
+//                                                 written into the session: a form answer, the owner ending the talk)
+//   A file for the owner goes as an attachment, never as a path. A text the owner reads (room join, say, leave, ask,
+//   lead-message, attach) naming an existing local file it does not attach is refused, exit 1, nothing posted:
+//                                                 Attach the file instead of naming its path: --file /tmp/x/shot.png
+//   (not checked: thread post, remark, task remark, ops done). The owner's messages while you work come into your
+//   session as a user message that says who wrote and where to answer.
+//   jo attach <path> [<path>...] [--text "one line"]   an R&D, Main agent or Setup thread: one message with the files
+//                                                 as chips (1-5 files of at most 20 MB, from the repository, the clone or
+//                                                 a temp folder; copied at once). Refusals: No such file: <path> | Not a
+//                                                 file: <path> | <name> is over 20 MB | At most 5 files per jo attach |
+//                                                 Attach files from the repository or a temp folder: <path>
 //   jo read <doc.html|doc folder> [--all]         a document as compact Markdown (read documents this way, not raw HTML)
 //   jo doc new <folder> --title "..." [--pages "Expectations,Design"]   start an HTML document (index + pages + assets/doc.css)
 //   jo doc check <folder|page.html>               broken links, missing media; what a person will see
@@ -90,6 +102,7 @@
 //   jo install | uninstall                   launchd: the engine and the doctor survive reboots
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { homeUrl, loadConfig, ROOT } from '../lib/config.mjs';
 import { movedText } from '../lib/projects.mjs';
@@ -157,7 +170,7 @@ async function api(p, init, base = needProject()) {
   let res;
   try { res = await fetch(base + p, { ...init, headers }); } catch (e) { if (p.startsWith('/api/room/')) throw e; die(`The engine is not answering at ${base}. Start it with: jo up`); }
   const body = await res.json().catch(() => ({ error: `${res.status} (not orch?)` }));
-  if (!res.ok) die(`error: ${body.error}`);
+  if (!res.ok) die(body.exact ? body.error : `error: ${body.error}`); // a refusal whose text is the whole answer (1.3.0 F2, F3)
   return body;
 }
 const cmd = async (name, args) => {
@@ -271,6 +284,10 @@ async function main() {
     case 'wait': return waitFor();
     case 'video': return videoCmd(pos[1], flags);
     case 'lead-message': return leadMessage();
+    case 'attach': { // the Main agent has no project: its thread is home's
+      const args = { paths: pos.slice(1).map((f) => (f.startsWith('~/') ? path.join(os.homedir(), f.slice(2)) : path.resolve(f))), text: flags.text };
+      return BASE ? cmd('attach', args) : console.log(JSON.stringify(await homeCmd('attach', args), null, 2));
+    }
     case 'remark': return cmd('remark', { to: flags.to, text: flags.text ?? pos.slice(1).join(' '), task: flags.task, refs: flags.refs, release: flags.release });
     case 'chat': return chat();
     case 'say': return cmd('chat.send', { to: pos[1], text: flags.text ?? pos.slice(2).join(' '), attachments: await uploads() });
@@ -338,7 +355,7 @@ async function leadMessage() {
 async function ask() {
   if (!flags.form) die('jo ask --form form.json --video q.tsvg   (form.json = { "title": "one line", "questions": [{ "id", "q", "options": [...], "recommended": 0, "why" }] })');
   const form = readJson(flags.form);
-  return cmd('ask', { title: flags.title ?? form.title, form, video_html: await videoPage(), release: flags.release, must_answer: flags['must-answer'] ?? form.must_answer });
+  return cmd('ask', { title: flags.title ?? form.title, form, video_html: await videoPage(), video_src: flags.video ? path.resolve(flags.video) : undefined, release: flags.release, must_answer: flags['must-answer'] ?? form.must_answer });
 }
 
 // jo wait: agents waited 29 of 66 hours in 5.0.0, mostly in `sleep 590` loops that overslept a finished run by minutes
@@ -377,7 +394,7 @@ async function waitFor() {
 // ── the main room ─────────────────────────────────────────────────────────
 async function roomSay(name, text) {
   const options = typeof flags.options === 'string' ? flags.options.split('|') : [];
-  return cmd(name, { topic: flags.topic, text, options, attachments: await uploads(), video_html: await videoPage() });
+  return cmd(name, { topic: flags.topic, text, options, attachments: await uploads(), video_html: await videoPage(), video_src: flags.video ? path.resolve(flags.video) : undefined });
 }
 function roomNext(wait) { return api(`/api/room/next?wait=${wait}`); }
 /** Stands by in the room. Short requests in a row, so an engine restart in between costs nothing. */

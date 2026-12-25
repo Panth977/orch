@@ -187,7 +187,6 @@ a.tid:hover { color: var(--accent); }
 .cnt { font: 700 12px var(--mono); border-radius: 6px; padding: 1px 7px; background: var(--panel3); color: var(--text2); }
 .cnt.hot { background: var(--accent); color: var(--accent-ink); }
 .cnt.live { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
-.rm { padding: 0 10px 8px 24px; }
 
 /* ── chips ───────────────────────────────────────────────────────────── */
 .chip { display: inline-flex; align-items: center; gap: 5px; font: 600 12px var(--sans); letter-spacing: .02em; text-transform: uppercase; border-radius: 6px; padding: 2px 7px; border: 1px solid var(--line2); color: var(--text2); white-space: nowrap; }
@@ -260,22 +259,7 @@ h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .stats div { display: flex; flex-direction: column; align-items: flex-end; }
 .stats b { font: 650 20px var(--sans); letter-spacing: -.02em; }
 .stats span { font-size: 12px; color: var(--text3); }
-.rmbar { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; }
-.rmbar .cell { position: relative; border-radius: 10px; padding: 10px 12px 12px; background: color-mix(in srgb, var(--c) 10%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); display: flex; flex-direction: column; gap: 2px; overflow: hidden; transition: transform .12s; }
-.rmbar .cell::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--c); }
-.rmbar .cell[data-st="planned"] { background: transparent; border-style: dashed; border-color: var(--line2); }
-.rmbar .cell[data-st="planned"]::after { display: none; }
-.rmbar .cell:hover { transform: translateY(-1px); }
-.rmbar .cell .v { font-size: 13px; color: var(--text); }
-.rmbar .cell .t { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rmbar .cell[data-st="planned"] .t, .rmbar .cell[data-st="planned"] .v { color: var(--text3); }
-.rmbar.slim { gap: 3px; }
-.rmbar.slim .cell { height: 7px; padding: 0; border-radius: 6px; border: 0; background: var(--c); }
-.rmbar.slim .cell[data-st="planned"] { background: var(--line); }
-.rmbar.slim .cell::after { display: none; }
-.rmbar .cell[data-st="build"], .rmbar .cell[data-st="qaqc"], .rmbar .cell[data-st="planning"], .rmbar .cell[data-st="tasking"], .rmbar .cell[data-st="knowledge"], .rmbar .cell[data-st="deploy"] { position: relative; }
 /* C7 (1.2.1): the glow of a cell at work is a layer of its own that fades in and out (it was a filter) */
-.rmbar .cell[data-st="build"]::before, .rmbar .cell[data-st="qaqc"]::before, .rmbar .cell[data-st="planning"]::before, .rmbar .cell[data-st="tasking"]::before, .rmbar .cell[data-st="knowledge"]::before, .rmbar .cell[data-st="deploy"]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--text) 14%, transparent); opacity: 0; pointer-events: none; animation: glow 2.4s ease-in-out infinite; }
 @keyframes glow { 50% { opacity: 1; } }
 
 .callout { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), color-mix(in srgb, var(--accent) 3%, transparent)); }
@@ -564,10 +548,6 @@ input:disabled, textarea:disabled { opacity: .55; }
   .hero h1 { font-size: 20px; }
   .stats { gap: 16px; }
   .stats div { align-items: flex-start; }
-  .rmbar .cell .t { display: none; }
-  .rmbar { gap: 4px; }
-  .rmbar .cell { padding: 8px 4px 10px; align-items: center; }
-  .rmbar .cell .v { font-size: 12px; }
   .stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px; }
   .bub { max-width: 92%; }
   .chatlog, .composer, .chathead { padding-left: 12px; padding-right: 12px; }
@@ -659,11 +639,8 @@ input:disabled, textarea:disabled { opacity: .55; }
 .pics { display: flex; flex-wrap: wrap; gap: 6px; } .pics img { max-width: 260px; max-height: 200px; border-radius: 10px; border: 1px solid var(--line2); display: block; }
 .tyl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text3); min-width: 0; padding: 2px 0; } .tyl b { color: var(--text2); font-weight: 600; flex: none; } .tyl:hover b { color: var(--accent); }
 .typing.in { position: static; flex: none; } .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.composer .chatcol { gap: 8px; } .tos { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; } .torow { align-items: center; } .tonote { min-height: 28px; align-items: center; }
-.tos .to { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 550; color: var(--text2); background: var(--panel); border: 1px solid var(--line2); border-radius: 6px; padding: 3px 12px 3px 4px; cursor: pointer; } .tos .to:not(:has(.av)) { padding-left: 12px; } .tos .to:hover { color: var(--text); } .tos .to.on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.tos .to .av.sm { width: 22px; height: 22px; border-radius: 50%; } .tav { position: relative; display: inline-flex; } .tav .warn { position: absolute; right: -5px; bottom: -4px; width: 13px; height: 13px; }
+.composer .chatcol { gap: 8px; }
 button.idl { white-space: nowrap; } .card summary { cursor: pointer; font-weight: 600; }
-@media (max-width: 760px) { .torow { align-items: flex-start; } .torow > .faint { display: none; } .tos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .tos .to { flex: none; } }
 /* read-aloud (web/say.js): the speaker button, the word being said, the TTS page */
 .saybtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 20px; margin: 0 6px 0 0; padding: 0; vertical-align: middle; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel2); color: var(--text2); cursor: pointer; }
 .saybtn:hover { color: var(--accent); border-color: var(--accent); }
@@ -806,8 +783,6 @@ ol.todo li[data-s="skipped"] { opacity: .55; }
   .composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 6px; }
   .composer .chatcol { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
   .composer .chatcol > * { flex: 1 1 100%; min-width: 0; }
-  .composer .chatcol > .torow, .composer .chatcol > .tonote { flex: 0 1 auto; min-height: 0; }
-  .composer .tonote > span.faint { display: none; }
   .composer textarea { font-size: 16px; min-height: 44px; }
   .qvideo { border-radius: 10px; }
 }
@@ -993,7 +968,7 @@ body { font: 14px/1.5 var(--sans); }
 h1 { font-size: 20px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn:focus-visible, .node > a:focus-visible, .gname:focus-visible, .qopt:focus-visible, .swrow:focus-visible, .tw:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.btn, .seg > *, .node, .node > a, .pcard, .swrow, .tile, .acard, .qopt, .iconbtn, .tb, .tw, .gname, .rep, .tos .to { transition: background-color var(--t-hover) var(--ease), border-color var(--t-hover) var(--ease), color var(--t-hover) var(--ease), transform var(--t-hover) var(--ease); }
+.btn, .seg > *, .node, .node > a, .pcard, .swrow, .tile, .acard, .qopt, .iconbtn, .tb, .tw, .gname, .rep, .smi { transition: background-color var(--t-hover) var(--ease), border-color var(--t-hover) var(--ease), color var(--t-hover) var(--ease), transform var(--t-hover) var(--ease); }
 .pcard:hover, .tile:hover, .acard:hover { background: var(--raised); }
 
 /* D3: one top bar, 48 px, --bg with a hairline; the menu button, the breadcrumb, the view's actions on the right */
@@ -1031,7 +1006,7 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
 .node .cnt.hot, .cnt.hot { background: var(--accent); color: var(--accent-ink); }
 .grp { display: flex; flex-direction: column; }
 .grp > .gh > .gname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; color: var(--text); border: 0; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; border-radius: 6px; }
-.grp.sec-head > .gh > .gname { font: 600 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.grp.sec-head > .gh > .gname { font: 600 13px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .grp.sec-head > .gh:hover > .gname { color: var(--text); }
 .grp.rel > .gh > .gname { font-weight: 550; }
 .grp > .gb { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-group) var(--ease); }
@@ -1155,7 +1130,7 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
 /* the toast rises 8 px and fades in, fades out (180 ms); dropdowns and menus fade and drop 4 px (140 ms) */
 .toast { background: var(--raised); border-color: var(--line-2); box-shadow: var(--shadow-float); animation: rise var(--t-toast) var(--ease); transition: opacity var(--t-toast) var(--ease); }
 .toast.out { opacity: 0; }
-.mmenu, .attmenu { animation: drop var(--t-drop) var(--ease); }
+.mmenu, .attmenu, .sendmenu { animation: drop var(--t-drop) var(--ease); }
 @keyframes drop { from { opacity: 0; transform: translateY(-4px); } }
 .ost { transition: opacity var(--t-fade) var(--ease); opacity: 1; }
 .ost:not(.ok):not(.bad) { opacity: 0; }
@@ -1173,7 +1148,7 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .node, .node > a, .gname, .swrow, .earow { min-height: 44px; }
   .tw, .tw-sp { width: 44px; min-height: 44px; }
   .tb { min-width: 44px; min-height: 44px; }
-  .btn, .seg > *, .tos .to, .qopt, .rep, .iconbtn, button.idl { min-height: 44px; }
+  .btn, .seg > *, .qopt, .rep, .iconbtn, button.idl { min-height: 44px; }
   .iconbtn { min-width: 44px; }
   .qopts { flex-direction: column; margin-left: 0; }
   .qopt { width: 100%; justify-content: space-between; }
@@ -1197,9 +1172,6 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .saybtn { min-width: 44px; height: 44px; border-color: transparent; background: transparent; margin: -12px 0 -12px -10px; }
   .saybtn:not([data-st="idle"]) { background: transparent; color: var(--accent); border-color: transparent; }
   .tts .vopt { min-height: 44px; align-items: center; }
-  .rmbar.slim .cell { height: 44px; background: linear-gradient(var(--c), var(--c)) center / 100% 7px no-repeat; }
-  .rmbar.slim .cell[data-st="planned"] { background: linear-gradient(var(--line), var(--line)) center / 100% 7px no-repeat; }
-  .rmbar.slim { margin-block: -18px; }
   .fl.chk { min-height: 44px; }
   .fl.chk input[type=checkbox] { flex: none; }
   /* D1 (1.2.1): the targets 1.2.0 left under 44 x 44. Each grows by padding or a box; the text keeps its look (a
@@ -1216,7 +1188,6 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .morebtn { display: inline-flex; align-items: center; }
   .att button, .att .attb { min-width: 44px; min-height: 44px; margin-block: -12px; }
   .fl input[type=color] { width: 44px; height: 44px; }
-  .rmbar.slim .cell::before { inset: calc(50% - 3.5px) 0; }
   /* links inside a line of text (orch Settings, the task page's facts, task ids) and the DEV list rows */
   .orchline a, .facts a, .rhead a, a.tid, .rb a.mono { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin-block: -12px; }
   .tlist .trow { min-height: 44px; }
@@ -1234,7 +1205,10 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   /* the form checkbox: a 44 px box (a native checkbox ignores padding), its 22 px square drawn inside a transparent
      border, the negative margin keeps the row as it was; the focus ring sits 2 px off the square */
   .fl.chk input[type=checkbox] { appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 44px; height: 44px; margin: -11px; padding: 0; border: 11px solid transparent; border-radius: 14px; background: var(--bg) content-box; box-shadow: inset 0 0 0 1.5px var(--line2); cursor: pointer; outline-offset: -9px; }
-  .fl.chk input[type=checkbox]:checked { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='%231d1405' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat content-box; box-shadow: none; }
+  /* X1 (F122): the tick is a mask over var(--accent-ink), so it follows the token; no colour inside a data: URL */
+  .fl.chk { position: relative; }
+  .fl.chk input[type=checkbox]:checked { background: var(--accent) content-box; box-shadow: none; }
+  .fl.chk:has(input[type=checkbox]:checked)::before { content: ""; position: absolute; left: 3px; top: 50%; width: 16px; height: 16px; margin-top: -8px; pointer-events: none; background: var(--accent-ink); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
 }
 /* D4 (1.2.1): the Logo row of New project and project Settings wraps: swatch, text field, Upload picture, Colour */
 .logorow { flex-wrap: wrap; row-gap: 8px; }
@@ -1256,3 +1230,56 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
    the Lead room and R&D threads, every Activity time (F107). */
 .fl small { font-size: 13px; }
 .sys > .faint, .ev > .faint { font-size: 12px; }
+
+/* 1.3.0 S3, S4: one composer row: attach, voice note, the box (grows with its lines, web/app.js growBox), Send. In the
+   Lead room Send is split: the left part sends, the right part (one step darker, a 1 px divider) names the target
+   and opens its menu upward (S5, 280 px; a sheet under 820 px). */
+.crow { display: flex; align-items: flex-end; gap: 8px; min-width: 0; position: relative; }
+.crow > .iconbtn, .crow > .attwrap > .iconbtn { width: 40px; height: 40px; }
+#chatText { flex: 1 1 auto; min-width: 160px; resize: none; max-height: none; min-height: 40px; height: 40px; line-height: 20px; padding: 9px 11px; overflow-y: hidden; }
+.split { position: relative; display: flex; flex: none; }
+.split .sp-send { border-top-right-radius: 0; border-bottom-right-radius: 0; min-height: 40px; }
+.split .sp-to { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); background: color-mix(in srgb, var(--accent) 82%, var(--accent-ink)); min-height: 40px; max-width: 108px; display: inline-flex; align-items: center; gap: 4px; padding-left: 10px; padding-right: 8px; }
+.split .sp-to:hover { background: color-mix(in srgb, var(--accent) 72%, var(--accent-ink)); }
+.split .sp-to svg { width: 12px; height: 12px; flex: none; }
+.crow > #sendBtn { min-height: 40px; }
+#sendBtn[disabled] { opacity: .6; cursor: default; }
+#chatText::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sendmenu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 40; width: 280px; background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; padding: 6px; box-shadow: 0 10px 30px var(--scrim); display: flex; flex-direction: column; gap: 4px; }
+.smh { font-size: 12px; font-weight: 650; color: var(--text3); padding: 6px 10px 2px; }
+.sml { display: flex; flex-direction: column; max-height: calc(8 * 40px); overflow-y: auto; }
+.smi { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 40px; padding: 6px 10px 6px 30px; position: relative; border: 0; border-radius: 6px; background: none; color: var(--text); text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
+.smi > span { max-width: 100%; }
+.smi:hover, .smi:focus-visible { background: var(--panel2); }
+.smi[aria-checked="true"]::before { content: ""; position: absolute; left: 11px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--accent); }
+.smi.stale { color: var(--text3); }
+.smi.stale i { font-style: normal; font-size: 12px; color: var(--text3); }
+.toline { font-size: 12px; color: var(--text3); margin-bottom: 2px; }
+.rerouted { font-size: 12px; color: var(--text3); margin-top: 4px; }
+/* L1: the lead's thumbs-up, right of the time: a 16 px SVG in --ok, a 20 px pill with a 1 px --ok border */
+.react { display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 28px; padding: 0 5px; margin-left: 6px; border: 1px solid var(--ok); border-radius: 10px; color: var(--ok); vertical-align: middle; box-sizing: border-box; animation: reactin 160ms var(--ease); }
+.react svg { width: 16px; height: 16px; display: block; }
+@keyframes reactin { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .react { animation: none; } }
+@media (max-width: 819.98px) {
+  .crow { gap: 6px; }
+  .crow > .iconbtn, .crow > .attwrap > .iconbtn { width: 44px; height: 44px; min-width: 44px; }
+  #chatText { min-height: 44px; height: 44px; font-size: 16px; line-height: 22px; padding: 10px 11px; }
+  .split .sp-send, .split .sp-to, .crow > #sendBtn { min-height: 44px; min-width: 44px; }
+  .split .sp-send { padding-left: 12px; padding-right: 12px; }
+  .split .sp-to { max-width: 72px; }
+  .split .sp-send { padding-left: 8px; padding-right: 8px; }
+}
+/* S6: at 390 px the row must fit with a 160 px box: attach, voice note, Send and the target part are 44 px each, so the
+   target part shows its chevron only (its name stays in aria-label, title and the checked menu entry) */
+@media (max-width: 479.98px) {
+  .crow { gap: 4px; }
+  .split .sp-to { width: 44px; padding: 0; justify-content: center; }
+  .split .sp-to .ell { display: none; }
+  .composer { position: relative; }
+  .crow, .split { position: static; }
+  .sendmenu { position: absolute; left: 8px; right: 8px; width: auto; bottom: calc(100% + 4px); }
+  .smi { min-height: 44px; }
+  .sml { max-height: calc(8 * 44px); }
+}
+

@@ -109,8 +109,28 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.2.3', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.2.3');
+test('V1: the version is 1.3.0', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.3.0');
+});
+
+// Release 1.3.0 F1: files for the owner go as attachments. The rule stands word for word in the common brief (so in
+// every persona's prompt) and again in the two thread briefs, R&D and Setup.
+const F1 = [
+  'Every file you give the owner (playground, mockup, screenshot, page, log, video, archive) goes as an attachment:',
+  'jo room say --file <path>, jo ask --video, or jo attach <path> in an R&D, Main agent or Setup thread.',
+  'Never write a local path for the owner to open: they read on the page or a phone and cannot open it.',
+];
+test('F1: every brief says files for the owner go as attachments', () => {
+  for (const f of ['roles/_common.md', 'roles/rnd.md', 'roles/setup.md']) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(t.includes(F1.join('\n') + '\n'), `${f}: the three lines, in order`);
+  }
+  const repo = fs.mkdtempSync(path.join(tmp, 'repo-f1-'));
+  const cfg = { repo, name: 'Demo', owner: OWNER, memoryDir: path.join(repo, 'memory'), commit: true, knowledge: 'knowledge' };
+  for (const role of PERSONAS) {
+    const p = systemPrompt(cfg, { id: 'A1', role });
+    for (const line of F1) assert.ok(p.includes(line), `${role}: ${line.slice(0, 30)}`);
+  }
 });
 
 // The deploy step. Memories made before 1.0.0: today's templates without the new section, plus lines of their own.

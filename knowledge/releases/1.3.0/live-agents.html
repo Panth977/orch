@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live agents</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="composer.html">Composer</a><a href="live-agents.html" class="on">Live agents</a><a href="lead-and-files.html">Lead and files</a><a href="releases-and-boxes.html">Releases and boxes</a><a href="security-and-data.html">Security and data</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Live agents</h1>
+  <p class="sub">1.3.0 One Send and live agents · the owner's C68 (agents like Claude Code) and C80 (add to a running product owner job)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Live agents" src="assets/live-agents.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">A message to a working agent goes into its running session at once; a follow-up can join the product owner already on it.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What the owner gets</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>A1</td><td>A message the owner sends to an agent that is working goes into that agent's running session within 2 s, like typing into Claude Code while it works.</td><td>Gate</td></tr>
+      <tr><td>A2</td><td>Which messages: the owner's room messages, R&amp;D / Main agent / Setup thread messages, messages added to a product owner job.</td><td>Gate</td></tr>
+      <tr><td>A3</td><td>Each message reaches the agent exactly once, in the order sent; orch keeps no queue of its own.</td><td>Gate</td></tr>
+      <tr><td>A4</td><td>An agent that is not working: as today (room wait answers at once; an ended session is resumed with it).</td><td>Gate</td></tr>
+      <tr><td>A5</td><td>A follow-up sent to "Product owner A51 · add to its request" goes into A51's session; no second product owner job starts.</td><td>Gate</td></tr>
+      <tr><td>A6</td><td>If that job ended first, the message goes to the lead as a normal feature, and the thread says so.</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner</h2>
+  <p>C68: "make the orch all agents behave as close to claude code as possible, so on new msg send which agent is working
+  goes into the transcription anyway, claude has its own mechenics to que the msg and stuff. we dont have to do it for
+  claude."</p>
+  <p>C80: "on every msg it seem to go into 2 diff agents, can we make it so that if the processing product owner agent is
+  working and analizing last req, then i can choose that agent and send the msg to them."</p>
+
+  <h2>Today and after</h2>
+  <table>
+    <thead><tr><th>Agent state when the owner sends</th><th>Today (1.2.3)</th><th>1.3.0</th></tr></thead>
+    <tbody>
+      <tr><td>Working (live session, between or inside tool calls)</td><td>Waits for its next tool call: PostToolUse hook <code>jo room hook</code> with the flag file <code>state/room/&lt;agent&gt;.new</code>. R&amp;D threads: waits for the turn to end.</td><td>Written into the running session within 2 s (A1). Claude Code queues it and the agent reads it at its next step.</td></tr>
+      <tr><td>Standing by in <code>jo room wait</code></td><td>The held request returns at once</td><td>Same</td></tr>
+      <tr><td>Session ended (job gave its outcome, or stopped)</td><td>Resumed with the message, before any other job</td><td>Same (A4)</td></tr>
+      <tr><td>A follow-up feature while a product owner job works on the last one</td><td>A second product owner job starts (seen: A50 and A51 at once)</td><td>The owner can pick the running job in the Send dropdown (A5); default stays Lead · Feature, which still starts a job</td></tr>
+    </tbody>
+  </table>
+
+  <h2>A1 Into the running session</h2>
+  <ul>
+    <li>When the engine has a message for an agent whose session is live (its <code>claude</code> process runs and has not
+    given its outcome), it writes the message into that session as a user message within 2 s of receiving it (measured
+    from the <code>chat.send</code> / <code>rnd.send</code> answer to the line reaching the session).</li>
+    <li>The message text is given as the owner wrote it, with its files (each as its path in <code>state/inbox/</code> or
+    <code>state/media/</code>, as a job gets them today) and one first line saying who it is from and where to answer, for
+    example "Message from the owner in the main room (answer with jo room say):".</li>
+    <li>It shows in the agent's run log (<code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>, <code>/api/log/&lt;agent&gt;</code>)
+    as a user message at the time it was written, so the agent view shows it in order with the agent's own steps.</li>
+    <li>Claude Code itself decides when the agent reads it (its own queue). orch does not hold, merge or re-time it.</li>
+    <li>How the session is kept open for input (stream input, a pipe, a resume) is the developer's choice. It must work for
+    every session the engine starts: release jobs, R&amp;D, Main agent, Setup Agent, main orch, and keep the agent mark
+    (nice 11, security-and-data.html).</li>
+  </ul>
+
+  <h2>A2 Which messages go in</h2>
+  <table>
+    <thead><tr><th>Message</th><th>Into a running session?</th></tr></thead>
+    <tbody>
+      <tr><td>Owner's room message to an agent in the main room (Send dropdown "in the room", option pills, <code>jo say A28</code>)</td><td>Yes</td></tr>
+      <tr><td>Owner's message in an R&amp;D, Main agent or Setup thread while its session works</td><td>Yes</td></tr>
+      <tr><td>Owner's message to "Product owner A51 · add to its request"</td><td>Yes (A5)</td></tr>
+      <tr><td>Owner's Lead · Feature / Lead · Bug</td><td>No: the lead routes it as today (a new job)</td></tr>
+      <tr><td>Remarks between agents, thread posts, form answers</td><td>No: unchanged (a remark is a job; a form answer resumes the asker)</td></tr>
+      <tr><td>R&amp;D message outcome line (RM approved / rejected)</td><td>No: unchanged (put first at the next turn)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>A3 Exactly once, in order</h2>
+  <ul>
+    <li>A message written into a session is never delivered again by any other path: not by <code>jo room wait</code>, not
+    by the PostToolUse hook, not by a resume. Whether the hook and flag file stay is the developer's choice; the count of
+    deliveries is 1.</li>
+    <li>Three messages sent 200 ms apart reach the session in that order.</li>
+    <li>If the write fails (the process died between check and write), the message takes the A4 path; it is not lost and
+    not doubled.</li>
+    <li>No orch queue: orch never holds a message for a live session waiting for a "good moment".</li>
+  </ul>
+
+  <h2>A4 Not working</h2>
+  <ul>
+    <li>Standing by in <code>jo room wait</code>: returns at once with the message (as today).</li>
+    <li>Ended: resumed with the message before any other job (as today); an R&amp;D thread starts or resumes its session.</li>
+    <li>A message that arrives after the session gave its outcome but before the process exits takes this path, never the
+    A1 write.</li>
+    <li>Engine away (owner offline): the message waits in the page outbox and takes A1 or A4 when it reaches the engine.</li>
+  </ul>
+
+  <h2>A5 Add to a running product owner request</h2>
+  <ul>
+    <li>Listed in the Send dropdown (composer.html S5) while a product owner job of kind <code>intake</code> or
+    <code>feature</code> started from an owner chat item has a live session. One entry per such job:
+    "Product owner A51 · add to its request".</li>
+    <li>Choosing it and pressing Send: the engine stores the message in the Lead room with <code>to</code> = the agent id,
+    writes it into that session (A1), and starts no new job. The lead does not route it.</li>
+    <li>The Lead room shows it as the owner's message with "To Product owner A51 · added to its request" above it. When it
+    is written into the session, the lead reacts with the thumbs-up (lead-and-files.html L1).</li>
+    <li>The job's outcome counts the added message as part of the same request (one summary, one product owner).</li>
+  </ul>
+
+  <h2>A6 The job ended first</h2>
+  <ul>
+    <li>If the chosen job has no live session when the message reaches the engine (ended, failed, or ended while the
+    message waited offline), the message is routed as a normal Lead · Feature (a new product owner job as today).</li>
+    <li>The Lead room shows one line under the message: "A51 had finished, so this went to the lead as a feature." and the
+    lead's thumbs-up.</li>
+    <li>Never both: the message is either added to A51 or routed as a feature.</li>
+  </ul>
+
+  <div class="mocks">
+    <div class="desk" style="width:520px">
+      <div style="font-size:10px;color:#8a94a2">Alpha / Lead room</div>
+      <div style="margin:8px 0 0 160px;background:#3a2f1c;border-radius:10px;padding:6px 8px;font-size:10px">
+        <div style="color:#8a94a2;font-size:9px">To Product owner A51 · added to its request</div>
+        and let the user add billing info too.
+        <div style="color:#8a94a2;font-size:9px;text-align:right">You · 12:28 <span style="border:1px solid #4cc38a;border-radius:8px;padding:0 4px;color:#4cc38a">thumbs-up mark</span></div>
+      </div>
+      <div style="margin-top:8px;font-size:10px;color:#8a94a2">Product owner A51 · 4/7 · Write it into Product Knowledge</div>
+    </div>
+  </div>
+  <p class="caption">The follow-up goes to A51; one product owner, not two. The thumbs-up is an SVG mark (lead-and-files.html).</p>
+
+  <h2>Checks</h2>
+  <table>
+    <thead><tr><th>ID</th><th>How to check</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>A1</td><td>Scratch engine, stand-in <code>test/fake-claude.mjs</code> that runs for 30 s and records every input line with its time. The owner sends a room message to it while it runs.</td><td>The line reaches the stand-in within 2 s; it shows in <code>/api/log/&lt;agent&gt;</code> as a user message</td></tr>
+      <tr><td>A2</td><td>Same for an R&amp;D thread session, a Main agent thread, a Setup thread, a product owner job (A5)</td><td>Each within 2 s</td></tr>
+      <tr><td>A3</td><td>3 messages 200 ms apart; then let the stand-in call a tool (the hook path) and end</td><td>3 lines in order; 0 extra deliveries by hook, room wait or resume</td></tr>
+      <tr><td>A4</td><td>Message to an agent in room wait; to an ended job</td><td>Room wait returns at once; the ended job is resumed with it</td></tr>
+      <tr><td>A5</td><td>Owner feature starts job A_n (stand-in runs 30 s); a second message to "add to its request"</td><td>0 new jobs; the message in A_n's input; Lead room shows "To Product owner A_n"</td></tr>
+      <tr><td>A6</td><td>Same, but the job ends 1 s before the second message</td><td>One new product owner job; the line "A_n had finished, so this went to the lead as a feature."</td></tr>
+      <tr><td>A1 real</td><td>On the scratch engine with the real <code>claude</code> once (QAQC, not in npm test): a room message while a job runs a 60 s tool</td><td>The agent's next turn quotes the message; one delivery</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Messages between agents (remarks, thread posts) stay jobs.</li>
+    <li>Interrupting an agent mid tool call (Claude Code's Escape): not in 1.3.0.</li>
+    <li>Adding to a planning, tasking or knowledge job of the product owner: only intake and feature jobs.</li>
+  </ul>
+</main>
+</body>
+</html>

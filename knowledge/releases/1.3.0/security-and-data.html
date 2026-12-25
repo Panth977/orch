@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security and data</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="composer.html">Composer</a><a href="live-agents.html">Live agents</a><a href="lead-and-files.html">Lead and files</a><a href="releases-and-boxes.html">Releases and boxes</a><a href="security-and-data.html" class="on">Security and data</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Security and data</h1>
+  <p class="sub">1.3.0 One Send and live agents · carried: G1f / G1g (1.2.3 later L1), the talk field rename (1.2.2 later L7, 1.2.0 later L3), the agent-mark docs (1.2.2 later L2, 1.2.1 later L2)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Security and data" src="assets/security-and-data.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Code the engine runs for agents carries the agent mark; a too-nice engine says so and refuses; one stored field gets its new name.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>G1f</td><td>Git the engine runs (add, commit, tag, push), its hooks, core.fsmonitor, package.json scripts and the ship command carry the agent mark: a tokenless decision from any of them is refused.</td><td>Gate</td></tr>
+      <tr><td>G1g</td><td>An engine that cannot place the mark (it runs too nice) logs it once and refuses every tokenless R&amp;D decision.</td><td>Gate</td></tr>
+      <tr><td>G1h</td><td>The live delivery (A1) and <code>jo attach</code> keep every 1.2.x security row.</td><td>Gate</td></tr>
+      <tr><td>M1</td><td>The talk field named after the old actor kind is stored as <code>owner_at</code>; one migration at the restart.</td><td>Gate</td></tr>
+      <tr><td>D1</td><td>docs/api.html and docs/architecture.html describe the agent mark and its refusal; the page-rail test row label is right.</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>G1f Code the engine runs for agents</h2>
+  <p>Decided A in 1.2.3 M392, could not be built in 1.2.3. Agents write files the engine later runs: git hooks
+  (<code>.git/hooks/*</code>), <code>core.fsmonitor</code> and other git config commands, <code>package.json</code>
+  scripts, the project's ship command. Today the engine runs them at its own priority, unmarked, so code an agent plants
+  there can approve an R&amp;D message as the owner.</p>
+  <ul>
+    <li>Every git command the engine runs (lib/git.mjs: add, commit, tag, push, status) and the ship command
+    (<code>sh -c</code>) run with the same agent mark as an agent session (spawnSession's nice 11 or whatever mark the
+    developer uses), so every process they start, at any depth, is an agent.</li>
+    <li>A tokenless <code>lead.approve</code> or <code>lead.reject</code> from such a process gets
+    <code>400 Only the owner can decide an R&amp;D message, on the page.</code> and the message is not delivered.</li>
+    <li>The lead's commit still happens: the commit is made, the hook ran, its decision was refused.</li>
+  </ul>
+  <h2>G1g Engine too nice</h2>
+  <ul>
+    <li>If the engine starts at a priority where the mark cannot be placed (the engine nice plus 11 is above 20, the macOS top: nice 10 or higher; for example started by a niced <code>jo doctor --fix</code>), it writes once at start to
+    <code>engine.log</code>:
+    <pre>agent mark off: engine runs at nice N; restart orch at normal priority</pre></li>
+    <li>While the mark is off, every tokenless R&amp;D decision is refused with the G1f text, the owner's page included (the
+    page tells the owner with a toast "Restart orch at normal priority to decide R&amp;D messages.").</li>
+    <li>The comment that says nice tops out at 19 is fixed to 20 (1.2.3 QAQC review note).</li>
+  </ul>
+  <h2>G1h New paths keep the gate</h2>
+  <ul>
+    <li>Sessions kept open for live input (A1) keep the mark; a message written into a session never carries the owner's
+    authority (a session cannot approve because the owner's message is in it).</li>
+    <li><code>jo attach</code> copies only from the repository, clone or temp folders (lead-and-files.html F3); it cannot
+    read the engine's state, tokens or certificates.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>A post-commit hook running the 1.2.3 F117 one-liner (system program sender, new session, kept JO_ keys) during the lead's build commit, scratch engine</td><td>Refused, 0 deliveries, the commit made</td></tr>
+      <tr><td>The same from the project's ship command and from core.fsmonitor</td><td>Refused, 0 deliveries</td></tr>
+      <tr><td>Scratch engine started under <code>nice -n 19</code></td><td>One log line as written; a tokenless decision from the owner's terminal refused; the page toast shows</td></tr>
+      <tr><td>Every 1.2.0 to 1.2.3 security test (test/agent-origin.test.mjs and the rest)</td><td>Pass</td></tr>
+    </tbody>
+  </table>
+  <p>Known limit, unchanged: a hand-off to another service (launchctl submit, at, osascript, open -a Terminal, the owner's
+  tmux server) is not marked (1.2.2 later L1).</p>
+
+  <h2>M1 The talk field becomes owner_at</h2>
+  <p>A talk (the main room) stores when the owner last wrote in it under a field named after the old actor kind
+  (<code>&lt;old&gt;_at</code>; 4 lines in lib/bell.mjs:18, lib/commands.mjs:179, lib/commands.mjs:375, lib/room.mjs:30). The
+  bell reads it (no ring within 5 minutes of the owner's last message).</p>
+  <ul>
+    <li>Every writer and reader uses <code>owner_at</code>. The page does not read this field today and still does not.</li>
+    <li>At the first load after the owner restarts onto 1.3.0, each scope's store renames the old field to
+    <code>owner_at</code> on every talk (open and closed) that has it, keeps the value, writes a copy
+    <code>state.pre-1.3.0.json</code> first (only when at least one talk has the old field), and logs
+    <pre>talk field owner_at: N talks migrated</pre></li>
+    <li>Idempotent: the next load finds 0, logs nothing and makes no copy. A talk with both fields keeps
+    <code>owner_at</code> and drops the old one.</li>
+    <li>If the 1.1.0 actor kind migration has not run yet on that store (no restart since 1.1.0), it runs first, then M1,
+    each with its own copy.</li>
+    <li>One reader helper reads <code>owner_at</code> and falls back to the old field, so a store the migration did not
+    reach (a copy restored by hand) still works.</li>
+    <li>The old literal stays only on one marked line in lib/store.mjs (<code>// talk field before 1.3.0</code>) and in
+    the old releases' records. Tests build the old key from that one exported constant; no test file holds the literal.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>test/talk-field-migration.test.mjs: a store with 3 talks (old field on 2, both on 1); load twice</td><td>First load: 3 talks with owner_at, values kept, copy made, log "N talks migrated" with N = 3; second load: no copy, no log</td></tr>
+      <tr><td>Bell with a talk whose owner wrote 2 minutes ago, after the migration</td><td>No ring</td></tr>
+      <tr><td>Grep without word bounds for the old actor kind over the build</td><td>0 lines not already in c40a68c, except the one marked line (build-and-ship.html P1)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>D1 Docs of the agent mark</h2>
+  <table>
+    <thead><tr><th>Page</th><th>What it says after 1.3.0</th></tr></thead>
+    <tbody>
+      <tr><td>docs/api.html, at <code>lead.approve</code> / <code>lead.reject</code></td><td>Who may decide (the owner, on the page or a terminal they opened); a process any agent session or engine-run git / ship started is an agent; the refusal text; that an engine too nice refuses all tokenless decisions and logs "agent mark off: ...". Behaviour and texts only: no pgid, getsid or process-walk details (1.2.2 M357).</td></tr>
+      <tr><td>docs/architecture.html</td><td>The same in one row for lib/runner.mjs and lib/git.mjs; the page-rail test row says <code>test/page-rail.test.mjs</code> covers 1.2.1 A1-A4 and E3 (1.2.1 later L2); rows for every new test file of 1.3.0 (build-and-ship.html).</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

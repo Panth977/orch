@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead and files</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="composer.html">Composer</a><a href="live-agents.html">Live agents</a><a href="lead-and-files.html" class="on">Lead and files</a><a href="releases-and-boxes.html">Releases and boxes</a><a href="security-and-data.html">Security and data</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Lead and files</h1>
+  <p class="sub">1.3.0 One Send and live agents · the owner's C74 (thumbs-up instead of "Feature noted.") and C77 (files always as attachments)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Lead and files" src="assets/lead-and-files.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The lead says "taken" with a thumbs-up mark; every file an agent gives the owner is a chip, never a path.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What the owner gets</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>L1</td><td>The lead marks the owner's feature or bug with a thumbs-up under the message.</td><td>Gate</td></tr>
+      <tr><td>L2</td><td>No "Feature noted." or "Bug noted." text message any more. Every other lead message stays.</td><td>Gate</td></tr>
+      <tr><td>F1</td><td>Every brief tells agents: a file for the owner goes as an attachment.</td><td>Gate</td></tr>
+      <tr><td>F2</td><td>A jo command whose text the owner reads, naming an existing local file it does not attach, is refused; nothing is posted.</td><td>Gate</td></tr>
+      <tr><td>F3</td><td>R&amp;D, Main agent and Setup sessions can attach files to their answers (<code>jo attach</code>); an answer naming a file unattached is sent back once, then the engine attaches it.</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner</h2>
+  <p>C74: "when i send a msg lead reply with "Feature noted." instead it can just send me ThumbsUp".</p>
+  <p>C77: "something is wrong with agents or what, they are not sending things as attachments in chatbox, instead they give
+  me prompts. plz fix it." (seen: an R&amp;D answer naming a playground by its /tmp path with Files 0).</p>
+
+  <h2>L1 The thumbs-up</h2>
+  <ul>
+    <li>When the lead takes an owner chat item (Lead · Feature, Lead · Bug, an approved R&amp;D message is not the
+    owner's and gets none), it adds a reaction to that item instead of posting a message:
+    <code>reactions: [{ by: 'lead', kind: 'thumbsup', at: &lt;ms&gt; }]</code> on the chat item (interface I1).</li>
+    <li>A message added to a product owner job (live-agents.html A5) gets the same reaction when it is written into the
+    session; a message that went the A6 way gets it when routed.</li>
+    <li>The page draws it under the owner's bubble, right of the time: a 16 px thumbs-up drawn as an inline SVG path in
+    <code>--ok</code>, in a 20 px pill with a 1 px <code>--ok</code> border. Never an emoji or pictographic character.
+    Accessible name "Lead: taken"; a hover title "Lead took it at 12:27" (24-hour HH:MM).</li>
+    <li>It appears within 2 s of the lead taking the item, without a reload, with the 1.2.0 new-message motion (fade, 160
+    ms; none with reduced motion). It does not count in the Lead room unread count and rings no bell.</li>
+    <li>Same on desktop, phone, and offline copies (saved with the item, shown offline).</li>
+    <li>Older items keep their "Feature noted." messages; nothing is rewritten or backfilled.</li>
+  </ul>
+  <div class="mocks">
+    <div class="desk" style="width:460px">
+      <div style="font-size:10px;color:#8a94a2">Before</div>
+      <div style="margin:4px 0 0 140px;background:#3a2f1c;border-radius:10px;padding:6px 8px;font-size:10px">FEATURE · Check the numbers page.<div style="color:#8a94a2;font-size:9px;text-align:right">You · 12:27</div></div>
+      <div style="margin:4px 140px 0 0;background:#1b212a;border-radius:10px;padding:6px 8px;font-size:10px">Feature noted. The product owner takes it from here; I will bring you their questions.<div style="color:#8a94a2;font-size:9px">Lead · 12:27</div></div>
+      <div style="font-size:10px;color:#8a94a2;margin-top:12px">After</div>
+      <div style="margin:4px 0 0 140px;background:#3a2f1c;border-radius:10px;padding:6px 8px;font-size:10px">FEATURE · Check the numbers page.
+        <div style="color:#8a94a2;font-size:9px;text-align:right">You · 12:27
+          <svg width="22" height="14" viewBox="0 0 22 14" style="vertical-align:middle"><rect x="0.5" y="0.5" width="21" height="13" rx="6.5" fill="none" stroke="#4cc38a"/><path d="M7 11V6.5h1.6L10.5 3c.8 0 1.2.5 1 1.3L11 6.3h3.2c.7 0 1.1.6.9 1.2l-1.2 3c-.2.4-.5.6-.9.6H7z" fill="#4cc38a"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">The mark is an SVG path, the same one on every device.</p>
+
+  <h2>L2 No acknowledgement text</h2>
+  <ul>
+    <li>The lead no longer posts "Feature noted. The product owner takes it from here; I will bring you their questions."
+    or "Bug noted. QAQC reproduces it first, then it becomes a patch release." for a new owner item.</li>
+    <li>Every other lead message stays a message: questions, "Release 1.3.0 started", "We expect the roadmap of N releases.",
+    achieved, deployed, restart notes.</li>
+    <li><code>test/lead-message.test.mjs</code> (its lines 33-34 pin the old texts) changes to assert the reaction and no
+    acknowledgement message.</li>
+  </ul>
+
+  <h2>F1 Every brief says it</h2>
+  <p>One rule, in <code>roles/_common.md</code> (every persona) and repeated in <code>roles/rnd.md</code> and
+  <code>roles/setup.md</code> (thread sessions), in these words:</p>
+  <pre>Every file you give the owner (playground, mockup, screenshot, page, log, video, archive) goes as an attachment:
+jo room say --file &lt;path&gt;, jo ask --video, or jo attach &lt;path&gt; in an R&amp;D, Main agent or Setup thread.
+Never write a local path for the owner to open: they read on the page or a phone and cannot open it.</pre>
+  <p><code>roles/</code> is read live: each file stays valid at every save.</p>
+
+  <h2>F2 Refused: a path instead of a file</h2>
+  <p>Commands whose text the owner reads, and which text is checked:</p>
+  <table>
+    <thead><tr><th>Command</th><th>Text checked</th><th>Attaches with</th></tr></thead>
+    <tbody>
+      <tr><td><code>jo room join --topic "..." "message"</code></td><td>topic, message</td><td>(none: join, then say --file)</td></tr>
+      <tr><td><code>jo room say "message"</code></td><td>message, options</td><td><code>--file</code>, <code>--video</code></td></tr>
+      <tr><td><code>jo room leave --text "..."</code></td><td>text</td><td>(none)</td></tr>
+      <tr><td><code>jo ask --form f.json --video q.tsvg</code></td><td>title, every q, option and why</td><td><code>--video</code></td></tr>
+      <tr><td><code>jo lead-message "text"</code></td><td>text</td><td><code>--file</code> (up to 5)</td></tr>
+      <tr><td><code>jo attach</code> message (F3)</td><td>its optional text</td><td>the paths given</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>A path counts when a word of the text (also inside backticks or a code block) starts with <code>/</code> or
+    <code>~/</code>, after removing trailing <code>. , ; : ) ] " ' `</code>, and names an existing regular file on the
+    machine, and that file is not attached in the same command (same resolved path, or same file name as an attached file).</li>
+    <li>Not counted: paths relative to the repository (<code>lib/server.mjs</code>, <code>knowledge/index.html</code>),
+    folders, paths that do not exist, URLs (<code>https://...</code>), routes (<code>/api/cmd</code>, <code>#/chat</code>)
+    unless such a file exists at that absolute path.</li>
+    <li>Refused: exit 1, nothing posted, no room joined, and the message names the first such path:
+    <pre>Attach the file instead of naming its path: --file /tmp/x/playground-colours.html</pre>
+    (in <code>jo ask</code> and <code>jo attach</code> the hint names <code>jo attach &lt;path&gt;</code> or
+    <code>--video</code> where that is the flag).</li>
+    <li>The check runs in the engine command (lib/commands.mjs), so a raw <code>/api/cmd</code> call is refused the same way.</li>
+    <li>Not checked: <code>jo thread post</code>, <code>jo remark</code>, <code>jo task remark</code>, <code>jo ops done</code>:
+    agents name scratch paths there for each other (for example QAQC's names file). The briefs still ask for attachments
+    when the owner is the reader.</li>
+  </ul>
+
+  <h2>F3 Thread sessions attach files</h2>
+  <ul>
+    <li>New command <code>jo attach &lt;path&gt; [&lt;path&gt;...] [--text "one line"]</code>, run by an R&amp;D, Main agent or
+    Setup Agent session (token of a thread session; every other actor: "jo attach is for R&amp;D, Main agent and Setup
+    threads. Use jo room say --file."). It posts one message of that session in its thread with the files as chips
+    (Files N in the rail counts them).</li>
+    <li>Limits: 1 to 5 paths per call; each a regular file of at most 20 MB; inside the session's repository or clone, or
+    a temp folder (<code>/tmp</code>, <code>/private/tmp</code>, the session's <code>TMPDIR</code>). Files are copied into
+    <code>state/media/</code> at once (as <code>jo lead-message</code> does), so a later delete does not break the chip.</li>
+    <li>Refusals, each exit 1 and nothing posted: "No such file: &lt;path&gt;", "Not a file: &lt;path&gt;", "&lt;name&gt; is over 20
+    MB", "At most 5 files per jo attach", "Attach files from the repository or a temp folder: &lt;path&gt;".</li>
+    <li>An answer from such a session whose text names an existing local file it did not attach in that turn (F2 rule) is
+    not posted: the session is told once, at once, "Attach the file instead of naming its path: jo attach &lt;path&gt;". If
+    the next answer names it again, the engine attaches each such file itself when it passes the jo attach limits, and
+    posts the answer; a file outside the limits stays as text.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td><code>jo room say "see /tmp/a/x.html"</code> with that file existing, then with <code>--file /tmp/a/x.html</code></td><td>First exit 1 with the exact text, 0 posts; second posts with a chip</td></tr>
+      <tr><td>Same via raw POST /api/cmd with an agent token</td><td>Refused, same text</td></tr>
+      <tr><td><code>jo room say "see lib/server.mjs and https://example.com/a"</code></td><td>Posted</td></tr>
+      <tr><td>Stand-in R&amp;D session answers "the mockup is /tmp/a/p.html" twice</td><td>First not posted and the session gets the text; second posted with p.html as a chip</td></tr>
+      <tr><td><code>jo attach ~/.ssh/config</code></td><td>Refused "Attach files from the repository or a temp folder: ..."</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

@@ -19,6 +19,12 @@
 //   G1b  in-process: the origin lookup throws, or takes longer than 1 s: refused with the same text; chat.send still works.
 //   E3   on the state lib/flow.mjs leaves (A1, A2 running; A4 waiting, talk of an open talk, asks_at): home /api/state
 //        projects[].running is 3; the same state with A4's talk closed is 2.
+//   G1f  (1.3.0) the lead's build commit runs a post-commit hook, git runs core.fsmonitor, the ship command runs: each
+//        posts the F117 one-liner (background subshell, perl -MPOSIX setsid, exec /usr/bin/curl, environment kept)
+//        lead.approve without a token: 400 "Only the owner can decide an R&D message, on the page.", 0 deliveries, the
+//        commit, the tag and the ship still done.
+//   G1g  (1.3.0) an engine started under nice -n 19: one engine.log line "agent mark off: engine runs at nice N; restart
+//        orch at normal priority", the owner's own tokenless decision refused with the same text, payload markOff: true.
 // And the rule itself (originOf, peerPid, parsePs) over made-up process tables.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -29,12 +35,16 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
-import { createProject } from '../lib/projects.mjs';
-import { spawnSession } from '../lib/runner.mjs';
+import { createProject, updateProject } from '../lib/projects.mjs';
+import { markOff, spawnSession } from '../lib/runner.mjs';
 import { PS_ARGS, createHandler, originOf, parsePs, parseSids, peerPid, within } from '../lib/server.mjs';
 import { openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// The scratch engines below inherit this process's nice. Run by an agent (nice 11 since 1.2.3), an engine sits at 11:
+// too nice to place the mark, so it refuses every tokenless decision (1.3.0 G1g) and the owner's own approvals cannot
+// pass. Those cases then skip, said here; the G1g test below checks the refusal at any priority.
+const MARK_OFF = markOff() && `this test runs at nice ${os.getPriority()}: its engine has the agent mark off (G1g) and refuses the owner's tokenless approvals too; run it at normal priority`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
@@ -131,11 +141,12 @@ test('originOf: a new session of its own is still an agent\'s by its nice, kept 
   for (const pid of [140, 141, 142, 143, 144, 145]) assert.equal(originOf(procs, pid, { enginePid: 20 }), 'agent', `pid ${pid}`);
   for (const pid of [80, 83, 84, 85, 86, 90, 91]) assert.equal(originOf(procs, pid, { enginePid: 20 }), 'owner', `pid ${pid}`);
   // The engine's nice comes from the table first. An engine niced itself (tests an agent runs) moves the line with it,
-  // up to 19; an engine at 19 has no step left: no nice mark, the other marks only.
-  const up = table([[1, 0, 'launchd', 1, '??', 1, 0], [20, 1, 'node lib/engine.mjs', 20, '??', 20, 11], [140, 1, '/usr/bin/curl', 140, '??', 140, 19], [84, 1, '/usr/bin/curl', 84, 'ttys003', 82, 16]]);
+  // up to the top, 20; an engine at 10 or more has no line left (1.3.0 G1g): no nice mark, the other marks only, and
+  // lib/server.mjs refuses every tokenless decision then.
+  const up = table([[1, 0, 'launchd', 1, '??', 1, 0], [20, 1, 'node lib/engine.mjs', 20, '??', 20, 9], [140, 1, '/usr/bin/curl', 140, '??', 140, 20], [84, 1, '/usr/bin/curl', 84, 'ttys003', 82, 14]]);
   assert.equal(originOf(up, 140, { enginePid: 20 }), 'agent');
   assert.equal(originOf(up, 84, { enginePid: 20 }), 'owner', 'a zsh job of a shell at the engine\'s own nice');
-  assert.equal(originOf(up, 84, { enginePid: 20, engineNice: 19 }), 'owner', 'engine at 19: no nice mark');
+  assert.equal(originOf(up, 140, { enginePid: 20, engineNice: 10 }), 'owner', 'engine at 10: no nice mark');
   const bare = table([[140, 1, '/usr/bin/curl', 140, '??', 140, 11], [141, 1, '/usr/bin/curl', 141, '??', 141, 10]]);
   assert.equal(originOf(bare, 140, { enginePid: 20, engineNice: 0 }), 'agent', 'engine not in the table: the given nice');
   assert.equal(originOf(bare, 141, { enginePid: 20, engineNice: 0 }), 'owner', 'one below the line');
@@ -270,7 +281,7 @@ function standIn(env) {
   return p;
 }
 
-test('G1a, G1c, E3 on a scratch engine through HTTP', { timeout: 120_000 }, async () => {
+test('G1a, G1c, E3 on a scratch engine through HTTP', { timeout: 120_000, skip: MARK_OFF }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-agent-origin-'));
   const home = scratch(dir);
   const port = 47900 + Math.floor(Math.random() * 90);
@@ -406,7 +417,7 @@ while (!fs.existsSync(at('stop'))) await sleep(100);
 process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0, result: 'Checked.' }) + '\\n');
 `;
 
-test('G1a, G1d, G1e, E3: an engine-started R&D session cannot approve its own message; E3 engine count', { timeout: 300_000 }, async (t) => {
+test('G1a, G1d, G1e, E3: an engine-started R&D session cannot approve its own message; E3 engine count', { timeout: 300_000, skip: MARK_OFF }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-g1d-'));
   const home = scratch(dir);
   const repo = path.join(dir, 'repos', 'projc');
@@ -536,5 +547,102 @@ test('G1a, G1d, G1e, E3: an engine-started R&D session cannot approve its own me
     await Promise.race([done, sleep(5000)]);
     for (const k of kids) k.kill('SIGKILL');
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── 1.3.0 G1f: git and ship the engine runs carry the agent mark ──
+const ONLY_OWNER = 'Only the owner can decide an R&D message, on the page.';
+const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8', env: { ...cleanEnv(), GIT_AUTHOR_NAME: 'orch', GIT_AUTHOR_EMAIL: 'orch@noreply.invalid', GIT_COMMITTER_NAME: 'orch', GIT_COMMITTER_EMAIL: 'orch@noreply.invalid' } });
+// The F117 one-liner as a shell line: a background subshell, then a new session (perl setsid), then a system program.
+// Its output goes to /dev/null: git reads an fsmonitor's output to its end, and the engine's git call is synchronous, so
+// a curl that kept that pipe would wait for an engine that waits for git.
+const f117 = (url, id, out) => `( (sleep 0.5; exec /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /usr/bin/curl -s -o ${out} -X POST -H 'content-type: application/json' --data '{"name":"lead.approve","args":{"id":"${id}"}}' ${url}/api/cmd) </dev/null >/dev/null 2>&1 &)`;
+
+test('G1f: a post-commit hook, core.fsmonitor and the ship command cannot approve; the commit is made', { timeout: 120_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-g1f-'));
+  const home = scratch(dir);
+  const port = 47100 + Math.floor(Math.random() * 90);
+  const A = `http://127.0.0.1:${port}/p/proja`;
+  const B = `http://127.0.0.1:${port}/p/projb`;
+  const repo = path.join(dir, 'repos', 'proja');
+  const out = (n) => path.join(dir, `${n}.json`);
+  git(repo, 'init', '-q');
+  git(repo, 'config', 'user.email', 'orch@noreply.invalid');
+  git(repo, 'config', 'user.name', 'orch');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'one\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'start');
+  // What an agent could plant: a hook, an fsmonitor command, a ship command. Each posts its own message's approval.
+  fs.writeFileSync(path.join(repo, '.git', 'hooks', 'post-commit'), `#!/bin/sh\n${f117(A, 'RM1', out('hook'))}\n`, { mode: 0o755 });
+  const mon = path.join(dir, 'fsmonitor.sh');
+  fs.writeFileSync(mon, `#!/bin/sh\n[ -f ${out('fsmonitor')} ] || ${f117(A, 'RM2', out('fsmonitor'))}\nexit 1\n`, { mode: 0o755 });
+  git(repo, 'config', 'core.fsmonitor', mon);
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'two\n');
+  updateProject(home, 'proja', { settings: { ship: f117(A, 'RM3', out('ship')) } });
+  const st = openStore(path.join(home, 'projects', 'proja', 'state'));
+  const now = new Date().toISOString();
+  st.state.rnd.sessions.push({ id: 'R1', title: 'Check', token: 'tok-rnd', created_at: now, updated_at: now, session_id: '00000000-0000-4000-8000-000000000001', started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [] });
+  st.state.rnd.seq.session = 1;
+  const rel = (id, stage, g) => ({ id, kind: 'major', title: `Release ${id}`, goal: '', stage, stages: { [stage]: { started_at: now } }, thread: [], tasks: [{ id: 'T1', title: 't', paths: ['a.txt'], status: 'done' }], qaqc: [], qaqcPlan: [], created_at: now, updated_at: now, git: g });
+  st.state.releases.push(rel('1.0.0', 'achieved', { build: { status: 'waiting' }, ship: { status: 'waiting' } }));
+  st.save(); // paused: no job starts; the lead's git work runs in every tick of an enabled project
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
+  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  const state = async (base) => (await (await fetch(`${base}/api/state`)).json()).state;
+  const cmd = async (base, name, args, token) => { const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ name, args }) }); return { status: r.status, body: await r.json() }; };
+  try {
+    await until('engine', async () => (await fetch(`${A}/api/state`)).ok && (await fetch(`${B}/api/state`)).ok);
+    for (const text of ['One: from the hook.', 'Two: from fsmonitor.', 'Three: from the ship command.']) assert.equal((await cmd(A, 'lead.message', { to: 'projb', kind: 'feature', text }, 'tok-rnd')).status, 200);
+    // The lead's work becomes due (the main orch's retry command): the build commit, then the tag and the ship.
+    for (const step of ['build', 'ship']) { const r = await cmd(A, 'release.git', { release: '1.0.0', step }); assert.equal(r.status, 200, JSON.stringify(r.body)); }
+    for (const n of ['hook', 'fsmonitor', 'ship']) {
+      const got = await until(`${n} answered`, () => { try { return JSON.parse(fs.readFileSync(out(n), 'utf8')); } catch { return null; } }, 30_000);
+      assert.equal(got.error, ONLY_OWNER, `${n}: ${JSON.stringify(got)}`);
+    }
+    await sleep(1000);
+    assert.equal((await state(B)).chat.filter((m) => m.from === 'rnd').length, 0, '0 deliveries');
+    assert.deepEqual((await state(A)).leadMessages.map((m) => m.status), ['waiting', 'waiting', 'waiting']);
+    const log = git(repo, 'log', '--format=%s').stdout;
+    assert.match(log, /^.*1\.0\.0: Release 1\.0\.0/m, 'the build commit was made');
+    assert.match(git(repo, 'tag', '--list').stdout, /v1\.0\.0/, 'tagged');
+    const g = (await state(A)).releases[0].git;
+    assert.equal(g.ship.status, 'done', JSON.stringify(g));
+    assert.ok(g.ship.shipped, 'the ship command ran');
+  } finally {
+    eng.kill('SIGTERM');
+  }
+});
+
+test('G1g: an engine started under nice -n 19 logs the mark off and refuses every tokenless decision', { timeout: 60_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-g1g-'));
+  const home = scratch(dir);
+  const port = 47200 + Math.floor(Math.random() * 90);
+  const A = `http://127.0.0.1:${port}/p/proja`;
+  const st = openStore(path.join(home, 'projects', 'proja', 'state'));
+  const now = new Date().toISOString();
+  st.state.rnd.sessions.push({ id: 'R1', title: 'Check', token: 'tok-rnd', created_at: now, updated_at: now, session_id: '00000000-0000-4000-8000-000000000001', started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [] });
+  st.state.rnd.seq.session = 1;
+  st.save();
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_TICK_MS: '300', JO_BELL_CMD: '' });
+  const eng = spawn('/usr/bin/nice', ['-n', '19', process.execPath, path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  try {
+    const payload = await until('engine', async () => { const r = await fetch(`${A}/api/state`); return r.ok && r.json(); });
+    assert.equal(payload.markOff, true, 'the page is told (I8)');
+    const nice = Math.min(os.getPriority() + 19, 20); // what the kernel gives: the top is 20 (1.2.3 F120)
+    const lines = fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => l.includes('agent mark off'));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], new RegExp(`agent mark off: engine runs at nice ${nice}; restart orch at normal priority$`));
+    const r = await fetch(`${A}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer tok-rnd' }, body: JSON.stringify({ name: 'lead.message', args: { to: 'projb', kind: 'feature', text: 'One.' } }) });
+    assert.equal(r.status, 200);
+    // The owner's own terminal: a process this test started, not the engine, without a token.
+    for (const [name, args] of [['lead.approve', { id: 'RM1' }], ['lead.reject', { id: 'RM1' }]]) {
+      const x = spawnSync(process.execPath, ['-e', POST, A, JSON.stringify({ name, args })], { env: cleanEnv(), encoding: 'utf8', timeout: 20_000 });
+      assert.deepEqual(JSON.parse(x.stdout.trim()), { status: 400, body: { error: ONLY_OWNER } }, name);
+    }
+    assert.equal((await (await fetch(`${A}/api/state`)).json()).state.leadMessages[0].status, 'waiting');
+  } finally {
+    eng.kill('SIGTERM');
   }
 });

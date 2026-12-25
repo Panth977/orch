@@ -24,13 +24,12 @@ const ui = {
   knowledge: null, // Product Knowledge pages
   pages: {}, // document folder -> its pages
   crumb: [], actions: '', immersive: false,
-  chatKind: 'feature',
   attach: [], // [{ name, path, kind: image|drawing|audio|file, img, file, scene, transcript, stt }]
   attachMenu: false, rec: null, renaming: null, // the attach menu, a voice note being recorded, the chip being renamed
   threadsOpen: false, // R&D's thread list on a phone
   // r21: both sidebars fold away on a wide screen too; the choice is kept per browser
   threadsHidden: localStorage.getItem('orch.threads') === 'closed',
-  to: null, auto: 'lead', // who the next message in the main room is for: picked by the owner, or worked out
+  pick: null, sendMenu: false, sendBusy: false, // S5: the target the owner picked (null: the default), its menu, S1: a send in flight
   sel: {}, // question id -> { decision id -> picked option }: what the owner picked, sent only on Send
   threadFilter: 'all',
   expanded: new Set(), // long texts and folded runs the owner opened
@@ -39,6 +38,10 @@ const ui = {
   last: { side: '', main: '' },
 };
 
+// B1: no browser autofill on any box (Safari's password pop-up opened over the switcher filter, C71): every input,
+// textarea and editable element carries these; a one-line input also has a name with "search" in it, which Safari's
+// AutoFill leaves alone. test/no-autofill.test.mjs lists every box in web/ and checks each.
+const NOFILL = 'autocomplete="off" autocorrect="off" autocapitalize="off" data-1p-ignore data-lpignore="true" data-form-type="other"';
 // ── helpers ────────────────────────────────────────────────────────────────
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -235,14 +238,14 @@ const rows = (items, fresh = null) => items.map(([k, h, mv]) => `<div class="ri$
 /** A fresh draw: a new view (another route) starts from nothing. */
 function drawFresh(el, html) { el.innerHTML = html; el.__m = html; }
 
-function toast(text) {
+function toast(text, ms = 2800) {
   const t = document.createElement('div');
   t.className = 'toast';
   t.setAttribute('role', 'status');
   t.textContent = text;
   document.body.append(t);
-  setTimeout(() => t.classList.add('out'), 2620); // rises and fades in, fades out (D4, 180 ms)
-  setTimeout(() => t.remove(), 2800);
+  setTimeout(() => t.classList.add('out'), ms - 180); // rises and fades in, fades out (D4, 180 ms)
+  setTimeout(() => t.remove(), ms);
 }
 
 async function cmd(name, args) {
@@ -292,7 +295,7 @@ async function outboxLoad() {
   schedule();
 }
 OB?.on((e) => {
-  if (BRIDGED.includes(obKind(e?.sent ?? {})) && e.sent.base === BASE && !ui.dropped.has(obId(e.sent))) ui.sentMsg.set(obId(e.sent), { x: e.sent, msg: e.result?.id ?? null, left: Date.now() });
+  if (BRIDGED.includes(obKind(e?.sent ?? {})) && e.sent.base === BASE && !ui.dropped.has(obId(e.sent))) ui.sentMsg.set(obId(e.sent), { x: e.sent, msg: e.result?.id ?? e.result?.message ?? null, left: Date.now() }); // rnd.send answers { session, message }
   if (obKind(e?.sent ?? {}) === 'rnd.send' && !e.sent.args.session && ui.route[0] === 'rnd' && ui.route[1] === 'new' && e.result?.session) location.hash = `#/rnd/${e.result.session}`;
   outboxLoad();
 });
@@ -300,9 +303,8 @@ OB?.on((e) => {
 async function post(name, args, files = []) {
   if (DEMO) { toast('This is the demo: nothing changes here.'); return false; }
   if (!OB) return (await cmd(name, args)) ? { id: null } : false;
-  const item = await OB.put({ base: BASE, kind: name, name, args, files });
-  OB.wake?.();
-  return item ?? true;
+  // S1: no wake here: background sync is asked only once the page's own send did not get through (composeSend)
+  return (await OB.put({ base: BASE, kind: name, name, args, files })) ?? true;
 }
 async function obDiscard(id) {
   ui.dropped.add(id);
@@ -319,13 +321,22 @@ function obLanded(b, st) {
   const made = Date.parse(b.x.at ?? 0) - 60_000;
   return mine.some((m) => isMe(m.from) && m.text === b.x.args?.text && Date.parse(m.at) >= made);
 }
+/** S1: the owner's message the engine made from this entry: same text, stored after the entry was made (engine clock
+ *  to this browser's by skew, 5 s of slack). An earlier "ok" never hides a second "ok" that waits. */
+function obCopy(x, st) {
+  const mine = obKind(x) === 'rnd.send' ? (st?.rnd?.sessions ?? []).flatMap((s) => s.messages ?? []) : (st?.chat ?? []);
+  const made = Date.parse(x.at ?? 0) - 5000;
+  return mine.some((m) => isMe(m.from) && m.text === x.args?.text && Date.parse(m.at) - skew >= made);
+}
 /** Drops the bridge rows whose message is in the state (or that waited 2 min: a stream that far behind is broken). */
 function obSettle() {
   if (!data?.state) return;
   for (const [id, b] of ui.sentMsg) if (obLanded(b, data.state) || Date.now() - b.left > 120_000) ui.sentMsg.delete(id);
 }
 /** What waits to send, and what was sent but is not in the state yet (shown the same: one change, to sent). */
-const waiting = (pred) => [...(ui.outbox ?? []), ...[...(ui.sentMsg?.values() ?? [])].map((b) => b.x).filter((x) => !(ui.outbox ?? []).some((y) => obId(y) === obId(x)))].filter((x) => pred(x));
+// S1: an entry that was tried (sending, or sent by the service worker or before a reload) and whose message is in the
+// state is that message: it never shows as "Waiting to send" beside its sent copy.
+const waiting = (pred) => [...(ui.outbox ?? []).filter((x) => !(BRIDGED.includes(obKind(x)) && (x.tries > 0 || x.status === 'sending') && data?.state && obCopy(x, data.state))), ...[...(ui.sentMsg?.values() ?? [])].map((b) => b.x).filter((x) => !(ui.outbox ?? []).some((y) => obId(y) === obId(x)))].filter((x) => pred(x));
 const obState = (x) => (obBad(x)
   ? `<span class="obbad">Not delivered: ${esc(obReason(x))}</span> <button class="idl obdrop" data-obdrop="${esc(obId(x))}">Discard</button>`
   : '<span class="obwait"><span class="clockic">◷</span> Waiting to send</span>');
@@ -556,7 +567,7 @@ function take(payload) {
     if (!ui.started) {
       ui.started = true;
       const c = current();
-      if (c) { openRelease(c.id); ui.open.add(`tasks:${c.id}`); ui.open.add(`qaqc:${c.id}`); }
+      if (c && relOpen(c)) { ui.open.add(`tasks:${c.id}`); ui.open.add(`qaqc:${c.id}`); } // R4: its rows open by default
       readHash();
       resumeRec();
       outboxLoad();
@@ -564,6 +575,7 @@ function take(payload) {
     }
     if (payload.stale) staleSeen(payload);
     obSettle();
+    if (ui.started && OB) outboxLoad(); // S1: an entry another context sent (the service worker) leaves the list now
     schedule();
   }
 }
@@ -594,7 +606,11 @@ const typing = (el) => !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INP
 document.addEventListener('focusout', () => setTimeout(() => { if (ui.pending) { ui.pending = false; schedule(); } }, 60));
 
 function openRelease(id) {
-  for (let r = rel(id); r; r = r.parent && rel(r.parent)) ui.open.add(`r:${r.id}`);
+  const r = rel(id);
+  if (!r) return;
+  ui.open.add(`r:${r.id}`); ui.shut.delete(`r:${r.id}`);
+  const mi = `mi:${String(r.id).split('.').slice(0, 2).join('.')}`;
+  ui.open.add(mi); ui.shut.delete(mi);
 }
 function readHash() {
   if (ui.pform) ui.pform.color = null; // D4: a colour left without Save is not kept
@@ -624,8 +640,28 @@ window.addEventListener('hashchange', () => { ui.opFlash = null; readHash(); ui.
 const PHONE = matchMedia('(max-width: 819.98px)'); // the left tree is a drawer below 820 px; 820 is desktop (D6)
 const TLPHONE = matchMedia('(max-width: 900px)'); // R&D's threads are a drawer below this
 if (localStorage.getItem('orch.side') === 'closed') document.body.classList.add('side-closed');
+// X2: under 820 px the sidebar is a drawer; closed it is inert (no Tab stop lands in it). Open, Tab moves through it and
+// Escape closes it with the focus back on the menu button.
+function drawerInert() {
+  const sb = $('#sidebar');
+  if (!sb) return;
+  const off = PHONE.matches && !document.body.classList.contains('side-open');
+  if (sb.inert !== off) sb.inert = off;
+  const mb = $('#menuBtn');
+  const ex = String(PHONE.matches ? !off : !document.body.classList.contains('side-closed'));
+  if (mb && mb.getAttribute('aria-expanded') !== ex) mb.setAttribute('aria-expanded', ex);
+}
+PHONE.addEventListener?.('change', drawerInert);
+new MutationObserver(drawerInert).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !PHONE.matches || !document.body.classList.contains('side-open') || ui.swOpen) return;
+  document.body.classList.remove('side-open');
+  drawerInert();
+  $('#menuBtn')?.focus();
+});
 function render() {
   if (!data) return;
+  drawerInert();
   ui.drawnOff = !!ui.offline; // the online state on screen (schedule() draws a change of it even while a field has focus)
   const s = S();
   // the sidebar head: brand (a project: the switcher's button), live or demo, the engine, Start
@@ -708,16 +744,37 @@ const count = (n, cls = '') => (n ? `<span class="cnt ${cls}">${n}</span>` : '')
 ui.shut = new Set();
 const GROUPS_KEY = `orch.groups.${PROJ ?? (DEMO ? 'demo' : 'home')}`;
 try { const g = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? 'null'); if (g) { for (const k of g.open ?? []) ui.open.add(k); for (const k of g.shut ?? []) ui.shut.add(k); } } catch {}
-const KEPT = (k) => k === 'sec:rnd' || k === 'sec:memory';
+// R4: a minor row (mi:1.2) or a release row (r:1.2.3) the owner opened or closed is kept too, with the stage of that
+// release (the minor's newest) when it was toggled; once that stage changes the toggle is dropped and the default holds.
+const RELKEY = (k) => /^(r|mi):/.test(k);
+const KEPT = (k) => k === 'sec:rnd' || k === 'sec:memory' || RELKEY(k);
+ui.relStage = {};
+try { const g = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? 'null'); if (g?.stages && typeof g.stages === 'object') ui.relStage = { ...g.stages }; for (const k of [...ui.open, ...ui.shut]) if (RELKEY(k) && !(k in ui.relStage)) { ui.open.delete(k); ui.shut.delete(k); } } catch {}
 const isOpen = (k, dflt = false) => ui.open.has(k) || (!ui.shut.has(k) && dflt);
+const keptKey = (k) => KEPT(k) && (!RELKEY(k) || k in ui.relStage);
+function saveGroups() {
+  try { localStorage.setItem(GROUPS_KEY, JSON.stringify({ open: [...ui.open].filter(keptKey), shut: [...ui.shut].filter(keptKey), stages: ui.relStage })); } catch {}
+}
 function toggleGroup(k, dflt = false) {
   if (isOpen(k, dflt)) { ui.open.delete(k); ui.shut.add(k); } else { ui.open.add(k); ui.shut.delete(k); }
-  if (KEPT(k)) { try { localStorage.setItem(GROUPS_KEY, JSON.stringify({ open: [...ui.open].filter(KEPT), shut: [...ui.shut].filter(KEPT) })); } catch {} }
+  if (RELKEY(k) && data) ui.relStage[k] = keyStage(S().releases, k) ?? null;
+  if (KEPT(k)) saveGroups();
+}
+/** The stage a minor (its newest release) or a release has now. */
+function keyStage(releases, k) {
+  if (k.startsWith('r:')) return (releases ?? []).find((r) => r.id === k.slice(2))?.stage;
+  return minorsOf(releases).find((g) => `mi:${g.minor}` === k)?.top.stage;
+}
+/** Toggles whose release moved to another stage since: dropped (R4). */
+function relForget(releases) {
+  let n = 0;
+  for (const [k, st] of Object.entries(ui.relStage)) if (keyStage(releases, k) !== st) { delete ui.relStage[k]; ui.open.delete(k); ui.shut.delete(k); n += 1; }
+  if (n) saveGroups();
 }
 const CHEV = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** A group: its head (a chevron and a name that may be a link) and its rows. */
-function group({ key, open, depth = 0, label, to = null, right = '', on = false, cls = '', body = '' }) {
-  const name = to ? `<a class="gname" href="${to}">${label}</a>` : `<button class="gname" type="button" data-toggle="${esc(key)}" aria-expanded="${open}">${label}</button>`;
+function group({ key, open, depth = 0, label, to = null, right = '', on = false, cls = '', body = '', tip = '' }) {
+  const name = to ? `<a class="gname" href="${to}"${tip ? ` title="${esc(tip)}" aria-label="${esc(tip)}"` : ''}>${label}</a>` : `<button class="gname" type="button" data-toggle="${esc(key)}" aria-expanded="${open}">${label}</button>`;
   return `<div class="grp${open ? ' open' : ''} ${cls}" data-key="g:${esc(key)}"><div class="node gh${on ? ' on' : ''}" style="--d:${depth}"><button class="tw${open ? ' open' : ''}" type="button" data-toggle="${esc(key)}" aria-expanded="${open}" aria-label="Open or close">${CHEV}</button>${name}${right ? `<span class="rt">${right}</span>` : ''}</div><div class="gb"${open ? '' : ' inert'}><div class="gbi">${body}</div></div></div>`;
 }
 
@@ -790,7 +847,7 @@ function leadUnread() {
 // ── the tree ──────────────────────────────────────────────────────────────
 function releaseNodes(r, depth) {
   const k = `r:${r.id}`;
-  const open = isOpen(k, IN_FLIGHT.includes(r.stage));
+  const open = isOpen(k, relOpen(r)); // R4: in flight or queued
   const done = r.tasks.filter((t) => t.status === 'done').length;
   const qdone = r.qaqc.filter((q) => q.status === 'done').length;
   const or = openRemarks(r).length;
@@ -817,7 +874,37 @@ function releaseNodes(r, depth) {
     body += group({ key: qk, open: isOpen(qk, r.stage === 'qaqc'), depth: d, label: `${ic('qaqc')}<span class="lbl">QAQC</span>`, to: href('r', r.id, 'qaqc'), right: `<span class="n">${qdone}/${r.qaqcPlan.length}</span>`, on: sel('r', r.id, 'qaqc'), body: rows });
   }
   if (r.tasks.length || r.ops) body += deployGroup(r, d);
-  return group({ key: k, open, depth, label: `<span class="lbl"><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)}</span>`, to: href('r', r.id), right: stageChip(r.stage), on: sel('r', r.id), cls: `rel${r.kind === 'patch' ? ' patch' : ''}`, body });
+  const title = r.kind === 'patch' ? `Patch of ${r.parent}` : r.title;
+  return group({ key: k, open, depth, label: `<span class="lbl"><b class="v">v${esc(ver(r.id)[2] ?? r.id)}</b> <span class="muted">${esc(title)}</span></span>`, to: href('r', r.id, 'doc'), tip: `${r.id} ${title}`, right: stageChip(r.stage), on: sel('r', r.id) && !ui.route[2], cls: `rel${r.kind === 'patch' ? ' patch' : ''}`, body });
+}
+// R2 (C68): versions nest under their minor: one row per MAJOR.MINOR ("1.2.x", the title of its .0, the chip of its
+// newest release), newest first; inside it one v row per release, newest patch first. No roadmap bar (R1).
+const relOpen = (r) => IN_FLIGHT.includes(r.stage) || r.stage === 'queued';
+function minorsOf(releases) {
+  const by = new Map();
+  for (const r of releases ?? []) {
+    const v = String(r.id).split('.');
+    const minor = v.length >= 2 ? `${v[0]}.${v[1]}` : String(r.id);
+    if (!by.has(minor)) by.set(minor, []);
+    by.get(minor).push(r);
+  }
+  const num = (x) => String(x).split('.').map((n) => Number(n) || 0);
+  const cmp = (a, b) => { const x = num(a); const y = num(b); return y[0] - x[0] || y[1] - x[1] || (y[2] ?? 0) - (x[2] ?? 0); };
+  return [...by.entries()].map(([minor, rels]) => {
+    rels.sort((a, b) => cmp(a.id, b.id));
+    const zero = rels.find((r) => num(r.id)[2] === 0) ?? rels.at(-1);
+    return { minor, label: `${minor}.x`, title: zero.kind === 'patch' ? `Patch of ${zero.parent}` : zero.title, rels, top: rels[0] };
+  }).sort((a, b) => cmp(`${a.minor}.0`, `${b.minor}.0`));
+}
+/** R2-R4: the minor rows. Open by default: the minor of a release in flight; with none in flight, the newest one. */
+function minorNodes(releases) {
+  const gs = minorsOf(releases);
+  const any = (releases ?? []).some(relOpen);
+  return gs.map((g, i) => {
+    const k = `mi:${g.minor}`;
+    const open = isOpen(k, any ? g.rels.some(relOpen) : i === 0);
+    return group({ key: k, open, depth: 0, label: `<span class="lbl"><b class="v">${esc(g.label)}</b> <span class="muted">${esc(g.title)}</span></span>`, to: href('r', g.top.id, 'doc'), tip: `${g.label} ${g.title}: newest ${g.top.id}`, right: stageChip(g.top.stage), cls: 'minor', body: g.rels.map((r) => releaseNodes(r, 1)).join('') });
+  }).join('');
 }
 // N2: DEPLOY is a group like DEV and QAQC: done / total, one row per release operation with its state chip. Before
 // the deploy stage the rows say todo and the group is closed by default; at the deploy stage it opens.
@@ -931,7 +1018,7 @@ function swRows() {
     return `<a class="swrow${on ? ' on' : ''}" data-key="sw:${esc(p.id)}" href="${to}"${on ? ' aria-current="page"' : ''}>${logoBadge(p, 'sm', badgeState(c), { key: `sw:${p.id}`, asOf })}<span class="swt"><b class="ell">${esc(p.name ?? p.id)}</b><span class="ell">${esc(projectLine(p))}</span></span>${w ? `<span class="swbadge">${cap99(w)} waiting</span>` : ''}${on ? '<svg class="swok" viewBox="0 0 16 16" aria-label="Current project"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</a>`;
   };
   let out = '';
-  if (ui.home && all.length > 8) out += `<div class="swf" data-key="swf"><input id="swFilter" type="search" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false"></div>`;
+  if (ui.home && all.length > 8) out += `<div class="swf" data-key="swf"><input id="swFilter" type="search" name="search-projects" placeholder="Filter projects" aria-label="Filter projects" ${NOFILL} spellcheck="false"></div>`;
   const none = ui.home && f && !list.some((p) => p.id);
   out += `<div class="swlist" data-key="swlist">${list.map(row).join('')}${none ? '<div class="swnone">No project matches.</div>' : ''}${!ui.home ? (ui.homeErr ? '<div class="swnone">Could not load the projects. <button class="idl" data-swretry="1">Retry</button></div>' : '<div class="swnone">Loading projects</div>') : ''}</div>`;
   out += `<div class="swextra" data-key="swextra"><a class="swrow x" href="/#/projects">${ic('grid')}<span class="swt"><b>All projects</b></span></a><a class="swrow x" href="/#/projects/new"><span class="ic">${PLUS}</span><span class="swt"><b>New project</b></span></a></div>`;
@@ -1017,7 +1104,7 @@ const agentName = () => (HOME ? 'Main agent' : SETUP() ? 'Setup Agent' : 'R&amp;
 function sideThread(x, cur, depth, pinned) {
   const on = ui.route[0] === 'rnd' && x === cur;
   const name = ui.renamingThread === x.id
-    ? `<input class="tname" id="threadName" data-threadname="${esc(x.id)}" value="${esc(x.title ?? '')}" aria-label="Thread name" spellcheck="false">`
+    ? `<input class="tname" id="threadName" data-threadname="${esc(x.id)}" value="${esc(x.title ?? '')}" aria-label="Thread name" spellcheck="false" name="search-thread" ${NOFILL}>`
     : `<a href="#/rnd/${esc(x.id)}" title="${esc(x.title ?? x.id)}"><span class="lbl">${esc(x.title ?? 'New thread')}</span></a>`;
   const busy = x.status === 'running' ? '<i class="typing in"><i></i><i></i><i></i></i>' : '';
   const rw = HOME ? 0 : leadWaiting(x.id).length; // R2: its waiting R&D messages, in amber
@@ -1087,12 +1174,12 @@ function projectTree() {
   out += group({ key: 'sec:rnd', open: isOpen('sec:rnd', true), label: `${ic('rnd')}<span class="lbl">R&amp;D</span>`, right: `${rw ? `<span class="cnt hot" title="${rw} R&amp;D message${rw === 1 ? '' : 's'} wait for you">${cap99(rw)}</span>` : ''}${DEMO ? '' : `<button class="tb" data-foldnew="1" title="New folder" aria-label="New folder">${FOLDER}</button>`}`, cls: 'sec-rnd', body: threadTree() });
   out += '<div class="sep"></div>';
   // releases
-  const ms = [...s.releases].sort((a, b) => ver(b.id)[1] - ver(a.id)[1] || ver(b.id)[2] - ver(a.id)[2]);
   const up = planned();
-  let rb = n ? `<div class="rm">${roadmapBar(true)}</div>` : '';
+  relForget(s.releases);
+  let rb = '';
   if (up.length) rb += `<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">${up.length} more planned · ${esc(up[0])}${up.length > 1 ? ` to ${esc(up.at(-1))}` : ''}</span></div>`;
-  for (const r of ms) rb += releaseNodes(r, 0);
-  if (!ms.length) rb += '<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">No release yet</span></div>';
+  rb += minorNodes(s.releases);
+  if (!s.releases.length) rb += '<div class="node ghost" style="--d:0"><span class="tw-sp"></span><span class="lbl">No release yet</span></div>';
   out += group({ key: 'sec:releases', open: isOpen('sec:releases', true), label: '<span class="lbl">Releases</span>', right: n ? `<span class="faint small">roadmap ${ach} of ${n}</span>` : '', cls: 'sec-head', body: rb });
   // Persona Memory: closed by default, just above the bottom rows; not shown while no persona has a memory file
   if (ui.memHas === true) out += group({ key: 'sec:memory', open: isOpen('sec:memory'), label: '<span class="lbl">Memory</span>', cls: 'sec-head', body: PERSONAS.map((p) => node({ to: href('m', p), depth: 1, icon: avatar(p, true), label: esc(pname(p)), sub: p === 'lead' ? 'script' : '', on: sel('m', p) })).join('') });
@@ -1105,20 +1192,6 @@ function projectTree() {
   return out + '</div>';
 }
 
-function roadmapBar(slim = false) {
-  const s = S();
-  const n = s.roadmap?.n ?? 0;
-  const ms = [...majors()].sort((a, b) => ver(a.id)[1] - ver(b.id)[1]);
-  const cells = [];
-  for (let i = 0; i < Math.max(n, ms.length); i++) {
-    const r = ms[i];
-    let st = 'planned';
-    if (r) st = r.stage === 'patched' ? (patchesOf(r.id).some((p) => p.stage === 'achieved') ? 'achieved' : (patchesOf(r.id).at(-1)?.stage ?? 'patched')) : r.stage;
-    const id = r?.id ?? planned()[i - ms.length];
-    cells.push(`<a class="cell" data-st="${st}" href="${r ? href('r', r.id) : '#/'}" title="${esc(id)}${r ? ` ${esc(r.title)}: ${esc(SHORT[st] ?? st)}` : ': planned'}">${slim ? '' : `<span class="v">${esc(id)}</span><span class="t">${esc(r?.title ?? 'planned')}</span>`}</a>`);
-  }
-  return `<div class="rmbar${slim ? ' slim' : ''}">${cells.join('')}</div>`;
-}
 
 // ── views ──────────────────────────────────────────────────────────────────
 function view() {
@@ -1191,7 +1264,7 @@ function overview() {
   }
   out += `<div class="hero"><div class="row between wrap"><div><div class="kicker">Roadmap</div><h1>${n ? `${majors().filter((r) => r.stage === 'achieved' || patchesOf(r.id).some((p) => p.stage === 'achieved')).length} of ${n} releases achieved` : 'Roadmap not set yet'}</h1></div>
     <div class="stats"><div><b>${s.agents.length}</b><span>agent runs</span></div><div><b>${running().length}</b><span>working now</span></div><div><b>${usd(cost)}</b><span>spent</span></div></div></div>
-    ${n ? roadmapBar() : ''}</div>`;
+</div>`;
   if (qs.length) {
     out += `<a class="callout" href="#/chat">${avatar(qs[0].role ?? qs[0].from)}<div><b>${qs.length === 1 ? `${esc(short(qs[0].role ?? qs[0].from, qs[0].agent))} waits for you in the lead agent room` : `${qs.length} agents wait for you in the lead agent room`}</b><div class="muted">${esc(qs[0].topic ?? qs[0].text)}</div></div><span class="go">Answer</span></a>`;
   }
@@ -1576,10 +1649,27 @@ function bubble(m, mini = false) {
     ? `<span class="tag" data-k="${m.kind}">${m.kind}</span>${m.status ? `<span class="tag st" data-s="${esc(m.status)}">${esc({ new: 'sent', working: 'being worked on', done: 'handled' }[m.status] ?? m.status)}</span>` : ''}`
     : m.kind === 'question' && (mini || !q) ? `<span class="tag" data-k="question">question from ${esc(pname(q?.from ?? 'product-owner'))}</span>` : '';
   const by = m.from === 'agent' ? m.role : me ? 'owner' : q && q.agent ? q.from : 'lead';
-  const to = me && m.to?.length ? ` to ${m.to.map((id) => esc(short(agent(id)?.role, id))).join(', ')}` : '';
   return `<div class="bub${me ? ' me' : ''}${q?.status === 'open' ? ' ask' : ''}${(q && q.status !== 'withdrawn') || m.video ? ' wide qcard' : ''}${q?.status === 'withdrawn' ? ' gone' : ''}">${avatar(by)}<div class="bb">
-    ${tag ? `<div class="tags">${tag}</div>` : ''}${text ? `<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>` : ''}${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video: ${esc(text)}`)}</div>` : ''}${fileChips(attsOf(m), m.id)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
-    <div class="bm">${me ? '' : sayBtn(`c-${esc(m.id)}`)}${me ? `You${to}` : esc(by === 'lead' ? 'Lead' : short(by, m.agent ?? q?.agent))} · ${clock(m.at)}</div></div></div>`;
+    ${me ? toLine(m) : ''}${tag ? `<div class="tags">${tag}</div>` : ''}${text ? `<div class="bt"${me ? '' : ` data-say="c-${esc(m.id)}"`}>${esc(text)}</div>` : ''}${m.video ? `<div class="qvideo">${mediaFrame(mediaUrl(m.video), `Video: ${esc(text)}`)}</div>` : ''}${fileChips(attsOf(m), m.id)}${m.outcome ? `<div class="outcome">${esc(m.outcome)}</div>` : ''}${extra}
+    <div class="bm">${me ? '' : sayBtn(`c-${esc(m.id)}`)}${me ? 'You' : esc(by === 'lead' ? 'Lead' : short(by, m.agent ?? q?.agent))} · ${clock(m.at)}${me ? leadMark(m) : ''}</div>${me && m.rerouted ? `<div class="rerouted">${esc(rerouteText(m.rerouted))}</div>` : ''}</div></div>`;
+}
+/** S4, I8: where an owner's message went, above its bubble: "To Developer A187", "To Product owner A51 · added to its
+ *  request" (A5). A 1.2.x engine stores to as a list, 1.3.0 as one id with toRole; one rerouted (A6) went to the lead. */
+function toLine(m) {
+  const ids = Array.isArray(m.to) ? m.to : m.to ? [m.to] : [];
+  if (!ids.length || m.rerouted || m.kind === 'answer') return '';
+  const who = ids.map((id) => short(ids.length === 1 && m.toRole ? m.toRole : agent(id)?.role, id)).join(', ');
+  return `<div class="toline">To ${esc(who)}${m.added ? ' · added to its request' : ''}</div>`;
+}
+const rerouteText = (id) => `${id} had finished, so this went to the lead as a feature.`;
+// L1 (C74): the lead's "taken" on an owner's feature or bug: a thumbs-up drawn as an SVG path (never an emoji or a
+// pictographic character), in --ok, in a 20 px pill right of the time. An item without reactions draws none.
+const THUMB = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4.75 7v6.5H2.25V7zM4.75 7.4 7.4 2.2c.95 0 1.75.85 1.6 1.85L8.7 6.25h3.55c.95 0 1.65.9 1.45 1.8l-.95 4.3a1.45 1.45 0 0 1-1.4 1.15H4.75" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+function leadMark(m) {
+  const r = (Array.isArray(m.reactions) ? m.reactions : []).find((x) => x && x.by === 'lead' && x.kind === 'thumbsup');
+  if (!r) return '';
+  const at = hhmm(typeof r.at === 'number' ? r.at : Date.parse(r.at));
+  return `<span class="react" role="img" aria-label="Lead: taken" title="${at ? `Lead took it at ${at}` : 'Lead took it'}">${THUMB}</span>`;
 }
 
 // A question to the owner: the video that explains it, then ONE form with every decision. Picking an option only
@@ -1637,9 +1727,9 @@ function qForm(q, send = 'Send answers', lock = null) {
     ${q.video ? `<div class="qvideo">${mediaFrame(mediaUrl(q.video), `Video: ${esc(q.text)}`)}</div>` : ''}
     <ol class="qlist">${form.map((x, i) => `<li class="qitem" data-id="${esc(x.id)}"><div class="qq"><span class="qn">${i + 1}</span><span>${esc(x.q)}</span></div>
       <div class="qopts" role="radiogroup" aria-label="${esc(x.q)}">${x.options.map((o, k) => `<button type="button" class="qopt${x.recommended === k ? ' rec' : ''}" role="radio" aria-checked="false" data-pick="${esc(q.id)}" data-id="${esc(x.id)}" data-text="${esc(o)}">${esc(o)}${x.recommended === k ? '<em>Recommended</em>' : ''}</button>`).join('')}<button type="button" class="qopt qoth" role="radio" aria-checked="false" data-othpick="${esc(q.id)}" data-id="${esc(x.id)}">Other...</button></div>
-      <input class="qother" id="oth-${esc(q.id)}-${esc(x.id)}" data-other="${esc(q.id)}" maxlength="${OTHER_MAX}" placeholder="Your own answer" aria-label="Your own answer" hidden ${DEMO ? 'disabled' : ''}>
+      <input class="qother" id="oth-${esc(q.id)}-${esc(x.id)}" data-other="${esc(q.id)}" maxlength="${OTHER_MAX}" placeholder="Your own answer" aria-label="Your own answer" hidden ${DEMO ? 'disabled' : ''} name="search-other" ${NOFILL}>
       ${x.why ? `<div class="qwhy">${esc(x.why)}</div>` : ''}</li>`).join('')}</ol>
-    <textarea class="qnote" id="note-${esc(q.id)}" rows="2" placeholder="Add a note (optional)" ${DEMO ? 'disabled' : ''}></textarea>
+    <textarea class="qnote" id="note-${esc(q.id)}" rows="2" placeholder="Add a note (optional)" ${DEMO ? 'disabled' : ''} name="search-note" ${NOFILL}></textarea>
     <div class="qsend"><button class="btn primary" data-submit="${esc(q.id)}" disabled>${esc(sendLabel(0, form.length))}</button></div></div>`;
 }
 /** The owner's answer, waiting to be sent (or refused, or on its way): the picks and the note stay, locked. */
@@ -1906,9 +1996,15 @@ async function cmdStrict(name, args, opts = {}) {
   let r;
   try { r = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args: rest, ...(cid ? { cid } : {}) }) }); } catch { throw { error: NEEDS }; }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw { error: refusalText(body), at: body.at ?? null };
+  if (!r.ok) {
+    if (markOffRefusal(name, data)) toast(MARK_OFF); // G1g: the card shows the refusal; the toast says what to do
+    throw { error: refusalText(body), at: body.at ?? null };
+  }
   return body.result;
 }
+// G1g (I8): while the engine runs too nice to mark its agents (payload markOff), it refuses every R&D decision.
+const MARK_OFF = 'Restart orch at normal priority to decide R&D messages.';
+const markOffRefusal = (name, d) => (name === 'lead.approve' || name === 'lead.reject') && !!(d?.markOff ?? d?.state?.markOff);
 const leadCtx = () => ({ self: PROJ, name: projName, archived: projArchived, online: () => !ui.offline, chips: window.orchFiles?.chips ?? null, hhmm, cmd: cmdStrict, render: () => { ui.last.main = ''; schedule(); } });
 const filesCtx = () => ({ online: () => !ui.offline, saved: savedFile, goTo: goToMsg, closeRail: () => railToggle(false) });
 /** The R&D message cards of a thread, as rows to merge with its messages by time (R2). */
@@ -1964,17 +2060,41 @@ function chatItems() {
   return out;
 }
 
-/** Who a message goes to: what the owner picked; else the agent that waits for them; else the lead. While they type it
- *  never moves to someone else: when that agent leaves, it is nobody ('') until they pick. */
-function target() {
-  const l = openTalks();
-  const ok = (v) => v === 'lead' || (v === 'all' ? l.length > 1 : l.some((t) => t.agent === v));
-  const typed = !!$('#chatText')?.value.trim() || ui.attach.length > 0;
-  if (ui.to && ok(ui.to)) return ui.to;
-  if (typed && (ui.to || ui.auto)) return !ui.to && ok(ui.auto) ? ui.auto : '';
-  ui.to = null;
-  const w = l.filter((t) => t.asks_at).sort((a, b) => b.asks_at.localeCompare(a.asks_at))[0];
-  return (ui.auto = w?.agent ?? (ok(ui.auto) && ui.auto !== 'all' ? ui.auto : 'lead') ?? 'lead');
+// S4, S5: where a Lead room message goes. One split Send button: its left part sends, its right part names the target
+// and opens a menu of where it can go: Lead · Feature (the default), Lead · Bug, each agent in the room, and each
+// running product owner job the engine lists (openRequests, a 1.3.0 engine only). An agent id goes out as to only
+// when the payload names that agent, so an older engine never gets a field it refuses (W1).
+const SEND_GROUPS = ['Lead', 'In the room', 'Working on your request'];
+/** Every place a message can go, in menu order; stale (offline, a saved copy) marks the agents that may have ended. */
+function sendTargets(talks, reqs, stale = false) {
+  const out = [
+    { key: 'lead:feature', group: 'Lead', text: 'Lead · Feature', name: 'Lead · Feature', short: 'Feature', kind: 'feature' },
+    { key: 'lead:bug', group: 'Lead', text: 'Lead · Bug', name: 'Lead · Bug', short: 'Bug', kind: 'bug' },
+  ];
+  for (const t of talks ?? []) if (t?.agent) out.push({ key: `room:${t.agent}`, group: 'In the room', text: `${short(t.role, t.agent)} · in the room`, name: short(t.role, t.agent), short: t.agent, to: t.agent, at: t.at ?? '', stale });
+  for (const r of Array.isArray(reqs) ? reqs : []) if (r?.agent && !out.some((x) => x.to === r.agent)) out.push({ key: `req:${r.agent}`, group: 'Working on your request', text: `${short(r.persona ?? 'product-owner', r.agent)} · add to its request`, name: short(r.persona ?? 'product-owner', r.agent), short: r.agent, to: r.agent, kind: 'feature', stale });
+  return out;
+}
+/** The default: the agent that joined the room last, else Lead · Feature. */
+const sendDefault = (l) => l.filter((x) => x.group === 'In the room').sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] ?? l[0];
+const payloadReqs = () => data?.openRequests ?? data?.state?.openRequests ?? null;
+/** The target of the next message: the owner's pick while it is still there, else the default. A pick that ended
+ *  falls back to the default once, with a toast that says where the next message goes. */
+function sendTarget(l = sendTargets(openTalks(), payloadReqs(), !!ui.offline || !!data?.stale)) {
+  const id = ui.pick?.split(':')[1];
+  const picked = ui.pick && (l.find((x) => x.key === ui.pick) ?? (!ui.pick.startsWith('lead:') && l.find((x) => x.to === id))); // A51 in the room or on its request: the same agent
+  if (picked) return picked;
+  const d = sendDefault(l);
+  if (ui.pick) {
+    ui.pick = null;
+    toast(`${id} finished. Next message goes to ${d.name}.`, 3000);
+  }
+  return d;
+}
+/** The menu of the target part: one group per kind of target, radio entries, the current one checked. */
+function sendMenu(l, cur) {
+  const groups = SEND_GROUPS.map((g) => [g, l.filter((x) => x.group === g)]).filter(([, xs]) => xs.length);
+  return `<div class="sendmenu" id="sendMenu" role="menu" aria-label="Where this message goes">${groups.map(([g, xs]) => `<div class="smg" role="group" aria-label="${esc(g)}"><div class="smh" aria-hidden="true">${esc(g)}</div><div class="sml">${xs.map((x) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${x.key === cur.key}" class="smi${x.stale ? ' stale' : ''}" data-target="${esc(x.key)}"><span class="ell">${esc(x.text)}</span>${x.stale ? '<i>may have ended</i>' : ''}</button>`).join('')}</div></div>`).join('')}</div>`;
 }
 // ── attachments (both rooms): one button for a file, a voice note or a drawing; paste or drop into the box; a picture
 // or a drawing can be marked up; every attachment can be renamed so the owner can refer to it by name ──
@@ -1987,7 +2107,7 @@ const ATT_IC = {
 };
 function attChip(a, i) {
   const name = ui.renaming === i
-    ? `<input class="attname" id="attName" data-attname="${i}" value="${esc(a.name)}" aria-label="Name of the attachment" spellcheck="false">`
+    ? `<input class="attname" id="attName" data-attname="${i}" value="${esc(a.name)}" aria-label="Name of the attachment" spellcheck="false" name="search-attname" ${NOFILL}>`
     : `<button class="attn" data-rename="${i}" title="Rename: refer to it by this name">${esc(a.name)}</button>`;
   const thumb = a.img ? `<img src="${a.img}" alt="">` : `<span class="atic">${ATT_IC[a.kind] ?? ATT_IC.file}</span>`;
   const tools = a.kind === 'image' || a.kind === 'drawing' ? `<button class="attb" data-markup="${i}" title="${a.kind === 'drawing' ? 'Edit the drawing' : 'Mark it up: marker, highlight, boxes, arrows, text'}">${ATT_IC.mark}</button>` : '';
@@ -2000,27 +2120,44 @@ function recBar() {
   const t = Math.floor((Date.now() - r.at) / 1000);
   return `<div class="recbar"><i class="recdot"></i><b>Recording</b><span class="mono" id="recT">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</span><span class="faint small grow">It is written out on this Mac and sent with your message.</span><button class="idl" data-recstop="cancel">Cancel</button><button class="btn primary sm" data-recstop="keep">Stop and attach</button></div>`;
 }
-function composeBox(ph) {
+const UP = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/** S4: one row: attach, voice note, the box, Send. split = { l, cur } in the Lead room draws the split Send button. */
+function composeBox(ph, split = null) {
   const menu = ui.attachMenu ? `<div class="attmenu" role="menu">
       <label role="menuitem">${ATT_IC.file}<span><b>File</b><i>Or paste it, or drop it on the box</i></span><input type="file" id="fileIn" multiple hidden ${DEMO ? 'disabled' : ''}></label>
-      <button role="menuitem" data-attnew="audio">${ATT_IC.audio}<span><b>Voice note</b><i>${window.isSecureContext ? 'Records from the mic, written out for the agent' : 'Opens the secure (https) page and records from the mic'}</i></span></button>
       <button role="menuitem" data-attnew="drawing">${ATT_IC.drawing}<span><b>Drawing</b><i>Sketch it: shapes, arrows, text</i></span></button></div>` : '';
+  const off = ui.sendBusy ? ' disabled' : '';
+  const send = split
+    ? `<div class="split${ui.sendMenu ? ' open' : ''}"><button class="btn primary sp-send" id="sendBtn" type="button"${off}>Send</button><button class="btn primary sp-to" id="sendTo" type="button" aria-haspopup="menu" aria-expanded="${!!ui.sendMenu}" aria-label="Send to ${esc(split.cur.name)}" title="Send to ${esc(split.cur.name)}"><span class="ell">${esc(split.cur.short)}</span>${UP}</button>${ui.sendMenu ? sendMenu(split.l, split.cur) : ''}</div>`
+    : `<button class="btn primary" id="sendBtn" type="button"${off}>Send</button>`;
+  const mic = `<button class="iconbtn${ui.rec ? ' on' : ''}" id="micBtn" type="button" aria-label="${ui.rec ? 'Stop the voice note and attach it' : 'Voice note'}" title="${window.isSecureContext ? 'Voice note: records from the mic, written out for the agent' : 'Voice note: opens the secure (https) page and records from the mic'}">${ATT_IC.audio}</button>`;
   return `${recBar()}${ui.attach.length ? `<div class="atts">${ui.attach.map(attChip).join('')}</div>` : ''}
-      <div class="row gap8 end"><div class="attwrap">${menu}<button class="iconbtn${ui.attachMenu ? ' on' : ''}" id="attachBtn" aria-haspopup="menu" aria-expanded="${ui.attachMenu}" title="Attach a file, a voice note or a drawing">${ATT_IC.clip}</button></div>
-        <textarea id="chatText" rows="2" placeholder="${esc(ph)}" ${DEMO ? 'disabled' : ''}></textarea>
-        <button class="btn primary" id="sendBtn">Send</button></div>`;
+      <div class="crow"><div class="attwrap">${menu}<button class="iconbtn${ui.attachMenu ? ' on' : ''}" id="attachBtn" type="button" aria-haspopup="menu" aria-expanded="${ui.attachMenu}" aria-label="Attach" title="Attach a file or a drawing">${ATT_IC.clip}</button></div>${mic}
+        <textarea id="chatText" rows="1" name="search-message" ${NOFILL} aria-label="Message" placeholder="${esc(ph)}" ${DEMO ? 'disabled' : ''}></textarea>
+        ${send}</div>`;
 }
-// B1: the composer keys follow the usual chat rule, by device. Desktop (820 px and up, not touch-only): Enter sends,
-// Shift+Enter is a new line. Phone (under 820 px or touch-only): Enter and Shift+Enter are new lines. Cmd/Ctrl+Enter
-// sends on both (as in 1.1.1). Enter while an input method composes (Japanese, Chinese) never sends.
-const desktopKeys = () => !matchMedia('(max-width: 819.98px)').matches && !matchMedia('(hover: none) and (pointer: coarse)').matches;
-/** 'send' when this key press sends the message, else null (the textarea does its own thing). */
-const composeKey = (e, desktop) => {
-  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return null;
-  if (e.metaKey || e.ctrlKey) return 'send';
-  if (e.shiftKey || e.altKey) return null;
-  return desktop ? 'send' : null;
-};
+/** S3: the box is as tall as its lines, up to 40% of the visible height (the visual viewport: on a phone with the
+ *  keyboard open, of what is left above it), then it scrolls inside with the caret in view. Measured in the same
+ *  frame as the change (height auto, then its scrollHeight); a thread at the bottom stays at the bottom. */
+function growBox(t = $('#chatText')) {
+  if (!t) return;
+  const log = $('#chatlog');
+  const stick = !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 4;
+  const cap = Math.floor((window.visualViewport?.height ?? window.innerHeight) * 0.4);
+  const was = t.style.height;
+  t.style.height = 'auto';
+  const cs = getComputedStyle(t);
+  const want = t.scrollHeight + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+  const h = Math.min(want, cap);
+  t.style.height = `${h}px`;
+  t.style.overflowY = want > cap ? 'auto' : 'hidden';
+  if (want > cap && t.selectionEnd === t.value.length) t.scrollTop = t.scrollHeight;
+  if (stick && was !== t.style.height) log.scrollTop = log.scrollHeight;
+}
+// S2 (C65): no key sends, in any box. Enter, Shift+Enter, Cmd+Enter and Ctrl+Enter are new lines; Enter while an input
+// method composes only ends the composition (the browser's own). In a one-line answer field Enter does nothing; only
+// the field's own button sends. Replaces the 1.2.1 key rule (Enter sent on a desktop, Cmd/Ctrl+Enter everywhere).
+const ONE_LINE = '[data-other], .lm-why';
 const kindOf = (f) => (/^audio\//.test(f.type) || /\.(webm|ogg|oga|m4a|mp3|wav|aac|opus)$/i.test(f.name) && !/^video\//.test(f.type) ? 'audio' : /^image\//.test(f.type) ? 'image' : 'file');
 const blobUrl = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
 async function renameUpload(a) {
@@ -2051,6 +2188,61 @@ async function upload(a, blob) {
 function withTranscripts(v) {
   const notes = ui.attach.filter((a) => a.kind === 'audio' && a.transcript);
   return notes.length ? `${v}${v ? '\n\n' : ''}${notes.map((a) => `Voice note \`${a.name}\`: "${a.transcript}"`).join('\n')}` : v;
+}
+/** S1 (C65): one press of Send makes one message. Send is off from the press until the engine has the message or it
+ *  turns into "Waiting to send" (3 s with no answer, the 1.2.1 X6 timeout): a double click, a double tap or five
+ *  presses in a second make one. The box empties at the press and keeps the focus. ui.sendBusy is in the html (the
+ *  button's disabled), so a redraw in between cannot turn Send back on. Both composers: the Lead room and R&D,
+ *  Main agent and Setup threads. */
+async function composeSend() {
+  if (DEMO) return cmd();
+  if (ui.sendBusy) return false;
+  const box = $('#chatText');
+  if (!box) return false;
+  if (ui.rec) { if (!ui.rec.send) { ui.rec.keep = true; ui.rec.send = true; ui.rec.rec.stop(); } return false; } // stopped, then sent with the text
+  const v = box.value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
+  if (!v && !ui.attach.length) return false; // an empty box and no files: nothing
+  if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) { toast('Wait, an attachment is still uploading.'); return false; }
+  const files = ui.attach.filter((a) => a.path).map((a) => a.path);
+  const later = ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })); // attached offline: uploaded from the outbox
+  const thread = ui.route[0] === 'rnd' || SETUP();
+  const cur = thread ? rndCur() : null;
+  if (thread && ui.offline && !cur && !SETUP()) { toast(NEEDS); return false; } // a new thread needs the engine; the text stays
+  const t = thread ? null : sendTarget();
+  if (t && ui.shownTarget && t.key !== ui.shownTarget) { // the agent shown on Send left: say where it would go, send on the next press
+    toast(`${ui.shownTarget.split(':')[1] ?? ''} ${ui.shownTarget.startsWith('req:') ? 'finished' : 'left the room'}. Press Send again to send this to ${t.name}.`, 3000);
+    render();
+    return false;
+  }
+  const text = withTranscripts(v);
+  // I2: { text, files, kind, to? }; to only for an agent the payload names (the room, openRequests)
+  const [name, args] = thread
+    ? ['rnd.send', { session: cur?.id, ...(SETUP() && !cur ? { setup: true } : {}), text, attachments: files }]
+    : ['chat.send', { text, kind: t.kind ?? 'feature', attachments: files, ...(t.to ? { to: t.to } : {}) }];
+  ui.sendBusy = true;
+  render();
+  let item = null;
+  try { item = await post(name, args, later); } catch { item = null; }
+  if (!item) { ui.sendBusy = false; render(); return false; }
+  box.value = '';
+  ui.attach = [];
+  if (thread && !cur && !SETUP()) ui.route = ['rnd', 'new'];
+  if (ui.offline) toast('Saved on this device: it goes out when the engine is back.');
+  const log = $('#chatlog');
+  render();
+  const n = $('#chatText');
+  growBox(n);
+  if (log) log.scrollTop = log.scrollHeight;
+  n?.focus({ preventScroll: true });
+  const id = item.id ?? item.cid;
+  // The engine has it, refused it, or it waits: Send comes back on. Waiting, background sync takes it from here
+  // (asked only then, so the service worker never sends it beside this page's own flush).
+  const out = id && OB?.whenSent ? await OB.whenSent(id, 3000) : 'sent';
+  if (out === 'waiting') OB?.wake?.();
+  ui.sendBusy = false;
+  outboxLoad();
+  render();
+  return true;
 }
 // The drawing and mark-up editor (web/draw.html in a frame over the page).
 function openDraw(job, done) {
@@ -2133,9 +2325,24 @@ function resumeRec() {
   history.replaceState(null, '', location.pathname + location.hash);
   setTimeout(() => {
     const box = $('#chatText');
-    if (box && q.get('draft')) box.value = q.get('draft');
+    if (box && q.get('draft')) { box.value = q.get('draft'); growBox(box); }
     if (box) startRec();
   }, 300);
+}
+/** A voice note ends: kept (Stop and attach, or Send pressed while it records) it is attached and uploaded; with
+ *  Send it then goes out with the text, once (S1). */
+function recStopped(r, rec, chunks) {
+  if (!r) return;
+  clearInterval(r.tick);
+  r.stream.getTracks().forEach((t) => t.stop());
+  ui.rec = null;
+  if (!r.keep || !chunks.length) { render(); return r.send ? composeSend() : null; } // nothing recorded: the text still goes
+  const ext = (rec.mimeType || 'audio/webm').includes('mp4') ? 'm4a' : 'webm';
+  const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+  const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+  const a = { name: `voice-${stamp}.${ext}`, kind: 'audio', img: null, file: blob };
+  ui.attach.push(a);
+  return upload(a, blob).then(() => (r.send ? composeSend() : null));
 }
 async function startRec() {
   if (DEMO) return cmd();
@@ -2159,36 +2366,17 @@ async function startRec() {
   const chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   ui.rec = { rec, stream, chunks, at: Date.now(), keep: false, tick: setInterval(() => { const el = $('#recT'); if (el && ui.rec) { const t = Math.floor((Date.now() - ui.rec.at) / 1000); el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; } }, 500) };
-  rec.onstop = () => {
-    const r = ui.rec;
-    clearInterval(r.tick);
-    r.stream.getTracks().forEach((t) => t.stop());
-    ui.rec = null;
-    if (!r.keep || !chunks.length) return render();
-    const ext = (rec.mimeType || 'audio/webm').includes('mp4') ? 'm4a' : 'webm';
-    const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
-    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-    const a = { name: `voice-${stamp}.${ext}`, kind: 'audio', img: null, file: blob };
-    ui.attach.push(a);
-    upload(a, blob);
-  };
+  rec.onstop = () => recStopped(ui.rec, rec, chunks);
   rec.start(500);
   render();
 }
 
 function composer() {
-  const l = openTalks();
-  const to = target();
-  const k = ui.chatKind;
-  const t = l.find((x) => x.agent === to);
-  const tabs = [['lead', avatar('lead', true), 'Lead'], ...l.map((x) => [x.agent, `<span class="tav">${avatar(x.role, true)}${x.asks_at ? warn('Waits for you') : ''}</span>`, esc(short(x.role, x.agent))]), ...(l.length > 1 ? [['all', '', `All ${l.length} agents`]] : [])];
-  const note = to === 'lead' ? `<div class="seg small">${['feature', 'bug'].map((x) => `<button data-kind="${x}" class="${k === x ? 'on' : ''}">${x === 'feature' ? 'Feature' : 'Bug'}</button>`).join('')}</div><span class="faint small">${k === 'bug' ? 'QAQC reproduces it first, then it becomes a patch.' : 'The product owner takes it into the roadmap.'}</span>`
-    : t ? `<span class="faint small grow ell">${esc(t.topic)}</span><button class="idl" data-endtalk="${esc(t.agent)}">End talk</button>`
-      : to === 'all' ? '<span class="faint small">Every agent in the room reads it.</span>' : '<span class="hot small">That agent left. Pick who this is for.</span>';
-  const ph = DEMO ? 'The demo is read only' : t ? `Write to ${short(t.role, t.agent)}` : to === 'all' ? 'Write to everyone in the room' : !to ? 'Pick who this is for' : k === 'bug' ? 'What went wrong, on which device, after what?' : `What should ${esc(data.project?.name ?? 'the product')} do? Paste a screenshot with Cmd+V.`;
-  return `<div class="chatcol"><div class="row gap8 torow"><span class="faint small">To</span><div class="tos" role="radiogroup" aria-label="Who gets this message">${tabs.map(([v, av, n]) => `<button role="radio" aria-checked="${v === to}" class="to${v === to ? ' on' : ''}" data-to="${esc(v)}">${av}${n}</button>`).join('')}</div></div>
-      <div class="row gap8 tonote">${note}</div>
-      ${composeBox(ph)}</div>`;
+  const l = sendTargets(openTalks(), payloadReqs(), !!ui.offline || !!data?.stale);
+  const cur = sendTarget(l);
+  ui.shownTarget = cur.key; // what the owner sees on Send: a press never sends somewhere else (an agent left meanwhile)
+  const ph = DEMO ? 'The demo is read only' : cur.to ? `Write to ${cur.name}` : cur.kind === 'bug' ? 'What went wrong, on which device, after what?' : `What should ${esc(data.project?.name ?? 'the product')} do? Paste a screenshot with Cmd+V.`;
+  return `<div class="chatcol">${composeBox(ph, { l, cur })}</div>`;
 }
 /** Agents at work that belong in this room: the ones that came in, and the ones on no release. */
 function atWork() {
@@ -2337,7 +2525,7 @@ function syncRoom() {
   const stick = !col.querySelector('.ri') || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   const l = openTalks();
   const inside = [...new Set(['lead', ...l.map((t) => t.role)])];
-  put($('#roomhead'), `<div class="stackav">${inside.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>Lead agent room</b><span class="faint">${l.length ? `You, the lead, ${l.map((t) => esc(short(t.role, t.agent))).join(', ')}` : 'You and the lead. An agent that needs you comes in here by itself.'}</span></div>`);
+  put($('#roomhead'), `<div class="stackav">${inside.map((p) => avatar(p, true)).join('')}</div><div class="grow rtitle"><b>Lead agent room</b><span class="faint">${l.length ? `You, the lead, ${l.map((t) => esc(short(t.role, t.agent))).join(', ')}` : 'You and the lead. An agent that needs you comes in here by itself.'}</span></div>${l.map((t) => `<button class="idl" data-endtalk="${esc(t.agent)}" title="${esc(t.topic ?? '')}">End talk with ${esc(t.agent)}</button>`).join('')}`); // the To row held End talk until 1.3.0 (S4)
   const items = chatItems();
   const fresh = arrivals(`room:${ui.room}`, items.filter((x) => x[2]).map((x) => x[0]));
   put(col, items.length ? rows(items, fresh) : chatEmpty());
@@ -2349,8 +2537,6 @@ function syncRoom() {
     const t = $('#chatText');
     const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, h: t.style.height };
     put(box, html);
-    const on = box.querySelector('.to.on');
-    if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 60; // a phone shows three names
     const n = $('#chatText');
     if (was) { n.value = was.v; n.style.height = was.h; if (was.on) { n.focus({ preventScroll: true }); n.setSelectionRange(was.a, was.b); } }
   }
@@ -2489,12 +2675,12 @@ function projectForm(p, id = null, inProject = false) {
     <div class="rhead"><div><h1 class="tight">${p ? `${esc(p.name)} · Settings` : 'New project'}</h1><span class="muted">${p ? 'Changes apply on the engine\'s next tick.' : 'Its agents work in the folder you name. The engine starts paused: press Start in its Settings.'}</span></div></div>
     ${inProject ? engineSection() : ''}
     <div class="card form">
-${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60"></label>
-      <label class="fl"><span>Repository folder</span><input id="pf-repo" class="mono" value="${v(p?.repo)}" placeholder="/Users/you/Dev/my-product" spellcheck="false"><small class="faint">An absolute path on this machine. Agents read and build here; the lead commits each release here.</small></label>
-      <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two">${v(p?.desc)}</textarea></label>
-      <div class="fl"><span>Logo</span><div class="row gap12 logorow">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em"><button type="button" class="btn sm" data-plogopick="1">Upload picture</button><input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(f.color ?? p?.color ?? accentHex())}"></label></div></div>
+${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name" value="${v(p?.name)}" placeholder="My product" maxlength="60" name="search-pname" ${NOFILL}></label>
+      <label class="fl"><span>Repository folder</span><input id="pf-repo" class="mono" value="${v(p?.repo)}" placeholder="/Users/you/Dev/my-product" spellcheck="false" name="search-prepo" ${NOFILL}><small class="faint">An absolute path on this machine. Agents read and build here; the lead commits each release here.</small></label>
+      <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two" name="search-pdesc" ${NOFILL}>${v(p?.desc)}</textarea></label>
+      <div class="fl"><span>Logo</span><div class="row gap12 logorow">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em" name="search-plogo" ${NOFILL}><button type="button" class="btn sm" data-plogopick="1">Upload picture</button><input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(f.color ?? p?.color ?? accentHex())}"></label></div></div>
 `}      <details class="fl"${p ? ' open' : ''}><summary>Release settings</summary>
-        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
+        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''} name="search-ps-${k}" ${NOFILL}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
         <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>Commit: the lead commits each release (only its own paths)</span></label>
         ${inProject ? '' : `<p class="orchline faint small">${ORCH_LINE} <a href="/#/settings">Open orch Settings</a></p>`}
         ${p && !inProject ? `<label class="fl chk"><input type="checkbox" id="pf-enabled"${p.enabled ? ' checked' : ''}><span>Enabled (off: no agent starts; running ones finish)</span></label>` : ''}</div>
@@ -2891,12 +3077,13 @@ function after() {
 // ── input ─────────────────────────────────────────────────────────────────
 document.addEventListener('click', async (e) => {
   if (ui.attachMenu && !e.target.closest('.attwrap')) { ui.attachMenu = false; render(); }
+  if (ui.sendMenu && !e.target.closest('.split')) { ui.sendMenu = false; render(); }
   if (ui.offline && e.target.closest('a[href="#/rnd/new"]')) { e.preventDefault(); return toast(NEEDS); }
   const link = e.target.closest('a[href^="#/a/"]');
   if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); return openDrawer(decodeURIComponent(link.getAttribute('href').slice(4))); }
   const line = e.target.closest('.lt');
   if (line && !String(getSelection())) return line.classList.toggle('open');
-  const t = e.target.closest('[data-othpick],[data-qchange],[data-of-close-rail],#railBtn,#rscrim,[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-kind],[data-pick],[data-submit],[data-unattach],[data-to],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-plogopick],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,[data-engine],#menuBtn,#scrim');
+  const t = e.target.closest('[data-othpick],[data-qchange],[data-of-close-rail],#railBtn,#rscrim,[data-expand],[data-goto],[data-close],#dscrim,#jump,[data-toggle],[data-filter],[data-pick],[data-submit],[data-unattach],[data-reply],[data-endtalk],[data-rndnew],[data-rndstop],[data-rnddel],[data-rndname],[data-rndpin],[data-thread],[data-rndmove],[data-rndmoveto],[data-rndmovenew],[data-foldnew],[data-fold],[data-foldname],[data-folddel],[data-obdrop],[data-psave],[data-parchive],[data-pdelete],[data-pclearlogo],[data-plogopick],[data-pstar],#attachBtn,[data-attnew],[data-rename],[data-markup],[data-recstop],#threadsBtn,[data-tl],[data-ttsprov],[data-ttsvoice],[data-ttsrate],#sendBtn,#sendTo,[data-target],#micBtn,[data-engine],#menuBtn,#scrim');
   if (!t) return;
   if (ui.offline && t.matches(ONLINE_ONLY)) { e.preventDefault(); return toast(NEEDS); } // offline: only messages and form answers wait
   if (t.hasAttribute('data-close') || t.id === 'dscrim') return closeDrawer();
@@ -2915,17 +3102,23 @@ document.addEventListener('click', async (e) => {
   }
   if (t.id === 'menuBtn' || t.id === 'scrim') { // a phone slides the tree over the page; a wide screen folds it away
     if (t.id === 'menuBtn' && !PHONE.matches) return localStorage.setItem('orch.side', document.body.classList.toggle('side-closed') ? 'closed' : 'open');
-    return document.body.classList.toggle('side-open');
+    const open = document.body.classList.toggle('side-open');
+    drawerInert();
+    if (open) setTimeout(() => $('#sidebar a, #sidebar button')?.focus({ preventScroll: true }), 0); // X2: Tab moves through it
+    return open;
   }
   if (t.dataset.filter) { ui.threadFilter = t.dataset.filter; ui.room = null; return render(); }
-  if (t.dataset.kind) { ui.chatKind = t.dataset.kind; return render(); }
-  if (t.dataset.to) { ui.to = t.dataset.to; render(); return $('#chatText')?.focus(); }
   if (t.dataset.reply) { // a room talk's --options: the same pills as a form; a click sends it (C5)
     if (DEMO) return cmd();
+    if (ui.sendBusy || t.disabled) return; // S1: one click, one message
     t.disabled = true;
-    const ok = await post('chat.send', { text: t.dataset.text, to: [t.dataset.reply], attachments: [] });
-    if (!ok) { t.disabled = false; return; }
-    ui.to = t.dataset.reply;
+    ui.sendBusy = true;
+    render();
+    const ok = await post('chat.send', { text: t.dataset.text, to: t.dataset.reply, attachments: [] }).catch(() => false);
+    if (ok?.id && OB?.whenSent) { if ((await OB.whenSent(ok.id, 3000)) === 'waiting') OB.wake?.(); }
+    ui.sendBusy = false;
+    if (!ok) { t.disabled = false; return render(); }
+    if (talkOf(t.dataset.reply)) ui.pick = `room:${t.dataset.reply}`;
     if (ui.offline) toast('Saved on this device: it goes out when the engine is back.');
     return render();
   }
@@ -3015,6 +3208,7 @@ document.addEventListener('click', async (e) => {
     try {
       item = await post('question.answer', { question: qid, answers, note, ...(change ? { change: true } : {}) });
       if (item) out = ui.offline ? 'waiting' : OB?.whenSent && item.id ? await OB.whenSent(item.id, 3000) : 'sent';
+      if (out === 'waiting') OB?.wake?.(); // background sync takes it from here
     } catch { item = null; toast('Could not keep the answers on this device. Try again.'); } finally { ui.sending.delete(qid); } // a failing outbox (storage full) never leaves the form locked
     if (!item) return syncForms();
     ui.changing.delete(qid);
@@ -3046,53 +3240,13 @@ document.addEventListener('click', async (e) => {
     if (await cmd('rnd.delete', { session: t.dataset.rnddel }) && rndCur()?.id === t.dataset.rnddel) location.hash = '#/rnd';
     return;
   }
-  const typed = document.activeElement?.id === 'chatText';
-  if (t.id === 'sendBtn' && (ui.route[0] === 'rnd' || SETUP())) {
+  if (t.id === 'sendBtn') return composeSend();
+  if (t.id === 'sendTo') { ui.sendMenu = !ui.sendMenu; render(); if (ui.sendMenu) $('#sendMenu [aria-checked="true"]')?.focus(); return; }
+  if (t.dataset.target) { ui.pick = t.dataset.target; ui.sendMenu = false; render(); return $('#sendTo')?.focus(); }
+  if (t.id === 'micBtn') {
     if (DEMO) return cmd();
-    const v = $('#chatText').value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
-    if (!v && !ui.attach.length) return toast('Write something first.');
-    if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) return toast('Wait, an attachment is still uploading.');
-    if (ui.rec) return toast('Stop the recording first.');
-    const cur = rndCur();
-    if (ui.offline && !cur && !SETUP()) return toast(NEEDS); // a new thread needs the engine; the text stays in the box
-    t.disabled = true;
-    // Through the outbox: it waits on this device if the engine is away. A new thread opens when the engine has it.
-    const ok = await post('rnd.send', { session: cur?.id, ...(SETUP() && !cur ? { setup: true } : {}), text: withTranscripts(v), attachments: ui.attach.filter((a) => a.path).map((a) => a.path) }, ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })));
-    t.disabled = false;
-    if (!ok) return;
-    $('#chatText').value = '';
-    ui.attach = [];
-    if (!cur && !SETUP()) ui.route = ['rnd', 'new'];
-    render();
-    if (typed) $('#chatText')?.focus({ preventScroll: true }); // B1: sending keeps the focus in the field
-    return;
-  }
-  if (t.id === 'sendBtn') {
-    if (DEMO) return cmd();
-    const v = $('#chatText').value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
-    if (!v && !ui.attach.length) return toast('Write something first.');
-    if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) return toast('Wait, an attachment is still uploading.');
-    if (ui.rec) return toast('Stop the recording first.');
-    const to = target();
-    if (!to) return toast('That agent left the room. Pick who this is for.');
-    const files = ui.attach.filter((a) => a.path).map((a) => a.path);
-    const later = ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })); // attached offline: uploaded from the outbox
-    t.disabled = true; // one press, one message
-    const tv = withTranscripts(v);
-    const ok = await post('chat.send', to === 'lead' ? { text: tv, kind: ui.chatKind, attachments: files } : { text: tv, to: to === 'all' ? openTalks().map((x) => x.agent) : [to], attachments: files }, later);
-    t.disabled = false;
-    if ($('#sendBtn')) $('#sendBtn').disabled = false;
-    if (!ok) return;
-    $('#chatText').value = '';
-    ui.attach = [];
-    ui.to = to === 'lead' ? null : to; // the talk goes on with the same agent until they pick another or it leaves
-    if (ui.offline) toast('Saved on this device: it goes out when the engine is back.');
-    else if (to === 'lead') toast(ui.chatKind === 'bug' ? 'Sent. QAQC reproduces it first.' : 'Sent to the lead.');
-    const l = $('#chatlog');
-    render();
-    l.scrollTop = l.scrollHeight;
-    $('#chatText').focus();
-    return;
+    if (ui.rec) { ui.rec.keep = true; return ui.rec.rec.stop(); }
+    return startRec();
   }
   if (t.dataset.engine) { // Settings > Engine (N5): pausing needs no confirm, Start undoes it
     if (DEMO) return cmd();
@@ -3103,7 +3257,8 @@ document.addEventListener('click', async (e) => {
     return render();
   }
 });
-document.addEventListener('input', (e) => { if (e.target.dataset?.other) syncForms(); });
+document.addEventListener('input', (e) => { if (e.target.dataset?.other) syncForms(); if (e.target.id === 'chatText') growBox(e.target); });
+window.visualViewport?.addEventListener('resize', () => growBox()); // a phone's keyboard opens or closes: 40% of what is left
 /** Files for the next chat message: from the attach menu, pasted (Cmd+V) or dropped on the box. */
 async function attach(files) {
   if (DEMO) return cmd();
@@ -3149,12 +3304,28 @@ function goTo(id) {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && ui.drawer) return closeDrawer();
   if (e.target.classList?.contains('lt') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return e.target.classList.toggle('open'); }
-  if (e.target.id === 'chatText' && composeKey(e, desktopKeys()) === 'send') {
+  // S2: no key sends; a one-line answer field keeps no new line either (its own button sends)
+  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches?.(ONE_LINE)) e.preventDefault();
+  // Cmd+Enter and Ctrl+Enter add no new line by themselves in a browser: the box adds it, like Enter
+  else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229 && e.target.tagName === 'TEXTAREA' && !e.target.disabled) {
     e.preventDefault();
-    if (!e.target.value.trim() && !ui.attach.length) return; // empty, no files: Enter does nothing
-    $('#sendBtn')?.click();
+    e.target.setRangeText('\n', e.target.selectionStart, e.target.selectionEnd, 'end');
+    e.target.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  if (ui.sendMenu && e.target.closest?.('#sendMenu, #sendTo')) sendMenuKey(e);
 });
+/** S6: the target menu by keyboard: Up and Down move, Enter or Space pick (the entry's own click), Escape closes it
+ *  and puts the focus back on the target part, so does Tab. */
+function sendMenuKey(e) {
+  const items = [...document.querySelectorAll('#sendMenu [role="menuitemradio"]')];
+  if (e.key === 'Escape') { e.preventDefault(); ui.sendMenu = false; render(); return $('#sendTo')?.focus(); }
+  if (e.key === 'Tab') { e.preventDefault(); ui.sendMenu = false; render(); return $('#sendTo')?.focus(); } // never lost with the menu
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const i = items.indexOf(document.activeElement);
+  const n = e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length : i) - 1;
+  items[n]?.focus();
+}
 
 setInterval(() => data && schedule(), 15000); // keep "ago" fresh
 if (!HOME) setInterval(() => { loadKnowledge(); loadMemory(); }, 60000);

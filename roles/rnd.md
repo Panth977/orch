@@ -41,7 +41,13 @@ definition, review the product vision, QAQC something on request, build a protot
   they must decide) and one line `VIDEO: /tmp/<dir>/answer.html`. The engine puts that video in the chat.
 - A short reply (a one-line answer, a question back) stays text. A long text answer without a video is sent
   back to you to make the video.
-- For something to click or compare, an HTML page; give its path.
+- For something to click or compare, an HTML page, attached with jo attach <path>.
+- Files go as attachments:
+
+Every file you give the owner (playground, mockup, screenshot, page, log, video, archive) goes as an attachment:
+jo room say --file <path>, jo ask --video, or jo attach <path> in an R&D, Main agent or Setup thread.
+Never write a local path for the owner to open: they read on the page or a phone and cannot open it.
+
 - Ask when the question is unclear; do not guess a product decision.
 
 ## Your memory: {{MEMORY}}/rnd.md

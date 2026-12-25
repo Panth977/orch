@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composer</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="composer.html" class="on">Composer</a><a href="live-agents.html">Live agents</a><a href="lead-and-files.html">Lead and files</a><a href="releases-and-boxes.html">Releases and boxes</a><a href="security-and-data.html">Security and data</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Composer</h1>
+  <p class="sub">1.3.0 One Send and live agents · Composer · the owner's C65 and the dropdown part of C80</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Composer" src="assets/composer.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">One press sends once, no key sends, the box grows, and one split Send button replaces three rows.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What the owner gets</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>One Send press posts the message once. Never a sent copy plus a "Waiting to send" copy.</td><td>Gate</td></tr>
+      <tr><td>S2</td><td>No key sends, in any text box. Enter is a new line everywhere. Only the Send button sends.</td><td>Gate</td></tr>
+      <tr><td>S3</td><td>The box starts at one line and grows with its lines, up to 40% of the visible height, then scrolls.</td><td>Gate</td></tr>
+      <tr><td>S4</td><td>One row: attach, voice note, the box, a split Send button. The To row, the Feature / Bug row and the hint line are gone.</td><td>Gate</td></tr>
+      <tr><td>S5</td><td>The dropdown on the right part of Send picks where the message goes: Lead · Feature (default), Lead · Bug, an agent in the room, a running product owner job.</td><td>Gate</td></tr>
+      <tr><td>S6</td><td>Keyboard and phone: every part reachable by Tab, 44 px targets under 820 px.</td><td>Gate</td></tr>
+      <tr><td>S7</td><td>Offline: the same row; the message waits once in the outbox with its target.</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner</h2>
+  <p>C65, in the owner's words: "there are this bugs, where on send it goes 2 times. second thing on entry it should not
+  send msg on any text box only on send it should send. on enter it adds new line. and in the prompt box, plz make sure
+  the hight dynamically increase on no of lines and stuff. and look the prompt box has taken 3 lines, you can optimize this
+  also. Make it Lead-Feature Lead-Bug instead of 2 lines, and move it to send button make it group button and i can select
+  show i want to send in the send's right side dropdown selection."</p>
+  <p>C65 overrides the 1.2.0 / 1.2.1 key rule (Enter sends on a desktop, Cmd+Enter or Ctrl+Enter sends everywhere). The
+  1.2.1 row B1 and <code>test/composer-keys.test.mjs</code> are replaced by S2.</p>
+
+  <h2>Where the composer is</h2>
+  <p>Every thread that has a composer today keeps one, with the S rows: the Lead room (<code>#/chat</code>, the room talk
+  is in it), every R&amp;D thread and Main agent thread (<code>#/rnd/&lt;thread&gt;</code>), and the Setup Agent thread. A
+  release thread has no composer and gets none. The agent and task views get none.</p>
+  <table>
+    <thead><tr><th>Thread</th><th>Send button</th><th>Dropdown entries</th></tr></thead>
+    <tbody>
+      <tr><td>Lead room <code>#/chat</code></td><td>Split: Send + target part</td><td>Lead · Feature, Lead · Bug, each agent in the room, each running product owner job (S5)</td></tr>
+      <tr><td>R&amp;D thread, Main agent thread</td><td>Plain Send (one target: that thread's session)</td><td>none</td></tr>
+      <tr><td>Setup Agent thread</td><td>Plain Send</td><td>none</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Inventory: today's composer parts</h2>
+  <p>Every part the Lead room composer has today, and what 1.3.0 does with it.</p>
+  <table>
+    <thead><tr><th>Part today</th><th>1.3.0</th></tr></thead>
+    <tbody>
+      <tr><td>"To:" picker row (Lead or an agent in the room)</td><td>Removed. Its choices move into the Send dropdown (S5).</td></tr>
+      <tr><td>Feature / Bug switch (Lead only)</td><td>Removed. Becomes the entries "Lead · Feature" and "Lead · Bug" in the dropdown.</td></tr>
+      <tr><td>Hint line "The product owner takes it into the roadmap."</td><td>Removed. Not shown anywhere.</td></tr>
+      <tr><td>Attached files as chips with rename and remove</td><td>Stays, above the row, only while files are attached.</td></tr>
+      <tr><td>Attach (paper clip) button, paste a picture with Cmd+V</td><td>Stays, first in the row.</td></tr>
+      <tr><td>Voice note button</td><td>Stays, second in the row.</td></tr>
+      <tr><td>Text box (fixed height)</td><td>Stays; grows with its lines (S3). Placeholder stays as today.</td></tr>
+      <tr><td>Send button</td><td>Becomes the split Send button in the Lead room; plain Send elsewhere.</td></tr>
+      <tr><td>Room talk option pills under an agent's message</td><td>Stay. A click still sends at once to that agent.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Mockups</h2>
+  <div class="mocks">
+    <div class="desk" style="width:560px">
+      <div style="font-size:10px;color:#8a94a2;margin-bottom:6px">Lead room, 1440 px, before: three rows</div>
+      <div style="font-size:10px;color:#8a94a2">To <span style="border:1px solid #f0a43c;border-radius:6px;padding:1px 6px;color:#e6e9ee">Lead</span></div>
+      <div style="font-size:10px;color:#8a94a2;margin-top:4px"><span style="background:#232a35;border-radius:4px;padding:1px 6px;color:#e6e9ee">Feature</span> Bug · The product owner takes it into the roadmap.</div>
+      <div style="display:flex;gap:6px;margin-top:6px;align-items:flex-end"><span style="width:24px;height:24px;border:1px solid #363e4a;border-radius:6px"></span><span style="flex:1;height:44px;border:1px solid #363e4a;border-radius:6px"></span><span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:4px 10px;font-size:10px">Send</span></div>
+      <div style="font-size:10px;color:#8a94a2;margin:14px 0 6px">After: one row</div>
+      <div style="display:flex;gap:6px;align-items:flex-end">
+        <span style="width:24px;height:24px;border:1px solid #363e4a;border-radius:6px;font-size:9px;text-align:center;line-height:24px">+</span>
+        <span style="width:24px;height:24px;border:1px solid #363e4a;border-radius:6px;font-size:9px;text-align:center;line-height:24px">mic</span>
+        <span style="flex:1;min-height:24px;border:1px solid #363e4a;border-radius:6px;font-size:10px;padding:5px 8px;color:#8a94a2">What should Alpha do? Paste a screenshot with Cmd+V.</span>
+        <span style="display:flex;border-radius:6px;overflow:hidden;font-size:10px"><span style="background:#f0a43c;color:#1d1405;padding:5px 10px">Send</span><span style="background:#d98f2b;color:#1d1405;padding:5px 8px;border-left:1px solid #1d1405">Feature v</span></span>
+      </div>
+    </div>
+    <div class="desk" style="width:300px">
+      <div style="font-size:10px;color:#8a94a2;margin-bottom:6px">Dropdown open (S5)</div>
+      <div style="background:#1b212a;border:1px solid #363e4a;border-radius:10px;padding:6px;font-size:10px;line-height:20px">
+        <div style="color:#8a94a2">Lead</div>
+        <div style="background:#232a35;border-radius:6px;padding:0 6px">Lead · Feature <span style="float:right">selected</span></div>
+        <div style="padding:0 6px">Lead · Bug</div>
+        <div style="color:#8a94a2;border-top:1px solid #2a313c;margin-top:4px">In the room</div>
+        <div style="padding:0 6px">Developer A187 · in the room</div>
+        <div style="color:#8a94a2;border-top:1px solid #2a313c;margin-top:4px">Working on your request</div>
+        <div style="padding:0 6px">Product owner A51 · add to its request</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div style="color:#8a94a2">= A Lead room</div>
+      <div style="margin-top:10px;height:70px;background:#151a21;border-radius:6px"></div>
+      <div style="position:absolute;bottom:14px;left:10px;right:10px;display:flex;gap:4px;align-items:flex-end;font-size:9px">
+        <span style="width:22px;height:22px;border:1px solid #363e4a;border-radius:6px"></span>
+        <span style="width:22px;height:22px;border:1px solid #363e4a;border-radius:6px"></span>
+        <span style="flex:1;height:44px;border:1px solid #363e4a;border-radius:6px;padding:3px;color:#8a94a2">line 1<br>line 2<br>line 3</span>
+        <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:4px 5px">Send</span><span style="background:#d98f2b;color:#1d1405;border-radius:6px;padding:4px 3px">v</span>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Placeholder projects only (Alpha). The phone shows the box grown to three lines.</p>
+
+  <h2>S1 One press sends once</h2>
+  <p>What the owner saw: one Send press made two rows, a sent copy and a "Waiting to send" copy of the same text (R&amp;D
+  thread and Lead room).</p>
+  <ul>
+    <li>A press of Send (click, tap, or a second press while the first is in flight) makes exactly one message in the
+    thread. The text box empties and keeps focus at the press.</li>
+    <li>Send is disabled from the press until the message row shows as sent, or until it turns into "Waiting to send"
+    (3 s with no engine answer, the 1.2.1 X6 timeout). A double click, a double tap, or Send pressed 5 times in 1 s still
+    makes one message.</li>
+    <li>Online, "Waiting to send" never shows beside a sent copy: a row is either sent or waiting, never both, also after
+    a reload and after the stream reconnects.</li>
+    <li>The outbox item and the sent message share one <code>cid</code> (body.cid, as today); once the engine answers for
+    that cid (sent or <code>duplicate: true</code>), the outbox item is gone. A cid is never sent with two different texts.</li>
+    <li>Edge cases: Send with an empty box and no files does nothing (no row, no outbox item). Send with only files posts
+    the files. Send while a voice note records stops the recording first and sends it with the text, once.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Where</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>20 single presses, 20 double clicks, 20 bursts of 5 presses in 1 s</td><td>Lead room, R&amp;D thread, room talk to an agent; desktop 1440 px and phone 390 px</td><td>Exactly one message per send, 0 outbox items left 10 s after</td></tr>
+      <tr><td>Same, with the engine slowed to answer after 4 s</td><td>Lead room</td><td>One "Waiting to send" row that turns into one sent row; never two rows</td></tr>
+      <tr><td>Reload 1 s after a press</td><td>Lead room, R&amp;D thread</td><td>One message after reload</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S2 No key sends</h2>
+  <table>
+    <thead><tr><th>Key</th><th>Desktop</th><th>Phone</th></tr></thead>
+    <tbody>
+      <tr><td>Enter</td><td>New line</td><td>New line</td></tr>
+      <tr><td>Shift+Enter</td><td>New line</td><td>New line</td></tr>
+      <tr><td>Cmd+Enter, Ctrl+Enter</td><td>New line (does not send)</td><td>New line (does not send)</td></tr>
+      <tr><td>Enter while an input method is composing</td><td>Ends the composition, no new line, no send</td><td>Same</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>Applies to every box where the owner writes a message or an answer: the composer in every thread above, the form
+    card "Other..." field and "Add a note (optional)", the R&amp;D approval card Edit text and Reject reason, the room talk.
+    In a one-line field (Other..., Reject reason) Enter does nothing; only the field's own button sends.</li>
+    <li>Not sending, so unchanged: the switcher filter (Enter opens the first match, as today) and Settings fields (Enter
+    saves the field, as today). Escape still closes dropdowns and sheets.</li>
+    <li>Only the Send button (or the form's own Send, Approve, Reject) sends. Sending keeps focus in the box.</li>
+  </ul>
+
+  <h2>S3 The box grows</h2>
+  <ul>
+    <li>Empty: one line high (at least 44 px under 820 px, at least 40 px from 820 px).</li>
+    <li>Each new line (typed, wrapped or pasted) grows the box at once, in the same frame, up to 40% of the visible height
+    of the window (the visual viewport: on a phone with the keyboard open, 40% of what is left above the keyboard).
+    Beyond that the box scrolls inside and keeps the caret in view.</li>
+    <li>Deleting lines shrinks it again. After a send it goes back to one line.</li>
+    <li>While it grows, the thread does not jump: if the thread was at the bottom it stays at the bottom; if the owner
+    scrolled up, the visible messages stay where they are.</li>
+    <li>A draft kept across redraws (1.0.0 steady render) keeps its height.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>Type 1, 3, 8, 30 lines at 1440 x 900 and 390 x 844</td><td>Height = lines x line height up to 40% of the visual viewport (360 px at 900 px tall), then a scroll bar inside</td></tr>
+      <tr><td>Paste 200 lines</td><td>Box at its cap in the same frame, caret at the end in view</td></tr>
+      <tr><td>Send</td><td>Box back to one line</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S4 One row, one split Send button</h2>
+  <ul>
+    <li>Order in the row: attach, voice note, text box (grows to the left of Send), Send. Files attached show as chips in
+    a line above the row (as today).</li>
+    <li>Split Send button (Lead room): the left part reads "Send" and sends; the right part shows the short name of the
+    current target and a chevron: "Feature", "Bug", the agent id ("A187", "A51"). It opens the dropdown. Both parts use
+    the accent colour; the right part is one step darker with a 1 px divider.</li>
+    <li>Plain Send (R&amp;D, Main agent, Setup threads): one part, "Send".</li>
+    <li>The message row in the thread shows where it went: Feature and Bug tags as today; to an agent: "To Developer A187"
+    above the bubble; to a product owner job: "To Product owner A51 · added to its request".</li>
+  </ul>
+
+  <h2>S5 The dropdown</h2>
+  <table>
+    <thead><tr><th>Group</th><th>Entry text</th><th>Shown when</th><th>Sends</th><th>Payload field that feeds it</th></tr></thead>
+    <tbody>
+      <tr><td>Lead</td><td>Lead · Feature</td><td>Always</td><td>A feature to the lead (as the Feature switch did)</td><td>none (always there)</td></tr>
+      <tr><td>Lead</td><td>Lead · Bug</td><td>Always</td><td>A bug to the lead</td><td>none</td></tr>
+      <tr><td>In the room</td><td>&lt;Persona&gt; &lt;id&gt; · in the room ("Developer A187 · in the room")</td><td>While that agent is in the main room (today's To picker list)</td><td>A room message to that agent (as To: agent did); goes into its running session (live-agents.html A1)</td><td>the room's agents, as the To picker reads today</td></tr>
+      <tr><td>Working on your request</td><td>Product owner &lt;id&gt; · add to its request</td><td>While a product owner job of kind intake or feature, started from an owner message, has a live session</td><td>The message into that session (live-agents.html A5)</td><td><code>openRequests</code> (index.html, interface I3)</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>Default: Lead · Feature. Exception: while one or more agents are in the room, the default is the agent that joined
+    last (as the To picker today defaults to the room).</li>
+    <li>The choice stays for the next message until the owner changes it. When the chosen agent leaves the room or the
+    chosen job ends, the choice falls back to the default and a toast says "A51 finished. Next message goes to Lead ·
+    Feature." (3 s).</li>
+    <li>Empty groups are not drawn. Up to 8 entries per group, then the group scrolls.</li>
+    <li>The dropdown opens upward from the button, 280 px wide (full width minus 16 px under 820 px, as a sheet), with the
+    1.2.0 dropdown motion (fade and 4 px, 140 ms; none with reduced motion).</li>
+    <li>Before the payload arrives (cold start, offline with no saved copy): only the Lead group.</li>
+  </ul>
+
+  <h2>S6 Keyboard and phone</h2>
+  <ul>
+    <li>Tab order: attach, voice note, text box, Send, target part. Enter or Space on the target part opens the dropdown;
+    Up and Down move; Enter or Space picks; Escape closes and returns focus to the target part.</li>
+    <li>The dropdown is a menu with radio entries (role menuitemradio, aria-checked on the current one); the target part
+    has aria-haspopup and an aria-label "Send to Lead · Feature" naming the current target.</li>
+    <li>Under 820 px each part (attach, voice note, Send, target part, each dropdown entry) has a box of at least 44 x 44 px.</li>
+    <li>At 390 px the row fits without horizontal scroll; the box is at least 160 px wide.</li>
+  </ul>
+
+  <h2>S7 Offline</h2>
+  <ul>
+    <li>Same row offline. The dropdown shows Lead · Feature, Lead · Bug and the last-saved room agents and product owner
+    jobs, each greyed with "may have ended" under it.</li>
+    <li>A message sent offline waits once ("Waiting to send", one row) with its target saved in the outbox item
+    (<code>to</code>, <code>kind</code>). When sent, the engine applies the live-agents.html A6 rule if the target ended.</li>
+    <li>Outbox items queued by an older page (no <code>to</code>) send as today (to the lead with their kind).</li>
+  </ul>
+</main>
+</body>
+</html>

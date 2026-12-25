@@ -1,16 +1,72 @@
 #!/usr/bin/env node
 // Stands in for the claude CLI. FAKE_PLAN (a JSON file) lists what each call does, in order:
 //   "done" | "failed" | "waiting" | "crash" | "crash429" | "hang" | "rate" | "billing"
+//   "live"      runs FAKE_LIVE_MS (default 30 s) reading its input, then gives its result and waits for more input
+//               like Claude Code does with --input-format stream-json (the engine ends it)
+//   "livetool"  the same, and at FAKE_TOOL_MS (default 1 s) it calls a tool: it runs the PostToolUse hook of its
+//               --settings, as Claude Code would, and records what the hook gave
+// A step may be an object: { do: "live", ms: 5000, toolMs: 2000, status: "waiting" }. The plan's "by" lists steps per
+// session (<project or home>-<A1 | R1>) ahead of the shared "steps".
+// Every input line it reads (the prompt too) is appended with its time to <FAKE_PLAN>.<session>.inputs.jsonl, so a
+// test sees what reached the session and when (1.3.0 A1-A3).
+// Started with --input-format stream-json (every session since 1.3.0), its prompt is the first line of its stdin.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 const plan = process.env.FAKE_PLAN;
+const args = process.argv.slice(2);
+const streamed = args[args.indexOf('--input-format') + 1] === 'stream-json';
+const who = `${process.env.JO_PROJECT || 'home'}-${process.env.JO_AGENT ?? process.env.JO_RND ?? 'x'}`;
+const record = (kind, text) => fs.appendFileSync(`${plan}.${who}.inputs.jsonl`, `${JSON.stringify({ at: Date.now(), kind, text })}\n`);
+const textOf = (line) => { try { const j = JSON.parse(line); return (j.message?.content ?? []).map((c) => c.text ?? '').join(''); } catch { return line; } };
+
+// The first input line, read before anything else (the engine writes it right after the start).
+let rest = Buffer.alloc(0);
+function readLineSync() {
+  const buf = Buffer.alloc(65_536);
+  for (;;) {
+    const i = rest.indexOf(10);
+    if (i >= 0) { const l = rest.subarray(0, i).toString('utf8'); rest = rest.subarray(i + 1); return l; }
+    let n = 0;
+    try { n = fs.readSync(0, buf, 0, buf.length, null); } catch (e) { if (e.code === 'EAGAIN') continue; return null; }
+    if (!n) return null;
+    rest = Buffer.concat([rest, buf.subarray(0, n)]);
+  }
+}
+const prompt = streamed ? textOf(readLineSync() ?? '') : args[args.indexOf('-p') + 1];
+if (streamed) record('prompt', prompt);
+
 const st = JSON.parse(fs.readFileSync(plan, 'utf8'));
-const step = st.steps[st.i] ?? 'done';
-st.i += 1;
-st.calls.push({ args: process.argv.slice(2), agent: process.env.JO_AGENT, step });
+const mine = st.by?.[who];
+const spec = (() => { const x = mine?.length ? mine.shift() : (st.steps[st.i++] ?? 'done'); return typeof x === 'object' ? x : { do: x }; })();
+const step = spec.do;
+st.calls.push({ args, prompt, agent: process.env.JO_AGENT ?? process.env.JO_RND, who, step });
 fs.writeFileSync(plan, JSON.stringify(st));
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 out({ type: 'assistant', message: { content: [{ type: 'text', text: `fake ${step}` }] } });
-if (step === 'hang') setInterval(() => {}, 1000);
+const result = (status = spec.status ?? 'done') => out({ type: 'result', is_error: false, total_cost_usd: 0.5, result: `fake ${status}`, structured_output: { status, summary: `fake ${status}`, ...(status === 'waiting' && spec.question ? { question_id: spec.question } : {}) } });
+
+if (step === 'live' || step === 'livetool') {
+  // Every later input line, as it comes (a thread of the pool, so the timers below still run).
+  const buf = Buffer.alloc(65_536);
+  const more = () => fs.read(0, buf, 0, buf.length, null, (e, n) => {
+    if (e || !n) return;
+    rest = Buffer.concat([rest, buf.subarray(0, n)]);
+    for (let i = rest.indexOf(10); i >= 0; i = rest.indexOf(10)) { record('input', textOf(rest.subarray(0, i).toString('utf8'))); rest = rest.subarray(i + 1); }
+    more();
+  });
+  more();
+  if (step === 'livetool') setTimeout(() => {
+    out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'true' } }] } });
+    const hooks = JSON.parse(args[args.indexOf('--settings') + 1] ?? '{}').hooks?.PostToolUse ?? [];
+    for (const h of hooks.flatMap((x) => x.hooks ?? [])) {
+      let got = '';
+      try { got = execFileSync('/bin/sh', ['-c', h.command], { encoding: 'utf8', timeout: 15_000, env: process.env }); } catch {}
+      record('hook', got.trim());
+    }
+  }, Number(spec.toolMs ?? process.env.FAKE_TOOL_MS ?? 1000));
+  setTimeout(() => result(), Number(spec.ms ?? process.env.FAKE_LIVE_MS ?? 30_000));
+  setInterval(() => {}, 1000); // waits for input until the engine ends it
+} else if (step === 'hang') setInterval(() => {}, 1000);
 else if (step === 'crash') process.exit(3);
 else if (step === 'crash429') { out({ type: 'system', subtype: 'api_retry', uuid: '8569e04c-034a-429d-a184-92a01b45ecb7' }); process.exit(3); }
 else if (step === 'billing') { out({ type: 'result', is_error: true, api_error_status: 403, result: "Claude Code can't use your Claude subscription, usually because a payment is past due" }); process.exit(1); }

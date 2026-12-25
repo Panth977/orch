@@ -381,3 +381,26 @@ test('1.2.1 E1: "RM3 to Beta\'s Lead room" from the first frame, from toName, be
   const { ctx: none } = ctxOf({ name: () => '' });
   assert.match(plain(L.card(msg({ to: 'beta', toName: 'Beta' }), none)), /^RM3 to Beta's Lead room/);
 });
+
+// ── 1.3.0 G1g (knowledge/releases/1.3.0/security-and-data.html, I8): while the engine runs too nice to mark its
+// agents (payload markOff), a refused Approve or Reject also says, in a toast, what the owner can do. ──
+test('G1g: a refused Approve or Reject while markOff is set toasts "Restart orch at normal priority to decide R&D messages."', async () => {
+  const APP = fs.readFileSync(path.join(WEB, 'app.js'), 'utf8');
+  const one = (name) => APP.match(new RegExp(`^const ${name} = .*;$`, 'm'))[0];
+  const fn = APP.slice(APP.indexOf('async function cmdStrict('), APP.indexOf('\n}\n', APP.indexOf('async function cmdStrict(')) + 2);
+  const run = async (name, d) => {
+    const toasts = [];
+    const g = vm.createContext({ DEMO: false, BASE: '/p/proja', NEEDS: 'x', ui: { offline: false }, data: d, toast: (t) => toasts.push(t), refusalText: (b) => b.error,
+      fetch: async () => ({ ok: false, json: async () => ({ error: 'Only the owner can decide an R&D message, on the page.' }) }) });
+    vm.runInContext(`${one('MARK_OFF')}\n${one('markOffRefusal')}\n${fn}\nthis.cmdStrict = cmdStrict;`, g);
+    let err = null;
+    try { await g.cmdStrict(name, { id: 'RM3', cid: 'c1' }); } catch (e) { err = e; }
+    assert.equal(err?.error, 'Only the owner can decide an R&D message, on the page.', 'the card still gets the refusal');
+    return toasts;
+  };
+  for (const name of ['lead.approve', 'lead.reject']) {
+    assert.deepEqual(await run(name, { markOff: true, state: {} }), ['Restart orch at normal priority to decide R&D messages.'], name);
+    assert.deepEqual(await run(name, { state: {} }), [], `${name}: no markOff (an older engine, or the mark is on): no toast`);
+  }
+  assert.deepEqual(await run('rnd.send', { markOff: true, state: {} }), [], 'only the R&D decisions');
+});

@@ -7,9 +7,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Its prompt: the first stdin line (stream-json input, every session since 1.3.0), else the -p argument.
+function firstInput(args) {
+  if (args[args.indexOf('--input-format') + 1] !== 'stream-json') return args[args.indexOf('-p') + 1];
+  const buf = Buffer.alloc(65_536);
+  let got = Buffer.alloc(0);
+  while (got.indexOf(10) < 0) {
+    let n = 0;
+    try { n = fs.readSync(0, buf, 0, buf.length, null); } catch (e) { if (e.code === 'EAGAIN') continue; break; }
+    if (!n) break;
+    got = Buffer.concat([got, buf.subarray(0, n)]);
+  }
+  try { return JSON.parse(got.subarray(0, got.indexOf(10)).toString('utf8')).message.content.map((c) => c.text).join(''); } catch { return ''; }
+}
 const JO = path.join(path.dirname(fileURLToPath(import.meta.url)), '../bin/jo.mjs');
 const args = process.argv.slice(2);
-const prompt = args[args.indexOf('-p') + 1];
+const prompt = firstInput(args);
 const sysFile = args[args.indexOf('--append-system-prompt-file') + 1];
 const jo = (...a) => execFileSync(process.execPath, [JO, ...a], { encoding: 'utf8' });
 const tmp = (obj) => { const f = path.join(os.tmpdir(), `brain-${process.pid}-${Math.random()}.json`); fs.writeFileSync(f, JSON.stringify(obj)); return f; };

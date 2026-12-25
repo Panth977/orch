@@ -130,11 +130,12 @@ function treeVm({ fresh = false, memHas = false, chat = [], seen = undefined, re
   const store = new Map();
   if (seen !== undefined) store.set('orch.seen.alpha', seen);
   const state = { chat, releases, leadMessages, engine: { paused }, roadmap: null, agents: [], rnd: { folders: [] } };
-  const g = lift(['esc', 'warn', 'href', 'cap99', 'isOpen', 'CHEV', 'group', 'node', 'sel', 'ic', 'OP_CHIP', 'opState', 'deployGroup', 'leadMsgs', 'leadWaiting', 'SEEN_KEY', 'roomMsgs', 'unreadCount', 'newestAt', 'leadUnread', 'projectTree'], {
+  const g = lift(['esc', 'warn', 'href', 'cap99', 'isOpen', 'CHEV', 'group', 'node', 'sel', 'ic', 'OP_CHIP', 'opState', 'deployGroup', 'leadMsgs', 'leadWaiting', 'SEEN_KEY', 'roomMsgs', 'unreadCount', 'newestAt', 'leadUnread', 'RELKEY', 'keyStage', 'relForget', 'relOpen', 'minorsOf', 'minorNodes', 'projectTree'], {
     PROJ: 'alpha', DEMO: false, HOME: false, OLD_OWNER: 'x-old',
-    ui: { open: new Set(), shut: new Set(), route: ['activity'], memHas },
+    ui: { open: new Set(), shut: new Set(), route: ['activity'], memHas, relStage: {} }, saveGroups: () => {},
+    IN_FLIGHT: ['planning', 'tasking', 'build', 'qaqc', 'deploy', 'knowledge'], stageChip: (st) => `<span class="chip st">${st}</span>`,
     S: () => state, fresh: () => fresh, setupSession: () => null, openTalks: () => talks,
-    majors: () => releases, patchesOf: () => [], planned: () => [], ver: (v) => v.split('.').map(Number), roadmapBar: () => '',
+    majors: () => releases, patchesOf: () => [], planned: () => [], ver: (v) => v.split('.').map(Number),
     releaseNodes: (r) => `<div class="rel" data-r="${r.id}"></div>`, threadTree: () => '<div class="threads"></div>',
     isMe: (w) => w === 'owner', ICON: new Proxy({}, { get: () => '<svg></svg>' }), WAND: '<svg></svg>', FOLDER: '<svg></svg>',
     chev: () => '', PERSONAS: ['lead', 'product-owner', 'task-manager', 'developer', 'qaqc'], avatar: () => '', pname: (p) => p,
@@ -267,7 +268,7 @@ test('N6: home lists Starred, a divider Others, then the rest, each card with it
 
 // ── C5: the form card ──
 function formVm() {
-  return lift(['esc', 'hhmm', 'clock', 'warn', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'formOf', 'OTHER_MAX', 'qHead', 'sendLabel', 'qForm', 'ansWaits', 'qLocked', 'qAnswered', 'withdrawnText', 'qWithdrawn', 'ANSWER_TOAST', 'answerToast'], {
+  return lift(['esc', 'NOFILL', 'hhmm', 'clock', 'warn', 'refusalText', 'obId', 'obReason', 'obBad', 'obState', 'formOf', 'OTHER_MAX', 'qHead', 'sendLabel', 'qForm', 'ansWaits', 'qLocked', 'qAnswered', 'withdrawnText', 'qWithdrawn', 'ANSWER_TOAST', 'answerToast'], {
     DEMO: false, ui: { sentAns: {}, offline: false }, pname: (p) => ({ 'product-owner': 'Product owner' })[p] ?? p, mediaFrame: () => '', mediaUrl: (x) => x,
   });
 }
@@ -406,7 +407,7 @@ test('C1: every font size in app.css and leadmsg.css is 12, 13, 14, 16 or 20 px,
   assert.match(CSS, /^h2 \{ font-size: 20px;/m);
   assert.match(CSS, /^\.day \{[^}]*font: 600 12px/m);
   assert.match(CSS, /^\.chip \{[^}]*font: 600 12px/m);
-  assert.match(CSS, /^\.tos \.to \{[^}]*font-size: 13px/m);
+  assert.match(CSS, /^\.smi \{[^}]*font-size: 14px/m); // 1.3.0: the Send menu entries took the To picker's place
 });
 
 test('C2: every border radius is 0, 6 px, 10 px, 14 px or 50%; --r, --r-sm and --r-lg are 10, 6 and 14 px', () => {
@@ -422,7 +423,7 @@ test('C2: every border radius is 0, 6 px, 10 px, 14 px or 50%; --r, --r-sm and -
   assert.match(CSS, /^\.node \{[^}]*border-radius: 6px/m);
   assert.match(CSS, /^\.tile \{[^}]*border-radius: 10px/m);
   assert.match(CSS, /^\.tcard \{[^}]*border-radius: 10px/m);
-  assert.match(CSS, /^\.tos \.to \{[^}]*border-radius: 6px/m);
+  assert.match(CSS, /^\.smi \{[^}]*border-radius: 6px/m);
 });
 
 test('C7: transitions move only transform and opacity (and colours in 120 to 150 ms); keyframes only transform and opacity', () => {
@@ -493,4 +494,34 @@ test('1.2.1 C3, C4, B4, D1, D4, D5: the first line shows on a phone, rows hover 
   assert.match(CSS, /^\.logorow \{ flex-wrap: wrap;/m, 'D4');
   assert.doesNotMatch(CSS, /\.side \.trow:not\(:hover\):not\(\.on\) \.tacts \{[^}]*position: absolute/, 'D5: the star stays in the row');
   assert.match(CSS, /\.tacts:has\(\.tb\.on\) \.tb:not\(\.on\) \{ display: none; \}/, 'D5');
+});
+
+// ── 1.3.0 X1-X3 (knowledge/releases/1.3.0/releases-and-boxes.html) ──
+test('X1: the checkbox tick is a mask over var(--accent-ink); no URL-encoded colour in any web/ stylesheet', () => {
+  for (const f of fs.readdirSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web')).filter((x) => x.endsWith('.css'))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', f), 'utf8'), /%23/, f);
+  }
+  assert.match(CSS, /\.fl\.chk:has\(input\[type=checkbox\]:checked\)::before \{[^}]*background: var\(--accent-ink\); -webkit-mask: url\("data:image\/svg\+xml,[^"]*stroke='black'/);
+});
+
+test('X2: under 820 px the closed drawer is inert; open it is not; on a wide screen it never is', () => {
+  const run = (phone, cls) => {
+    const sb = { inert: false };
+    const mb = { attrs: {}, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = v; } };
+    const g = lift(['drawerInert'], { PHONE: { matches: phone }, document: { body: { classList: { contains: (c) => cls.includes(c) } } }, $: (s) => (s === '#sidebar' ? sb : s === '#menuBtn' ? mb : null) });
+    g.drawerInert();
+    return [sb.inert, mb.attrs['aria-expanded']];
+  };
+  assert.deepEqual(run(true, []), [true, 'false'], 'phone, closed: no Tab stop in it');
+  assert.deepEqual(run(true, ['side-open']), [false, 'true']);
+  assert.deepEqual(run(false, []), [false, 'true']);
+  assert.deepEqual(run(false, ['side-closed']), [false, 'false']);
+  // Escape closes the open drawer and puts the focus back on the menu button
+  assert.match(APP, /if \(e\.key !== 'Escape' \|\| !PHONE\.matches \|\| !document\.body\.classList\.contains\('side-open'\) \|\| ui\.swOpen\) return;\n  document\.body\.classList\.remove\('side-open'\);\n  drawerInert\(\);\n  \$\('#menuBtn'\)\?\.focus\(\);/);
+});
+
+test('X3: the sidebar heads (Releases, Memory) and home Settings help lines are 13 px', () => {
+  assert.match(CSS, /^\.grp\.sec-head > \.gh > \.gname \{ font: 600 13px var\(--sans\);/m);
+  const SET = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'settings.js'), 'utf8');
+  assert.match(SET, /^\.oset \.ofl small \{ grid-column: 2; color: var\(--text3\); font-size: 13px; \}/m);
 });

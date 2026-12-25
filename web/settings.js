@@ -15,6 +15,8 @@
 // A payload without `orch` (an engine before 1.0.0) shows only what works without it: Voice and Offline.
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // B1: no browser autofill pop-up on any box (the same attributes as web/app.js NOFILL; test/no-autofill.test.mjs)
+  const NOFILL = 'autocomplete="off" autocorrect="off" autocapitalize="off" data-1p-ignore data-lpignore="true" data-form-type="other"';
 
   // Claude Code's permission modes (`claude --permission-mode`); the engine checks the same list (lib/settings.mjs).
   const MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'default', 'dontAsk', 'plan'];
@@ -81,7 +83,7 @@
 .oset .ofl input:focus-visible, .oset .ofl select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .oset .ofl input:disabled, .oset .ofl select:disabled, .oset .osw:disabled { opacity: .55; cursor: not-allowed; }
 .oset .ofl input.bad { border-color: var(--bad); }
-.oset .ofl small { grid-column: 2; color: var(--text3); font-size: 12px; }
+.oset .ofl small { grid-column: 2; color: var(--text3); font-size: 13px; }
 .oset .ost { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .oset .ost.ok { color: var(--ok); }
 .oset .ost.bad { color: var(--bad); white-space: normal; }
@@ -209,8 +211,8 @@
     let input;
     if (type === 'switch') input = `<button type="button" class="osw" role="switch" id="${id}" data-oskey="${key}" aria-checked="${!!value}" aria-label="${esc(label)}"${dis}></button>`;
     else if (type === 'choice') input = `<select id="${id}" data-oskey="${key}"${dis}>${MODES.map((m) => `<option${m === value ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
-    else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis}>`;
-    else input = `<input type="text" id="${id}" data-oskey="${key}" value="${esc(value)}" spellcheck="false" autocomplete="off"${type === 'path' ? ' class="path"' : ''}${key === 'model' || key === 'rndModel' ? ` list="os-models" maxlength="80"${key === 'rndModel' ? ' placeholder="(same as Model)"' : ''}` : ''}${dis}>`;
+    else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis} name="search-${id}" ${NOFILL}>`;
+    else input = `<input type="text" id="${id}" data-oskey="${key}" value="${esc(value)}" spellcheck="false" name="search-${id}" ${NOFILL}${type === 'path' ? ' class="path"' : ''}${key === 'model' || key === 'rndModel' ? ` list="os-models" maxlength="80"${key === 'rndModel' ? ' placeholder="(same as Model)"' : ''}` : ''}${dis}>`;
     return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}${REFUSED_UNDER.has(key) ? `<small class="orule" data-osrefused="${key}" role="status"></small>` : ''}</div>`;
   };
 

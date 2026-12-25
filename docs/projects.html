@@ -108,19 +108,19 @@ tree, and the selected view on the right.</p>
   plays keeps playing, the scroll position and a draft with its cursor stay. A view is drawn fresh only when the owner
   opens another route.</li>
   <li><b>Offline.</b> With the engine away, a strip at the top of every view says "Offline · showing what was saved
-  at HH:MM (N min ago)"; messages and form answers wait on the device ("Waiting to send", "Answer waiting to send");
+  at HH:MM (N min ago)"; messages and form answers wait on the device, once each with its target
+  ("Waiting to send", "Answer waiting to send");
   everything else (Start, Pause, settings, project edits, star, order, new thread) says "Needs orch to be running".
   See <a href="offline.html">Offline</a>.</li>
-  <li><b>The composer keys</b> (1.2.1), the same in the Lead room, a release thread, an R&amp;D thread and the room talk.
-  Desktop is a window 820 px wide or more that is not a touch-only device; a phone is under 820 px or touch-only. Empty
-  text and no files: Enter does nothing. Sending empties the field and keeps the focus in it.
-  <div class="tbl"><table>
-  <tr><th>Key</th><th>Desktop (820 px and up, not touch-only)</th><th>Phone (under 820 px or touch-only)</th></tr>
-  <tr><td>Enter</td><td>Sends</td><td>New line</td></tr>
-  <tr><td>Shift+Enter</td><td>New line</td><td>New line</td></tr>
-  <tr><td>Cmd+Enter, Ctrl+Enter</td><td>Sends</td><td>Sends</td></tr>
-  <tr><td>Enter while an input method is composing (Japanese, Chinese)</td><td>Never sends</td><td>Never sends</td></tr>
-  </table></div></li>
+  <li><b>The composer</b> (1.3.0), the same in the Lead room (the room talk is in it), every R&amp;D and Main agent
+  thread and the Setup Agent thread. One row: attach, voice note, the box, a split Send button. The box starts at one
+  line and grows with its lines up to 40% of the visible height, then scrolls.
+  Enter and Shift+Enter add a new line in every box; no key sends. Only the Send button sends.
+  In the Lead room the right part of Send picks Lead · Feature, Lead · Bug, an agent in the room, or a running product owner job.
+  One press posts the message once; "Waiting to send" shows only when the engine does not answer. A message to a
+  running product owner job shows "To Product owner A51 · added to its request" above it; if that job had ended, the
+  line under it says "A51 had finished, so this went to the lead as a feature." The lead answers an owner feature or
+  bug with a thumbs-up under the bubble ("Lead: taken"), not a message.</li>
   <li><b>Starring order</b> (1.2.1). Starring a project puts it at the end of Starred; unstarring puts it first in
   Others. The stored order changes once (<code>project.update</code> sets <code>order</code>), so home cards, the home
   sidebar and the switcher show the same order, after a reload too.</li>
@@ -200,7 +200,8 @@ what every persona must know: the stack, build commands, a build lock, what neve
       inbox/                  <span class="c">files the owner and agents attached</span>
       media/                  <span class="c">question and story videos</span>
       memory-snap/&lt;version&gt;/  <span class="c">the memory as each release started planning</span>
-      room/&lt;agent&gt;.new        <span class="c">flag: the owner wrote to this running agent</span>
+      room/&lt;agent&gt;.new        <span class="c">flag: news for this running agent the hook brings</span>
+      input/&lt;agent&gt;.in         <span class="c">live input pipe of a running session (1.3.0)</span>
       main.json               <span class="c">the last main orch wake</span></code></pre>
 <p>In the repository the team writes <code>knowledge/</code> (or your <code>knowledge</code> setting). R&amp;D clones go to
 <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> beside it.</p>

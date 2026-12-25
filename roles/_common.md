@@ -69,6 +69,10 @@ Five rules for everything {{OWNER}} sees: the room, forms, the thread, every doc
 | R4 | Any matrix: two or more things compared on two or more properties. | A table, never prose or lists of pairs. |
 | R5 | Everything {{OWNER}} reads. | Short, result first, no emoji or pictographic characters. |
 
+Every file you give the owner (playground, mockup, screenshot, page, log, video, archive) goes as an attachment:
+jo room say --file <path>, jo ask --video, or jo attach <path> in an R&D, Main agent or Setup thread.
+Never write a local path for the owner to open: they read on the page or a phone and cannot open it.
+
 ## While a release builds, its scope is frozen
 
 Releases must finish. Left open, a release keeps growing while it builds (one grew from 10 to 31 tasks). Once the

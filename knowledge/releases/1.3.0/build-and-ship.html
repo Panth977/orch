@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build and ship</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="composer.html">Composer</a><a href="live-agents.html">Live agents</a><a href="lead-and-files.html">Lead and files</a><a href="releases-and-boxes.html">Releases and boxes</a><a href="security-and-data.html">Security and data</a><a href="build-and-ship.html" class="on">Build and ship</a></nav>
+<main class="doc">
+  <h1>Build and ship</h1>
+  <p class="sub">1.3.0 One Send and live agents · version, clean build, privacy, the page on the old lib/, docs, the restart</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Build and ship" src="assets/build-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What the build must hold, how the page behaves before the restart, and the one restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>V1</td><td>Version 1.3.0; npm test passes on a clean copy of the build commit; every new file is in it.</td><td>Gate</td></tr>
+      <tr><td>P1</td><td>No real name anywhere; no new line with the old actor kind beyond the one marked line.</td><td>Gate</td></tr>
+      <tr><td>W1</td><td>The new page works on the OLD lib/ (before the owner restarts): no error, old behaviour where the engine has not changed yet.</td><td>Gate</td></tr>
+      <tr><td>DOC</td><td>Every docs/ page that describes a changed thing says the new behaviour, by the wording below.</td><td>Gate</td></tr>
+      <tr><td>O1</td><td>The owner is told once to restart orch and reload open tabs, with what changes at the restart.</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>V1 Version and clean build</h2>
+  <ul>
+    <li><code>package.json</code> "version" is <code>1.3.0</code>; <code>test/answer-rules.test.mjs</code> asserts 1.3.0. The
+    task that sets the version owns both files.</li>
+    <li><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>, then <code>npm test</code> there: 0 failures,
+    also with an agent's JO_* and ORCH_HOME set (test/test-env.mjs). 333 tests today; the count only grows.</li>
+    <li>The build holds each new file by full path:
+    <code>test/composer-send.test.mjs</code> (S1, S3, S4, S5, S7), <code>test/session-delivery.test.mjs</code> (A1-A6),
+    <code>test/lead-reaction.test.mjs</code> (L1, L2), <code>test/owner-files.test.mjs</code> (F2, F3),
+    <code>test/releases-group.test.mjs</code> (R1-R4), <code>test/no-autofill.test.mjs</code> (B1),
+    <code>test/talk-field-migration.test.mjs</code> (M1). Changed tests: <code>test/composer-keys.test.mjs</code> (S2
+    replaces the 1.2.1 key rule), <code>test/lead-message.test.mjs</code> (L2), <code>test/agent-origin.test.mjs</code>
+    (G1f, G1g), <code>test/answer-rules.test.mjs</code> (V1). Any other test that pins an old answer changes in the task
+    that changes the answer.</li>
+  </ul>
+
+  <h2>P1 Privacy</h2>
+  <ul>
+    <li>Over <code>git archive &lt;build commit&gt;</code>, whole tree (demo/ and knowledge/ included), file names, decoded
+    video packs (on-screen text, narration, captions, baked voice, pictures looked at): no real project name, no owner
+    login or name, no home path, host name, IP address, email (except orch@noreply.invalid) or domain. The names list
+    stays outside the repository (QAQC's own file, given to fixing tasks by path).</li>
+    <li>The owner's screenshots behind C65, C71, C77 and C80 show real names: they are never copied into the repository.
+    Mockups use Alpha, Beta, Gamma (proja, projb, projc).</li>
+    <li>The old actor kind, grep without word bounds: 0 lines not already in c40a68c, test fixtures included, except
+    the one marked line in lib/store.mjs (M1). The 4 field lines of today go.</li>
+  </ul>
+
+  <h2>W1 The new page on the old lib/</h2>
+  <p>web/ is read live: the owner gets the 1.3.0 page the moment the build is in the working tree, while the engine still
+  runs the older lib/ until the restart. On the old engine:</p>
+  <table>
+    <thead><tr><th>1.3.0 page part</th><th>On the old lib/</th></tr></thead>
+    <tbody>
+      <tr><td>Composer S1-S4, S6, S7</td><td>Work (page only): one send, no key sends, growing box, one row</td></tr>
+      <tr><td>Dropdown S5</td><td>Lead · Feature, Lead · Bug and room agents only; no product owner entries (no <code>openRequests</code> in the payload)</td></tr>
+      <tr><td>Thumbs-up L1</td><td>Not drawn (no <code>reactions</code>); the old lead still posts "Feature noted."</td></tr>
+      <tr><td>Releases group R1-R4, B1, X1-X3</td><td>Work (page only)</td></tr>
+      <tr><td>Any send</td><td>Never sends a field the old engine refuses: <code>to</code> = an agent id is only sent when the payload announced that agent in <code>openRequests</code></td></tr>
+    </tbody>
+  </table>
+  <p>Check: scratch engine started from <code>c40a68c</code>'s lib/ with the build's web/: every route at 1440 and 390 px,
+  0 console errors, a Lead · Feature and an R&amp;D message each sent once.</p>
+
+  <h2>DOC Docs by page</h2>
+  <table>
+    <thead><tr><th>Page</th><th>New wording</th></tr></thead>
+    <tbody>
+      <tr><td>docs/projects.html (composer, lines about keys and "Waiting to send", today 105, 111, 120, 121)</td><td>"Enter and Shift+Enter add a new line in every box; no key sends. Only the Send button sends. In the Lead room the right part of Send picks Lead · Feature, Lead · Bug, an agent in the room, or a running product owner job." Remove the Cmd+Enter / Ctrl+Enter send lines. "Waiting to send" shows only when the engine does not answer.</td></tr>
+      <tr><td>docs/concepts.html (the three ways a message reaches an agent, today 124-127)</td><td>"Working: written into its running session at once; standing by in jo room wait: returned at once; ended: resumed with it. Each message once." Plus a line on adding to a running product owner request.</td></tr>
+      <tr><td>docs/cli.html</td><td>New row <code>jo attach</code> (who, limits, refusals); the path refusal on jo room join, room say, room leave, ask, lead-message with its text; <code>jo room hook</code> row updated or removed with the hook.</td></tr>
+      <tr><td>docs/api.html</td><td><code>chat.send</code> args <code>to</code> and <code>kind</code>; chat item <code>reactions</code>; payload <code>openRequests</code>; <code>attach</code>; the agent mark and refusals (security-and-data.html D1).</td></tr>
+      <tr><td>docs/architecture.html</td><td>Rows for the 7 new test files; live delivery in the lib/runner.mjs and lib/room.mjs rows; the migration in lib/store.mjs; composer-keys row (today 227) with the S2 rule; D1.</td></tr>
+      <tr><td>docs/config.html (JO_FLAG, today 166)</td><td>Updated or removed with the hook flag file.</td></tr>
+      <tr><td>docs/offline.html</td><td>Outbox items carry <code>to</code> and <code>kind</code>; older items without them send to the lead.</td></tr>
+      <tr><td><code>bin/jo.mjs</code> header (jo help)</td><td><code>jo attach</code> and the path refusal.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>O1 The restart</h2>
+  <p>Release operation O1, run by a developer after QAQC passes: tell the owner once, in the Lead room and the 1.3.0
+  release thread, in at most 600 characters:</p>
+  <pre>orch 1.3.0 passed QAQC. Please restart orch, then reload every open orch tab. After the restart: messages to a working
+agent go into its session at once; the lead answers your feature or bug with a thumbs-up; agents must attach files;
+you can add a message to a running product owner job; git and ship the engine runs carry the agent mark. One stored
+field is renamed: each state.json is copied to state.pre-1.3.0.json first and the log says how many talks moved.
+The team does not restart the engine itself.</pre>
+  <ul>
+    <li>Agents never restart the engine, never run launchctl, jo up/down/install or doctor --fix.</li>
+    <li>If the owner has not restarted since 1.1.0, the 1.1.0 migration runs first at the same restart (its own copy and
+    log); the note need not say it again.</li>
+    <li>Until the restart: the old lead still posts "Feature noted.", messages to a working agent still wait for its next
+    tool call, the path refusal and jo attach do not exist (W1).</li>
+  </ul>
+
+  <h2>Owned paths</h2>
+  <p>The task manager gives every path below to one task by exact path or folder; the lead's commit takes only owned
+  paths.</p>
+  <table>
+    <thead><tr><th>Area</th><th>Paths</th></tr></thead>
+    <tbody>
+      <tr><td>Composer, dropdown, thumbs-up drawing, Releases group, boxes, X1-X3</td><td>web/app.js, web/app.css, web/outbox.js, web/settings.js, web/index.html, web/sw.js (offline copies), web/files.js if touched</td></tr>
+      <tr><td>Live delivery, add to request, thumbs-up, files rule, jo attach, G1f/G1g, migration</td><td>lib/runner.mjs, lib/room.mjs, lib/lead.mjs, lib/flow.mjs, lib/commands.mjs, lib/rnd.mjs, lib/git.mjs, lib/server.mjs, lib/store.mjs, lib/bell.mjs, lib/engine.mjs as needed, bin/jo.mjs</td></tr>
+      <tr><td>Briefs</td><td>roles/_common.md, roles/rnd.md, roles/setup.md</td></tr>
+      <tr><td>Tests</td><td>the 7 new files and 4 changed files of V1, test/fake-claude.mjs if the stand-in needs live input</td></tr>
+      <tr><td>Docs</td><td>docs/projects.html, docs/concepts.html, docs/cli.html, docs/api.html, docs/architecture.html, docs/config.html, docs/offline.html</td></tr>
+      <tr><td>Version</td><td>package.json, test/answer-rules.test.mjs</td></tr>
+      <tr><td>This document</td><td>knowledge/releases/1.3.0/ (the folder: every page and assets/)</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
