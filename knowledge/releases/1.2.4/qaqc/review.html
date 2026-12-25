@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.4 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.4 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>cf39ee0c8</code> (T1, T2, T3) · checked 2026-12-25 on <code>git archive cf39ee0c8</code></p>
+
+  <iframe class="video" title="Video: 1.2.4 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What changed, the test numbers, the patch's limits, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>11</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="npm test 425 of 425 on the build; video-chip test 14 of 14 fail on the 1.2.3 page code">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">npm test on build: 425 / 425 pass</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">video-chip on old web/: 14 / 14 fail</text>
+      <text x="360" y="104">The new test passes on the build and catches the old inline frame.</text>
+    </g>
+  </svg>
+  <figcaption>T1 and V1 in two numbers.</figcaption>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Id</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1</td><td><code>npm test</code> on <code>git archive cf39ee0c8</code> (agent JO_* unset), load 11-15</td><td>0 failures</td><td>425 tests, 425 pass, 0 fail</td><td>Yes</td></tr>
+    <tr><td>V1b</td><td><code>package.json</code> version</td><td>1.3.1, unchanged, never lower</td><td>"1.3.1"; package.json not in the diff</td><td>Yes</td></tr>
+    <tr><td>T1</td><td><code>test/video-chip.test.mjs</code> pins K1, K4, K6, K7</td><td>Tests for each row</td><td>14 tests: K1 (2), K5 (1), K2 (2), K4 (1), K7 (5), K6 (1), K4+K6 answered/withdrawn (1), I10 (1)</td><td>Yes</td></tr>
+    <tr><td>T1b</td><td>The new test catches the bug: run it with <code>web/app.js</code> and <code>web/files.js</code> of <code>3c78803</code> (the parent)</td><td>Fails</td><td>14 of 14 fail; 14 of 14 pass on the build</td><td>Yes</td></tr>
+    <tr><td>L1</td><td>No <code>lib/</code> change</td><td>0 files</td><td><code>git diff --name-only cf39ee0c8^ cf39ee0c8 | grep ^lib/</code>: 0</td><td>Yes</td></tr>
+    <tr><td>L2</td><td>Changed files are the owned paths</td><td>Only the document's paths and the tasks' paths</td><td>14 files: web/app.js, web/files.js, web/app.css, test/video-chip (new), test/page-render, test/page-design (T1), test/page-rail (T3, blocker M556), docs/concepts, docs/architecture, roles/rnd.md, roles/home.md, knowledge/releases/1.2.4/ (index, assets/doc.css, assets/walkthrough)</td><td>Yes</td></tr>
+    <tr><td>L3</td><td>Pages in the lightbox stay sandboxed</td><td>No allow-same-origin on page or video frames</td><td>web/files.js:192 (video) and :193 (page) keep <code>sandbox="allow-scripts allow-popups ..."</code>; the new re-frame at :322 goes through the same <code>stageHtml</code>; text goes in as srcdoc</td><td>Yes</td></tr>
+    <tr><td>L4</td><td>Changed existing tests say why</td><td>A comment on each change</td><td>page-design.test.mjs:271, page-render.test.mjs:432, :552, :617, :620, :651, page-rail.test.mjs:23: each has a "1.2.4 K.." comment naming the reason</td><td>Yes</td></tr>
+    <tr><td>L5</td><td>No names, paths or hosts in added lines</td><td>0 hits</td><td>Login, computer name, LAN IP, Tailscale name, /Users/, email: 0 hits in added lines, except the TSVG player's library address in walkthrough.html (in every packed page since 1.0.3, 1.3.0 M1; not new). The packed video: 0 hits in main.tsvg, source.tsvg, captions; 0 raster pictures</td><td>Yes</td></tr>
+    <tr><td>C1</td><td><code>node --check</code> on every changed .js/.mjs</td><td>OK</td><td>6 of 6 OK</td><td>Yes</td></tr>
+    <tr><td>C2</td><td>Leftover inline frames</td><td>mediaFrame only for the release story card (M547)</td><td>One call left, web/app.js:1345 (story card)</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <ul>
+    <li>Built from <code>git archive cf39ee0c8</code> in a temp folder; tests with <code>env -u JO_STATE_DIR -u JO_MEMORY_DIR</code>.</li>
+    <li>Read the full diff of web/, test/, docs/ and roles/ against the release document's K1-K7, T1 and V1 rows and the decisions M552-M554.</li>
+    <li>Mutation: the new test run with the parent commit's page files.</li>
+    <li>Privacy: greps on added lines, and the packed video decoded (tsvg sources, captions, pictures).</li>
+  </ul>
+
+  <h2>Notes, not failures</h2>
+  <table>
+    <tr><th>Note</th><th>Why not a failure</th></tr>
+    <tr><td>The document's Owned paths name only test/video-chip.test.mjs; page-render, page-design and page-rail also changed.</td><td>T1 owns page-render and page-design; page-rail is blocker T3 (M556). Each change is a stub for the new helpers, with its reason.</td></tr>
+    <tr><td>The walkthrough's 25 voice clips were not transcribed.</td><td>They are baked from the say text, which has 0 hits.</td></tr>
+  </table>
+</main>
+</body>
+</html>

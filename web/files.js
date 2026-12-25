@@ -154,8 +154,51 @@
 </div>`;
   }
 
-  // What web/app.js gives after each render: whether the engine answers, and whether this device saved a url.
-  let ctx = { online: () => true, saved: async () => true, goTo: () => {}, closeRail: () => {} };
+  // What web/app.js gives after each render: whether the engine answers, whether this device saved a url, and the key
+  // of the rail drawn for the thread on screen (thread(), null on a view with no rail).
+  let ctx = { online: () => true, saved: async () => true, goTo: () => {}, closeRail: () => {}, thread: () => null };
+  // 1.2.5 L1, L2: the lightbox steps the thread's files, the rail's list read from the bottom up (thread order, oldest
+  // first), from a chip in any message as from the rail: jo attach posts its own message and the R&D answer another,
+  // and both step together. Each step keeps where its chip is: the rail entry (rail: key, index) or the message
+  // chip (message key, url, which of that url's chips), for the focus on close. A missing file is never a step.
+  // A chip whose file the rail does not hold (an R&D message card, a view with no rail) steps its own message's list.
+  function stepsOf(k, i) {
+    const all = lists.get(k);
+    const f = all?.[i];
+    if (!f) return null;
+    const own = () => {
+      const list = all.filter((x) => x.bytes !== null);
+      const locs = all.map((x, j) => ({ k, i: j })).filter((_, j) => all[j].bytes !== null);
+      return { list, at: list.indexOf(f), locs };
+    };
+    const rail = k.startsWith('rail:');
+    let rk = rail ? k : null;
+    if (!rail) { let t = null; try { t = ctx.thread?.(); } catch {} rk = t != null ? `rail:${t}` : null; }
+    const R = rk ? lists.get(rk) : null;
+    if (!R?.length) return own();
+    const T = R.map((r, ri) => ({ r, ri })).reverse(); // thread order
+    let hit = null;
+    if (rail) hit = T.find((x) => x.ri === i);
+    else {
+      // the same message's chip of the same url, the same one of them; a form's head chip (q-<id>) carries its
+      // question message as msg. A chip of no message on the rail (an R&D message card) steps its own list.
+      const nth = all.slice(0, i).filter((x) => x.url === f.url).length;
+      const mine = T.filter((x) => x.r.url === f.url && String(x.r.msg ?? '') === String(f.msg ?? k));
+      hit = mine[nth] ?? null;
+    }
+    if (!hit) return own();
+    const steps = T.filter((x) => x.r.bytes !== null);
+    const seen = new Map();
+    const locs = steps.map((x) => {
+      if (rail) return { k: rk, i: x.ri };
+      const m = String(x.r.msg ?? '');
+      const id = `${m}\n${x.r.url}`;
+      const n = seen.get(id) ?? 0;
+      seen.set(id, n + 1);
+      return { msg: m, url: x.r.url, nth: n };
+    });
+    return { list: steps.map((x) => x.r), at: steps.indexOf(hit), locs };
+  }
   function bind(root, c) {
     if (c) ctx = { ...ctx, ...c };
     if (!root || root.__orchFiles) return;
@@ -165,12 +208,11 @@
       if (!t || !root.contains(t)) return;
       if (t.hasAttribute('data-of-close-rail')) { e.preventDefault(); ctx.closeRail?.(); return; }
       const k = t.getAttribute('data-ofk');
-      const all = lists.get(k);
       const i = Number(t.getAttribute('data-ofi'));
-      if (!all || !all[i]) return;
+      const s = stepsOf(k, i);
+      if (!s || s.at < 0) return;
       e.preventDefault();
-      const l = all.filter((f) => f.bytes !== null); // a missing file is never a step
-      openList(l, l.indexOf(all[i]), { key: k.startsWith('rail:') ? k.slice(5) : k, fromRail: k.startsWith('rail:'), from: t, listKey: k, ofi: i });
+      openList(s.list, s.at, { key: k.startsWith('rail:') ? k.slice(5) : k, fromRail: k.startsWith('rail:'), from: t, listKey: k, ofi: i, locs: s.locs });
     });
   }
 
@@ -431,7 +473,7 @@
     document.body.append(el);
     const token = prev?.token ?? ++tokens;
     const at = Math.max(0, Math.min(list.length - 1, i | 0));
-    lb = { el, list, i: at, ofi: o.ofi ?? prev?.ofi ?? at, key: o.key ?? '', fromRail: !!o.fromRail, from, listKey: o.listKey ?? o.key ?? '', token, gen: 0 };
+    lb = { el, list, i: at, ofi: o.ofi ?? prev?.ofi ?? at, key: o.key ?? '', fromRail: !!o.fromRail, from, listKey: o.listKey ?? o.key ?? '', locs: o.locs ?? null, token, gen: 0 };
     if (!prev) pushStep(token);
     globalThis.addEventListener('keydown', onKey, true);
     setInert(true, el);
@@ -446,10 +488,41 @@
     const k = o.fromRail ? `rail:${o.key ?? ''}` : (o.key ?? '');
     openList(list, Math.max(0, list.indexOf(all[index | 0])), { ...o, listKey: k, ofi: index | 0 });
   }
+  // The chip a step came from: a rail entry by its index, a message chip by its message, url and which of them.
+  function chipAt(loc) {
+    if (!loc) return null;
+    const all = [...document.querySelectorAll('.ofc[data-ofk]')];
+    if (loc.k != null) return all.find((c) => c.getAttribute('data-ofk') === loc.k && c.getAttribute('data-ofi') === String(loc.i)) ?? null;
+    // a form's head chip has a key of its own (q-<id>) and names its message as msg
+    const item = (c) => lists.get(c.getAttribute('data-ofk'))?.[Number(c.getAttribute('data-ofi'))];
+    let n = 0;
+    for (const c of all) {
+      const k = c.getAttribute('data-ofk');
+      if (k.startsWith('rail:')) continue;
+      const x = item(c);
+      if ((k !== loc.msg && String(x?.msg ?? '') !== loc.msg) || x?.url !== loc.url) continue;
+      if (n++ === loc.nth) return c;
+    }
+    return null;
+  }
+  // On screen: inside the window and every scrolling box around it, and drawn (a closed sheet has no box).
+  function inView(c) {
+    const r = c.getBoundingClientRect?.();
+    if (!r || (!r.width && !r.height)) return false;
+    const W = globalThis.innerWidth ?? 0, H = globalThis.innerHeight ?? 0;
+    if (r.bottom <= 0 || r.right <= 0 || r.top >= H || r.left >= W) return false;
+    for (let p = c.parentElement; p && p !== document.body; p = p.parentElement) {
+      const o = globalThis.getComputedStyle?.(p);
+      if (!o || !/(auto|scroll|hidden)/.test(`${o.overflowY}${o.overflowX}`)) continue;
+      const b = p.getBoundingClientRect();
+      if (r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right) return false;
+    }
+    return true;
+  }
   // fromPop: Back already took the step away. now: no fade (another file opens at once).
   function close(fromPop = false, now = false) {
     if (!lb) return;
-    const { el, from, listKey, ofi, token, ac } = lb;
+    const { el, from, listKey, ofi, token, ac, locs, i } = lb;
     lb = null;
     globalThis.removeEventListener('keydown', onKey, true);
     setInert(false);
@@ -463,9 +536,10 @@
     el.classList.add('out');
     const gone = () => el.remove();
     if (now || reduced()) gone(); else setTimeout(gone, MOTION);
-    // Back to the chip it came from; a redraw meanwhile may have put another node in its place.
-    let to = from?.isConnected ? from : null;
-    if (!to) for (const c of document.querySelectorAll('.ofc[data-ofk]')) if (c.getAttribute('data-ofk') === listKey && c.getAttribute('data-ofi') === String(ofi)) { to = c; break; }
+    // 1.2.5 L4: back to the chip of the file shown last; if that chip is scrolled out of view, to the chip clicked.
+    // A redraw meanwhile may have put another node in either place, so both are found again by key.
+    const last = chipAt(locs?.[i]);
+    let to = last && inView(last) ? last : from?.isConnected ? from : chipAt({ k: listKey, i: ofi });
     if (!now) to?.focus?.({ preventScroll: true });
   }
 

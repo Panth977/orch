@@ -32,7 +32,8 @@ No dependencies: plain Node.js, its own UI, no build step.
   current version and writes the first Product Knowledge, asking before every decision.
 - **A better-looking page.** A refined dark look from one set of tokens, one top bar on every page, micro animations
   on menus, groups, chips, the lightbox and forms; reduced motion respected. A thread uses the side space with a right
-  rail (files, people, progress); files show as chips that open full screen in a lightbox; forms come as a better card.
+  rail (files, people, progress); files show as chips that open full screen in a lightbox. The arrows step through
+  every file of the thread, in the order of the Files list. Forms come as a better card.
 - **Your sidebar.** Star and drag projects to order them; logos are picked up from the repository. In a project, its
   name at the top of the sidebar switches to any other project in one click, in home's order with the Starred
   divider. DEPLOY is a group like DEV and QAQC, the project logo carries a waiting / running / paused badge, and Pause

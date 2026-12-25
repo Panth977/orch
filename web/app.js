@@ -1724,7 +1724,8 @@ ui.changing = new Set(); // question ids the owner reopened with "Change answers
 const OTHER_MAX = 300;
 const qHead = (q, form) => `<div class="qhead"><b class="qtitle">${esc(q.text)}</b><span class="faint small">${esc(pname(q.from ?? 'product-owner'))} · <span class="qprog" id="prog-${esc(q.id)}">0 of ${form.length} answered</span></span></div>`;
 // K6: a form's video is one chip in the card's head, above the questions; it opens the lightbox like any chip.
-const qVideo = (q) => { const v = vidOf(q); return v ? `<div class="qvchip">${fileChips([v], `q-${q.id}`)}</div>` : ''; };
+// 1.2.5 L2: the chip names its question message (msg), so the lightbox finds it in the thread's list.
+const qVideo = (q) => { const v = vidOf(q); const m = (S().chat ?? []).find((x) => x.kind === 'question' && x.question === q.id); return v ? `<div class="qvchip">${fileChips([m ? { ...v, msg: m.id } : v], `q-${q.id}`)}</div>` : ''; };
 const sendLabel = (n, of) => (n >= of ? 'Send answers' : `Answer ${of - n} more`);
 function qForm(q, send = 'Send answers', lock = null) {
   const form = formOf(q);
@@ -1972,10 +1973,11 @@ const XMARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 
 function syncRail() {
   const el = $('#rail');
   const rd = el && ui.hasRail ? railData() : null;
+  ui.railKey = null; // 1.2.5 L2: the lightbox steps the list of the rail drawn here (filesCtx thread)
   if (!el || !rd) { document.body.classList.remove('rail-sheet'); return; }
   const F = window.orchFiles;
   let html = '';
-  if (F?.rail) { try { html = rd.agent != null ? agentRail(F.rail(rd), rd) : F.rail(rd); } catch (e) { console.error(e); html = plainRail(rd); } } else html = plainRail(rd);
+  if (F?.rail) { try { html = rd.agent != null ? agentRail(F.rail(rd), rd) : F.rail(rd); ui.railKey = rd.key; } catch (e) { console.error(e); html = plainRail(rd); } } else html = plainRail(rd);
   put(el, html);
 }
 /** web/files.js draws the head and the Files section; an agent's rail puts Agent and its task list after them. */
@@ -2051,7 +2053,7 @@ async function cmdStrict(name, args, opts = {}) {
 const MARK_OFF = 'Restart orch at normal priority to decide R&D messages.';
 const markOffRefusal = (name, d) => (name === 'lead.approve' || name === 'lead.reject') && !!(d?.markOff ?? d?.state?.markOff);
 const leadCtx = () => ({ self: PROJ, name: projName, archived: projArchived, online: () => !ui.offline, chips: window.orchFiles?.chips ?? null, hhmm, cmd: cmdStrict, render: () => { ui.last.main = ''; schedule(); } });
-const filesCtx = () => ({ online: () => !ui.offline, saved: savedFile, goTo: goToMsg, closeRail: () => railToggle(false), learned: () => schedule() });
+const filesCtx = () => ({ online: () => !ui.offline, saved: savedFile, goTo: goToMsg, closeRail: () => railToggle(false), learned: () => schedule(), thread: () => ui.railKey ?? null });
 /** The R&D message cards of a thread, as rows to merge with its messages by time (R2). */
 function leadCards(s) {
   const L = window.orchLeadMsg;

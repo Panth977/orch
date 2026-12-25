@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.4 QAQC: UI/UX of the video chips</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.4 QAQC: UI/UX of the video chips</h1>
+  <p class="sub">Build commit <code>cf39ee0c8</code> · checked 2026-12-25 on <code>git archive cf39ee0c8</code>, a scratch engine (own ORCH_HOME and ports) with placeholder project Alpha and owner "Owner"; control: <code>git archive c40a68c</code> (1.2.3) with the same seed. Headless Chromium at 1440x900 and 390x844. Look and reach only (rows K1, K2, K3, K6, K7); behaviour is the expect aspect's.</p>
+
+  <iframe class="video" title="Video: 1.2.4 UI/UX of the video chips" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">Agent pages and videos are 180 x 48 px chips like the 1.2.0 image chip, the lightbox fits them, Missing reads 5.38:1. 0 failures. Verdict pass.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Expectation (look)</th><th>Verdict</th><th>Measured (1440 / 390)</th></tr></thead>
+    <tbody>
+      <tr><td>K1</td><td>Page or video is one 48 px chip under the answer text, no frame</td><td>Pass</td><td>0 iframes in 4 R&amp;D bubbles; 1 chip each; chip 180 x 48 / full bubble width x 48 (259, 210, 190 px; under 600 px every chip is full width, the 1.2.0 rule); thumb box 36 x 36, padding 6 10 6 6, radius 6 px: identical to the owner's sketch.png chip in the same thread</td></tr>
+      <tr><td>K2</td><td>Chip says what it is, name and size</td><td>Pass</td><td>"rnd-R1-1.html · Page · 40 KB", "rnd-R1-2.html · Video · 988 KB"; names not cut (scrollWidth = clientWidth), nothing past the bubble or the viewport</td></tr>
+      <tr><td>K3</td><td>Focus ring and Enter reach; lightbox fills for a page, largest 16:9 for a video</td><td>Pass</td><td>Tab reaches the page chip (8 / 12 presses), ring 2 px solid #f0a43c (--accent), offset 2 px, :focus-visible; Enter opens in 10 / 9 ms; Escape returns focus to the chip. Page frame = stage: 1198 x 798 / 390 x 791. Video 1198 x 673.9 in a 1198 x 798 stage / 390 x 219.4 in 390 x 791: width-bound, the largest 16:9 that fits. Frame sandboxed (allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms)</td></tr>
+      <tr><td>K6</td><td>Form video is a chip in the card head, above the questions</td><td>Pass</td><td>0 iframes in the card, 1 chip "q-form.html · Video · 988 KB", 180 x 48 / 336 x 48 (card width); 14 px to the head and 14 px to the first question at both widths; inside the card; opens the lightbox at 1198 x 673.9 / 390 x 219.4</td></tr>
+      <tr><td>K7</td><td>"Missing" chip in --bad keeps text at least 4.5:1, opens nothing</td><td>Pass</td><td>Text rgb(239,107,107) on composited rgb(27,33,42): 5.38:1 at both widths; a span (not in the Tab order, no lightbox on click)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Checks</h2>
+  <figure><svg viewBox="0 0 720 130" width="720" role="img" aria-label="Checks per row: all passed" style="max-width:100%;font:13px sans-serif">
+    <g fill="#888"><text x="0" y="30">K1, K2 chips (8 chips, 2 widths)</text><text x="0" y="70">K3 focus, Enter, lightbox (2 widths)</text><text x="0" y="110">K6 form head, K7 Missing (2 widths)</text></g>
+    <rect x="290" y="16" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="56" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="96" width="380" height="20" fill="#4cc38a"/>
+  </svg><figcaption>Green: passed. No row failed.</figcaption></figure>
+
+  <h2>How</h2>
+  <ul>
+    <li>Seed: R&amp;D thread R1 with an owner message (sketch.png), an answer with <code>rnd-R1-1.html</code> (a 40 KB compare page), one with <code>rnd-R1-2.html</code> (a 988 KB TSVG page) and one with a gone <code>rnd-R1-9.html</code>; Lead room with an owner message carrying sketch.png (the 1.2.0 chip as reference) and an open form Q1 with video <code>q-form.html</code>.</li>
+    <li>Element boxes with getBoundingClientRect; contrast from computed colours, backgrounds composited up the tree; Tab walk from the top of the page; Enter timed to <code>.oflb-box</code> in the DOM.</li>
+    <li>Control on 1.2.3 (c40a68c): the same R&amp;D thread shows only the sketch.png chip (the pages were frames), so the probe reads the change.</li>
+  </ul>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <thead><tr><th>What</th><th>Why not a 1.2.4 failure</th></tr></thead>
+    <tbody>
+      <tr><td>The form bubble footer reads "undefined A1 · 20:16"</td><td>Same on the 1.2.3 control; my seed has no agent record for A1. Not a release row.</td></tr>
+      <tr><td>The owner's R&amp;D sketch.png chip reads "File", no size</td><td>Seed shape of the owner's R&amp;D files; same on 1.2.3; not a release row.</td></tr>
+      <tr><td>At 1440 the lightbox is a 1200 x 852 box with a scrim, not edge to edge</td><td>The 1.2.0 lightbox, unchanged by 1.2.4; K3 asks that a page fill the lightbox, which it does.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Screenshots</h2>
+  <table>
+    <thead><tr><th>Screen</th><th>1440 x 900</th><th>390 x 844</th></tr></thead>
+    <tbody>
+      <tr><td>R&amp;D thread chips</td><td><a href="shots/uiux-rnd-1440.png">uiux-rnd-1440.png</a></td><td><a href="shots/uiux-rnd-390.png">uiux-rnd-390.png</a></td></tr>
+      <tr><td>Focused chip</td><td><a href="shots/uiux-focus-1440.png">uiux-focus-1440.png</a></td><td><a href="shots/uiux-focus-390.png">uiux-focus-390.png</a></td></tr>
+      <tr><td>Lightbox, page</td><td><a href="shots/uiux-lbpage-1440.png">uiux-lbpage-1440.png</a></td><td><a href="shots/uiux-lbpage-390.png">uiux-lbpage-390.png</a></td></tr>
+      <tr><td>Lightbox, video</td><td><a href="shots/uiux-lbvideo-1440.png">uiux-lbvideo-1440.png</a></td><td><a href="shots/uiux-lbvideo-390.png">uiux-lbvideo-390.png</a></td></tr>
+      <tr><td>Form card head chip</td><td><a href="shots/uiux-form-1440.png">uiux-form-1440.png</a></td><td><a href="shots/uiux-form-390.png">uiux-form-390.png</a></td></tr>
+    </tbody>
+  </table>
+  <p><img src="shots/uiux-rnd-1440.png" alt="R&amp;D thread at 1440: three agent chips and a Missing chip, Files 4" style="max-width:100%"></p>
+</main>
+</body>
+</html>

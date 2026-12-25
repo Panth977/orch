@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.5 Patch of 1.2.4</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.2.5 Patch of 1.2.4</h1>
+  <p class="sub">Patch · fixes F147: an R&amp;D answer's files do not step together in the lightbox. After 1.2.5 the lightbox steps through every file of the thread, in thread order, from any chip.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.5 Patch of 1.2.4" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The F147 failure, the one rule that fixes it, and how QAQC checks it.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.2.4 R1 asked that an R&amp;D session's attached picture and PDF step together with its answer's video chip in
+  the lightbox (3 chips, arrows step 3 of 3). They do not: <code>jo attach</code> posts its own R&amp;D message
+  (kind attach) and the answer is a second message, and the lightbox only steps inside the clicked chip's own message.
+  1.2.5 makes the lightbox step through the whole thread's file list: the same files and the same N as the Files rail, oldest first (the rail itself stays newest first).
+  Nothing else changes.</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>L Lightbox steps by thread</td><td>From any chip, the lightbox steps through every file of the thread in thread order, oldest first (the rail's files, read bottom to top), with "n of N".</td><td>L1-L4</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>A test, version, the page on the old lib/, the docs line, one note to the owner.</td><td>T1, V1, W1, DOC, O1</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <p>F147 is a failure of a row the owner's F142 decision already covers ("small files cards ... open in full screen"),
+  so no question went to the owner. The details:</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Merge the attach message into the answer bubble?</td><td>No. They stay two R&amp;D messages, as stored; no lib/ change, no restart. "Beside" in 1.2.4 R1 means next to each other in the thread.</td></tr>
+      <tr><td>What list does the lightbox step through?</td><td>The thread's file list: the same files and the same N as "Files N" and the rail (Files sheet under 1280 px), in thread order, oldest first. The rail keeps its 1.2.x look, newest first at the top, so the lightbox steps the rail read from the bottom up. Inside one message: its own video chip first, then its attachments in their order; messages oldest first. The form head chip of 1.2.4 K6 is in it too. A file opened from the rail steps the same list, at that file (rnd-R1-1.html from the rail shows 3 of 3).</td></tr>
+      <tr><td>Where it holds</td><td>Every thread 1.2.4 K5 names: Lead room (#/chat), room talk, every R&amp;D thread, the Main agent thread on home, the Setup thread, the release thread. Also the agent view (#/a/&lt;agent&gt;) and the task view: there the list is that view's own rail list (one agent's or one task's files), same order rule, oldest first.</td></tr>
+      <tr><td>The ends</td><td>Wrap as today: after the last file, next shows "1 of N"; before the first, previous shows "N of N".</td></tr>
+      <tr><td>Files that arrive while the lightbox is open</td><td>The list is fixed when the lightbox opens. New files join the next time it opens; the counter never jumps under the owner's eyes.</td></tr>
+      <tr><td>A "Missing" chip (1.2.4 K7)</td><td>Not in the step list and not counted in N; it still opens nothing.</td></tr>
+      <tr><td>Voice notes</td><td>Stay inline audio players; not in the list (as 1.2.4).</td></tr>
+      <tr><td>Version</td><td>package.json "version" stays as the tree has it (1.3.1 or later), never lower. The lead tags the build v1.2.5.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row holds on <code>git archive &lt;build commit&gt;</code>, on a scratch engine
+  (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>) with the
+  placeholder projects Alpha, Beta (ids proja, projb) and the stand-ins <code>test/fake-claude.mjs</code>,
+  <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>. Widths: 1440 x 900 and 390 x 844.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>L1</td><td>The F147 case: a real R&amp;D run whose session runs <code>jo attach a.png b.pdf</code> and then answers with a VIDEO: page. The thread shows the 3 chips (two messages are fine). A click on any of the 3 chips opens the lightbox at that file with "n of 3"; next and previous (arrow buttons, ArrowRight and ArrowLeft, swipe on 390 px) step through all 3 in thread order and wrap.</td><td>The F147 run again (stand-in brain that runs the build's jo attach, then VIDEO:). Click each chip; step 4 times each way by button and by key; at 390 px also swipe.</td><td>From each of 3 chips: "n of 3" right, 3 of 3 reached, wraps; both widths</td></tr>
+      <tr><td>L2</td><td>The lightbox list holds the rail's files: same files, same N as "Files N", in the rail's order reversed (thread order, oldest first). A file opened from the rail steps the same list. Same in the agent view and the task view, with that view's own rail list.</td><td>In the L1 thread, in a Lead room thread with an agent VIDEO: message, an owner picture and a form with a video, and in one agent view and one task view: compare the rail (Files sheet at 390 px), read bottom to top, with the lightbox steps; open one file from the rail and step.</td><td>Lightbox steps = rail reversed, item for item; N = Files N</td></tr>
+      <tr><td>L3</td><td>Edge cases: a thread with one file shows no arrows and no counter (as today). A "Missing" chip is skipped and not counted. A file posted while the lightbox is open does not change the open counter; reopening counts it. Offline, a page not saved on the device still shows the 1.2.4 K7 text when stepped to, and the arrows keep working.</td><td>Seed each case in the L1 thread; one offline run with the scratch engine stopped.</td><td>Each as written</td></tr>
+      <tr><td>L4</td><td>Every 1.2.4 K row still holds: 0 iframes in messages, chip kinds and sizes, open within 300 ms, 4 of 4 ways close, on close, focus goes to the chip of the file shown last (rule below).</td><td>Repeat the 1.2.4 K1-K7 checks on the build.</td><td>All hold</td></tr>
+      <tr><td>T1</td><td>A test pins L1-L3: a thread of two messages (attach with 2 files, answer with a video) gives one step list of 3 in thread order, oldest first, equal to the rail list reversed; a Missing file is left out; the list is fixed at open; an agent view's list is its own rail list. New file <code>test/lightbox-steps.test.mjs</code>.</td><td>Read the test; npm test.</td><td>Passes</td></tr>
+      <tr><td>V1</td><td>npm test passes on a clean copy of the build commit; package.json "version" is unchanged from the starting tree (never lower).</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>W1</td><td>The patched page works on the OLD lib/ the live engine runs (c40a68c): the step list comes from the messages the page already has.</td><td>Build's web/ served by c40a68c's lib/ on a scratch engine; open the L1 thread.</td><td>0 console errors; steps 3 of 3</td></tr>
+      <tr><td>DOC</td><td>The docs say the lightbox steps through the thread's files (table below).</td><td>Read each named file.</td><td>Every row</td></tr>
+      <tr><td>O1</td><td>The owner is told once (main room and the 1.2.5 release thread), exactly: "1.2.5: in the full-screen viewer the arrows now step through every file of the thread. Reload every open orch tab. No restart needed for 1.2.5." Plus one sentence: the restart that 1.2.0 to 1.2.3 lib/ changes need is still due; restart orch when convenient, then reload the tabs; nothing is migrated. This replaces every earlier O1 carried from 1.2.0 to 1.2.4.</td><td>Read both.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+  <p>L4 focus rule, plainly: when the lightbox closes, focus goes to the chip of the file shown last; if that chip is
+  scrolled out of view, to the chip the owner clicked.</p>
+
+  <h2>L The lightbox, after 1.2.5</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><b>Alpha / R&amp;D / R1 Check the numbers</b> · Files 3</p>
+    <p>R&amp;D · 18:03 · files</p>
+    <p>[img] a.png · Image · 6 KB &nbsp; [pdf] b.pdf · PDF · 1 KB</p>
+    <p>R&amp;D · 18:04 · Two ways to lay out the cache screen. Open the compare page.</p>
+    <p>[play] rnd-R1-1.html · Page · 40 KB</p>
+    <hr>
+    <p><b>Lightbox</b> (click on a.png): a.png · 6 KB · 1 of 3 · Download · X</p>
+    <p>next: b.pdf · 1 KB · 2 of 3 &rarr; next: rnd-R1-1.html · 40 KB · 3 of 3 &rarr; next: a.png · 1 of 3</p>
+  </div>
+  <figcaption>Two messages, one step list. Before 1.2.5: a.png stepped 1 of 2 and 2 of 2; the answer's chip opened alone with no arrows.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Clicked chip</th><th>Before 1.2.5</th><th>After 1.2.5</th></tr></thead>
+    <tbody>
+      <tr><td>a.png (attach message)</td><td>1 of 2, steps a.png, b.pdf</td><td>1 of 3, steps a.png, b.pdf, rnd-R1-1.html</td></tr>
+      <tr><td>b.pdf (attach message)</td><td>2 of 2</td><td>2 of 3</td></tr>
+      <tr><td>rnd-R1-1.html (answer)</td><td>No counter, no arrows</td><td>3 of 3</td></tr>
+      <tr><td>Files rail entry</td><td>Steps the rail, newest first</td><td>Rail look unchanged (newest first); a click steps the one thread-order list (rnd-R1-1.html = 3 of 3)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>New wording</th></tr></thead>
+    <tbody>
+      <tr><td>docs/architecture.html (test table)</td><td>A row for test/lightbox-steps.test.mjs: "lightbox steps through the thread's files in thread order, the rail's list; Missing left out; list fixed at open".</td></tr>
+      <tr><td>The docs page that describes the lightbox (where 1.2.0 wrote "with arrows, swipe, Escape and Back")</td><td>Add: "The arrows step through every file of the thread, in the order of the Files list."</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Owned paths</h2>
+  <p>Every file the build changes, by full path: <code>web/files.js</code>, <code>web/app.js</code> (if the thread's list
+  is built there), <code>test/lightbox-steps.test.mjs</code> (new), <code>docs/architecture.html</code>, the docs page
+  that describes the lightbox (the task manager names it by path), and this document,
+  <code>knowledge/releases/1.2.5/index.html</code> with <code>knowledge/releases/1.2.5/assets/walkthrough.html</code>
+  and <code>knowledge/releases/1.2.5/assets/doc.css</code>. Tests that lift web/ helpers by name
+  (<code>test/page-rail.test.mjs</code>, <code>test/video-chip.test.mjs</code>, <code>test/page-files.test.mjs</code>)
+  go to the same task if it renames or changes a helper they lift. lib/ and roles/ do not change in 1.2.5.</p>
+
+  <h2>Out of 1.2.5</h2>
+  <ul>
+    <li>Merging the attach message and the answer into one bubble, or any change to how jo attach or the R&amp;D answer is stored.</li>
+    <li>Any lib/ change, migration or engine restart for 1.2.5.</li>
+    <li>Thumbnails or live previews in chips.</li>
+    <li>The open 1.3.x findings: known, not 1.2.5 failures.</li>
+  </ul>
+</main>
+</body>
+</html>
