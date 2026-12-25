@@ -26,9 +26,9 @@
     <tr><td>Settings &gt; Engine</td><td>First section of a project's Settings: state line, Pause engine / Start engine, one row per running agent.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Running count</td><td>Agents with a live session plus agents waiting for the owner in the room; one rule, the same number in 6 places.</td><td><code>running()</code> in <code>web/app.js</code>, <code>lib/engine.mjs</code></td></tr>
     <tr><td>Threads and rail</td><td>A 320 px right rail (Files, People or Agent, Progress) from 1280 px on rooms, R&amp;D threads, release threads, agent and task views; a sheet below.</td><td><code>web/app.js</code>, <code>web/files.js</code></td></tr>
-    <tr><td>Files</td><td>Every attachment is a 48 px chip; it opens in a lightbox. Pages and video pages opened once open offline (up to 64 MB).</td><td><code>web/files.js</code> (<code>window.orchFiles</code>), <code>web/files.css</code></td></tr>
+    <tr><td>Files</td><td>Every attachment, and every page or video an agent puts in a message (R&amp;D answer, <code>VIDEO:</code> line, form video), is a 48 px chip; it opens in a lightbox that steps through every file of the thread, oldest first, by arrows, keys or swipe. Pages and video pages opened once open offline (up to 64 MB).</td><td><code>web/files.js</code> (<code>window.orchFiles</code>), <code>web/files.css</code></td></tr>
     <tr><td>R&amp;D approval card</td><td>Approve, Edit, Reject on a message an R&amp;D thread wants to send to a Lead room; then a delivered line.</td><td><code>web/leadmsg.js</code> (<code>window.orchLeadMsg</code>), <code>web/leadmsg.css</code></td></tr>
-    <tr><td>Form card and composer</td><td>Option pills, Recommended marked, one Send; Sending..., waiting, sent, withdrawn. Enter sends on a desktop, makes a new line on a phone.</td><td><code>web/app.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Form card and composer</td><td>A video chip in the head, option pills, Recommended marked, one Send; Sending..., waiting, sent, withdrawn. Enter sends on a desktop, makes a new line on a phone (the built 1.3.x <code>web/</code> in the tree changes the composer; written here once 1.3.x is achieved).</td><td><code>web/app.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1.</td><td><code>web/app.css</code></td></tr>
     <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (18 orch-wide settings); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
   </table>
@@ -40,6 +40,9 @@
     <tr><td>1.2.1</td><td>Rails for agent and task views, composer keys by device, form card Sending... and Withdrawn texts, 44 px boxes, focus rings, contrast, star order, toName, pages offline.</td></tr>
     <tr><td>1.2.2</td><td>The type scale as a Target, 44 px measured on every visible control, the final running count, the 64 MB offline limit by bytes read.</td></tr>
     <tr><td>1.2.3</td><td>No <code>web/</code> file changed (engine only).</td></tr>
+    <tr><td>1.2.4</td><td>An agent's page or video in a message is a chip, never a frame (the owner's bug F142); counted in Files N; a form's video is a chip in the card head.</td></tr>
+    <tr><td>1.2.5</td><td>The lightbox steps through the whole thread's file list (the rail's list, oldest first), not one message's.</td></tr>
+    <tr><td>1.2.6</td><td>A swipe steps on every file kind on a phone: head bar, a 48 px step bar under a page or PDF, the stage of a picture, text or Download box; one 40 px rule at every width.</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -335,7 +338,8 @@
     <tr><td>Name</td><td>Cut in the middle with an ellipsis ("sidebar-be...after.png"); full name in the tooltip</td></tr>
     <tr><td>Line 2</td><td>"Image · 2 MB", "Video · 648 KB", "Page · 40 KB", "PDF", "Text", "Archive", "File"; KB under 1 MB, MB with one decimal above</td></tr>
     <tr><td>Kinds</td><td>Image png jpg jpeg gif webp svg; Video TSVG video pages (<code>q-*.html</code>), .tsvg.zip, mp4, webm (a .webm with kind video is a Video chip and in rail Files; a page-recorded <code>voice-*.webm</code> stays a voice note); Page other .html; PDF; Text txt md json log csv mjs js css; Archive zip; else File</td></tr>
-    <tr><td>Inline</td><td>A message's own video (form video, <code>VIDEO:</code> line) keeps its player; voice notes stay inline audio</td></tr>
+    <tr><td>Agent pages and videos</td><td>Since 1.2.4 an agent's page or video in a message (R&amp;D answer page, any agent's <code>VIDEO:</code> line, a stored <code>m.video</code> of an older message) is a chip under the text, Video or Page kind, never a frame: 0 iframes in any message, in every thread (Lead room, room talk, R&amp;D threads, the Main agent thread on home, the Setup thread, the release thread). A video that is also in the attachments shows one chip. A form's video is a chip in the form card's head. All count in Files N and the rail. Drawn at render: nothing stored changes. R&amp;D hands pictures and PDFs with <code>jo attach</code>, which posts its own message beside the answer.</td></tr>
+    <tr><td>Inline</td><td>Only voice notes stay inline audio players (not chips, not in Files). The release view's story card "How &lt;id&gt; went" keeps its inline video: it is part of the release page, not a message.</td></tr>
     <tr><td>Missing</td><td>"Missing" in <code>--bad</code>; opens nothing</td></tr>
   </table>
   <table>
@@ -352,8 +356,43 @@
   <p>The 64 MB saved-offline limit counts bytes actually read (a stream reader stops at 64 MB plus one 64 KB part), with or without a
   Content-Length or with a wrong one. Head: name, size, "n of N", Go to message (rail only), Download, Close. Close by X, Escape, a scrim
   click or browser Back. Step with the arrow buttons, the arrow keys or a swipe; Escape and the arrows also work on an open video page
-  (focus goes into the frame only when the owner clicks inside). Focus moves in and returns to the chip; the page behind is inert.
+  (focus goes into the frame only when the owner clicks inside). Focus moves in; on close it goes to the chip of the file shown last (if that chip is scrolled out of view, to the chip clicked); the page behind is inert.
   A loaded image opens in about 210 ms (target 300 ms).</p>
+
+  <h3>What the lightbox steps through</h3>
+  <p>Since 1.2.5 the lightbox steps through the thread's whole file list, not one message's (<code>web/files.js</code>): the same files and
+  the same N as "Files N" and the rail, oldest first. The rail itself stays newest first, so the lightbox steps the rail read bottom up.
+  Inside one message: its video chip first, then its attachments in order; the form head chip is in it too. A file opened from the rail
+  steps the same list at that file. The agent view and the task view step their own rail list. After the last file next shows "1 of N",
+  before the first previous shows "N of N". The list is fixed when the lightbox opens: a file posted meanwhile joins at the next open.
+  A Missing chip is skipped and not counted; voice notes are not in it. With one file there are no arrows and no counter.</p>
+
+  <h3>Where a swipe steps</h3>
+  <p>Since 1.2.6 a swipe steps on every kind of file (<code>web/files.js</code> <code>swipeStep(dx, dy)</code>, <code>swipeArea</code>,
+  <code>hasFrame</code> on <code>window.orchFiles</code>; look in <code>web/files.css</code>; pinned by <code>test/lightbox-swipe.test.mjs</code>).
+  A swipe is a horizontal move of at least 40 px that is more horizontal than vertical, the same at every width: leftward next,
+  rightward previous, one step per swipe. A tap (under 40 px) or a vertical drag never steps.</p>
+  <table>
+    <tr><th>Shown file</th><th>Head bar swipe</th><th>Stage swipe</th><th>Step bar (under 820 px)</th></tr>
+    <tr><td>Picture</td><td>Steps</td><td>Steps</td><td>None</td></tr>
+    <tr><td>Text, Download box</td><td>Steps</td><td>Steps (text still scrolls up and down)</td><td>None</td></tr>
+    <tr><td>PDF in a frame</td><td>Steps</td><td>Stays with the PDF (scroll, zoom)</td><td>Shown, a swipe steps</td></tr>
+    <tr><td>Page or video page in a frame</td><td>Steps</td><td>Stays with the page (scroll, its controls)</td><td>Shown, a swipe steps</td></tr>
+    <tr><td>Any, 820 px and wider</td><td>Steps</td><td>As above</td><td>None</td></tr>
+  </table>
+  <p>The step bar is 48 px tall, full width under the frame (the frame is 48 px shorter), with "2 of 3 · swipe to step" centred, 13 px,
+  muted; no buttons, a tap on it does nothing. It shows only while a frame is on the stage: not with one file, not while a file loads,
+  not for a PDF that falls back to the Download box, not for a page not saved on the device. The browser takes no gesture on the head bar
+  or the step bar (0 pointercancel). A swipe that starts on Download or Close steps and presses neither; a tap on them works as before.
+  Known: a video file's seek bar sits on a stage that takes swipes, so a 40 px drag on it can step the file (1.2.6 later L1).</p>
+  <figure class="mocks">
+  <div class="phone">
+    <div class="ph-head"><b>b.pdf</b> · 1 KB · 2 of 3 · Download · X <span class="muted">(swipe here: steps)</span></div>
+    <div class="ph-stage" style="height:300px;border:1px dashed var(--muted,#888);padding:8px">PDF frame: scroll and zoom stay with the PDF (no step)</div>
+    <div class="ph-foot" style="height:48px;text-align:center;line-height:48px">2 of 3 · swipe to step</div>
+  </div>
+  <figcaption>The lightbox at 390 px on a PDF: the head bar and the 48 px step bar take swipes; the frame between them keeps its touches.</figcaption>
+  </figure>
 
   <h2>The R&amp;D approval card</h2>
   <p>When a project's R&amp;D thread runs <code>jo lead-message</code>, the message waits for the owner as a card in that thread, in time
@@ -398,7 +437,7 @@
   </div>
 
   <h2>The form card and the composer</h2>
-  <p>Head: title, who asks, "n of N answered", a form video inline above. Each question: number, 16 px question, option pills that wrap;
+  <p>Head: title, who asks, "n of N answered", the form's video as a chip in the head (since 1.2.4; it opens the lightbox). Each question: number, 16 px question, option pills that wrap;
   the recommended pill has an <code>--accent</code> outline and a "Recommended" label but nothing is picked on open; the why in
   <code>--muted</code>; "Other..." opens a one-line field up to 300 characters. Room talk <code>--options</code> show as the same pills; a
   click sends at once.</p>

@@ -170,7 +170,7 @@
     <tr><th>Moment</th><th>What the owner sees</th></tr>
     <tr><td>The stream is lost and <code>HEAD /api/state</code> fails</td><td>Within 5 s, at the top of every view, warning colour: "Offline · showing what was saved at 17:42 (12 min ago)". The minutes count up.</td></tr>
     <tr><td>Opened cold offline</td><td>The same text within 1 s of the saved copy showing; the last route opens. "Offline · nothing saved on this device yet" only for a scope with nothing saved.</td></tr>
-    <tr><td>A page or media never saved</td><td>In the lightbox: "Not saved on this device. Open it once online to keep it." In a document or a thread: "Not saved offline yet. It opens when orch is back." / "This video was not saved offline. It opens when orch is back." (picture, file the same). A video already loaded keeps playing.</td></tr>
+    <tr><td>A page or media never saved</td><td>In the lightbox: "Not saved on this device. Open it once online to keep it." In a thread an agent's page or video is a chip (since 1.2.4) and opens the lightbox with that text. In a document: "Not saved offline yet. It opens when orch is back." / "This video was not saved offline. It opens when orch is back." (picture, file the same). A video already loaded keeps playing.</td></tr>
     <tr><td>Any other action</td><td>Start, Pause, settings, project edits, star, order, room close, withdraw, new thread, an upload outside a message, Approve, Edit and Reject on an R&amp;D message (never queued in the outbox): disabled, "Needs orch to be running". Nothing typed is lost.</td></tr>
     <tr><td>Engine back</td><td>"Back online · sending N waiting", then hidden 3 s after the last one is sent; "Back online" when nothing waits.</td></tr>
     <tr><td>Engine back, the cursor in a field</td><td>The page leaves offline within 10 s of the engine's first answer whatever has focus: the pill goes, Save and every button that needs the engine enable. The field being typed in is not redrawn: its text, caret position and focus stay, and Save then saves what was typed. Going offline with focus shows the pill within 10 s too.</td></tr>
@@ -189,12 +189,12 @@
     <figure>
       <div class="desk">
         <div style="background:#3a2a12;border-radius:6px;padding:6px">Offline · showing what was saved at 17:42 (12 min ago)</div><br>
-        <b>R1</b><br><span style="border:1px solid #2a2f3d;padding:2px 6px;display:inline-block">TSVG video (saved) · 0:46 / 1:30 · plays</span><br><br>
-        <b>A9 qaqc</b><br><span style="color:#8a91a3">This video was not saved offline. It opens when orch is back.</span><br><br>
+        <b>R1</b><br><span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px;display:inline-block">q-numbers.html<br><span style="color:#8a91a3">Video · 648 KB</span></span> <span style="color:#8a91a3">opened once: opens offline</span><br><br>
+        <b>A9 qaqc</b><br><span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 6px;display:inline-block">q-check.html<br><span style="color:#8a91a3">Video · 512 KB</span></span> <span style="color:#8a91a3">never opened: the lightbox says "Not saved on this device. Open it once online to keep it."</span><br><br>
         You · 17:51: "ship it tonight" <span style="color:#b7791f">Waiting to send</span><br><br>
         <span style="border:1px solid #2a2f3d;padding:2px 6px;color:#8a91a3">Start</span> <span style="color:#8a91a3">Needs orch to be running</span>
       </div>
-      <figcaption>Desktop: a thread offline, a saved and an unsaved video, a message waiting.</figcaption>
+      <figcaption>Desktop: a thread offline, two video chips (one opened once, one never opened), a message waiting.</figcaption>
     </figure>
     <figure>
       <div class="phone">
@@ -246,6 +246,7 @@
     <tr><td>1.2.1</td><td>Pages and TSVG video pages open offline once opened; the form card's "Sending..." online and "Answer waiting to send" only offline or after 3 s; a non-voice .webm is a Video chip.</td></tr>
     <tr><td>1.2.2</td><td>The 64 MB saved-offline limit counts bytes read, with or without a size header (<code>test/frame-limit.test.mjs</code>).</td></tr>
     <tr><td>1.2.3</td><td>Nothing here: no <code>web/</code> file changed.</td></tr>
+    <tr><td>1.2.4 to 1.2.6</td><td>An agent's page or video in a message is a chip; offline it opens the lightbox from the saved copy, or shows the Not saved text. The lightbox steps the thread's files and takes swipes on every kind (see <a href="the-page.html">The page</a>). Voice notes stay inline. No <code>web/sw.js</code> change.</td></tr>
   </table>
 
   <h2>https and the secure name</h2>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.6 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.6 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>fb59d9ad2</code> (T1, T2) · checked 2026-12-25 on <code>git archive fb59d9ad2</code></p>
+
+  <iframe class="video" title="Video: 1.2.6 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The one swipe rule, the test numbers, the patch's limits, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>14</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="lightbox-swipe 10 of 10 on the build; 8 of 10 fail on the 1.2.5 web files">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">lightbox-swipe on build: 10 / 10 pass</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">on 1.2.5 web/files.*: 8 / 10 fail</text>
+      <text x="360" y="104">The new test passes on the build and catches the 1.2.5 swipe.</text>
+    </g>
+  </svg>
+  <figcaption>T1 in two numbers.</figcaption>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Id</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>S1</td><td>No <code>lib/</code> or <code>roles/</code> change (Out of 1.2.6)</td><td>0 files</td><td>0 files under lib/, roles/, skills/, templates/, bin/ in <code>git show --stat</code>; 40 files, all owned paths of T1 and T2</td><td>Yes</td></tr>
+    <tr><td>S2</td><td><code>package.json</code> version</td><td>Unchanged, never lower</td><td>"1.3.1" in build and parent 47718f1; not in the diff</td><td>Yes</td></tr>
+    <tr><td>R1</td><td>One swipe rule for every area</td><td>One threshold, one handler</td><td><code>SWIPE_MIN = 40</code> and <code>swipeStep(dx, dy)</code> (web/files.js:327-328) are the only swipe rule; the single <code>pointerup</code> handler (web/files.js:445-450) calls it for head bar, step bar and stage alike; the 1.2.5 <code>&gt; 50</code> / <code>1.5 *</code> rule is gone (grep: 0)</td><td>Yes</td></tr>
+    <tr><td>R2</td><td>Where a swipe may start</td><td>Head bar, step bar, stage with no frame and no zoom</td><td><code>swipeArea</code> (web/files.js:332-337): <code>.oflb-head, .oflb-bar</code> true; stage only when not <code>.full</code> and the lightbox is not <code>.framed</code>; pointerup must match the pointerdown's <code>pointerId</code></td><td>Yes</td></tr>
+    <tr><td>R3</td><td>Step bar only for page and PDF, under 820 px</td><td>CSS-only rule inside the 819.98 px block</td><td><code>.oflb-bar</code> display none, 48 px, 13 px, muted (web/files.css:131-134); shown only by <code>.oflb.framed:not(.one) .oflb-bar</code> inside <code>@media (max-width: 819.98px)</code> (web/files.css:146); <code>framed</code> set by <code>paint()</code> only when the stage html has an <code>&lt;iframe</code>, cleared while a file loads (web/files.js:358-362)</td><td>Yes</td></tr>
+    <tr><td>R4</td><td>No listener leak per opened lightbox</td><td>Listeners added per open are removed at close</td><td>addEventListener count unchanged (8 in parent, 8 in build); the new pointer handlers sit on the lightbox element <code>build()</code> makes per open (web/files.js:427-451), removed with it at close (web/files.js:564); the only window listener per open, keydown, is removed at close (505/554)</td><td>Yes</td></tr>
+    <tr><td>R5</td><td>Comment style (CLAUDE.md)</td><td>Plain short sentences, the case that made it</td><td>New comments name F148 and the why (frame keeps touches, no pointercancel, a slow PDF check draws no stale bar); no banners; test header explains the file; <code>/**</code> one-liner as in 20+ other tests</td><td>Yes</td></tr>
+    <tr><td>C1</td><td><code>node --check</code> web/files.js, test/lightbox-swipe.test.mjs</td><td>OK</td><td>OK, OK</td><td>Yes</td></tr>
+    <tr><td>T1</td><td><code>test/lightbox-swipe.test.mjs</code> pins the T1 row</td><td>40 px steps once (left next, right previous); 39 px or more vertical does not; step bar only page and PDF under 820 px</td><td>10 tests: swipeStep(-40,0)=1, (40,0)=-1, (&plusmn;39,0)=0, (-40,40)=0, (60,-80)=0; S1-S4 drive the real file's pointer handlers in a vm; CSS test pins 48 px, 13 px, the one show rule inside the 819.98 px block; hasFrame true only for page and PDF frames</td><td>Yes</td></tr>
+    <tr><td>T1b</td><td>The test catches the bug: build copy with the parent's <code>web/files.js</code> and <code>web/files.css</code></td><td>Fails</td><td>8 of 10 fail; the 2 that pass (outside every area / second finger; one file) hold on 1.2.5 too</td><td>Yes</td></tr>
+    <tr><td>T1c</td><td>The lightbox test files (lightbox-swipe, page-files, lightbox-steps, page-rail, video-chip, frame-limit) on the build</td><td>Pass</td><td>69 tests: 68 pass in one run at load 280; frame-limit F1 (70 MB read, file not in the diff) timed out there and passes alone on build (6/6) and parent (6/6): 69 of 69</td><td>Yes</td></tr>
+    <tr><td>T1d</td><td>Whole <code>npm test</code> on the archive (V1 is graded by expect)</td><td>No failure from the change</td><td>431 tests, 426 pass at load 270-290; the 4 fails are agent-origin, e2e, lead-message, session-delivery (engine timing, none touched by the diff); rerun alone (own session, env -i) the same 4 tests fail on build and on parent 47718f1 (36 tests, 32 pass each): load, the same on both, not judgeable here</td><td>Yes</td></tr>
+    <tr><td>D1</td><td>DOC rows, exact text</td><td>architecture row and README sentence as the release document</td><td>docs/architecture.html:240 row after lightbox-steps, text identical; README.md:36-37 adds "On a phone, swipe on the viewer's top bar, or on the strip under a page or PDF." after "The arrows step through ..."</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>Privacy of the carried records: 26 files (1.2.4, 1.2.5, 1.3.1 records, known-gaps, README, docs), 10 packed pages decoded (20 .tsvg, 10 captions), 10 distinct pictures viewed and OCR'd, against an 11-entry names file plus email, IPv4 and home path patterns</td><td>0 names</td><td>0 hits in text, decoded packs and pictures; IPv4-like: 127.0.0.1, 100.64.0.0 (README range), SVG numbers quoted in 1.3.1 security; email: orch@noreply.invalid only</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Notes (not 1.2.6 failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>The 40 px rule now holds at 1440 px too (1.2.5: 50 px and 1.5x)</td><td>web/files.js:327-328</td><td>Open confirm to the product owner (M596); the build stays as is unless that answer says otherwise</td></tr>
+    <tr><td>The click guard now runs before the arrow buttons and Go to message: a tap on them within 400 ms of a swipe does nothing</td><td>web/files.js:430</td><td>Needed so a swipe from Download or Close presses neither (S4); 400 ms after a finished swipe; button behaviour graded by expect</td></tr>
+    <tr><td>A video file's seek bar drag can step on a phone</td><td>web/files.js:332-337 (a video stage is a swipe area)</td><td>Unchanged from 1.2.5; in jo later L1</td></tr>
+    <tr><td>The TSVG player's library and About links carry the owner's login, 2 lines in each of the 10 packed pages</td><td>*/assets/*.html, lines 83 and 2461</td><td>Open 1.3.0 finding M1 (every packed page since 1.0.3); open 1.3.x findings are out of 1.2.6</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <p>Scripts in <code>/tmp/a288</code>: <code>build</code> and <code>par</code> archives, <code>mut</code> (build with the parent's two web files), <code>rerun.sh</code> (the 4 failing files alone, own session, on build and parent), privacy report <code>priv/report.json</code>.</p>
+</main>
+</body>
+</html>
