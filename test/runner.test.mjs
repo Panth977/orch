@@ -13,6 +13,18 @@ import { newState } from '../lib/store.mjs';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-claude.mjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Waits for a condition, with a limit that only ends a stuck test (never a budget: a loaded machine is slow, 1.3.1 C3).
+async function until(what, fn, ms = 30_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (fn()) return; await sleep(20); }
+  throw new Error(`timed out: ${what}`);
+}
+const gone = (pid) => { try { process.kill(pid, 0); return false; } catch { return true; } };
+const wrote = (a, text) => { try { return fs.readFileSync(a.log, 'utf8').includes(text); } catch { return false; } };
+// The time limit without waiting for it: poll() is given clocks that are past it, wall and monotonic alike (so it is
+// run time, not a machine sleep). runTimeoutMin 1 is 60 s, LATER 61 s.
+const LATER = 61_000;
+const later = () => [Date.now() + LATER, performance.now() + LATER];
 
 function setup(steps, over = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-test-'));
@@ -29,7 +41,7 @@ function setup(steps, over = {}) {
   state.releases[0].doc = 'knowledge/releases/5.0.0/index.html';
   return { cfg, state, plan: () => JSON.parse(fs.readFileSync(plan, 'utf8')) };
 }
-async function settle(cfg, state, a, ms = 5000) {
+async function settle(cfg, state, a, ms = 30_000) { // a limit for a stuck run, not a budget
   const end = Date.now() + ms;
   while (Date.now() < end) { poll(cfg, state); if (a.status !== 'running') return; await sleep(50); }
   throw new Error(`agent still ${a.status}`);
@@ -67,16 +79,15 @@ test('a crash is resumed in the same session, then gives up and wakes the main o
 });
 
 test('the time limit stops a run and resumes it with "carry on"', async () => {
-  const { cfg, state, plan } = setup(['hang', 'done'], { runTimeoutMin: 0.005 });
+  const { cfg, state, plan } = setup(['hang', 'done'], { runTimeoutMin: 1 });
   const [job] = decide(state, cfg);
   const a = startJob(cfg, state, job);
   const pid = a.pid;
-  await sleep(500);
-  poll(cfg, state);
+  await until('the run started', () => wrote(a, 'fake hang'));
+  poll(cfg, state, ...later());
   assert.equal(a.status, 'resume');
   assert.match(a.next_prompt, /minute limit/);
-  await sleep(300);
-  assert.throws(() => process.kill(pid, 0)); // the hung process is gone
+  await until('the hung process is gone', () => gone(pid));
   resumeAgent(cfg, state, a);
   await settle(cfg, state, a);
   assert.equal(a.status, 'done');
@@ -84,39 +95,40 @@ test('the time limit stops a run and resumes it with "carry on"', async () => {
 });
 
 test('the time limit kills only the stopped run, never the run resumed after it', async () => {
-  const { cfg, state } = setup(['hang', 'hang'], { runTimeoutMin: 0.005, killGraceMs: 200 });
+  const { cfg, state } = setup(['hang', 'hang'], { runTimeoutMin: 1, killGraceMs: 1 });
   const [job] = decide(state, cfg);
   const a = startJob(cfg, state, job);
-  await sleep(500);
-  poll(cfg, state);
+  const first = a.pid;
+  await until('the run started', () => wrote(a, 'fake hang'));
+  poll(cfg, state, ...later());
   assert.equal(a.status, 'resume');
   resumeAgent(cfg, state, a);
   const pid = a.pid;
-  await sleep(500); // past the grace of the first run's SIGKILL
+  // The first run's SIGKILL timer (1 ms) fires before this later timer: timers run in the order they are due.
+  await sleep(20);
+  await until('the stopped run is gone', () => gone(first));
   assert.doesNotThrow(() => process.kill(pid, 0));
   process.kill(-pid, 'SIGKILL');
 });
 
 test('a run still writing at the time limit resumes without using up a resume; a silent one counts', async () => {
-  const { cfg, state } = setup(['hang', 'hang', 'hang'], { runTimeoutMin: 0.005, killGraceMs: 200, maxWorkedTimeouts: 1 });
+  const { cfg, state } = setup(['hang', 'hang', 'hang'], { runTimeoutMin: 1, killGraceMs: 200, maxWorkedTimeouts: 1 });
   const [job] = decide(state, cfg);
   const a = startJob(cfg, state, job);
-  await sleep(500);
-  poll(cfg, state); // wrote "fake hang" just now: working
+  await until('the run started', () => wrote(a, 'fake hang'));
+  poll(cfg, state, ...later()); // wrote "fake hang" just now: working
   assert.equal(a.status, 'resume');
   assert.equal(a.resumes ?? 0, 0);
   assert.equal(a.worked_timeouts, 1);
   resumeAgent(cfg, state, a);
-  await sleep(500);
-  poll(cfg, state); // the long-run allowance is used up: counts
+  poll(cfg, state, ...later()); // the long-run allowance is used up: counts
   assert.equal(a.status, 'resume');
   assert.equal(a.resumes, 1);
   resumeAgent(cfg, state, a);
-  await sleep(500);
   a.last_output_at = new Date(Date.now() - 60 * 60_000).toISOString(); // silent for an hour: hung
   cfg.maxWorkedTimeouts = 5;
   fs.utimesSync(a.log, new Date(Date.now() - 3600_000), new Date(Date.now() - 3600_000));
-  poll(cfg, state);
+  poll(cfg, state, ...later());
   assert.equal(a.resumes, 2);
 });
 
@@ -180,7 +192,8 @@ test('after an engine restart a dead agent is resumed, a finished one is read', 
   const { cfg, state } = setup(['done']);
   const [job] = decide(state, cfg);
   const a = startJob(cfg, state, job);
-  await sleep(600); // finishes while "the engine is down"
+  const pid = a.pid;
+  await until('the run finished while "the engine is down"', () => wrote(a, '"type":"result"') && gone(pid));
   const b = { ...a, id: 'A99', status: 'running', pid: 999999, log: '/nonexistent' };
   state.agents.push(b);
   adopt(cfg, state);
@@ -192,7 +205,7 @@ test('a machine sleep is not run time: the limit and quiet time skip it', async 
   const { cfg, state } = setup(['hang'], { runTimeoutMin: 120, killGraceMs: 200 });
   const [job] = decide(state, cfg);
   const a = startJob(cfg, state, job);
-  await sleep(300);
+  await until('the run started', () => wrote(a, 'fake hang'));
   const t0 = Date.now(), m0 = performance.now();
   poll(cfg, state, t0, m0);
   const started = Date.parse(a.run_started_at);

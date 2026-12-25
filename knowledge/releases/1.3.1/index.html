@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.1 Patch of 1.3.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.3.1 Patch of 1.3.0</h1>
+  <p class="sub">Patch · version <code>1.3.1</code> in <code>package.json</code> · fixes the 19 QAQC findings of 1.3.0 (F123 to F141)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.3.1 Patch of 1.3.0" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The fixes by group, the two rows the product owner settled instead of fixing, and how QAQC checks each.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.3.0 as its document meant it. Nothing new to learn on the page. Every row of
+  <code>knowledge/releases/1.3.0/</code> stays as written, except where a row below replaces it (named in the row).</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Findings</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>S Composer</td><td>One press shows one row in every frame; focus back in the box; one toast; a failing outbox says so; the box keeps its scroll; the dropdown is a 44 px sheet under 820 px.</td><td>S1a-S1e, S3a, S5a, S6a</td><td>F138, F139, F128, F129, F130, F127, F135, F136</td><td>Gate</td></tr>
+      <tr><td>B No autofill</td><td>The drawing editor's name box carries the no-autofill set too.</td><td>B1a</td><td>F137</td><td>Gate</td></tr>
+      <tr><td>J jo attach</td><td>No hard link to engine data; the Main agent attaches to home wherever its shell is, never from the rest of the home folder; Setup attaches like a project R&amp;D session.</td><td>J1-J3</td><td>F134, F123, F124</td><td>Gate</td></tr>
+      <tr><td>A Live input</td><td>A long message is delivered whole or not marked delivered.</td><td>A3a</td><td>F125</td><td>Gate</td></tr>
+      <tr><td>C Code and tests</td><td>Comments next to their code, no dead CSS, every scratch engine has the claude stand-in, tests pass under load.</td><td>C1-C3</td><td>F126, F133, F131, F132</td><td>Gate</td></tr>
+      <tr><td>Settled rows</td><td>R4 cold start follows the page-wide rule of today; the TSVG player line is an allowed line.</td><td>R4a, P1a</td><td>F140, F141</td><td>Decided, no code</td></tr>
+      <tr><td>Build and ship</td><td>Version, clean build, the page on the old lib/, docs, the restart told once.</td><td>V1, W1, DOC, O1</td><td>patch rule</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row on this page holds on <code>git archive &lt;build commit&gt;</code>, on a
+  scratch engine (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>)
+  with the placeholder projects Alpha, Beta, Gamma (ids proja, projb, projc) and the stand-ins
+  <code>test/fake-claude.mjs</code> and <code>test/brain.mjs</code>.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>G0</td><td>Every Gate row on this page holds, and every 1.3.0 Gate row still holds, with R4 and P1 read as R4a and P1a below.</td><td>QAQC re-runs the 1.3.0 checks of its aspects plus the rows below.</td><td>All rows</td></tr>
+      <tr><td>S1a</td><td>A message is drawn as one row in every frame: a "Waiting to send" row or a sent row, never both.</td><td>The 1.3.0 S1 run with a sampler on every animation frame (requestAnimationFrame), not every 100 ms: 60 single presses per thread and size.</td><td>0 frames with both</td></tr>
+      <tr><td>S1b</td><td>An outbox row is hidden only by the stored message of the same send, never by another message with the same words. A refused row always shows.</td><td>F128 case: "ok" delivered, then "ok" within 5 s to an agent that left; same in two R&amp;D threads.</td><td>"Not delivered" row shown</td></tr>
+      <tr><td>S1c</td><td>Focus is in the box after every press: single, double click, 5 presses in 1 s.</td><td>document.activeElement after the last press, 20 runs each, 1440 and 390 px.</td><td>20 of 20 in the box</td></tr>
+      <tr><td>S1d</td><td>One toast per press when the chosen target has gone, with the text of its kind.</td><td>F129 case, and the same with a product owner job that ended.</td><td>1 toast, text below</td></tr>
+      <tr><td>S1e</td><td>When the device cannot keep the message, a toast says so; the text stays; Send works again.</td><td>IndexedDB put made to reject (private window or a stub).</td><td>Exact text below</td></tr>
+      <tr><td>S3a</td><td>A box at its height cap keeps scrolling inside after any composer redraw.</td><td>30 lines at 1440 x 900; open the dropdown; let an agent join; wheel scroll.</td><td>Scrolls, scroll bar shown</td></tr>
+      <tr><td>S5a</td><td>Under 820 px (every width up to 819.98 px) the dropdown is a sheet: full width minus 16 px. From 820 px: 280 px.</td><td>getBoundingClientRect of the open menu at 390, 480, 600, 819, 820 px.</td><td>Width minus 16 px; 280 at 820</td></tr>
+      <tr><td>S6a</td><td>Under 820 px every dropdown entry is at least 44 x 44 px.</td><td>Every button.smi at 390, 480, 600, 819 px.</td><td>0 entries under 44 px</td></tr>
+      <tr><td>B1a</td><td>The name box of the drawing and mark-up editor (web/draw.html) carries the same no-autofill set as every other box, and test/no-autofill.test.mjs covers web/draw.html.</td><td>Open Attach &gt; Drawing and a chip's mark-up; read the six attributes; run the test.</td><td>6 of 6 set; test covers it</td></tr>
+      <tr><td>J1</td><td>jo attach (and the engine's own attach of a named file) refuses a file that has more than one hard link, so no link to state.json, a token or a certificate gets through.</td><td>F134 case: ln &lt;scope&gt;/state/state.json /tmp/x/hl.json; jo attach and raw POST.</td><td>Refused, 0 files copied</td></tr>
+      <tr><td>J2</td><td>The Main agent's jo attach goes to the home thread wherever the shell is, also inside a project repository. The Setup Agent's goes to its own Setup thread in its project (as 1.3.0).</td><td>cd into proja's repository, jo attach /tmp/x/a.png with the home thread token.</td><td>Posted in the home thread</td></tr>
+      <tr><td>J3</td><td>The Main agent attaches only from a temp folder or the repository (or R&amp;D clone) of a project orch knows; never from anywhere else in the home folder. The Setup Agent: its project's repository or clone and the temp folders, like R&amp;D.</td><td>jo attach ~/.ssh/config, ~/.zshrc, a file in proja's repository, /tmp/x/a.png.</td><td>2 refused, 2 posted</td></tr>
+      <tr><td>A3a</td><td>A message is marked delivered only after its whole line is in the session's input. A write that cannot finish takes the A4 path; no later message is joined to half a line.</td><td>64 KB message to a stand-in that reads slowly; to one that never reads and exits.</td><td>Delivered whole once / resumed with it once</td></tr>
+      <tr><td>C1</td><td>The two moved comments in lib/commands.mjs sit above the code they describe; the stale .rmbar comment and the dead .split .sp-send padding line in web/app.css are gone.</td><td>Read lib/commands.mjs near isRequest, refusal(), the R&amp;D messages section, the attach handler; web/app.css near the .step keyframes and .split .sp-send.</td><td>0 leftovers</td></tr>
+      <tr><td>C2</td><td>Every test that starts an engine or a jo process sets JO_CLAUDE_BIN to a stand-in.</td><td>grep test/ for each engine start (test/agent-origin.test.mjs, test/talk-field-migration.test.mjs included).</td><td>0 without the stand-in</td></tr>
+      <tr><td>C3</td><td>npm test is steady: no assert rests on a real-time margin a loaded machine can miss; no two test files can pick the same port.</td><td>On the clean copy: npm test 5 times in a row, then 2 times while one CPU burner per core runs (yes &gt; /dev/null).</td><td>7 of 7 runs, 0 failures</td></tr>
+      <tr><td>V1</td><td>package.json "version" is 1.3.1; test/answer-rules.test.mjs asserts 1.3.1; npm test passes on a clean copy of the build commit.</td><td>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>W1</td><td>The patched page works on the OLD lib/ (the live engine before the owner restarts), as the 1.3.0 W1 table says.</td><td>The 1.3.0 W1 check, on c40a68c's lib/ with this build's web/.</td><td>0 console errors</td></tr>
+      <tr><td>DOC</td><td>docs/ says the new jo attach limits, in the wording of the DOC table below.</td><td>Read each named page.</td><td>Every row</td></tr>
+      <tr><td>O1</td><td>The owner is told once to restart and reload, with the 1.3.1 text below.</td><td>The Lead room and the 1.3.1 release thread.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S Composer</h2>
+
+  <h3>S1a One row in every frame (F138)</h3>
+  <p>What QAQC found: after one press, for 100 to 300 ms the thread drew the stored message and its outbox copy
+  marked "Waiting to send" side by side, in 11 to 47% of sends, in the Lead room, room talk and the R&amp;D thread, at
+  1440 and 390 px. This is the C65 picture the owner reported.</p>
+  <ul>
+    <li>Replaces 1.3.0 S1's check: the proof is a sampler on every animation frame, not a screenshot or a 100 ms
+    sample. In every frame from the press until 10 s later, each send shows exactly one row.</li>
+    <li>Online with a fast engine the row may go straight to sent with no "Waiting to send" frame at all; that is
+    right. A slow engine shows one "Waiting to send" row that turns into one sent row.</li>
+    <li>Same in every thread with a composer: Lead room <code>#/chat</code>, room talk, every R&amp;D thread, the Main
+    agent and Setup threads.</li>
+  </ul>
+
+  <h3>S1b The right copy hides the row (F128)</h3>
+  <ul>
+    <li>An outbox row is hidden only by the stored message of the same send: the send's id (body.cid, from 1.2.0)
+    ties them. Another message with the same words, in this thread or another, never hides it.</li>
+    <li>A row the engine refused ("Not delivered: ..." with Discard) always shows until the owner presses Discard or it
+    is sent again.</li>
+    <li>Outbox items queued by an older page carry no id: they are hidden only by a stored message with the same words
+    in the same thread, stored after the item was queued (60 s allowed for clock difference), and never when refused.</li>
+  </ul>
+
+  <h3>S1c Focus stays in the box (F139)</h3>
+  <p>After any press of Send (a press that sends, or a later press that finds the box already empty), focus is in the
+  text box. On a phone this keeps the keyboard open, as a single press does today.</p>
+
+  <h3>S1d One toast (F129)</h3>
+  <table>
+    <thead><tr><th>When</th><th>Chosen target was</th><th>Toast (3 s), exactly one</th><th>Sent?</th></tr></thead>
+    <tbody>
+      <tr><td>Send pressed, target gone before the press</td><td>Agent in the room</td><td>"A187 left the room. Press Send again to send this to Lead · Feature."</td><td>No, text stays</td></tr>
+      <tr><td>Send pressed, target gone before the press</td><td>Product owner job</td><td>"A51 finished. Press Send again to send this to Lead · Feature."</td><td>No, text stays</td></tr>
+      <tr><td>A payload shows the target gone, no press</td><td>Agent in the room</td><td>"A187 left the room. Next message goes to Lead · Feature."</td><td>Nothing to send</td></tr>
+      <tr><td>A payload shows the target gone, no press</td><td>Product owner job</td><td>"A51 finished. Next message goes to Lead · Feature."</td><td>Nothing to send</td></tr>
+    </tbody>
+  </table>
+  <p>The fallback target named is the default of 1.3.0 S5 at that moment (the agent that joined last when agents are
+  in the room, else Lead · Feature). A target gone is told once: a toast already shown for it is not shown again at the
+  press.</p>
+
+  <h3>S1e A message the device cannot keep (F130)</h3>
+  <p>When the outbox cannot store the message (storage full, a private window): toast "Could not keep the message on
+  this device. Try again." (3 s), the text and files stay in the box, Send is enabled again, nothing is sent. Same
+  words as the form's "Could not keep the answers on this device. Try again."</p>
+
+  <h3>S3a The box keeps its scroll (F127)</h3>
+  <p>Replaces nothing; it completes 1.3.0 S3 "a draft kept across redraws keeps its height": a box at its cap (40% of
+  the visible height) keeps scrolling inside, with its scroll bar and scroll position, across every composer redraw
+  (the dropdown opening, an agent joining or leaving, a new message, going offline and back).</p>
+
+  <h3>S5a, S6a The dropdown under 820 px (F135, F136)</h3>
+  <p>"Under 820 px" means every width below 820 px (up to 819.98 px); 820 px is desktop. 1.3.0 put both rules only
+  below 480 px.</p>
+  <table>
+    <thead><tr><th>Width</th><th>Dropdown</th><th>Entry box</th><th>Long entry "Product owner A51 · add to its request"</th></tr></thead>
+    <tbody>
+      <tr><td>390 to 819.98 px</td><td>Sheet: full width minus 16 px (8 px each side), opens upward from the row</td><td>At least 44 x 44 px</td><td>Whole text, no ellipsis, from 480 px; at 390 it may wrap to two lines</td></tr>
+      <tr><td>820 px and up</td><td>280 px popover, as 1.3.0</td><td>40 px, as 1.3.0</td><td>As 1.3.0</td></tr>
+    </tbody>
+  </table>
+
+  <figure class="mocks">
+  <div class="phone">
+    <p><strong>Lead room at 600 px, dropdown open</strong></p>
+    <p style="border:1px solid #555;border-radius:10px;padding:6px 10px;margin:4px 0">Lead · Feature (checked)</p>
+    <p style="border:1px solid #555;border-radius:10px;padding:6px 10px;margin:4px 0">Lead · Bug</p>
+    <p style="border:1px solid #555;border-radius:10px;padding:6px 10px;margin:4px 0">Developer A187 · in the room</p>
+    <p style="border:1px solid #555;border-radius:10px;padding:6px 10px;margin:4px 0">Product owner A51 · add to its request</p>
+    <p>[ Attach ] [ Voice ] [ Message box ] [ Send | Feature ]</p>
+  </div>
+  <figcaption>The sheet: full width minus 16 px, every entry at least 44 px tall, from 390 to 819.98 px.</figcaption>
+  </figure>
+
+  <h2>B1a The drawing editor's name box (F137)</h2>
+  <ul>
+    <li>The "Name of the attachment" box in <code>web/draw.html</code> (Attach &gt; Drawing, and a chip's mark-up
+    button) carries the same six no-autofill attributes as every other box (the set 1.3.0 chose, M436).</li>
+    <li>The B1 coverage test <code>test/no-autofill.test.mjs</code> also reads <code>web/draw.html</code>: every input, textarea and editable
+    element that orch's own files create, on every route and in every page orch frames.</li>
+    <li>Excalidraw's own inside boxes (<code>web/vendor/excalidraw</code>) are not edited (project rule) and not counted.</li>
+  </ul>
+
+  <h2>J jo attach (F134, F123, F124)</h2>
+
+  <h3>J1 No hard links (F134)</h3>
+  <ul>
+    <li>What QAQC found: a hard link in /tmp to the scope's state.json was attached; the copy in state/media held every
+    agent and R&amp;D token and showed to the owner as a chip.</li>
+    <li>Rule: jo attach, and the engine's own attach of a file an answer names (1.3.0 F3), refuse a regular file with
+    more than one hard link. The check is on the file actually opened and read, not only its path.</li>
+    <li>Refusal text, exit 1, nothing posted, nothing copied: "Attach files from the repository or a temp folder: &lt;path&gt;"
+    (the 1.3.0 F3 text). An answer naming such a file keeps the path as text (1.3.0 F3 rule for a file outside the limits).</li>
+    <li>Symlinks stay refused as in 1.3.0.</li>
+  </ul>
+
+  <h3>J2 Home sessions attach to home (F123)</h3>
+  <p>The Main agent's <code>jo attach</code> posts into its own home thread whatever folder the
+  shell is in, a project repository included. It never sends the home token to a project's address. An R&amp;D
+  session of a project still posts to its project. The Setup Agent is a project session (its thread is that
+  project's Setup thread): its <code>jo attach</code> posts to its own Setup thread in its project, unchanged from 1.3.0
+  (decided M476).</p>
+
+  <h3>J3 Where each session may attach from (F124)</h3>
+  <table>
+    <thead><tr><th>Session</th><th>May attach from</th><th>Never</th></tr></thead>
+    <tbody>
+      <tr><td>R&amp;D or Setup Agent of a project</td><td>Its repository or clone; /tmp, /private/tmp, its TMPDIR (as 1.3.0)</td><td>Anywhere else</td></tr>
+      <tr><td>Main agent</td><td>/tmp, /private/tmp, its TMPDIR; the repository or R&amp;D clone of any project orch knows</td><td>The rest of the home folder (~/.ssh, ~/.zshrc, ...), ORCH_HOME, every state folder</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>Check (Main agent)</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>jo attach ~/.ssh/config</td><td>Refused "Attach files from the repository or a temp folder: ..."</td></tr>
+      <tr><td>jo attach ~/.zshrc</td><td>Refused, same text</td></tr>
+      <tr><td>jo attach &lt;proja repository&gt;/README.md, from inside that repository</td><td>Posted in the home thread (J2)</td></tr>
+      <tr><td>Answer names ~/.zshrc twice</td><td>Second answer posted with the path as text, no chip</td></tr>
+    </tbody>
+  </table>
+  <p>Tests: <code>test/owner-files.test.mjs</code> gets the J1 to J3 cases with real tokens of an R&amp;D, a Main
+  agent and a Setup Agent session, through HTTP and through bin/jo.mjs. The Setup Agent cases: a file in its project's
+  repository posts to its Setup thread; ~/.zshrc is refused.</p>
+
+  <h2>A3a A long message arrives whole (F125)</h2>
+  <ul>
+    <li>Completes 1.3.0 A3 "exactly once": a message to a working agent is marked delivered (sent, read) only once its
+    whole line is in the session's input. A long line (more than the pipe holds, 8 KB and up) is written in parts until
+    it is whole.</li>
+    <li>If the write cannot finish (the session ends, or 30 s pass with no part taken), the message is not marked
+    delivered and takes the 1.3.0 A4 path: the ended session is resumed with it, once.</li>
+    <li>No later message is written after a part line; messages stay in the order sent.</li>
+    <li>After an engine restart in the middle of a write, the message counts as not delivered (A4 path), never as read.</li>
+    <li>Tests in <code>test/session-delivery.test.mjs</code>: 64 KB to a slow reader (whole, once); 64 KB to a reader
+    that never reads and exits (resumed with it once); a short message right after a long one (in order, not joined).</li>
+  </ul>
+
+  <h2>C Code and tests (F126, F133, F131, F132)</h2>
+  <ul>
+    <li><strong>C1</strong>: in <code>lib/commands.mjs</code> the refusal comment sits above <code>refusal()</code>, and
+    the attach handler with its comment sits outside the "R&amp;D messages to a Lead room" section (its own section or
+    beside the other thread commands). In <code>web/app.css</code> the comment about the removed .rmbar cells goes (the
+    keyframes keep a comment that names .step), and the first, dead padding line of <code>.split .sp-send</code> goes.</li>
+    <li><strong>C2</strong>: <code>test/agent-origin.test.mjs</code> (G1g engine) and
+    <code>test/talk-field-migration.test.mjs</code> set JO_CLAUDE_BIN to <code>test/fake-claude.mjs</code>, like every
+    other scratch engine; no test can reach the real claude.</li>
+    <li><strong>C3</strong>: <code>test/composer-send.test.mjs</code>, <code>test/session-delivery.test.mjs</code>,
+    <code>test/agent-origin.test.mjs</code>, <code>test/talk-field-migration.test.mjs</code> and
+    <code>test/owner-files.test.mjs</code> pass under load: an order the test asserts (a timeout before a delay) is made
+    by the test, not by a real-time margin; ports come from the system (port 0) or ranges no other file uses. How is
+    the developer's choice. The gate is the whole npm test: every other test file that fails under load is owned by blocker T5
+    (test files only, no lib/).</li>
+  </ul>
+
+  <h2>Rows settled without code (F140, F141)</h2>
+
+  <h3>R4a Cold start (F140)</h3>
+  <p>Decided by the product owner: 1.3.0 R4's state "Before the first payload / offline: from the saved copy, the same
+  rows; no saved copy: the head only" asked more than the page does anywhere. Since 1.2.x the whole page draws no
+  sidebar before the first payload, on every route; R4 was never meant to change that. R4 now reads:</p>
+  <table>
+    <thead><tr><th>State</th><th>Releases group</th></tr></thead>
+    <tbody>
+      <tr><td>Before the first payload, online</td><td>As the whole page: "Loading..." until the payload, no sidebar</td></tr>
+      <tr><td>Offline, saved copy of this project</td><td>From the saved copy: the same rows, versions nested, last patch chips</td></tr>
+      <tr><td>Offline, no saved copy</td><td>As the whole page: no sidebar; main area "Not saved offline yet. It opens when orch is back."</td></tr>
+    </tbody>
+  </table>
+  <p>Drawing the sidebar from the saved copy at cold start, before the payload, goes to <code>jo later</code> (L1 below).</p>
+
+  <h3>P1a The TSVG player line (F141)</h3>
+  <p>Decided by the product owner: every packed video page carries the TSVG player's library address and its offline
+  hint line, which hold the old actor kind as part of the player's published name. Since 1.0.2 the TSVG player's
+  links are not a privacy hit (they name the public tool, not the owner). P1 and the M1 grep now allow these two lines
+  in every <code>assets/*.html</code> video page under <code>knowledge/</code> and <code>demo/</code>, this page's
+  video included. No video page is repacked. Every other P1 rule of 1.3.0 stays: 0 new lines with the old actor kind
+  beyond the one marked line in <code>lib/store.mjs</code> and these player lines.</p>
+
+  <h2>Build and ship</h2>
+
+  <h3>V1 Version and clean build</h3>
+  <ul>
+    <li><code>package.json</code> "version" is <code>1.3.1</code>; <code>test/answer-rules.test.mjs</code> asserts
+    1.3.1. The task that sets the version owns both files.</li>
+    <li><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>, then <code>npm test</code> there: 0
+    failures, also with an agent's JO_* and ORCH_HOME set. The count is at least the 1.3.0 build's.</li>
+    <li>No new file is expected. A task that adds one names it by full path in <code>jo task add --paths</code>.</li>
+  </ul>
+
+  <h3>W1 The page on the old lib/</h3>
+  <p>web/ changes (S1a-S6a, B1a) reach the owner's page at once, while the live engine runs an older lib/ until the
+  restart. They work on it as the 1.3.0 W1 table says; no console error on any route.</p>
+
+  <h3>DOC Docs by page</h3>
+  <table>
+    <thead><tr><th>Page</th><th>New wording</th></tr></thead>
+    <tbody>
+      <tr><td>docs/cli.html, jo attach row</td><td>"From the session's repository or clone, or a temp folder (/tmp, /private/tmp, TMPDIR). The Main agent: a temp folder or the repository of any project orch knows; it posts to its home thread wherever the shell is. The Setup Agent attaches like a project R&amp;D session, to its Setup thread. A file with more than one hard link is refused."</td></tr>
+      <tr><td>docs/api.html, attach command</td><td>The same limits and the refusal text.</td></tr>
+      <tr><td>bin/jo.mjs header (jo help), jo attach line</td><td>"temp folder or repository; no hard links".</td></tr>
+    </tbody>
+  </table>
+
+  <h3>O1 The restart</h3>
+  <p>Replaces the 1.3.0 O1 (it never ran). A developer, after QAQC passes, posts once in the Lead room (jo room join
+  with the text, then jo room leave --text) and once in the 1.3.1 release thread:</p>
+  <pre>orch 1.3.1 passed QAQC. Please restart orch, then reload every open orch tab. After the restart: messages to a working
+agent go into its session at once; the lead answers your feature or bug with a thumbs-up; agents must attach files;
+you can add a message to a running product owner job; git and ship the engine runs carry the agent mark. One stored
+field is renamed: each state.json is copied to state.pre-1.3.0.json first and the log says how many talks moved.
+The team does not restart the engine itself.</pre>
+  <p>Never restart the engine, never run jo up, jo down, jo install, jo doctor --fix, launchctl or a kill.</p>
+
+  <h2>Owned paths</h2>
+  <p>Every file this patch changes needs a task that owns it by exact path, or the lead's commit leaves it out.</p>
+  <table>
+    <thead><tr><th>Path</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>web/app.js, web/app.css</td><td>S1a-S1e, S3a, S5a, S6a, C1 (CSS)</td></tr>
+      <tr><td>web/outbox.js</td><td>S1a, S1b (if the fix needs it)</td></tr>
+      <tr><td>web/draw.html</td><td>B1a</td></tr>
+      <tr><td>lib/commands.mjs, bin/jo.mjs, lib/rnd.mjs</td><td>J1-J3, C1</td></tr>
+      <tr><td>lib/runner.mjs</td><td>A3a</td></tr>
+      <tr><td>test/composer-send.test.mjs, test/owner-files.test.mjs, test/session-delivery.test.mjs, test/agent-origin.test.mjs, test/talk-field-migration.test.mjs, test/no-autofill.test.mjs</td><td>S, B1a, J, A3a, C2, C3</td></tr>
+      <tr><td>docs/cli.html, docs/api.html</td><td>DOC</td></tr>
+      <tr><td>package.json, test/answer-rules.test.mjs</td><td>V1</td></tr>
+      <tr><td>knowledge/releases/1.3.1/index.html, knowledge/releases/1.3.1/assets/walkthrough.html, knowledge/releases/1.3.1/assets/doc.css</td><td>This document (owned by the V1 task)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <ul>
+    <li>One row per send is proved per animation frame; a direct jump to sent is right.</li>
+    <li>The outbox row and its stored message are tied by the send's id, never by words.</li>
+    <li>Toast texts per target kind and per moment (press or payload), one per event.</li>
+    <li>"Could not keep the message on this device. Try again." for a failing outbox.</li>
+    <li>Under 820 px means up to 819.98 px for the sheet and the 44 px entries.</li>
+    <li>Hard links are refused outright (rarely used in a repository or /tmp; safest rule).</li>
+    <li>The Main agent attaches from temp folders and known project repositories only; the Setup Agent stays a project session like R&amp;D (M476).</li>
+    <li>R4 cold start follows the page-wide rule; the TSVG player lines are allowed in P1.</li>
+  </ul>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>L1 (jo later): draw the sidebar from the saved copy at cold start, before the first payload.</li>
+    <li>Repacking video pages with a neutral player address.</li>
+    <li>A real iPhone or Safari check of B1 (the owner checks after the release, as in 1.3.0).</li>
+    <li>Any change to the 1.3.0 behaviour not named in a row above.</li>
+  </ul>
+</main>
+</body>
+</html>

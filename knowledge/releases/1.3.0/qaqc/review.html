@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.0 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.0 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>c178eee56</code> (T1 to T4) · checked 2026-12-25 on <code>git archive c178eee56</code>, against 1.2.3 (<code>c40a68c</code>)</p>
+
+  <iframe class="video" title="Video: 1.3.0 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the two majors in jo attach, and the result.</p>
+
+  <h2>Result: fail, 2 major, 9 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review</td><td>Fail</td><td>0</td><td>2</td><td>9</td><td>23</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 130" width="100%" role="img" aria-label="Main agent jo attach: inside a project folder it goes to the project and is refused">
+    <rect x="10" y="35" width="170" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="95" y="62" text-anchor="middle" font-size="14">Main agent</text><text x="95" y="80" text-anchor="middle" font-size="12">cwd in a project repo</text>
+    <line x1="180" y1="65" x2="280" y2="65" stroke="currentColor"/><text x="230" y="55" text-anchor="middle" font-size="11">jo attach</text>
+    <rect x="280" y="35" width="170" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="365" y="62" text-anchor="middle" font-size="14">BASE = /p/&lt;id&gt;</text><text x="365" y="80" text-anchor="middle" font-size="12">bin/jo.mjs:145, 289</text>
+    <line x1="450" y1="65" x2="540" y2="65" stroke="currentColor"/>
+    <rect x="540" y="35" width="170" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="625" y="62" text-anchor="middle" font-size="14">401</text><text x="625" y="80" text-anchor="middle" font-size="12">unknown agent token</text>
+  </svg>
+  <figcaption>R1: the home thread token goes to a project scope, where it is unknown. R2: lib/commands.mjs:990 allows cfg.rndCwd, which is the home folder for the Main agent (lib/config.mjs:129).</figcaption>
+  </figure>
+
+  <h2>How</h2>
+  <ul>
+    <li>Greps and diffs over <code>git archive c178eee56</code> against <code>git archive c40a68c</code> (dependencies, web/vendor, old actor kind without word bounds, nice comment, docs rows).</li>
+    <li>Two reviewer subagents: lib/ and bin/ (8 checks, small node scripts on the archive with a temp ORCH_HOME), web/ and test/ (7 checks). Each failure re-read at its lines before grading.</li>
+    <li><code>npm test</code> on the archive, and the failing files rerun as their own session (owner side) on the build and on c40a68c as control.</li>
+    <li>Not graded here: the knowledge pages still say nice 19 (knowledge/agents-at-runtime.html:56); Product Knowledge is updated after the release, a note for the product owner.</li>
+  </ul>
+
+  <h2>Failures</h2>
+  <table>
+    <tr><th>Id</th><th>Severity</th><th>What</th><th>Where</th></tr>
+<tr><td>R1</td><td>major</td><td>The Main agent's jo attach goes to a project, where its token is unknown, when its shell is inside a project repository</td><td><code>bin/jo.mjs:145-148 and :287-289; lib/rnd.mjs:93-94</code></td></tr>
+<tr><td>R2</td><td>major</td><td>The Main agent may attach any file under the home folder, not only the repository, clone or temp folders</td><td><code>lib/commands.mjs:988-993 (attachRoots), lib/config.mjs:129 (home rndCwd = os.homedir())</code></td></tr>
+<tr><td>R3</td><td>minor</td><td>A live-input line longer than the FIFO buffer can be cut off, and the message is still marked as delivered</td><td><code>lib/runner.mjs:141-177 (writeInput, queues, 30 s until)</code></td></tr>
+<tr><td>R4</td><td>minor</td><td>Two comments are separated from the code they describe</td><td><code>lib/commands.mjs:33-41 and :573-580</code></td></tr>
+<tr><td>R5</td><td>minor</td><td>S3: the composer box loses its inner scroll after any composer redraw at the cap</td><td><code>web/app.js:197 (patch removes attributes the new html lacks), web/app.js:2153 (growBox sets style.overflowY), web/app.js:2541 and 2515 (syncRoom/syncRnd restore only style.height)</code></td></tr>
+<tr><td>R6</td><td>minor</td><td>S1 filter hides a refused or waiting entry whose words match another message sent within 5 s</td><td><code>web/app.js:326-330 (obCopy matches by text only), web/app.js:339 (waiting() drops tried entries with a copy, without checking obBad or the target)</code></td></tr>
+<tr><td>R7</td><td>minor</td><td>S5 fallback: two toasts on one press, and 'finished' for an agent that only left the room</td><td><code>web/app.js:2085-2092 (sendTarget toasts and clears ui.pick), web/app.js:2211-2215 (composeSend toasts again)</code></td></tr>
+<tr><td>R8</td><td>minor</td><td>A failing outbox makes Send do nothing, with no message</td><td><code>web/app.js:2225-2226 (try { item = await post(...) } catch { item = null }; if (!item) {... return false})</code></td></tr>
+<tr><td>R9</td><td>minor</td><td>Two new scratch engines start without a claude stand-in</td><td><code>test/agent-origin.test.mjs:627 (G1g), test/talk-field-migration.test.mjs:89</code></td></tr>
+<tr><td>R10</td><td>minor</td><td>Timing-fragile asserts in the new tests</td><td><code>test/composer-send.test.mjs:15, 125-158; test/session-delivery.test.mjs:106, 129; test/agent-origin.test.mjs ~602; port ranges in talk-field-migration.test.mjs:88 and session-delivery.test.mjs:54</code></td></tr>
+<tr><td>R11</td><td>minor</td><td>Comment and CSS leftovers</td><td><code>web/app.css:262 (stale C7 comment about removed .rmbar cells); web/app.css:1269 and 1271 (.split .sp-send padding set twice in one block, the first is dead)</code></td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Area</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+<tr><td>Greps</td><td>No new dependency or build step</td><td>package.json only changes version; no non-node: import added</td><td>diff c40a68c..c178eee56: 0 new package imports; package.json +1/-1 (version 1.3.0)</td><td>Pass</td></tr>
+<tr><td>Greps</td><td>web/vendor untouched</td><td>0 changed files</td><td>git diff --stat c40a68c c178eee56 -- web/vendor: empty</td><td>Pass</td></tr>
+<tr><td>Greps</td><td>Old actor kind: one marked line only</td><td>0 new code lines except lib/store.mjs marked line</td><td>1 new code line: lib/store.mjs:65 OLD_TALK_FIELD (marked "talk field before 1.3.0"); the 11 other new lines are the TSVG player line, byte-identical to 98 lines already in c40a68c</td><td>Pass</td></tr>
+<tr><td>Greps</td><td>Nice comment says 20 (G1g)</td><td>lib/runner.mjs says 20</td><td>lib/runner.mjs:60 "The kernel tops nice out at 20"; no 19-as-top in lib/ or bin/</td><td>Pass</td></tr>
+<tr><td>Greps</td><td>jo attach in cli, api and jo header</td><td>all three</td><td>docs/cli.html:200, docs/api.html:167, bin/jo.mjs:35-43</td><td>Pass</td></tr>
+<tr><td>Greps</td><td>Architecture rows for the 7 new tests</td><td>7 of 7</td><td>7 of 7 named in docs/architecture.html</td><td>Pass</td></tr>
+<tr><td>Build</td><td>Commit complete</td><td>git status clean, every new file in c178eee56</td><td>tree clean; 42 test files in the archive (35 in c40a68c)</td><td>Pass</td></tr>
+<tr><td>Build</td><td>npm test on git archive c178eee56</td><td>pass (graded by expect V1; here as a code note)</td><td>377 pass, 5 fail, 1 cancelled of 383 at load 495. Rerun as an owner session at load 580: the same 6 failing tests fail on c40a68c too (agent-origin real ps, G1b, G1a/G1c, G1a/G1d/G1e, lead-message): load, not the build; owner-files passed</td><td>Pass</td></tr>
+<tr><td>lib and bin</td><td>Correctness bugs in the diff (live input, execMarked, markOff, chat.send add/reroute, noPaths, attach, migrateTalkField, lead reactions); Main agent and Setup Agent can run attach</td><td>No correctness bugs; Main agent (home) and Setup Agent can run jo attach within the F3 limits</td><td>At the command level both work. Home: lib/server.mjs:526-529 maps a home rnd token to {kind:"rnd", id}; lib/home.mjs:33 HOME_CMDS has attach$; homeApply hands it to commands.apply, lib/commands.mjs:1062 sends it to the handler, and the handler finds the session in home state.rnd.sessions (ctx.cfg = hcfg, lib/engine.mjs:236-238). Script result: {"message":"r1","files":1}. Setup: actor {kind:"rnd", role:"setup"} gives {"message":"r1","files":1}. Two problems: (a) the Main agent's jo routes attach to a project whenever its shell cwd is inside a project repo; (b) the Main agent may attach any file under the whole home folder. Also minor: the FIFO pump can drop a partly written line. execMarked, markOff, migrateTalkField, react/reroute, chat.send add/reroute and deliverLive ordering: no bug found.</td><td>Fail</td></tr>
+<tr><td>lib and bin</td><td>lib/flow.mjs stays pure</td><td>No new fs, I/O or clock side effects</td><td>The diff adds only lead.reroute calls (flow.mjs:316) and addedDone (flow.mjs:416-418), both state mutations. No new import; the fs/path imports and the 10 Date uses are the same as in c40a68c</td><td>Pass</td></tr>
+<tr><td>lib and bin</td><td>The state has one writer</td><td>No new code writes a state.json outside the store or engine</td><td>New writes: state/media copies (commands.mjs storeAttached), run logs (runner.mjs logLive), FIFOs (openInput), temp out/err files (execMarked), and state.pre-1.3.0.json (store.mjs:98-100, inside openStore). None of them writes state.json</td><td>Pass</td></tr>
+<tr><td>lib and bin</td><td>New commands check who may run them and are documented</td><td>attach checks its actor and is listed in docs/cli.html, docs/api.html and the bin/jo.mjs header</td><td>attach refuses every actor that is not an rnd session with ATTACH_ONLY (commands.mjs:580-582; the bypass at :1062 is commented "it says who may"). It is listed in docs/cli.html:200-215, docs/api.html:167 and bin/jo.mjs:40-44. The chat.send changes (owner only) are in docs/api.html:163, openRequests/markOff in docs/api.html:84, and jo room hook is in the header at :33</td><td>Pass</td></tr>
+<tr><td>lib and bin</td><td>Comment style kept; headers present</td><td>Plain short comments, no new banner style, comments next to their code</td><td>Every changed file keeps its header. The "// ── x ──" section lines already exist in engine.mjs, server.mjs and commands.mjs. Two comments are misplaced: commands.mjs:33 (the doc of refusal() is now orphaned above isRequest/openRequests) and commands.mjs:573-579 (attach was put under the "R&amp;D messages to a Lead room" section comment, which now runs into the attach comment)</td><td>Fail</td></tr>
+<tr><td>lib and bin</td><td>One reader helper for owner_at</td><td>Only store.mjs ownerAt reads the field; the old literal only on the marked line</td><td>Only reader: bell.mjs:19 via ownerAt. Writers: commands.mjs:201 and :398, room.mjs:33. the old talk field appears only at store.mjs:65 (marked); OLD_TALK_FIELD is used only inside store.mjs. web/ does not read the field</td><td>Pass</td></tr>
+<tr><td>lib and bin</td><td>Nice top is 20, no 19 left as the top</td><td>lib/ and bin/ say 20</td><td>runner.mjs:60 says "tops nice out at 20"; NICE_TOP=20 at :66 is used by agentNice/spawnSession. No 19 nice/top in lib/ or bin/. Outside lib/bin, knowledge/agents-at-runtime.html:56 still says min(engine nice + 11, 19) and :76 says "engine already at nice 19"</td><td>Pass</td></tr>
+<tr><td>lib and bin</td><td>node --check on every changed .mjs</td><td>All clean</td><td>All 13 clean: bin/jo.mjs and lib/ bell, commands, engine, flow, git, home, lead, rnd, room, runner, server, store</td><td>Pass</td></tr>
+<tr><td>web and test</td><td>web/: no new dependency, framework or network library; web/vendor unchanged</td><td>No import/require/script/CDN or external URL added; package.json gains no dependencies; web/vendor byte-identical</td><td>diff -rq old/web/vendor build/web/vendor: identical. git diff c40a68c c178eee56 -- web: no added import/require/&lt;script&gt;/fetch/WebSocket/XMLHttpRequest; the only added URL is the SVG xmlns inside the X1 data: mask (web/app.css:1211). package.json diff is the version line only; no dependencies key. web/index.html, sw.js, outbox.js unchanged.</td><td>Pass</td></tr>
+<tr><td>web and test</td><td>web/: correctness of send lock (ui.sendBusy), growBox, NOFILL, split Send menu, outbox to/kind, reactions, nested Releases</td><td>No real correctness bug introduced</td><td>sendBusy: set before post and drawn into the disabled attribute (app.js composeSend ~2198-2245), released after OB.whenSent(id, 3000); reply pills share the lock. Outbox args carry kind and to; to only for agents in the payload (sendTargets 2068-2076); old engine's list(a.to) accepts a string (old lib/commands.mjs:26), so W1 holds. Reactions (leadMark) and toLine draw only from fields present; old items draw nothing. Nested Releases (minorsOf/minorNodes 881-910, relForget) sort and default-open as R2-R4. NOFILL: every input/textarea in web/*.js and *.html carries it (grep finds no box without it). Found 3 minor bugs (overflow lost on redraw, refused same-text entry hidden, double toast on target fallback) and 1 minor silent failure. No critical or major bug found.</td><td>Pass</td></tr>
+<tr><td>web and test</td><td>The 7 new test files exist and test their V1 rows</td><td>composer-send S1,S3,S4,S5,S7; session-delivery A1-A6; lead-reaction L1,L2; owner-files F2,F3; releases-group R1-R4; no-autofill B1; talk-field-migration M1</td><td>All 7 exist in build/test. composer-send: S1 (lines 91-193, 333-361), S3 (195-238), S4 (243), S5 (258-299, 363), S7 (301-331). session-delivery: I3 (24) and A1-A6 in one engine test (52; A1 at 101-110, A3 at 111-120, A5 at 122-133, A2 at 140, A4 at 158-190, A6 later). lead-reaction: L1, L2 (28-88). owner-files: namedPath (32) and F2/F3 (44). releases-group: R1 (63), R2 (71), R3 (86, 95), R4 (104, 121). no-autofill: B1 (46, 72, 79). talk-field-migration: M1 (37, 48, 75, 107).</td><td>Pass</td></tr>
+<tr><td>web and test</td><td>The 4 changed test files carry their rows</td><td>composer-keys S2; lead-message L2; agent-origin G1f, G1g; answer-rules V1 asserting 1.3.0</td><td>composer-keys.test.mjs:83-138 (S2, replaces the 1.2.1 rule, asserts composeKey/desktopKeys are gone). lead-message.test.mjs:218-219, 250-251 (L2: no acknowledgement, no thumbs-up on R&amp;D items). agent-origin.test.mjs:561 (G1f), 617 (G1g). answer-rules.test.mjs:112-113 asserts version '1.3.0' (and adds F1 at 123). Every row has a test. Caveat: the whole lead-message test (so its L2 asserts) is now skip: MARK_OFF when run at nice &gt;= 10 (lead-message.test.mjs:26, 86); L2 is still covered by lead-reaction.test.mjs:28, 88. No row is left without a test.</td><td>Pass</td></tr>
+<tr><td>web and test</td><td>Tests use the stand-ins, never real claude, never ports 4790/4791, never ~/.orch or os.homedir()-based ORCH_HOME</td><td>Every engine a test starts has JO_CLAUDE_BIN pointing at a stand-in; no 4790/4791 listener; ORCH_HOME is always a temp folder</td><td>grep 4790|4791 in build/test: only string fixtures (lsof text in agent-origin.test.mjs:156-160, and address/URL fixtures in home-settings, install, settings, rnd). All of them were already in c40a68c; nothing listens on those ports. Every new engine uses a random port in 45000-49990. '.orch': no ORCH_HOME use (test-env.test.mjs:72 asserts ORCH_HOME is not ~/.orch). os.homedir(): one new use, owner-files.test.mjs:146, which only names ~/.ssh/config as a path jo attach must refuse; it is not ORCH_HOME. No spawn('claude'). New engines in session-delivery, owner-files and agent-origin G1f set JO_CLAUDE_BIN (fake-claude.mjs, rnd-brain.mjs). Two new engines set none and would fall back to the real ~/.local/bin/claude (lib/config.mjs:38) if a job started: agent-origin.test.mjs:627 (G1g) and talk-field-migration.test.mjs:89. Both projects are paused by default (lib/store.mjs:27), so no job starts today.</td><td>Pass</td></tr>
+<tr><td>web and test</td><td>Comment style kept in changed files</td><td>Plain short sentences that say what and why; no new banners or JSDoc noise beyond what the files already do</td><td>New comments in app.js, app.css, leadmsg.js and settings.js are plain sentences tagged with the row (S1, B1, R2, X2, L1, G1g). '/** ... */' one-liners and '// ── x ──' section rules were already the style of app.js and the tests. No @param/@returns. Nits: a stale comment at app.css:262 ('C7 (1.2.1): the glow of a cell at work...') now describes the removed .rmbar cells and sits above the keyframes .step still uses. The test header '// ── review fixes: ... ──' (composer-send.test.mjs:332) is a process note, not a what/why.</td><td>Pass</td></tr>
+<tr><td>web and test</td><td>Timing-fragile asserts added</td><td>Fixed sleeps with tight budgets noted</td><td>composer-send runs the page's timers 20 times faster (SPEED = 20, line 15). The 4 s case (125-138) and the reload case (141-158) rely on about 50 ms of real margin: whenSent's 3 s is 150 ms real against the engine's 4 s delay at 200 ms real, and wait(5000) is 250 ms real against a 200 ms engine. 'woke === 1' depends on that order. session-delivery asserts ms &lt; 2000 in real time (106, 129): that is the spec budget, but it is tight under a parallel npm test. agent-origin G1f has a fixed sleep(1000) before a '0 deliveries' assert (around line 602). That makes a negative check weaker; it is not flaky. New random port ranges overlap other files that run in parallel (talk-field-migration 47000-47900 with e2e, lead-message and agent-origin; session-delivery 46000-46900 with commit-author and jo-flags), so EADDRINUSE is possible. In /tmp/a218/test.log, owner-files F2/F3 failed with 'fetch failed' after 15 s, and lead-message and agent-origin G1a/G1e failed under that run's environment.</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Failure detail</h2>
+<h3>R1 The Main agent's jo attach goes to a project, where its token is unknown, when its shell is inside a project repository (major)</h3>
+<table><tr><th>Where</th><td><code>bin/jo.mjs:145-148 and :287-289; lib/rnd.mjs:93-94</code></td></tr>
+<tr><th>Proof</th><td>For the Main agent, rnd.mjs deletes JO_URL and JO_PROJECT, so jo falls back to projectHere(), which picks a project from process.cwd(). The attach case uses BASE whenever it is set, so the home thread token goes to /p/&lt;id&gt;/api/cmd, and server.mjs:528 answers 401 "unknown agent token" there. Reproduced with a temp ORCH_HOME, a project pa with repo R and an unused port. From cwd=ORCH_HOME: "The engine is not answering at http://127.0.0.1:47999" (home). From cwd=R: "...at http://127.0.0.1:47999/p/pa" (project). The Main agent works across project repositories, so cd &lt;repo&gt; &amp;&amp; jo attach f.png is a normal input. No test covers attach for the Main agent or the Setup Agent: test/owner-files.test.mjs uses only a project R&amp;D token. Code: bin/jo.mjs:289 `return BASE ? cmd("attach", args) : homeCmd(...)`; BASE (:145-148) = projectHere() when JO_URL is unset, and lib/rnd.mjs:94 deletes JO_URL for the Main agent.</td></tr>
+<tr><th>Expected</th><td>F3: the Main agent attaches from its home thread wherever its shell is (the comment at jo.mjs:287 says "its thread is home's")</td></tr>
+<tr><th>Actual</th><td>It works only when the cwd is outside every project repo; otherwise it fails with "error: unknown agent token"</td></tr></table>
+<h3>R2 The Main agent may attach any file under the home folder, not only the repository, clone or temp folders (major)</h3>
+<table><tr><th>Where</th><td><code>lib/commands.mjs:988-993 (attachRoots), lib/config.mjs:129 (home rndCwd = os.homedir())</code></td></tr>
+<tr><th>Proof</th><td>attachRoots allows cfg.rndCwd. In the home scope that is os.homedir(), and "never" excludes only ORCH_HOME and the stateDir. Script: attachable(homeCfg, {id:"R1"}, "~/.ssh/config") returned 161 bytes and "~/.zshrc" returned 2539 bytes; storeAttached would copy them into home/media. For a project R&amp;D session, test/owner-files.test.mjs:146-147 expects ~/.ssh/config to be refused. answerOf (rnd.mjs:150-155) also auto-attaches such a path the second time an answer names it.</td></tr>
+<tr><th>Expected</th><td>lead-and-files.html F3 and security-and-data.html G1h: only from the session's repository or clone, or /tmp, /private/tmp, TMPDIR</td></tr>
+<tr><th>Actual</th><td>For the Main agent any file under ~ except ~/.orch can be attached and copied to state/media</td></tr></table>
+<h3>R3 A live-input line longer than the FIFO buffer can be cut off, and the message is still marked as delivered (minor)</h3>
+<table><tr><th>Where</th><td><code>lib/runner.mjs:141-177 (writeInput, queues, 30 s until)</code></td></tr>
+<tr><th>Proof</th><td>Measured: the FIFO from openInput holds 8192 bytes when nothing reads it. A longer line (an 8 KB+ prompt at launch before claude reads stdin, an R&amp;D redo that quotes a long answer, a big owner message) is written in part and pumped every 50 ms. writeInput returns true at once, so the message is marked sent/read. If the reader does not drain it within 30 s, or the engine restarts (queues is in memory), or the session dies (EPIPE), the rest is dropped. The pipe is left with half a JSON line, and the next line is joined to it.</td></tr>
+<tr><th>Expected</th><td>A3: delivered exactly once; a failed write takes the A4 path, not lost</td></tr>
+<tr><th>Actual</th><td>Rare, but the message can be lost while marked read</td></tr></table>
+<h3>R4 Two comments are separated from the code they describe (minor)</h3>
+<table><tr><th>Where</th><td><code>lib/commands.mjs:33-41 and :573-580</code></td></tr>
+<tr><th>Proof</th><td>Line 33 "/** A refusal whose text names a time ... */" now sits above isRequest/openRequests; refusal() is at :41. The attach handler was inserted after the "── R&amp;D messages to a Lead room ──" header and its comment (:573-577), before lead.message, so that section comment now runs straight into the attach comment.</td></tr>
+<tr><th>Expected</th><td>CLAUDE.md: keep the comment style, comments next to the thing they explain</td></tr>
+<tr><th>Actual</th><td>An orphaned doc comment and a misplaced section</td></tr></table>
+<h3>R5 S3: the composer box loses its inner scroll after any composer redraw at the cap (minor)</h3>
+<table><tr><th>Where</th><td><code>web/app.js:197 (patch removes attributes the new html lacks), web/app.js:2153 (growBox sets style.overflowY), web/app.js:2541 and 2515 (syncRoom/syncRnd restore only style.height)</code></td></tr>
+<tr><th>Proof</th><td>Type 30 lines at 1440x900. growBox caps the box at 360px with overflow-y:auto. Then click the target part (ui.sendMenu flips, so the composer html changes), or let an agent join the room. put() patches #chatText, which drops the whole style attribute. syncRoom puts back only n.style.height = was.h, so overflow-y falls back to the CSS 'hidden' (app.css #chatText). The 30-line box shows no scroll bar and does not scroll by wheel or trackpad until the next keystroke runs growBox again.</td></tr>
+<tr><th>Expected</th><td>Beyond the cap the box scrolls inside (S3), also across redraws ('a draft kept across redraws keeps its height')</td></tr>
+<tr><th>Actual</th><td>Height is kept but scrolling is lost until the next input event</td></tr></table>
+<h3>R6 S1 filter hides a refused or waiting entry whose words match another message sent within 5 s (minor)</h3>
+<table><tr><th>Where</th><td><code>web/app.js:326-330 (obCopy matches by text only), web/app.js:339 (waiting() drops tried entries with a copy, without checking obBad or the target)</code></td></tr>
+<tr><th>Proof</th><td>The owner sends 'ok' to Developer A187, which is delivered. Within 5 s they send 'ok' again to an agent that has just left, and the engine refuses it: tries=1, status not-delivered. obCopy finds the first 'ok' (stored after entry.at - 5 s), so waiting() drops the entry. The 'Not delivered: ... Discard' row never shows, and the owner thinks it went. The same happens for rnd.send across threads, because mine is every session's messages.</td></tr>
+<tr><th>Expected</th><td>A row is either sent or waiting; a refusal is always shown</td></tr>
+<tr><th>Actual</th><td>A refused or still-waiting entry can vanish behind an unrelated message with the same text</td></tr></table>
+<h3>R7 S5 fallback: two toasts on one press, and 'finished' for an agent that only left the room (minor)</h3>
+<table><tr><th>Where</th><td><code>web/app.js:2085-2092 (sendTarget toasts and clears ui.pick), web/app.js:2211-2215 (composeSend toasts again)</code></td></tr>
+<tr><th>Proof</th><td>ui.pick='room:A187'. A187 leaves, and the owner presses Send before the next payload redraws. sendTarget() toasts 'A187 finished. Next message goes to Lead · Feature.' and returns Lead · Feature. Then t.key !== ui.shownTarget, so a second toast follows: 'A187 left the room. Press Send again to send this to Lead · Feature.'</td></tr>
+<tr><th>Expected</th><td>One toast saying where the next message goes</td></tr>
+<tr><th>Actual</th><td>Two toasts with different wording; nothing is sent (correct)</td></tr></table>
+<h3>R8 A failing outbox makes Send do nothing, with no message (minor)</h3>
+<table><tr><th>Where</th><td><code>web/app.js:2225-2226 (try { item = await post(...) } catch { item = null }; if (!item) {... return false})</code></td></tr>
+<tr><th>Proof</th><td>IndexedDB put rejects (storage full, a private window). composeSend swallows the error and re-enables Send without a toast. The question form shows 'Could not keep the answers on this device. Try again.' in the same case (app.js ~3212).</td></tr>
+<tr><th>Expected</th><td>The owner is told the message was not kept (the text stays, which it does)</td></tr>
+<tr><th>Actual</th><td>A silent no-op</td></tr></table>
+<h3>R9 Two new scratch engines start without a claude stand-in (minor)</h3>
+<table><tr><th>Where</th><td><code>test/agent-origin.test.mjs:627 (G1g), test/talk-field-migration.test.mjs:89</code></td></tr>
+<tr><th>Proof</th><td>env = cleanEnv({ ORCH_HOME, JO_PORT, JO_HTTPS_PORT: '0', JO_TICK_MS, JO_BELL_CMD }) has no JO_CLAUDE_BIN, so cfg.claudeBin stays ~/.local/bin/claude (lib/config.mjs:38). Today the projects are paused (lib/store.mjs:27), so nothing spawns. A later change that starts any job in these tests would run the real claude.</td></tr>
+<tr><th>Expected</th><td>CLAUDE.md: tests use the stand-ins (test/fake-claude.mjs, test/brain.mjs), never the real claude</td></tr>
+<tr><th>Actual</th><td>The guard is missing; it is safe only because nothing starts</td></tr></table>
+<h3>R10 Timing-fragile asserts in the new tests (minor)</h3>
+<table><tr><th>Where</th><td><code>test/composer-send.test.mjs:15, 125-158; test/session-delivery.test.mjs:106, 129; test/agent-origin.test.mjs ~602; port ranges in talk-field-migration.test.mjs:88 and session-delivery.test.mjs:54</code></td></tr>
+<tr><th>Proof</th><td>SPEED=20 leaves about 50 ms of real margin between the 3 s whenSent timeout and the 4 s engine delay, and 'woke === 1' depends on that order. The real-time 2 s budgets run inside a parallel npm test. Random ports overlap other files that run at the same time. /tmp/a218/test.log shows owner-files F2/F3 'fetch failed' after 15 s.</td></tr>
+<tr><th>Expected</th><td>Deterministic tests on a loaded machine</td></tr>
+<tr><th>Actual</th><td>Can flake under load or on a port collision</td></tr></table>
+<h3>R11 Comment and CSS leftovers (minor)</h3>
+<table><tr><th>Where</th><td><code>web/app.css:262 (stale C7 comment about removed .rmbar cells); web/app.css:1269 and 1271 (.split .sp-send padding set twice in one block, the first is dead)</code></td></tr>
+<tr><th>Proof</th><td>The .rmbar rules the comment describes were deleted in this diff. The keyframes under it serve .step (app.css:282).</td></tr>
+<tr><th>Expected</th><td>Comments say what the code below is</td></tr>
+<tr><th>Actual</th><td>A stale comment and a dead rule</td></tr></table>
+</main>
+</body>
+</html>

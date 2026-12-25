@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -12,6 +13,19 @@ import { newState, openStore } from '../lib/store.mjs';
 import { sttReady, transcribe } from '../lib/stt.mjs';
 
 const OWNER = { kind: 'owner' };
+// fetch with a new connection each time (as test/owner-files.test.mjs). execFileSync('say') blocks this process for
+// seconds on a loaded machine, so the server closed fetch's kept-alive socket meanwhile and the next request got
+// ECONNRESET ("fetch failed", 1.3.1 C3, M517).
+const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false }, (res) => {
+    const parts = [];
+    res.on('data', (d) => parts.push(d));
+    res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ ok: res.statusCode < 300, status: res.statusCode, text: async () => text, json: async () => JSON.parse(text) }); });
+    res.on('error', bad);
+  });
+  r.on('error', bad);
+  r.end(body);
+});
 
 test('R&D threads: bookmarked ones keep the order the owner drags them into; unbookmarked ones leave it', () => {
   const s = newState({ major: 5 });

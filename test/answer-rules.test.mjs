@@ -109,8 +109,8 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.3.0', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.3.0');
+test('V1: the version is 1.3.1', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.3.1');
 });
 
 // Release 1.3.0 F1: files for the owner go as attachments. The rule stands word for word in the common brief (so in

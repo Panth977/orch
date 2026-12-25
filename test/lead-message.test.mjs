@@ -13,6 +13,8 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -30,9 +32,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
 
+// fetch with a new connection each time. spawnSync (jo) blocks this process for seconds on a loaded machine, so a
+// kept-alive socket was closed by the engine meanwhile and the next request got ECONNRESET ("fetch failed", 1.3.1 M497).
+const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false }, (res) => {
+    const parts = [];
+    res.on('data', (d) => parts.push(d));
+    res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ ok: res.statusCode < 300, status: res.statusCode, text: async () => text, json: async () => JSON.parse(text) }); });
+    res.on('error', bad);
+  });
+  r.on('error', bad);
+  r.end(body);
+});
+// A port the system gives (listen on 0 on 0.0.0.0, like the engine), only >= 50000: no test file picks a fixed range
+// there (1.3.1 C3). The engine counts as started only when the state it serves names its own pid; else it starts
+// again on a new port (another run may have taken this one in between).
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
+
 // The exact texts of r-d-messages.html R6 and R3.
 const ONLY_RND = "Only a project's R&D thread sends a message to a Lead room.";
 const ONLY_OWNER = 'Only the owner approves a message to a Lead room.';
+const ONLY_OWNER_DECIDES = 'Only the owner can decide an R&D message, on the page.'; // a tokenless sender that is not the owner (lib/server.mjs)
 const NOT_TO = (id) => `No project ${id} to send to (jo project list shows them).`;
 const CAP = '10 messages already wait for the owner; send more once they are decided.';
 // The acknowledgement texts before 1.3.0: never posted again (L2), and an approved R&D message gets no thumbs-up (L1).
@@ -76,32 +96,78 @@ function scratch() {
   return { dir, home, clone };
 }
 
+// The R&D stand-ins (test/rnd-brain.mjs) whose command line names this test's scratch home: none may outlive the
+// engine that started them (1.3.1 T7: 8 owner-files and 3 lead-message stand-ins with ppid 1 stayed after 3 runs).
+// Waits for them to end (at most 30 s), stops the ones left, and fails if there were any.
+function standIns(home) {
+  const ps = spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return ps.stdout.split('\n').filter((l) => l.includes('test/rnd-brain.mjs') && l.includes(`${home}/`)).map((l) => Number(l.trim().split(/\s+/)[0]));
+}
+async function noneLeft(home) {
+  const end = Date.now() + 30_000;
+  let left = standIns(home);
+  while (left.length && Date.now() < end) { await sleep(200); left = standIns(home); }
+  for (const pid of left) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+  assert.deepEqual(left, [], 'no R&D stand-in outlives its engine');
+}
+
 function engine(home, port) {
   const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
   const p = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
   p.done = new Promise((r) => p.on('exit', r));
   return p;
 }
+/** An engine on home, started on port (first try) or a new system port; ready when its state names its pid. */
+async function engineOn(home, port = null) {
+  for (let i = 0; i < 6; i++) {
+    const p = (i === 0 && port) || await freePort();
+    const eng = engine(home, p);
+    let gone = false;
+    eng.done.then(() => { gone = true; });
+    const end = Date.now() + 60_000;
+    while (!gone && Date.now() < end) {
+      try { if ((await (await fetch(`http://127.0.0.1:${p}/p/proja/api/state`)).json()).state.engine.pid === eng.pid) return { eng, port: p }; } catch {}
+      await sleep(150);
+    }
+    eng.kill('SIGTERM');
+    await eng.done; // its pid file goes with it: the next start would refuse while it stands
+  }
+  throw new Error('the scratch engine did not start');
+}
+/** Waits for n engine ticks (the heartbeat in the state changes each tick): what a tick would do is done by then. */
+async function ticks(base, n) {
+  const beat = async () => (await (await fetch(`${base}/api/state`)).json()).state.engine.heartbeat_at;
+  let seen = await beat();
+  for (let i = 0; i < n; i++) for (;;) { const h = await beat(); if (h !== seen) { seen = h; break; } await sleep(100); }
+}
 
 test('R&D messages: send, refusals, approve, edit, reject, delivered once, counts, outcome, restart', { timeout: 240_000, skip: MARK_OFF }, async () => {
   const { dir, home, clone } = scratch();
-  const port = 47100 + Math.floor(Math.random() * 800);
-  const ROOT = `http://127.0.0.1:${port}`;
-  const A = `${ROOT}/p/proja`;
-  const B = `${ROOT}/p/projb`;
+  // Set by on(): a restart that finds its port taken moves to a new one, and every helper below reads these.
+  let port, ROOT, A, B, eng;
+  const on = (x) => { ({ eng, port } = x); ROOT = `http://127.0.0.1:${port}`; A = `${ROOT}/p/proja`; B = `${ROOT}/p/projb`; };
   const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
   const state = async (base) => (await (await fetch(`${base}/api/state`)).json()).state;
   const jo = (args, { url = A, token, main = false } = {}) => spawnSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: url, ...(token ? { JO_TOKEN: token } : {}), ...(main ? { JO_MAIN: '1' } : {}) }), encoding: 'utf8', timeout: 30_000, cwd: clone });
   const cmd = async (base, name, args, { token, main = false, cid } = {}) => {
     const headers = { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) };
-    const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args, ...(cid ? { cid } : {}) }) });
-    return { status: r.status, body: await r.json() };
+    for (let i = 0; ; i++) {
+      const before = refusals().length;
+      const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args, ...(cid ? { cid } : {}) }) });
+      const got = { status: r.status, body: await r.json() };
+      // The owner's tokenless decision, refused because the engine's 1 s sender lookup ran out (a loaded machine):
+      // refused as it must be, but not decided on the sender, so it goes again (as agent-origin's ownerTries, 1.3.1 C3).
+      if (token || main || got.body?.error !== ONLY_OWNER_DECIDES || i >= 10) return got;
+      await until('its refusal line', () => refusals().length > before); // the log line is written beside the answer
+      if (!refusals().at(-1).endsWith('tokenless sender is not known within 1 s')) return got;
+    }
   };
+  const refusals = () => { try { return fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / refused: tokenless sender is /.test(l)); } catch { return []; } };
   const rndItems = async () => (await state(B)).chat.filter((m) => m.from === 'rnd');
   const msgs = async () => (await state(A)).leadMessages ?? [];
   const send = (text, extra = [], o = {}) => jo(['lead-message', '--to', 'projb', ...extra, text], { token: 'tok-rnd', ...o });
 
-  let eng = engine(home, port);
+  on(await engineOn(home));
   try {
     await until('engine', async () => (await fetch(`${A}/api/state`)).ok && (await fetch(`${B}/api/state`)).ok);
 
@@ -295,7 +361,7 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
     assert.equal(own[0].via.project, 'proja');
 
     // ── The outcome lines open the session's next turn (rnd-brain answers with its prompt's first line) ──
-    await sleep(1000);
+    await ticks(A, 3); // a tick that would wake it has run by then
     r1 = (await state(A)).rnd.sessions.find((s) => s.id === 'R1');
     assert.equal(r1.runs, 0, 'decisions never woke the session');
     assert.deepEqual(r1.messages.filter((m) => m.kind === 'lead-outcome').map((m) => m.text), [`RM1 sent to Beta as ${c1}`, 'RM2 sent to Beta, edited by the owner', 'RM3 rejected: Not now', `RM11 sent to Alpha as ${own[0].id}`]);
@@ -309,6 +375,7 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
     // ── A restart between the target's chat write and the mark ──
     eng.kill('SIGTERM');
     await eng.done;
+    await noneLeft(home); // R1's session ends with the engine
     const sa = JSON.parse(fs.readFileSync(path.join(home, 'projects', 'proja', 'state', 'state.json'), 'utf8'));
     const sbFile = path.join(home, 'projects', 'projb', 'state', 'state.json');
     const sb = JSON.parse(fs.readFileSync(sbFile, 'utf8'));
@@ -319,7 +386,7 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
     // And 55 old decided messages, for --list's last 50.
     sa.leadMessages.unshift(...Array.from({ length: 55 }, (_, i) => ({ id: `RMold${i}`, thread: 'R1', agent: 'R1', to: 'projb', kind: 'feature', text: `old ${i}`, files: [], status: 'rejected', at: '2026-01-01T10:00:00.000Z', decidedAt: '2026-01-01T10:05:00.000Z', reason: null, edited: false, original: null, deliveredAs: null })));
     fs.writeFileSync(path.join(home, 'projects', 'proja', 'state', 'state.json'), JSON.stringify(sa, null, 2));
-    eng = engine(home, port);
+    on(await engineOn(home, port));
     await until('engine again', async () => (await fetch(`${A}/api/state`)).ok);
     const m5 = await until('RM5 marked sent', async () => { const m = (await msgs()).find((y) => y.id === 'RM5'); return m.status === 'sent' && m; });
     assert.equal(m5.deliveredAs, cut.id);
@@ -341,6 +408,7 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
     // G1 over the whole run: one delivery per approval (RM1, RM2, RM6 and the restored RM5), none for the rest.
     assert.deepEqual((await rndItems()).map((m) => m.via.id).sort(), ['RM1', 'RM2', 'RM5', 'RM6']);
   } finally {
-    eng.kill('SIGTERM');
+    eng?.kill('SIGTERM');
   }
+  await noneLeft(home);
 });

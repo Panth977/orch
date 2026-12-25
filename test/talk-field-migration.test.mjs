@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -20,6 +21,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
+// A port from the system (listen on 0), above 49999 where no test file picks a random one (1.3.0 F132).
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
 const OLD_KIND = OLD_TALK_FIELD.replace(/_at$/, ''); // the actor kind before 1.1.0, from the same constant
 
 /** A 1.2.3-shaped store: 3 talks, the old field on 2, both fields on 1 (written by hand, say). */
@@ -84,13 +87,26 @@ test('the engine logs it once per scope; a restart logs nothing and copies nothi
   fs.mkdirSync(sdir, { recursive: true });
   fs.writeFileSync(path.join(sdir, 'state.json'), JSON.stringify(oldTalks(AT), null, 2));
   const logFile = path.join(home, 'engine.log');
+  // One start of the engine, with the claude stand-in (nothing starts: the project is paused; 1.3.0 F131). It counts
+  // only when the state it serves names its pid: another run may take the port in between, then it starts again.
   const run = async () => {
-    const port = 47000 + Math.floor(Math.random() * 900);
-    const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_TICK_MS: '300', JO_BELL_CMD: '' }), stdio: 'ignore' });
-    const end = Date.now() + 20_000;
-    while (Date.now() < end) { try { if ((await fetch(`http://127.0.0.1:${port}/p/proja/api/state`)).ok) break; } catch {} await sleep(150); }
-    eng.kill('SIGTERM');
-    await new Promise((r) => eng.on('exit', r));
+    for (let i = 0; i < 6; i++) {
+      const port = await freePort();
+      const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' }), stdio: 'ignore' });
+      const exit = new Promise((r) => eng.on('exit', r));
+      let gone = false;
+      exit.then(() => { gone = true; });
+      let ours = false;
+      const end = Date.now() + 30_000;
+      while (!gone && !ours && Date.now() < end) {
+        try { ours = (await (await fetch(`http://127.0.0.1:${port}/p/proja/api/state`)).json()).state.engine.pid === eng.pid; } catch {}
+        if (!ours) await sleep(150);
+      }
+      eng.kill('SIGTERM');
+      await exit;
+      if (ours) return;
+    }
+    throw new Error('the scratch engine did not start');
   };
   await run();
   const lines = () => fs.readFileSync(logFile, 'utf8').split('\n').filter((l) => l.includes('talk field owner_at'));

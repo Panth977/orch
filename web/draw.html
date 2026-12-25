@@ -30,6 +30,10 @@
   (() => {
     const { Excalidraw, exportToBlob, convertToExcalidrawElements } = ExcalidrawLib;
     const h = React.createElement;
+    // 1.3.0 B1, 1.3.1 B1a: the name box carries the no-autofill set every orch box carries (web/app.js NOFILL, here as
+    // React props; they draw autocomplete="off" autocorrect="off" autocapitalize="off" data-1p-ignore
+    // data-lpignore="true" data-form-type="other") and a name with "search" in it, which Safari's AutoFill leaves alone.
+    const NOFILL = { autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'off', 'data-1p-ignore': '', 'data-lpignore': 'true', 'data-form-type': 'other' };
     const parent = window.parent !== window ? window.parent : null;
     const post = (m) => parent?.postMessage(m, location.origin);
     // Pens the owner explains with: a red marker, a yellow highlighter (see-through), plus Excalidraw's own shapes, arrows and text.
@@ -95,7 +99,7 @@
           h('div', { className: 'bar' },
             ...Object.entries(PENS).map(([k, p]) => h('button', { key: k, className: pen === k ? 'on' : '', onClick: () => pick(k), title: p.label }, h('i', { style: { background: p.color, opacity: p.opacity / 100 } }), p.label)),
             h('span', { className: 'sep' }),
-            h('input', { value: name, onChange: (e) => setName(e.target.value), 'aria-label': 'Name of the attachment', title: 'Its name in the message' }),
+            h('input', { value: name, onChange: (e) => setName(e.target.value), 'aria-label': 'Name of the attachment', title: 'Its name in the message', name: 'search-attname', spellCheck: false, ...NOFILL }),
             h('button', { onClick: () => post({ type: 'cancel' }) }, 'Cancel'),
             h('button', { className: 'primary', onClick: save, disabled: busy }, busy ? 'Saving...' : 'Attach')));
       }

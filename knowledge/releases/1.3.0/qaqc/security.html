@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.0 QAQC: Security and privacy</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.0 QAQC: Security and privacy</h1>
+  <p class="sub">Build commit <code>c178eee56</code> · checked 2026-12-25 on <code>git archive c178eee56</code>: scratch engines on ports 48900-48949 (own ORCH_HOME under /tmp, projects Alpha <code>proja</code> and Beta <code>projb</code>, owner "Owner"), stand-in sessions started by the engine, real processes posting tokenless and with tokens, headless Chromium for the page. Last release c40a68c as the control.</p>
+
+  <iframe class="video" title="Video: 1.3.0 security and privacy" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">Marked git and ship, the too-nice engine, the one failure (a hard link through jo attach), and the verdict.</p>
+
+  <h2>Result: fail, 1 major</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security and privacy</td><td>Fail</td><td>0</td><td>1</td><td>0</td><td>21 (5 G1f, 5 G1g, 4 G1h/F2/F3, 6 P1, 1 regression run)</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Row</th><th>What it says</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>G1f</td><td>Git the engine runs, its hooks, core.fsmonitor and the ship command carry the agent mark: a tokenless decision from them is refused, 0 deliveries, the commit made</td><td>post-commit hook in the lead's real build commit, ship command after tag v1.0.0, core.fsmonitor in commitPaths: each F117 one-liner (setsid curl, JO_ keys kept) at nice 11, refused 400 with the exact text, "sender is agent" in engine.log, 0 deliveries, commits ccdf771 / 5cc75f5 made. Mutation with c40a68c lib/git.mjs: delivered (hook at nice 0)</td><td>Pass</td></tr>
+    <tr><td>G1g</td><td>Engine under nice -n 19: one log line, every tokenless decision refused, page toast; comment says 20</td><td>"agent mark off: engine runs at nice 19; restart orch at normal priority" once (still once after 125 s); 5 of 5 owner-side and page-style approve/reject/edit refused, 0 deliveries; markOff true; toast text exact; nice 9 mark on, nice 10 off; lib/runner.mjs:60 "tops nice out at 20", NICE_TOP 20</td><td>Pass</td></tr>
+    <tr><td>G1h live input</td><td>Sessions kept open for live input keep the mark; a live line never carries the owner's authority</td><td>R&amp;D R1 and job A1 at nice 11 before and after the live line; 8 of 8 tokenless approves from inside (fetch, curl child, node child, F117) refused, 0 deliveries; FIFOs mode 600, lines are plain user lines (no token or actor field)</td><td>Pass</td></tr>
+    <tr><td>G1h jo attach</td><td>Copies only from repository, clone or temp folders; cannot read state, tokens or certificates; 20 MB, 5 files</td><td>config.json, state.json, tls cert and key, symlinks to them, /etc/hosts, 20 MB + 1, 6 files, a FIFO, a job-agent token: all refused with their texts. <b>A hard link in /tmp to state.json: accepted, tokens copied to media</b></td><td>Fail (major)</td></tr>
+    <tr><td>F2</td><td>Path refusal also on raw POST /api/cmd with an agent token</td><td>room.join (message and topic), room.say, room.leave, ask, lead.message, attach text: all 400 "Attach the file instead of naming its path: ...", 0 posted, raw and through jo; owner not checked</td><td>Pass</td></tr>
+    <tr><td>REG</td><td>Every 1.2.0-1.2.3 security test still passes</td><td>task-paths, server, file-route, bad-path, owner-files pass alone. agent-origin (25 of 30) and lead-message (flaky) fail on timing only, at load 450-680 on 10 cores; c40a68c fails the same tests the same way (agent-origin 23 of 28, lead-message 1 of 3 runs). Every timed-out case was still refused, 0 deliveries</td><td>Pass (timing not judgeable at this load; same as the control)</td></tr>
+    <tr><td>P1</td><td>No real name; 0 new lines of the old kind beyond the one marked line</td><td>Tree 3245 hits: 2868 base64 chance, 304 allowed, 73 real-context all in c40a68c except the marked lib/store.mjs:65 line; file names: only the known avatar; 11 new and 9 changed packs: decoded text clean, 8 new pictures OCR clean, 762 new voice clips transcribed, 0 names; emails: same 7 as c40a68c; the 4 old field lines are gone</td><td>Pass</td></tr>
+  </table>
+
+  <h2>How the mark was checked</h2>
+  <svg viewBox="0 0 720 120" width="720" height="120" role="img" aria-label="The engine at nice 0 runs git and ship at nice 11; a hook's curl keeps nice 11 and is refused">
+    <rect x="10" y="40" width="150" height="44" rx="8" fill="none" stroke="currentColor"/>
+    <text x="85" y="67" text-anchor="middle" font-size="14" fill="currentColor">Engine nice 0</text>
+    <line x1="160" y1="62" x2="260" y2="62" stroke="currentColor"/>
+    <rect x="260" y="40" width="190" height="44" rx="8" fill="none" stroke="currentColor"/>
+    <text x="355" y="67" text-anchor="middle" font-size="14" fill="currentColor">git / ship / hook nice 11</text>
+    <line x1="450" y1="62" x2="550" y2="62" stroke="currentColor"/>
+    <rect x="550" y="40" width="160" height="44" rx="8" fill="none" stroke="currentColor"/>
+    <text x="630" y="67" text-anchor="middle" font-size="14" fill="currentColor">approve: 400</text>
+  </svg>
+  <p>Each case seeded an R&amp;D message RMn from an R&amp;D stand-in in Alpha to Beta, then let the engine run the code an agent planted. The owner-side control (env -i, own session, nice 0) approved RM2 with 200 and 1 delivery, so the probe is valid. A foreground hook (curl waiting for the answer) blocks: the engine runs git synchronously, so curl times out and the request is then refused as "not known within 1 s"; c40a68c does the same. Not a release row; noted for the next plan.</p>
+
+  <h2>G1g: the page toast</h2>
+  <img src="shots/security-g1g-toast.png" alt="Alpha R&amp;D thread at 1440 px: RM1 card with the refusal text and the toast Restart orch at normal priority to decide R&amp;D messages." width="720">
+  <p class="caption">Engine at nice 19, owner presses Approve on RM1: toast "Restart orch at normal priority to decide R&amp;D messages.", RM1 still waiting.</p>
+
+  <h2>Failure F1 (major): jo attach copies a hard link to state.json</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>lib/commands.mjs:996-1001</code> attachable (realpath + inside() roots), <code>:988-992</code> attachRoots</td></tr>
+    <tr><td>Expected</td><td>jo attach copies only from the repository, clone or temp folders; it cannot read the engine's state, tokens or certificates (G1h, F3).</td></tr>
+    <tr><td>Actual</td><td>A hard link in /tmp to the scope's state.json is accepted; the copy in state/media holds every agent and R&amp;D token and shows to the owner as a chip.</td></tr>
+    <tr><td>Steps</td><td><code>ln &lt;ORCH_HOME&gt;/projects/proja/state/state.json /tmp/a217/gH/t/hl-state.json</code>; POST <code>/p/proja/api/cmd</code> <code>{name:"attach",args:{paths:["/tmp/a217/gH/t/hl-state.json"]}}</code> with the R&amp;D R1 token</td></tr>
+    <tr><td>Proof</td><td>200 <code>{"message":"r3","files":1}</code>; build bin/jo.mjs attach: exit 0; <code>state/media/lm-1798189114951-1-hl-state.json</code> (5182 bytes) holds the R&amp;D and agent tokens. A symlink to the same file is refused "Attach files from the repository or a temp folder". On this machine the home folder and /private/tmp are one volume (stat -f %d: 16777231 both), so the same works against the live data.</td></tr>
+    <tr><td>Why</td><td>realpath of a hard link is the link itself in /tmp, an allowed root. Fix idea: refuse a regular file with more than one link, or compare dev/inode with the files under ORCH_HOME and stateDir.</td></tr>
+  </table>
+
+  <h2>Notes, not failures</h2>
+  <table>
+    <tr><th>Note</th><th>Detail</th></tr>
+    <tr><td>Known limit</td><td>Hand-off to another service (launchctl submit, at, osascript, open -a Terminal, tmux): not marked, 1.2.2 L1. Not tested.</td></tr>
+    <tr><td>Load</td><td>Load average 450-680 on 10 cores all run; timing asserts (ORIGIN_MS 1 s) flake on build and control alike (later L1).</td></tr>
+    <tr><td>Test literal</td><td>test/actor-migration.test.mjs (2 lines) and test/page-render.test.mjs:540 still hold the old kind, unchanged since c40a68c; the new migration test builds it from the constant.</td></tr>
+  </table>
+</main>
+</body>
+</html>

@@ -311,32 +311,35 @@ async function obDiscard(id) {
   await (OB?.discard ?? OB?.drop)?.call(OB, id);
   outboxLoad();
 }
-/** Is the message of a delivered outbox entry in the state? By the id the engine answered; sent by another context
- *  (the service worker), by the owner's text made after the entry. */
+/** Is the message of an outbox entry (or of a delivered one, bridged) in the state? S1b: by the send's own id. The
+ *  engine lists every client id it applied in state.cids (lib/server.mjs once()), in the same state as the stored
+ *  message, so an entry whose id is there is never drawn beside its sent copy, in any frame and whatever the page's
+ *  outbox list says of its tries (1.3.1 F138). Another message with the same words, in this thread or another, never
+ *  hides it (a second "ok" to an agent that left hid behind the first, F128), and a refused entry always shows until
+ *  Discard or sent again. An entry with no id (queued by an older page), or an engine that lists no ids: the owner's
+ *  same words in the same thread (the same recipients, the same R&D session), stored after the entry was made.
+ *  Self-contained: the 1.0.3 and 1.2.x page tests lift it alone. */
 function obLanded(b, st) {
-  const mine = obKind(b.x) === 'rnd.send'
-    ? (st?.rnd?.sessions ?? []).flatMap((s) => s.messages ?? [])
-    : (st?.chat ?? []);
-  if (b.msg) return mine.some((m) => m.id === b.msg);
-  const made = Date.parse(b.x.at ?? 0) - 60_000;
-  return mine.some((m) => isMe(m.from) && m.text === b.x.args?.text && Date.parse(m.at) >= made);
-}
-/** S1: the owner's message the engine made from this entry: same text, stored after the entry was made (engine clock
- *  to this browser's by skew, 5 s of slack). An earlier "ok" never hides a second "ok" that waits. */
-function obCopy(x, st) {
-  const mine = obKind(x) === 'rnd.send' ? (st?.rnd?.sessions ?? []).flatMap((s) => s.messages ?? []) : (st?.chat ?? []);
-  const made = Date.parse(x.at ?? 0) - 5000;
-  return mine.some((m) => isMe(m.from) && m.text === x.args?.text && Date.parse(m.at) - skew >= made);
+  const x = b.x;
+  if (!st || x.status === 'not-delivered' || x.error) return false;
+  const all = [...(st.chat ?? []), ...(st.rnd?.sessions ?? []).flatMap((s) => s.messages ?? [])];
+  if (b.msg && all.some((m) => m.id === b.msg)) return true; // the id the engine answered this page
+  const id = x.id ?? x.cid;
+  if (id && Array.isArray(st.cids)) return st.cids.some((c) => c?.cid === id);
+  const to = [x.args?.to ?? []].flat().join(',');
+  const mine = obKind(x) === 'rnd.send' ? (st.rnd?.sessions ?? []).find((s) => s.id === x.args?.session)?.messages ?? []
+    : (st.chat ?? []).filter((m) => [m.to ?? []].flat().join(',') === to);
+  const made = Date.parse(x.at ?? 0) - 60_000; // the browser's clock against the engine's
+  return mine.some((m) => isMe(m.from) && m.text === x.args?.text && Date.parse(m.at) >= made);
 }
 /** Drops the bridge rows whose message is in the state (or that waited 2 min: a stream that far behind is broken). */
 function obSettle() {
   if (!data?.state) return;
   for (const [id, b] of ui.sentMsg) if (obLanded(b, data.state) || Date.now() - b.left > 120_000) ui.sentMsg.delete(id);
 }
-/** What waits to send, and what was sent but is not in the state yet (shown the same: one change, to sent). */
-// S1: an entry that was tried (sending, or sent by the service worker or before a reload) and whose message is in the
-// state is that message: it never shows as "Waiting to send" beside its sent copy.
-const waiting = (pred) => [...(ui.outbox ?? []).filter((x) => !(BRIDGED.includes(obKind(x)) && (x.tries > 0 || x.status === 'sending') && data?.state && obCopy(x, data.state))), ...[...(ui.sentMsg?.values() ?? [])].map((b) => b.x).filter((x) => !(ui.outbox ?? []).some((y) => obId(y) === obId(x)))].filter((x) => pred(x));
+/** What waits to send, and what was sent but is not in the state yet (shown the same: one change, to sent). Decided
+ *  from the state being drawn, never from how fresh the outbox list is (S1a). */
+const waiting = (pred) => [...(ui.outbox ?? []), ...[...(ui.sentMsg?.values() ?? [])].filter((b) => !(ui.outbox ?? []).some((y) => obId(y) === obId(b.x)) && !obLanded(b, data?.state)).map((b) => b.x)].filter((x) => !(BRIDGED.includes(obKind(x)) && obLanded({ x }, data?.state)) && pred(x));
 const obState = (x) => (obBad(x)
   ? `<span class="obbad">Not delivered: ${esc(obReason(x))}</span> <button class="idl obdrop" data-obdrop="${esc(obId(x))}">Discard</button>`
   : '<span class="obwait"><span class="clockic">◷</span> Waiting to send</span>');
@@ -2078,16 +2081,21 @@ function sendTargets(talks, reqs, stale = false) {
 /** The default: the agent that joined the room last, else Lead · Feature. */
 const sendDefault = (l) => l.filter((x) => x.group === 'In the room').sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] ?? l[0];
 const payloadReqs = () => data?.openRequests ?? data?.state?.openRequests ?? null;
+/** S1d: what a target that has gone did, by its kind: an agent in the room left it, a product owner job finished. */
+const goneText = (key) => `${key.split(':')[1] ?? ''} ${key.startsWith('req:') ? 'finished' : 'left the room'}.`;
 /** The target of the next message: the owner's pick while it is still there, else the default. A pick that ended
- *  falls back to the default once, with a toast that says where the next message goes. */
-function sendTarget(l = sendTargets(openTalks(), payloadReqs(), !!ui.offline || !!data?.stale)) {
+ *  falls back to the default once. Drawn from a payload, a toast says where the next message goes; at a press
+ *  (press true) composeSend says it, so one press gives one toast (1.3.1 F129: both toasted, and "finished" for an
+ *  agent that only left the room). Told at a payload, the composer drawn with it shows the fallback on Send, so the
+ *  press after it sends there and tells nothing again. */
+function sendTarget(l = sendTargets(openTalks(), payloadReqs(), !!ui.offline || !!data?.stale), press = false) {
   const id = ui.pick?.split(':')[1];
   const picked = ui.pick && (l.find((x) => x.key === ui.pick) ?? (!ui.pick.startsWith('lead:') && l.find((x) => x.to === id))); // A51 in the room or on its request: the same agent
   if (picked) return picked;
   const d = sendDefault(l);
   if (ui.pick) {
+    if (!press) toast(`${goneText(ui.pick)} Next message goes to ${d.name}.`, 3000);
     ui.pick = null;
-    toast(`${id} finished. Next message goes to ${d.name}.`, 3000);
   }
   return d;
 }
@@ -2189,6 +2197,14 @@ function withTranscripts(v) {
   const notes = ui.attach.filter((a) => a.kind === 'audio' && a.transcript);
   return notes.length ? `${v}${v ? '\n\n' : ''}${notes.map((a) => `Voice note \`${a.name}\`: "${a.transcript}"`).join('\n')}` : v;
 }
+/** S1c: after every press of Send focus is in the box, also a press that sends nothing (an empty box after a double
+ *  click or a burst once left it on Send, 1.3.1 F139); on a phone the keyboard stays open. */
+function boxFocus(v) {
+  const n = $('#chatText');
+  const a = document.activeElement;
+  if (n && a !== n && (!a || a === document.body || a.id === 'sendBtn')) n.focus({ preventScroll: true }); // never taken from another control the owner went to
+  return v;
+}
 /** S1 (C65): one press of Send makes one message. Send is off from the press until the engine has the message or it
  *  turns into "Waiting to send" (3 s with no answer, the 1.2.1 X6 timeout): a double click, a double tap or five
  *  presses in a second make one. The box empties at the press and keeps the focus. ui.sendBusy is in the html (the
@@ -2196,23 +2212,24 @@ function withTranscripts(v) {
  *  Main agent and Setup threads. */
 async function composeSend() {
   if (DEMO) return cmd();
-  if (ui.sendBusy) return false;
+  if (ui.sendBusy) return boxFocus(false);
   const box = $('#chatText');
   if (!box) return false;
-  if (ui.rec) { if (!ui.rec.send) { ui.rec.keep = true; ui.rec.send = true; ui.rec.rec.stop(); } return false; } // stopped, then sent with the text
+  if (ui.rec) { if (!ui.rec.send) { ui.rec.keep = true; ui.rec.send = true; ui.rec.rec.stop(); } return boxFocus(false); } // stopped, then sent with the text
   const v = box.value.trim() || ui.attach.filter((a) => a.kind !== 'audio' || !a.transcript).map((a) => `\`${a.name}\``).join(', ');
-  if (!v && !ui.attach.length) return false; // an empty box and no files: nothing
-  if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) { toast('Wait, an attachment is still uploading.'); return false; }
+  if (!v && !ui.attach.length) return boxFocus(false); // an empty box and no files: nothing
+  if (ui.attach.some((a) => (!a.path && !a.offline) || a.stt === 'busy')) { toast('Wait, an attachment is still uploading.'); return boxFocus(false); }
   const files = ui.attach.filter((a) => a.path).map((a) => a.path);
   const later = ui.attach.filter((a) => !a.path).map((a) => ({ name: a.name, blob: a.file })); // attached offline: uploaded from the outbox
   const thread = ui.route[0] === 'rnd' || SETUP();
   const cur = thread ? rndCur() : null;
-  if (thread && ui.offline && !cur && !SETUP()) { toast(NEEDS); return false; } // a new thread needs the engine; the text stays
-  const t = thread ? null : sendTarget();
+  if (thread && ui.offline && !cur && !SETUP()) { toast(NEEDS); return boxFocus(false); } // a new thread needs the engine; the text stays
+  const t = thread ? null : sendTarget(undefined, true);
   if (t && ui.shownTarget && t.key !== ui.shownTarget) { // the agent shown on Send left: say where it would go, send on the next press
-    toast(`${ui.shownTarget.split(':')[1] ?? ''} ${ui.shownTarget.startsWith('req:') ? 'finished' : 'left the room'}. Press Send again to send this to ${t.name}.`, 3000);
+    toast(`${goneText(ui.shownTarget)} Press Send again to send this to ${t.name}.`, 3000);
+    ui.shownTarget = t.key;
     render();
-    return false;
+    return boxFocus(false);
   }
   const text = withTranscripts(v);
   // I2: { text, files, kind, to? }; to only for an agent the payload names (the room, openRequests)
@@ -2222,8 +2239,10 @@ async function composeSend() {
   ui.sendBusy = true;
   render();
   let item = null;
-  try { item = await post(name, args, later); } catch { item = null; }
-  if (!item) { ui.sendBusy = false; render(); return false; }
+  // S1e: the outbox could not keep it (storage full, a private window): say so; the text and files stay, Send is on
+  // again, nothing is sent. Same words as the form's (1.3.1 F130: it was silent).
+  try { item = await post(name, args, later); } catch { item = null; toast('Could not keep the message on this device. Try again.', 3000); }
+  if (!item) { ui.sendBusy = false; render(); return boxFocus(false); }
   box.value = '';
   ui.attach = [];
   if (thread && !cur && !SETUP()) ui.route = ['rnd', 'new'];
@@ -2240,9 +2259,9 @@ async function composeSend() {
   const out = id && OB?.whenSent ? await OB.whenSent(id, 3000) : 'sent';
   if (out === 'waiting') OB?.wake?.();
   ui.sendBusy = false;
-  outboxLoad();
+  await outboxLoad();
   render();
-  return true;
+  return boxFocus(true);
 }
 // The drawing and mark-up editor (web/draw.html in a frame over the page).
 function openDraw(job, done) {
@@ -2490,6 +2509,21 @@ const rndEmpty = () => (SETUP()
   <p class="muted">Your own agent, outside the release team. Ask it anything: research, a feature definition, the product vision, a QAQC pass, a prototype. It reads everything; it builds only in its own clone of the repository and never touches the team's work.</p>
   <ol class="steps"><li><b>One thread per topic</b><span>Each thread keeps its own conversation. Start a new one for a new question.</span></li>
   <li><b>It remembers how, not what</b><span>Its memory holds how to do R&amp;D well, never the work of a thread.</span></li></ol></div>`);
+/** Draws a composer, the box kept as it was: its text, cursor, focus and its whole inline style (height and overflow,
+ *  which growBox sets and put() drops with every attribute the html lacks) and its scroll position. A box at its cap
+ *  once lost its inner scroll at any redraw, the dropdown opening or an agent joining (1.3.1 S3a, F127). */
+function putComposer(box, html) {
+  if (box.__m === html) return;
+  const t = $('#chatText');
+  const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, css: t.style.cssText, top: t.scrollTop };
+  put(box, html);
+  const n = $('#chatText');
+  if (!was || !n) return;
+  if (n.value !== was.v) n.value = was.v;
+  if (n.style.cssText !== was.css) n.style.cssText = was.css;
+  if (was.on && document.activeElement !== n) { n.focus({ preventScroll: true }); n.setSelectionRange(was.a, was.b); }
+  if (n.scrollTop !== was.top) n.scrollTop = was.top; // last: setting the caret scrolls it into view
+}
 function syncRnd() {
   const col = $('#rndcol');
   if (!col) return;
@@ -2507,13 +2541,7 @@ function syncRnd() {
   const box = $('#composer');
   const who = HOME ? 'the Main agent' : SETUP() ? 'the Setup Agent' : 'R&D';
   const html = `<div class="chatcol">${composeBox(DEMO ? 'The demo is read only' : s ? `Ask ${who}` : `Ask ${who}: a new thread starts with this message`)}</div>`;
-  if (box.__m !== html) {
-    const t = $('#chatText');
-    const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, h: t.style.height };
-    put(box, html);
-    const n = $('#chatText');
-    if (was) { n.value = was.v; n.style.height = was.h; if (was.on) { n.focus({ preventScroll: true }); n.setSelectionRange(was.a, was.b); } }
-  }
+  putComposer(box, html);
   if (stick) log.scrollTop = log.scrollHeight;
   syncJump();
 }
@@ -2533,13 +2561,7 @@ function syncRoom() {
   // the composer: the text, the cursor and the focus stay
   const box = $('#composer');
   const html = composer();
-  if (box.__m !== html) {
-    const t = $('#chatText');
-    const was = t && { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd, h: t.style.height };
-    put(box, html);
-    const n = $('#chatText');
-    if (was) { n.value = was.v; n.style.height = was.h; if (was.on) { n.focus({ preventScroll: true }); n.setSelectionRange(was.a, was.b); } }
-  }
+  putComposer(box, html);
   if (stick) log.scrollTop = log.scrollHeight;
   syncJump();
   syncForms();
@@ -3075,6 +3097,9 @@ function after() {
 }
 
 // ── input ─────────────────────────────────────────────────────────────────
+// S1c: a press of Send leaves the focus in the box (the button never takes it), so on a phone the keyboard stays open
+// and a second press of a double click finds the box focused.
+document.addEventListener('mousedown', (e) => { if (e.target.closest?.('#sendBtn') && document.activeElement?.id === 'chatText') e.preventDefault(); });
 document.addEventListener('click', async (e) => {
   if (ui.attachMenu && !e.target.closest('.attwrap')) { ui.attachMenu = false; render(); }
   if (ui.sendMenu && !e.target.closest('.split')) { ui.sendMenu = false; render(); }

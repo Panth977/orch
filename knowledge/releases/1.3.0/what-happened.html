@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.3.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="composer.html">Composer</a><a href="live-agents.html">Live agents</a><a href="lead-and-files.html">Lead and files</a><a href="releases-and-boxes.html">Releases and boxes</a><a href="security-and-data.html">Security and data</a><a href="build-and-ship.html">Build and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.3.0</h1>
+  <p class="sub">1.3.0 "One Send and live agents" · patched · QAQC 0 of 4 aspects passed · 19 findings (8 major) go to 1.3.1</p>
+
+  <iframe class="video" title="Video: what happened in 1.3.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: built in parallel in under an hour, live agents work, but QAQC failed all four aspects, half of it on jo attach.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 1 added while building (blocker T4), 4 of 4 done on the first attempt, 0 reworked, no dependencies</td></tr>
+    <tr><td>Time</td><td>2.8 h open to QAQC verdict: planning 0.5 h, tasking 0.1, build 0.9, QAQC 1.3</td></tr>
+    <tr><td>Cost</td><td>$106.77: QAQC $56.08 (4 runs), developers $34.19 (build $32.86), product owner $9.94, task manager $6.56</td></tr>
+    <tr><td>QAQC</td><td>4 aspects, 0 pass; 8 major and 11 minor findings (F123 to F141)</td></tr>
+    <tr><td>Checks</td><td>Product expectation 259 of 276; UI/UX 152 of 158</td></tr>
+    <tr><td>Thread</td><td>50 items: 12 developer decisions (all accepted), 15 lessons to the product owner, 0 rejected, 1 later item</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 talks</td></tr>
+    <tr><td>Persona Memory</td><td>task manager +6 lines, QAQC +6, product owner +5, developer +4</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>1.3.0 built the owner's decisions C65 to C80 (and C85): one press sends once, no key sends, a growing composer and
+  a split Send button; messages go into a working agent's session at once; nested Releases; no autofill pop-ups; a
+  thumbs-up from the lead; files always attached (<code>jo attach</code>); plus the carried agent mark on git and ship
+  (G1f, G1g) and the <code>owner_at</code> rename. Three parallel tasks built it in 55 minutes. QAQC failed all four
+  aspects, so the release is patched and 1.3.1 fixes the 19 findings. The restart note (O1) waits for a patch that passes.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Clean split: 3 tasks by file owner (page, engine, docs), disjoint paths, no dependencies; all first attempt.</li>
+    <li>Live agents pass A1 to A6, also with the real claude. G1f, G1g and G1h pass. Privacy P1: 0 names in the build.</li>
+    <li>No question to the owner while building.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Why</th></tr>
+    <tr><td><code>jo attach</code> trusted folders: a /tmp hard link copied state.json with every token; the Main agent could attach the whole home folder and from inside a repo was routed to a project</td><td>3 major (F134, F123, F124)</td><td>The allow-list was tested by folder name, not by what a link points at, and not per actor kind from inside a repository</td></tr>
+    <tr><td>Send menu between 480 and 819 px stays a 280 px desktop popover with 40 px entries</td><td>2 major (F135, F136)</td><td>Phone rules sat in a 479.98px block; the "under 820 px" rows were measured at 390 only</td></tr>
+    <tr><td>Drawing editor's name box has no no-autofill attributes</td><td>1 major (F137)</td><td>"Every box" was scanned on the page, not inside iframe pages (web/draw.html)</td></tr>
+    <tr><td>A sent row and its "Waiting to send" copy show together for 100-300 ms</td><td>1 major (F138), 11-47% of sends</td><td>Two outbox senders (page and service worker) race the redraw</td></tr>
+    <tr><td>Code review minors (FIFO line cut, focus, toasts, timing asserts, leftovers)</td><td>11 minor</td><td>Small gaps in new code</td></tr>
+    <tr><td>Docs waited on the engine's mechanism decision; two config keys had no docs rows</td><td>3 remarks, 1 blocker task (T4)</td><td>Tasking did not ask the engine task to post decisions and new config keys first</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New rule</th><th>Fixes</th></tr>
+    <tr><td>Task manager</td><td>An allow-list row gets acceptance with a hard link and a symlink to state.json in each allowed folder, per actor kind from inside a repo; breakpoint rows at 819 and 480; iframe pages named in "every box" rows</td><td>jo attach, menu gap, draw.html</td></tr>
+    <tr><td>Task manager</td><td>The engine task posts each mechanism decision and new config key as a decision post; docs write from those</td><td>Docs wait, blocker T4</td></tr>
+    <tr><td>QAQC</td><td>Measure "under 820 px" rows at 819 too; scan inside iframes; run scoped commands from inside a project repo per actor kind</td><td>Found earlier next time</td></tr>
+    <tr><td>Product owner</td><td>A row that replaces a mechanism says whether the old path stays; a row that obliges an action checks a command exists for it; a redesign lists every control of removed rows</td><td>Docs wait, End talk gap</td></tr>
+    <tr><td>Developer</td><td>The outbox has two senders: hide a tried entry only by a copy made after it; spawn scratch engines, never import lib/engine.mjs</td><td>Double row (S1)</td></tr>
+  </table>
+  <p>Still not fixed: the 19 findings themselves (1.3.1's job) and L1, timing asserts that flake under heavy machine load.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document came straight from the owner's decisions C65 to C80; C85 (a voice note never holds Send) was
+  added during planning. It did not change during the build: all 12 developer decisions were accepted as built. Two
+  filled gaps the document left (End talk moved to the Lead room head; a chevron-only target under 480 px), confirmed
+  with the product owner without waiting. The Product Knowledge is updated after the patch passes.</p>
+
+  <h2>What is next</h2>
+  <p>1.3.1 fixes all 19 findings. Once a patch passes QAQC, the owner gets the restart note, restarts orch and reloads every tab.</p>
+</main>
+</body>
+</html>

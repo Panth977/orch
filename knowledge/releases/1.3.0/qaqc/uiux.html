@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.0 QAQC: UI/UX and accessibility</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.0 QAQC: UI/UX and accessibility</h1>
+  <p class="sub">Build commit <code>c178eee56</code> · checked 2026-12-25 on <code>git archive c178eee56</code>, a scratch engine with placeholder projects Alpha, Beta, Gamma, Delta and owner "Owner"; control: <code>git archive c40a68c</code> (1.2.3). Headless Chromium at 1440x900, 1024x768, 820, 819x900 and 390x844; real Google Chrome headed (fresh profile) for B1. Every non-GET request to the shared engine was blocked. Look, reach and keyboard only; behaviour is the expect aspect's.</p>
+
+  <iframe class="video" title="Video: 1.3.0 UI/UX and accessibility" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">158 checks: the Send menu fails between 480 and 819 px, one box misses the no-autofill marks, the rest passes. Verdict fail.</p>
+
+  <h2>Result: fail, 3 major failures</h2>
+  <table>
+    <tr><th>Row</th><th>Kind</th><th>Expectation</th><th>Verdict</th><th>Measured</th></tr>
+    <tr><td>S4</td><td>Gate</td><td>One row: attach, voice note, box, split Send; To row, Feature/Bug row, hint gone; mockups</td><td>Pass at 1440 and 390; fail at 819 (menu)</td><td>Lead room, R&amp;D, Setup: 4 parts on one top (842 / 792); split Send left #f0a43c, right one step darker, 1 px divider; R&amp;D and Setup plain Send; menu opens upward, 280 px at 1440, 374 px sheet at 390, 280 px popover at 819 (F1b)</td></tr>
+    <tr><td>S6</td><td>Gate</td><td>Tab order, menu keys and roles, aria-label, 44 px under 820, 160 px box, no horizontal scroll at 390</td><td>Fail (F1a)</td><td>Tab attach, voice, box, Send, target; Enter/Space open, Up/Down, Enter/Space pick, Escape back; menuitemradio + aria-checked; "Send to Developer A43". 390: 0 misses of 1062 targets, row 370/370, box 176 px. 819: 5 menu entries 266 x 40</td></tr>
+    <tr><td>L1</td><td>Gate</td><td>Thumbs-up: inline SVG 16 px in --ok, 20 px pill, 1 px border, no emoji, motion and reduced motion</td><td>Pass</td><td>5 pills at 1440 and 390: svg 16x16, pill 28x20, rgb(76,195,138) = --ok, role=img "Lead: taken", title 24-hour; 0 pictographic codepoints; live arrival 740 ms, animation reactin 160 ms opacity; reduced: none</td></tr>
+    <tr><td>R1</td><td>Gate</td><td>No roadmap bar on any width or the drawer</td><td>Pass</td><td>.rmbar / .rm / .cell 0 at 1440, 1024, 820, 819, 390 and drawer (1.2.3: 1 bar, 6 cells)</td></tr>
+    <tr><td>R3</td><td>Gate</td><td>Chip colours as today</td><td>Pass</td><td>7 chips x 6 widths identical to 1.2.3 (word, colour, background, border, 12 px 600); minor chip = newest v chip</td></tr>
+    <tr><td>B1</td><td>Gate</td><td>No password, autofill or saved-values pop-up, Chrome and Safari, 1440 and 390, every box</td><td>Fail (F2); Safari needs a person</td><td>29 of 30 boxes carry the NOFILL set, draw.html name box none; Chrome: 40 boxes x 2 widths, 0 autofill pop-ups (detector caught Chrome's pop-up on the control page 3 of 3 at 1440)</td></tr>
+    <tr><td>X1</td><td>Gate</td><td>Tick unchanged, 0 %23 in web/*.css</td><td>Pass</td><td>%23: 0 in app.css, files.css, leadmsg.css; tick var(--accent-ink) (web/app.css:1211); pixels vs 1.2.3: 0 of 441 at 1440 and 1024, 38 of 2704 at 390 (max delta 6/255, edges)</td></tr>
+    <tr><td>X2</td><td>Gate</td><td>390 px, every route: 20 Tab presses, focus visible, no stop in the closed drawer</td><td>Pass</td><td>21 routes: 0 drawer stops; drawer open: 9/9 stops inside, Escape back to #menuBtn</td></tr>
+    <tr><td>X3</td><td>Target</td><td>Releases and Memory heads, home Settings help 13 px</td><td>Pass</td><td>13 px at 1440, 1024, 390 (1.2.3: 12 px)</td></tr>
+  </table>
+
+  <h2>Checks by group</h2>
+  <figure><svg viewBox="0 0 720 210" width="720" role="img" aria-label="Checks per group: passed and failed" style="max-width:100%;font:13px sans-serif">
+    <g fill="#888"><text x="0" y="30">Composer look and reach (44)</text><text x="0" y="70">Keyboard and Tab walks (60)</text><text x="0" y="110">Thumbs-up and motion (22)</text><text x="0" y="150">Releases, tick, type (26)</text><text x="0" y="190">No autofill (6)</text></g>
+    <rect x="230" y="16" width="420" height="20" fill="#4cc38a"/><rect x="650" y="16" width="20" height="20" fill="#e5534b"/>
+    <rect x="230" y="56" width="440" height="20" fill="#4cc38a"/>
+    <rect x="230" y="96" width="440" height="20" fill="#4cc38a"/>
+    <rect x="230" y="136" width="440" height="20" fill="#4cc38a"/>
+    <rect x="230" y="176" width="147" height="20" fill="#4cc38a"/><rect x="377" y="176" width="147" height="20" fill="#e5534b"/><rect x="524" y="176" width="146" height="20" fill="#999"/>
+    <g fill="#888"><text x="680" y="31">42/44</text><text x="680" y="71">60/60</text><text x="680" y="111">22/22</text><text x="680" y="151">26/26</text><text x="680" y="191">2/6</text></g>
+  </svg><figcaption>Green passed, red failed, grey not measured (Safari needs a person; iPhone out of scope). 158 checks, 152 pass.</figcaption></figure>
+
+  <h2>Failures</h2>
+  <table>
+    <tr><th>Id</th><th>Sev</th><th>What</th><th>Where</th><th>Proof</th><th>Expected</th><th>Actual</th></tr>
+    <tr><td>F1a</td><td>major</td><td>Send menu entries 40 px tall from 480 to 819 px</td><td>web/app.css:1251 (.smi min-height 40px); 44 px only at :1282 inside @media (max-width: 479.98px) :1275, not the 819.98px block :1264</td><td>819x900, Lead room, menu open: 5 button.smi 266 x 40 (getBoundingClientRect); 44 at 390</td><td>S6: each dropdown entry at least 44 x 44 under 820 px</td><td>266 x 40</td></tr>
+    <tr><td>F1b</td><td>major</td><td>Send menu a 280 px popover, not a sheet, from 480 to 819 px</td><td>web/app.css:1248 (.sendmenu width 280px); sheet only at :1281 in the 479.98px block</td><td>819x900: menu box left 527, width 280; expected 803 (819 - 16); "Product owner A51 · add to its re..." cut</td><td>S5: full width minus 16 px under 820 px, as a sheet</td><td>280 px popover</td></tr>
+    <tr><td>F2</td><td>major</td><td>Drawing / mark-up editor name box has no no-autofill attributes</td><td>web/draw.html:98 (input 'Name of the attachment')</td><td>Chromium 1440 and 390, Lead room &gt; Attach &gt; shot.png &gt; mark-up &gt; iframe Draw input: autocomplete, autocorrect, autocapitalize, data-1p-ignore, data-lpignore, data-form-type all null; 29 other boxes all six</td><td>B1: every input on every route covered (M436 NOFILL on every text box)</td><td>none of the six</td></tr>
+  </table>
+  <p>F1a and F1b share one cause: the phone rules for the menu sit in the 479.98px block, so a tablet or a narrow desktop window gets the desktop menu. Moving <code>.sendmenu</code> sheet, <code>.smi</code> 44 px and <code>.sml</code> into the 819.98px block fixes both. F2: real Chrome showed no pop-up on that box, but Safari, where the owner saw the C71 pop-up on a plain box, could not be measured, and the box escapes the coverage test.</p>
+  <figure><img src="shots/uiux-gS-dropdown-not-sheet-40px-819.png" alt="Lead room at 819 px with the Send menu open as a 280 px popover, entries 40 px" width="410"><figcaption>F1a, F1b at 819 px: 280 px popover, entries 40 px, the last entry cut.</figcaption></figure>
+
+  <h2>S4 and S6: the composer</h2>
+  <figure><img src="shots/uiux-gS-composer-lead-1440.png" alt="Lead room composer at 1440: one row with attach, voice note, box, split Send" width="720"> <img src="shots/uiux-gS-dropdown-open-390.png" alt="Lead room at 390 with the Send menu open as a sheet" width="195"> <img src="shots/uiux-gK-s6-menu-keyboard-390.png" alt="Send menu at 390 opened by keyboard, focus on the checked entry" width="195"><figcaption>One row at 1440; the sheet and the keyboard-opened menu at 390.</figcaption></figure>
+  <table>
+    <tr><th>Check</th><th>1440</th><th>819</th><th>390</th></tr>
+    <tr><td>Row order and one top (Lead, R&amp;D, Setup)</td><td>pass, 40 px row</td><td>pass</td><td>pass, 44 px row</td></tr>
+    <tr><td>To row, Feature/Bug row, hint line</td><td>gone</td><td>gone</td><td>gone</td></tr>
+    <tr><td>Target part text</td><td>"A43" + chevron</td><td>"A43" + chevron</td><td>chevron only, label "Send to Developer A43" (M438)</td></tr>
+    <tr><td>Menu box</td><td>280 px, upward</td><td>280 px popover (F1b)</td><td>374 px sheet</td></tr>
+    <tr><td>Targets under 44 px</td><td>n/a</td><td>5 of 1235 (F1a)</td><td>0 of 1062</td></tr>
+    <tr><td>Box width, horizontal scroll</td><td>n/a</td><td>567 to 629 px, none</td><td>176 px (Lead), 210 px (R&amp;D, Setup), none</td></tr>
+  </table>
+
+  <h2>L1, R1, R3, X1, X3</h2>
+  <figure><img src="shots/uiux-gL-pill-1440.png" alt="Owner bubble with the thumbs-up pill right of the time at 1440" width="360"> <img src="shots/uiux-gL-pill-390.png" alt="Thumbs-up pill at 390" width="200"> <img src="shots/uiux-gR-releases-1440.png" alt="Releases group at 1440 with nested minors and no roadmap bar" width="260"> <img src="shots/uiux-gR-releases-drawer-390.png" alt="Releases group in the drawer at 390" width="200"> <img src="shots/uiux-gR-tick-pair-1440.png" alt="Checked box tick, build beside 1.2.3" width="260"><figcaption>Thumbs-up pill; Releases group with no bar; the tick beside 1.2.3.</figcaption></figure>
+
+  <h2>B1: boxes and pop-ups</h2>
+  <table>
+    <tr><th>Browser</th><th>1440</th><th>390</th><th>Result</th></tr>
+    <tr><td>Attribute coverage (Chromium)</td><td>29 of 30 boxes</td><td>29 of 30 boxes</td><td>fail: web/draw.html:98 (F2)</td></tr>
+    <tr><td>Chrome on macOS (address and form history saved)</td><td>40 boxes, 0 autofill pop-ups</td><td>40 boxes, 0 autofill pop-ups</td><td>pass</td></tr>
+    <tr><td>Safari on macOS</td><td colspan="2">not driven: Remote Automation is off and is a system setting QAQC does not change</td><td>needs a person</td></tr>
+    <tr><td>Safari on an iPhone</td><td colspan="2">not measured (out of the release)</td><td>not measured</td></tr>
+  </table>
+  <p>Detector: new Chrome windows of layer above 0 from the window list of that Chrome process. On the control page it caught the form-history and address pop-ups. On the scratch page the only pop-ups were Model and R&amp;D model: the page's own datalist of model names (opus, sonnet, haiku, fable; web/settings.js:233, there since 1.2.x), not browser autofill. A saved login could not be stored without a click on Chrome's save bubble, so the password case rests on no box being type=password and the attributes.</p>
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>X2 Lead room: one stop was the story video frame hidden under the composer with no ring; the scratch story file was a 404 page with nothing focusable. A real video page has 14 buttons and focus goes inside and scrolls into view.</li>
+    <li>The focused menu entry shows a 2 px accent line along its bottom edge; the ring looks clipped by the scrolling list (not measured).</li>
+    <li>"To Product owner A51 · added to its request" was seen only on a message injected into the page's data; openRequests was injected too (the stand-in cannot open a live session).</li>
+    <li>Every thumbs-up pill also fades in on the room's first draw; a redraw does not replay it.</li>
+  </ul>
+</main>
+</body>
+</html>

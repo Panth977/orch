@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -23,6 +25,61 @@ const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of
 const REFUSED = (p, flag = '--file') => `Attach the file instead of naming its path: ${flag} ${p}`;
 const ONLY = 'jo attach is for R&D, Main agent and Setup threads. Use jo room say --file.';
 const MB = 1024 * 1024;
+const LIMITS = (p) => `Attach files from the repository or a temp folder: ${p}`;
+
+// The R&D stand-ins (test/rnd-brain.mjs) whose command line names this test's scratch home: none may outlive the
+// engine that started them (1.3.1 T7: 8 owner-files and 3 lead-message stand-ins with ppid 1 stayed after 3 runs).
+// Waits for them to end (at most 30 s), stops the ones left, and fails if there were any.
+function standIns(home) {
+  const ps = spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return ps.stdout.split('\n').filter((l) => l.includes('test/rnd-brain.mjs') && l.includes(`${home}/`)).map((l) => Number(l.trim().split(/\s+/)[0]));
+}
+async function noneLeft(home) {
+  const end = Date.now() + 30_000;
+  let left = standIns(home);
+  while (left.length && Date.now() < end) { await sleep(200); left = standIns(home); }
+  for (const pid of left) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+  assert.deepEqual(left, [], 'no R&D stand-in outlives its engine');
+}
+
+// A port the system gives (listen on 0), then the engine started on it. Ready means this engine's own log says it
+// serves that port: another test file's engine may take the port in between, and then answers a probe while ours
+// exits (1.3.0 F132: "fetch failed" once that other engine stopped). Then it starts again on a new port.
+// The probe listens on 0.0.0.0 like the engine (a 127.0.0.1 probe can take a running engine's 127.0.0.1 traffic) and
+// keeps only ports >= 50000: other test files pick fixed ranges below 49900 (1.3.1 M496).
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
+async function startEngine(env) {
+  const logFile = path.join(env.ORCH_HOME, 'engine.log');
+  for (let i = 0; i < 5; i++) {
+    const port = await freePort();
+    const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: { ...env, JO_PORT: String(port) }, stdio: 'ignore' });
+    let gone = false;
+    eng.on('exit', () => { gone = true; });
+    const mark = new RegExp(`serving http://[^ ]+:${port}/`);
+    const end = Date.now() + 60_000;
+    while (!gone && Date.now() < end) {
+      let text = '';
+      try { text = fs.readFileSync(logFile, 'utf8'); } catch {}
+      if (mark.test(text)) return { eng, port };
+      await sleep(100);
+    }
+    eng.kill('SIGTERM');
+  }
+  throw new Error('the scratch engine did not start');
+}
+
+// fetch with a new connection each time. spawnSync blocks this process for seconds on a loaded machine, so fetch's
+// kept-alive socket was closed by the engine meanwhile and the next request got ECONNRESET ("fetch failed", F132).
+const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false }, (res) => {
+    const parts = [];
+    res.on('data', (d) => parts.push(d));
+    res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ ok: res.statusCode < 300, status: res.statusCode, text: async () => text, json: async () => JSON.parse(text) }); });
+    res.on('error', bad);
+  });
+  r.on('error', bad);
+  r.end(body);
+});
 
 // A scratch folder under /tmp: the paths in the texts start with / like the owner's C77 example.
 const scratch = fs.mkdtempSync('/tmp/orch-owner-files-');
@@ -43,7 +100,6 @@ test('namedPath: what counts as a path and what does not', () => {
 
 test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-owner-files-'));
-  const port = 45000 + Math.floor(Math.random() * 900);
   const home = path.join(dir, 'home');
   const repo = path.join(dir, 'repos', 'proja');
   fs.mkdirSync(path.join(repo, 'lib'), { recursive: true });
@@ -66,8 +122,8 @@ test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150
   const P = path.join(scratch, 'p.html');
   fs.writeFileSync(P, '<p>mockup</p>');
   const record = path.join(dir, 'prompts.jsonl');
-  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_ANSWER: `the mockup is ${P}`, FAKE_RECORD: record });
-  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const env = cleanEnv({ ORCH_HOME: home, JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_ANSWER: `the mockup is ${P}`, FAKE_RECORD: record });
+  const { eng, port } = await startEngine(env);
   const BASE = `http://127.0.0.1:${port}/p/proja`;
   const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
   const state = async () => (await (await fetch(`${BASE}/api/state`)).json()).state;
@@ -164,7 +220,8 @@ test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150
     res = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'rnd.send', args: { text: 'make me a mockup' } }) });
     const sid = (await res.json()).result.session;
     const thread = async () => (await state()).rnd.sessions.find((s) => s.id === sid);
-    const answer = await until('the answer, attached', async () => (await thread()).messages.find((x2) => x2.from === 'rnd'), 30_000);
+    const answer = await until('the answer, attached', async () => (await thread()).messages.find((x2) => x2.from === 'rnd'), 90_000) // a ceiling for a loaded machine, not a budget
+      .catch(async (e) => { const t2 = await thread(); throw new Error(`${e.message}: ${t2.status} ${JSON.stringify(t2.messages.map((m) => [m.from, m.text]))} prompts ${fs.existsSync(record) ? fs.readFileSync(record, 'utf8') : '-'}`); });
     const prompts = fs.readFileSync(record, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     assert.equal(prompts.length, 2);
     assert.equal(prompts[1], `Attach the file instead of naming its path: jo attach ${P}`, 'the session was told once');
@@ -174,4 +231,169 @@ test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150
   } finally {
     eng.kill('SIGTERM');
   }
+  await noneLeft(home);
+});
+
+// 1.3.1 J1 to J3 (F134, F123, F124): no hard links; the Main agent attaches to its home thread wherever its shell is,
+// only from a temp folder or a known project's repository or clone; the Setup Agent attaches like a project R&D
+// session. Real tokens of an R&D, a Main agent and a Setup Agent session, through bin/jo.mjs and raw HTTP. HOME is a
+// fake folder outside every temp folder (the engine's TMPDIR is its own), so ~/.zshrc and ~/.ssh/config are real
+// files that must be refused for where they are.
+test('J1 to J3: hard links, the Main agent and the Setup Agent through jo and HTTP', { timeout: 150_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-owner-files-j-'));
+  const home = path.join(dir, 'home');
+  const fakeHome = path.join(dir, 'user');
+  const etmp = path.join(dir, 'etmp');
+  const repo = path.join(dir, 'repos', 'proja');
+  for (const d of [home, path.join(fakeHome, '.ssh'), etmp, repo]) fs.mkdirSync(d, { recursive: true });
+  const zshrc = path.join(fakeHome, '.zshrc');
+  const ssh = path.join(fakeHome, '.ssh', 'config');
+  fs.writeFileSync(zshrc, 'export SECRET=1\n');
+  fs.writeFileSync(ssh, 'Host x\n');
+  fs.writeFileSync(path.join(repo, 'README.md'), '# Alpha\n');
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, assumeSessions: true, rndClones: '<repo>-rnd' }, null, 2) + '\n');
+  createProject(home, { id: 'proja', name: 'Alpha', repo });
+  const now = new Date().toISOString();
+  const session = (id, token, extra = {}) => ({ id, title: 'Attach', session_id: 'x', started: false, status: 'idle', pid: null, runs: 0, cost_usd: 0, messages: [], token, created_at: now, updated_at: now, ...extra });
+  const sdir = path.join(home, 'projects', 'proja', 'state');
+  const st = openStore(sdir);
+  st.state.rnd.sessions.push(session('R1', 'tok-rnd'), session('R2', 'tok-setup', { role: 'setup' }));
+  st.state.rnd.seq.session = 2;
+  st.save();
+  const hdir = path.join(home, 'home');
+  const hs = openStore(hdir);
+  hs.state.rnd.sessions.push(session('R1', 'tok-main'));
+  hs.state.rnd.seq.session = 1;
+  hs.save();
+  const clone = path.join(`${repo}-rnd`, 'R1');
+  fs.mkdirSync(clone, { recursive: true });
+  fs.writeFileSync(path.join(clone, 'shot.png'), 'png');
+  const t = fs.mkdtempSync('/tmp/orch-owner-files-j-'); // the real /tmp, a temp folder for every session
+  const png = path.join(t, 'a.png');
+  fs.writeFileSync(png, 'png');
+  const hlState = path.join(t, 'hl.json');
+  const hlHome = path.join(t, 'hl-home.json');
+  const hlRepo = path.join(repo, 'hl.md');
+  fs.writeFileSync(path.join(repo, 'notes.md'), 'notes\n');
+  fs.linkSync(path.join(repo, 'notes.md'), hlRepo); // no secret inside: refused for its second link alone
+  const record = path.join(dir, 'prompts.jsonl');
+  const answer = `see ${zshrc} and ${hlHome}`;
+  const env = cleanEnv({ ORCH_HOME: home, HOME: fakeHome, TMPDIR: etmp, JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_ANSWER: answer, FAKE_RECORD: record });
+  const { eng, port } = await startEngine(env);
+  const ROOT = `http://127.0.0.1:${port}`;
+  const BASE = `${ROOT}/p/proja`;
+  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  const state = async (b) => (await (await fetch(`${b}/api/state`)).json()).state;
+  // Not spawnSync: the proxy below runs in this process and must answer while jo waits.
+  const jo = (cwd, extra) => (...args) => new Promise((ok) => {
+    const c = spawn(process.execPath, [JO, ...args], { cwd, env: cleanEnv({ ORCH_HOME: home, HOME: fakeHome, TMPDIR: etmp, JO_PORT: String(port), ...extra }), timeout: 60_000 });
+    let stdout = '', stderr = '';
+    c.stdout.on('data', (d) => { stdout += d; });
+    c.stderr.on('data', (d) => { stderr += d; });
+    c.on('close', (status) => ok({ status, stdout, stderr }));
+  });
+  const rd = jo(repo, { JO_URL: BASE, JO_TOKEN: 'tok-rnd', JO_RND: 'R1' });
+  const setup = jo(repo, { JO_URL: BASE, JO_TOKEN: 'tok-setup', JO_RND: 'R2', JO_SETUP: '1' });
+  // The Main agent's shell as lib/rnd.mjs makes it: JO_HOME_URL, no JO_URL, no JO_PROJECT; it stands in proja's
+  // repository. Its jo talks through a proxy that records every path, so the test sees that nothing goes to /p/proja
+  // (the engine would pass a home token sent there on to home, which hid the F123 routing).
+  const seen = [];
+  const proxy = http.createServer((req, res) => {
+    seen.push(req.url);
+    const up = http.request(`${ROOT}${req.url}`, { method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    up.on('error', () => { res.writeHead(502); res.end(); });
+    req.pipe(up);
+  });
+  await new Promise((ok) => proxy.listen(0, '127.0.0.1', ok));
+  const via = `http://127.0.0.1:${proxy.address().port}`;
+  const main = jo(repo, { JO_HOME_URL: via, JO_PORT: String(proxy.address().port), JO_TOKEN: 'tok-main', JO_RND: 'R1' });
+  const refused = (x, text) => { assert.equal(x.status, 1, `${x.stdout}${x.stderr}`); assert.equal(x.stderr, `${text}\n`, 'exactly the text'); };
+  const raw = async (b, token, args) => { const res = await fetch(`${b}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ name: 'attach', args }) }); return { status: res.status, body: await res.json() }; };
+  const media = (d) => { try { return fs.readdirSync(path.join(d, 'media')).length; } catch { return 0; } };
+  const msgs = async (b, id) => (await state(b)).rnd.sessions.find((x) => x.id === id).messages;
+  try {
+    fs.linkSync(path.join(sdir, 'state.json'), hlState); // F134: the scope's state, tokens included
+    fs.linkSync(path.join(hdir, 'state.json'), hlHome);
+    // J1: a hard link is refused through jo and raw HTTP, for every kind of session; nothing posted, nothing copied.
+    refused(await rd('attach', hlState), LIMITS(hlState));
+    let res = await raw(BASE, 'tok-rnd', { paths: [hlState] });
+    assert.deepEqual([res.status, res.body.error], [400, LIMITS(hlState)]);
+    refused(await rd('attach', hlRepo), LIMITS(hlRepo));
+    refused(await setup('attach', hlState), LIMITS(hlState));
+    refused(await main('attach', hlHome), LIMITS(hlHome));
+    res = await raw(ROOT, 'tok-main', { paths: [hlState] });
+    assert.deepEqual([res.status, res.body.error], [400, LIMITS(hlState)]);
+    const link = path.join(t, 'sym.json');
+    fs.symlinkSync(path.join(sdir, 'state.json'), link);
+    refused(await rd('attach', link), LIMITS(link));
+    refused(await main('attach', link), LIMITS(link));
+    // The link outlives the engine's next save as a one-link copy (state.json is written by rename): still refused,
+    // as is a plain copy, since each holds the engine's tokens.
+    const copy = path.join(t, 'copy.json');
+    fs.copyFileSync(path.join(sdir, 'state.json'), copy);
+    assert.equal(fs.statSync(copy).nlink, 1);
+    refused(await rd('attach', copy), LIMITS(copy));
+    refused(await main('attach', copy), LIMITS(copy));
+    assert.deepEqual([media(sdir), media(hdir)], [0, 0], '0 files copied');
+    assert.deepEqual([(await msgs(BASE, 'R1')).length, (await msgs(BASE, 'R2')).length, (await msgs(ROOT, 'R1')).length], [0, 0, 0], 'nothing posted');
+
+    // J3, R&D and Setup Agent of a project: the rest of the home folder is refused.
+    refused(await rd('attach', '~/.zshrc'), LIMITS(zshrc));
+    refused(await setup('attach', '~/.zshrc'), LIMITS(zshrc));
+    refused(await setup('attach', '~/.ssh/config'), LIMITS(ssh));
+
+    // J3, the Main agent: never the home folder, ORCH_HOME or a state folder (jo and HTTP).
+    refused(await main('attach', '~/.ssh/config'), LIMITS(ssh));
+    refused(await main('attach', '~/.zshrc'), LIMITS(zshrc));
+    res = await raw(ROOT, 'tok-main', { paths: [zshrc] });
+    assert.deepEqual([res.status, res.body.error], [400, LIMITS(zshrc)]);
+    for (const f of [path.join(home, 'config.json'), path.join(hdir, 'state.json'), path.join(sdir, 'state.json')]) refused(await main('attach', f), LIMITS(f));
+    assert.equal((await msgs(ROOT, 'R1')).length, 0, 'nothing posted by the refusals');
+
+    // J2 and J3: from inside proja's repository the Main agent posts to its home thread: a repository file (relative
+    // path), a clone file and a temp file. Nothing lands in proja.
+    let x = await main('attach', 'README.md', path.join(clone, 'shot.png'), png, '--text', 'three files');
+    assert.equal(x.status, 0, x.stderr);
+    const hm = (await msgs(ROOT, 'R1')).at(-1);
+    assert.deepEqual([hm.from, hm.text, hm.files.map((f) => f.name)], ['rnd', 'three files', ['README.md', 'shot.png', 'a.png']]);
+    assert.ok(hm.attachments.every((f) => f.startsWith(path.join(hdir, 'media'))), 'copied into the home media');
+    assert.deepEqual([(await msgs(BASE, 'R1')).length, media(sdir)], [0, 0], 'nothing in proja');
+    assert.ok(seen.length >= 9, 'every Main agent call went through the proxy');
+    assert.deepEqual(seen.filter((u) => u.startsWith('/p/')), [], 'the home token never went to a project address');
+
+    // Its TMPDIR is a temp folder too, and outside every repository (its home folder) it posts to home as well.
+    const inTmp = path.join(etmp, 'b.png');
+    fs.writeFileSync(inTmp, 'png');
+    x = await jo(fakeHome, { JO_HOME_URL: via, JO_PORT: String(proxy.address().port), JO_TOKEN: 'tok-main', JO_RND: 'R1' })('attach', inTmp);
+    assert.equal(x.status, 0, x.stderr);
+    assert.deepEqual((await msgs(ROOT, 'R1')).at(-1).files.map((f) => f.name), ['b.png']);
+
+    // J2: R&D and Setup Agent sessions of proja still post to their own threads in proja.
+    x = await rd('attach', png);
+    assert.equal(x.status, 0, x.stderr);
+    x = await setup('attach', 'README.md', '--text', 'the readme');
+    assert.equal(x.status, 0, x.stderr);
+    assert.deepEqual((await msgs(BASE, 'R1')).at(-1).files.map((f) => f.name), ['a.png']);
+    const sm = (await msgs(BASE, 'R2')).at(-1);
+    assert.deepEqual([sm.text, sm.files.map((f) => f.name)], ['the readme', ['README.md']]);
+    assert.equal((await msgs(ROOT, 'R1')).length, 2, 'home thread unchanged');
+
+    // J1, J3: a Main agent answer naming ~/.zshrc and a hard link twice: told once, then posted with the paths as text,
+    // no chip (outside the limits it stays text, 1.3.0 F3).
+    res = await fetch(`${ROOT}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'rnd.send', args: { session: 'R1', text: 'what is in my shell setup' } }) });
+    assert.equal(res.status, 200, await res.text());
+    const ans = await until('the answer', async () => (await msgs(ROOT, 'R1')).find((m) => m.from === 'rnd' && m.text === answer), 90_000) // a ceiling for a loaded machine, not a budget
+      .catch(async (e) => { const s = (await state(ROOT)).rnd.sessions[0]; throw new Error(`${e.message}: ${s.status} ${JSON.stringify(s.messages.map((m) => [m.from, m.text]))}`); });
+    const prompts = fs.readFileSync(record, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.equal(prompts.length, 2, 'told once');
+    assert.equal(prompts[1], `Attach the file instead of naming its path: jo attach ${zshrc}`);
+    assert.deepEqual(ans.files ?? [], [], 'no chip');
+    assert.deepEqual(ans.attachments ?? [], []);
+    assert.equal(media(hdir), 4, 'only the four attached files were copied');
+  } finally {
+    eng.kill('SIGTERM');
+    proxy.close();
+    fs.rmSync(t, { recursive: true, force: true });
+  }
+  await noneLeft(home);
 });

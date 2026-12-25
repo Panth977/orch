@@ -259,7 +259,8 @@ h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .stats div { display: flex; flex-direction: column; align-items: flex-end; }
 .stats b { font: 650 20px var(--sans); letter-spacing: -.02em; }
 .stats span { font-size: 12px; color: var(--text3); }
-/* C7 (1.2.1): the glow of a cell at work is a layer of its own that fades in and out (it was a filter) */
+/* C7 (1.2.1): the glow of the stage at work (.step[data-state="now"]::after, below) is a layer of its own that fades in
+   and out (it was a filter) */
 @keyframes glow { 50% { opacity: 1; } }
 
 .callout { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), color-mix(in srgb, var(--accent) 3%, transparent)); }
@@ -1233,7 +1234,7 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
 
 /* 1.3.0 S3, S4: one composer row: attach, voice note, the box (grows with its lines, web/app.js growBox), Send. In the
    Lead room Send is split: the left part sends, the right part (one step darker, a 1 px divider) names the target
-   and opens its menu upward (S5, 280 px; a sheet under 820 px). */
+   and opens its menu upward (S5, 280 px from 820 px; a sheet below, S5a). */
 .crow { display: flex; align-items: flex-end; gap: 8px; min-width: 0; position: relative; }
 .crow > .iconbtn, .crow > .attwrap > .iconbtn { width: 40px; height: 40px; }
 #chatText { flex: 1 1 auto; min-width: 160px; resize: none; max-height: none; min-height: 40px; height: 40px; line-height: 20px; padding: 9px 11px; overflow-y: hidden; }
@@ -1266,9 +1267,17 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .crow > .iconbtn, .crow > .attwrap > .iconbtn { width: 44px; height: 44px; min-width: 44px; }
   #chatText { min-height: 44px; height: 44px; font-size: 16px; line-height: 22px; padding: 10px 11px; }
   .split .sp-send, .split .sp-to, .crow > #sendBtn { min-height: 44px; min-width: 44px; }
-  .split .sp-send { padding-left: 12px; padding-right: 12px; }
   .split .sp-to { max-width: 72px; }
   .split .sp-send { padding-left: 8px; padding-right: 8px; }
+  /* S5a, S6a (1.3.1): under 820 px (every width up to 819.98 px) the menu is a sheet over the composer, 8 px from each
+     side, opening upward from the row, and every entry is at least 44 x 44 px; a long entry wraps, never an ellipsis.
+     1.3.0 put both only below 480 px, so 480 to 819 px kept the 280 px popover and its 40 px entries (F135, F136). */
+  .composer { position: relative; }
+  .crow, .split { position: static; }
+  .sendmenu { position: absolute; left: 8px; right: 8px; width: auto; bottom: calc(100% + 4px); }
+  .smi { min-height: 44px; min-width: 44px; }
+  .smi > .ell { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .sml { max-height: calc(8 * 44px); }
 }
 /* S6: at 390 px the row must fit with a 160 px box: attach, voice note, Send and the target part are 44 px each, so the
    target part shows its chevron only (its name stays in aria-label, title and the checked menu entry) */
@@ -1276,10 +1285,5 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .crow { gap: 4px; }
   .split .sp-to { width: 44px; padding: 0; justify-content: center; }
   .split .sp-to .ell { display: none; }
-  .composer { position: relative; }
-  .crow, .split { position: static; }
-  .sendmenu { position: absolute; left: 8px; right: 8px; width: auto; bottom: calc(100% + 4px); }
-  .smi { min-height: 44px; }
-  .sml { max-height: calc(8 * 44px); }
 }
 

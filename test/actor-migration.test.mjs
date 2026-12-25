@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -15,6 +16,9 @@ import { migrateOwnerKind, newState, openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A port the system gives (listen on 0 on 0.0.0.0, like the engine), only >= 50000: no test file picks a fixed range
+// there, so two files running at once never meet on one (1.3.1 C3).
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
 const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
 const OLD = 'panth';
@@ -108,7 +112,7 @@ test('the engine migrates home, proja and projb at its first start and logs each
 
   const logFile = path.join(home, 'engine.log');
   const start = async (from) => {
-    const port = 49000 + Math.floor(Math.random() * 900);
+    const port = await freePort(); // the test reads the log, not the API: a port taken in between shows as no line
     const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
     const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
     const end = Date.now() + 30_000;
@@ -215,7 +219,7 @@ test('R1c: the engine logs the remaining resolved_by count for a store 1.1.0 mig
   fs.writeFileSync(path.join(sd, 'state.pre-1.1.0.json'), 'as 1.0.3 left it');
   const logFile = path.join(home, 'engine.log');
   const start = async (from) => {
-    const port = 49000 + Math.floor(Math.random() * 900);
+    const port = await freePort(); // the test reads the log, not the API: a port taken in between shows as no line
     const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
     const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
     const end = Date.now() + 30_000;

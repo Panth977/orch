@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -17,6 +19,39 @@ import { openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A port the system gives (listen on 0 on 0.0.0.0, like the engine), only >= 50000: no test file picks a fixed range
+// there, so two files running at once never meet on one (1.3.1 C3). The engine counts as started only when the state
+// it serves names its own pid; else it starts again on new ports (another run may have taken one in between).
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
+/** start(port, httpsPort) spawns the engine; answers { eng, port, httpsPort } once /api/state names eng's pid. */
+async function engineOn(start) {
+  for (let i = 0; i < 6; i++) {
+    const [port, httpsPort] = [await freePort(), await freePort()];
+    const eng = start(port, httpsPort);
+    let gone = false;
+    const done = new Promise((r) => eng.on('exit', () => { gone = true; r(); }));
+    const end = Date.now() + 60_000;
+    while (!gone && Date.now() < end) {
+      try { if ((await (await fetch(`http://127.0.0.1:${port}/api/state`)).json()).state.engine.pid === eng.pid) return { eng, port, httpsPort }; } catch {}
+      await sleep(150);
+    }
+    eng.kill('SIGTERM');
+    await done; // its pid file goes with it: the next start would refuse while it stands
+  }
+  throw new Error('the scratch engine did not start');
+}
+// fetch with a new connection each time: a spawnSync (jo) blocks this process for seconds on a loaded machine, the
+// engine closes a kept-alive socket meanwhile and the next request got ECONNRESET ("fetch failed", 1.3.1 M497).
+const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false }, (res) => {
+    const parts = [];
+    res.on('data', (d) => parts.push(d));
+    res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ ok: res.statusCode < 300, status: res.statusCode, headers: { get: (k) => res.headers[k.toLowerCase()] ?? null }, text: async () => text, json: async () => JSON.parse(text) }); });
+    res.on('error', bad);
+  });
+  r.on('error', bad);
+  r.end(body);
+});
 const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
 const REFUSED = 'Only the owner changes orch-wide settings.';
@@ -29,7 +64,6 @@ test('the lead is refused; every other actor kind reads the settings', () => {
 
 test('settings.show and settings.set through the engine with real tokens, on the root and on /p/<id>', { timeout: 120_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-routing-'));
-  const port = 49000 + Math.floor(Math.random() * 900);
   const home = path.join(dir, 'home');
   const repo = path.join(dir, 'repos', 'projA');
   fs.mkdirSync(repo, { recursive: true });
@@ -51,8 +85,7 @@ test('settings.show and settings.set through the engine with real tokens, on the
   const brain = path.join(dir, 'brain.mjs');
   fs.writeFileSync(brain, `#!/usr/bin/env node\nimport fs from 'node:fs';\nfs.appendFileSync(${JSON.stringify(seen)}, JSON.stringify({ clone: process.env.RND_CLONE, token: process.env.JO_TOKEN }) + '\\n');\nprocess.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0, result: 'ok' }) + '\\n');\n`);
   fs.chmodSync(brain, 0o755);
-  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: brain, JO_TICK_MS: '200', JO_BELL_CMD: '' });
-  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: brain, JO_TICK_MS: '200', JO_BELL_CMD: '' }), stdio: 'ignore' }));
   const ROOT = `http://127.0.0.1:${port}`;
   const URLS = [ROOT, `${ROOT}/p/proja`];
   const cmd = async (base, name, args, token, extra = {}) => {
@@ -111,7 +144,7 @@ test('settings.show and settings.set through the engine with real tokens, on the
     for (const base of URLS) assert.equal((await cmd(base, 'todo.set', { items: 'a | b | c' }, 'tok-developer-2')).status, 200, base);
   } finally {
     eng.kill('SIGTERM');
-    await sleep(300);
+    if (eng.exitCode == null && eng.signalCode == null) await new Promise((r) => eng.once('exit', r)); // gone before its folder is
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

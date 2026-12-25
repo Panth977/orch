@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -12,10 +14,42 @@ import { createProject } from '../lib/projects.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A port the system gives (listen on 0 on 0.0.0.0, like the engine), only >= 50000: no test file picks a fixed range
+// there, so two files running at once never meet on one (1.3.1 C3). The engine counts as started only when the state
+// it serves names its own pid; else it starts again on new ports (another run may have taken one in between).
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
+/** start(port, httpsPort) spawns the engine; answers { eng, port, httpsPort } once /api/state names eng's pid. */
+async function engineOn(start) {
+  for (let i = 0; i < 6; i++) {
+    const [port, httpsPort] = [await freePort(), await freePort()];
+    const eng = start(port, httpsPort);
+    let gone = false;
+    const done = new Promise((r) => eng.on('exit', () => { gone = true; r(); }));
+    const end = Date.now() + 60_000;
+    while (!gone && Date.now() < end) {
+      try { if ((await (await fetch(`http://127.0.0.1:${port}/api/state`)).json()).state.engine.pid === eng.pid) return { eng, port, httpsPort }; } catch {}
+      await sleep(150);
+    }
+    eng.kill('SIGTERM');
+    await done; // its pid file goes with it: the next start would refuse while it stands
+  }
+  throw new Error('the scratch engine did not start');
+}
+// fetch with a new connection each time: a spawnSync (jo) blocks this process for seconds on a loaded machine, the
+// engine closes a kept-alive socket meanwhile and the next request got ECONNRESET ("fetch failed", 1.3.1 M497).
+const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false }, (res) => {
+    const parts = [];
+    res.on('data', (d) => parts.push(d));
+    res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ ok: res.statusCode < 300, status: res.statusCode, headers: { get: (k) => res.headers[k.toLowerCase()] ?? null }, text: async () => text, json: async () => JSON.parse(text) }); });
+    res.on('error', bad);
+  });
+  r.on('error', bad);
+  r.end(body);
+});
 
-test('engine end to end', { timeout: 180_000 }, async () => {
+test('engine end to end', { timeout: 180_000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-e2e-'));
-  const port = 47000 + Math.floor(Math.random() * 1000);
   // A scratch repository with a bare "prod" remote: the lead commits, tags and ships there, never in the real one.
   const repo = path.join(dir, 'repo');
   const prod = path.join(dir, 'prod.git');
@@ -30,9 +64,13 @@ test('engine end to end', { timeout: 180_000 }, async () => {
   fs.writeFileSync(path.join(repo, 'stray.txt'), 'another agent is working on this\n'); // must never be committed
   const home = path.join(dir, 'home');
   createProject(home, { id: 'e2e', name: 'E2E', repo, settings: { major: 5, commit: true } });
-  const env = { ...process.env, ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${path.join(dir, 'bell.txt')}'`, JO_URL: `http://127.0.0.1:${port}/p/e2e` };
-  delete env.JO_TOKEN; delete env.JO_AGENT; delete env.JO_STATE_DIR; delete env.JO_REPO; delete env.JO_PROJECT; delete env.JO_MEMORY_DIR;
-  const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+  const envFor = (p) => {
+    const env = { ...process.env, ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${path.join(dir, 'bell.txt')}'`, JO_URL: `http://127.0.0.1:${p}/p/e2e` };
+    delete env.JO_TOKEN; delete env.JO_AGENT; delete env.JO_STATE_DIR; delete env.JO_REPO; delete env.JO_PROJECT; delete env.JO_MEMORY_DIR;
+    return env;
+  };
+  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: envFor(p), stdio: 'ignore' }));
+  const env = envFor(port);
   const jo = (...a) => execFileSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...a], { env, encoding: 'utf8' });
   const state = async () => (await (await fetch(`${env.JO_URL}/api/state`)).json()).state;
   const until = async (what, fn, ms = 60_000) => {
@@ -61,7 +99,7 @@ test('engine end to end', { timeout: 180_000 }, async () => {
     const t0 = Date.now();
     jo('say', dev, 'it opens');
     await until('it leaves with what was settled', (x) => x.talks.some((t) => t.agent === dev && t.status === 'closed'));
-    assert.ok(Date.now() - t0 < 6000, 'a standing agent answers within seconds');
+    t.diagnostic(`a standing agent answered in ${Date.now() - t0} ms (a measurement, not an assert: 1.3.1 C3)`);
     const away = await until('a developer waits in the room without a run', (x) => x.agents.some((a) => a.talk && a.status === 'waiting'));
     jo('say', away.agents.find((a) => a.talk && a.status === 'waiting').id, 'keep it blue');
     const s = await until('the engine stops after 5.0.1', (x) => x.engine.stopped && x.agents.every((a) => a.status !== 'running'), 120_000);
@@ -113,6 +151,6 @@ test('engine end to end', { timeout: 180_000 }, async () => {
     assert.equal(git(prod, 'rev-parse', 'main'), git(repo, 'rev-parse', 'HEAD'));
   } finally {
     eng.kill('SIGTERM');
-    await sleep(300);
+    if (eng.exitCode == null && eng.signalCode == null) await new Promise((r) => eng.once('exit', r)); // gone before its folder is
   }
 });

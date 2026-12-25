@@ -38,8 +38,9 @@
 //   (not checked: thread post, remark, task remark, ops done). The owner's messages while you work come into your
 //   session as a user message that says who wrote and where to answer.
 //   jo attach <path> [<path>...] [--text "one line"]   an R&D, Main agent or Setup thread: one message with the files
-//                                                 as chips (1-5 files of at most 20 MB, from the repository, the clone or
-//                                                 a temp folder; copied at once). Refusals: No such file: <path> | Not a
+//                                                 as chips (1-5 files of at most 20 MB, copied at once; temp folder or
+//                                                 repository; no hard links. The Main agent posts to its home thread
+//                                                 wherever the shell is). Refusals: No such file: <path> | Not a
 //                                                 file: <path> | <name> is over 20 MB | At most 5 files per jo attach |
 //                                                 Attach files from the repository or a temp folder: <path>
 //   jo read <doc.html|doc folder> [--all]         a document as compact Markdown (read documents this way, not raw HTML)
@@ -284,9 +285,12 @@ async function main() {
     case 'wait': return waitFor();
     case 'video': return videoCmd(pos[1], flags);
     case 'lead-message': return leadMessage();
-    case 'attach': { // the Main agent has no project: its thread is home's
+    case 'attach': { // the Main agent has no project: its thread is home's, wherever its shell is (1.3.1 J2)
       const args = { paths: pos.slice(1).map((f) => (f.startsWith('~/') ? path.join(os.homedir(), f.slice(2)) : path.resolve(f))), text: flags.text };
-      return BASE ? cmd('attach', args) : console.log(JSON.stringify(await homeCmd('attach', args), null, 2));
+      // A home session has JO_HOME_URL and no JO_URL (lib/rnd.mjs): BASE then comes from the cwd, and a project
+      // repository there sent the home token to /p/<id>, which answered 401 (F123).
+      const home = process.env.JO_HOME_URL && !process.env.JO_URL;
+      return BASE && !home ? cmd('attach', args) : console.log(JSON.stringify(await homeCmd('attach', args), null, 2));
     }
     case 'remark': return cmd('remark', { to: flags.to, text: flags.text ?? pos.slice(1).join(' '), task: flags.task, refs: flags.refs, release: flags.release });
     case 'chat': return chat();
