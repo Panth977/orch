@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.1.1</p>
+  <p class="sub">Orch · CLI and API · as of 1.2.3</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
@@ -21,10 +21,25 @@
     <tr><td>Addresses</td><td><code>jo url</code> prints the secure name first; <code>jo project open</code> opens it.</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Every change</td><td><code>POST /api/cmd { name, args, cid }</code>; a client id is applied once.</td><td><code>lib/server.mjs</code>, <code>lib/commands.mjs</code></td></tr>
     <tr><td>Who may do what</td><td>Checked in each command; a refusal says why. The owner is the actor kind <code>owner</code>.</td><td><code>allow(actor, ...)</code> in <code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
-    <tr><td>File links</td><td><code>/file/</code> and <code>/media/</code>: 200 for a normal file, 404 for a symlink or a missing file, 400 for a malformed name, never 500.</td><td><code>fileName</code>, <code>openPlain</code> in <code>lib/server.mjs</code></td></tr>
-    <tr><td>Task paths</td><td><code>jo task add|update --paths</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path and a path that matches nothing; at commit the lead notes an owned path that matches nothing.</td><td><code>checkPaths</code> in <code>lib/commands.mjs</code>, <code>lib/git.mjs</code>, <code>lib/lead.mjs</code></td></tr>
-    <tr><td>Value flags</td><td>A flag that takes a value, given none, exits 1 with <code>--&lt;flag&gt; needs a value (use --&lt;flag&gt; '' to remove it)</code> and sends nothing.</td><td><code>bin/jo.mjs</code></td></tr>
+    <tr><td>R&amp;D messages</td><td><code>jo lead-message</code> from a project's R&amp;D thread only: 1 to 4000 characters, up to 5 files of 20 MB, at most 10 waiting per project. Nothing is delivered until the owner decides on the page (<code>lead.approve</code>, Edit then approve, <code>lead.reject</code>).</td><td><code>lead.message</code>, <code>lead.list</code>, <code>lead.approve</code>, <code>lead.reject</code> in <code>lib/commands.mjs</code>; <code>bin/jo.mjs</code></td></tr>
+    <tr><td>Who decides an R&amp;D message</td><td>The owner only. A tokenless decision from any process an agent session started (at any depth) is refused 400 <code>Only the owner can decide an R&amp;D message, on the page.</code>; so is a sender not placed within 1 s, and the main orch.</td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Writes from a browser</td><td>A <code>POST</code> with <code>Origin</code> null or another host, or <code>Sec-Fetch-Site: cross-site</code>, answers 403 <code>Writes come only from the orch page itself.</code></td><td><code>lib/server.mjs</code></td></tr>
+    <tr><td>Attachments in the payload</td><td>Stored as path strings; the payload adds <code>files: [{ name, url, bytes, kind }]</code> beside them, and <code>videoFile</code>.</td><td><code>lib/server.mjs</code></td></tr>
+    <tr><td>Counts</td><td>Home <code>/api/state</code> <code>projects[].running</code> and <code>waiting</code> (R&amp;D messages included), the numbers every badge shows.</td><td><code>lib/home.mjs</code>, <code>lib/engine.mjs</code></td></tr>
+    <tr><td>File links</td><td><code>/file/</code> serves every kind (pages sandboxed, text as text, zip and unknown as a download) and <code>/media/</code>: 200 for a normal file, 404 for a symlink or a missing file, 400 for a malformed name, never 500.</td><td><code>fileName</code>, <code>openPlain</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Bad paths</td><td>A path that does not decode answers 400 <code>bad path</code> on every route; the engine stays up.</td><td><code>lib/engine.mjs</code>, <code>lib/server.mjs</code></td></tr>
+    <tr><td>Task paths</td><td><code>jo task add|update --paths</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path, a path that matches nothing and a path that leaves the repository through a link; at commit the lead notes an owned path that matches nothing.</td><td><code>checkPaths</code> in <code>lib/commands.mjs</code>, <code>lib/git.mjs</code>, <code>lib/lead.mjs</code></td></tr>
+    <tr><td>Value flags</td><td>A flag that takes a value, given none, exits 1 with <code>--&lt;flag&gt; needs a value (use --&lt;flag&gt; '' to remove it)</code> and sends nothing (<code>--to</code> and <code>--kind</code> of <code>jo lead-message</code> too).</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Answer rules deploy step</td><td><code>bin/answer-rules.mjs</code> appends R1-R5 to every Persona Memory once.</td><td><code>bin/answer-rules.mjs</code></td></tr>
+  </table>
+
+  <h3>What 1.2.x added</h3>
+  <table>
+    <tr><th>Release</th><th>Here</th></tr>
+    <tr><td>1.2.0</td><td><code>jo lead-message</code> and the four <code>lead.*</code> commands; the POST Origin check; <code>files</code> objects and <code>videoFile</code>; <code>/file/</code> for every kind; <code>running</code> and <code>waiting</code> in home <code>/api/state</code>; X1 <code>bad path</code>; X2 link paths refused; X5 no video left by a refused command; X7 refusal times as <code>at</code>; X9 <code>jo story</code> keys.</td></tr>
+    <tr><td>1.2.1</td><td>A tokenless decision from a process the engine started is refused; the X2 text has no full stop.</td></tr>
+    <tr><td>1.2.2</td><td>The main orch is named under the same refusal; <code>running</code> counts agents waiting for the owner in the room.</td></tr>
+    <tr><td>1.2.3</td><td>"At any depth", also a process that starts a session of its own or drops its environment (the agent mark, see <a href="agents-at-runtime.html">Agents at runtime</a>).</td></tr>
   </table>
 
   <h2>jo</h2>
@@ -40,6 +55,7 @@
     <tr><td>Developer</td><td><code>task reject|remark</code>, <code>ops done|fail</code></td></tr>
     <tr><td>QAQC</td><td><code>qaqc verdict</code>, <code>bug confirm</code></td></tr>
     <tr><td>Setup Agent</td><td><code>setup done --major N --summary</code></td></tr>
+    <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code></td></tr>
     <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>setup reopen</code></td></tr>
   </table>
 
@@ -88,7 +104,9 @@ $ echo $?
 $ jo project update proja --ship ''   # removes the project setting
 $ jo project update proja --logo
 --logo needs a value (use --logo '' to remove it)
-$ jo project update proja --logo ''   # clears the logo</code></pre>
+$ jo project update proja --logo ''   # clears the logo
+$ jo lead-message --to
+--to needs a value (use --to '' to remove it)</code></pre>
 
   <h3>Task paths</h3>
   <p><code>jo task add</code> and <code>jo task update --paths</code> check every path in the engine command
@@ -102,18 +120,103 @@ $ jo project update proja --logo ''   # clears the logo</code></pre>
     <tr><td>A prefix or anything else that matches nothing (<code>test/page</code>, <code>a.b/c</code>)</td><td>No</td><td><code>Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /</code></td></tr>
     <tr><td>Absolute, or with a <code>..</code> part</td><td>No</td><td><code>Path "/x/y" must be inside the repository</code></td></tr>
     <tr><td>With <code>*</code>, <code>?</code> or <code>[</code></td><td>No</td><td><code>Path "web/*.png" has a wildcard: name each file</code></td></tr>
+    <tr><td>Through a link that leaves the repository (<code>outlink/</code>, also deeper: <code>web/out/x</code>); a link that stays inside is accepted</td><td>No</td><td><code>Path "outlink/" leaves the repository through a link</code> (no full stop)</td></tr>
   </table>
   <p>At the build commit, for each owned path that matches no file (an old task, a deleted file), the lead posts one
   thread note and the commit goes on (<code>lib/git.mjs</code>, <code>lib/lead.mjs</code>):
   <code>Commit: T3 owns test/page, which matches nothing; nothing from it was committed.</code></p>
+
+  <h2>R&amp;D messages to a Lead room</h2>
+  <p>A project's R&amp;D thread can write to any project's Lead room (its own included) with <code>jo lead-message</code>
+  (engine command <code>lead.message</code>, run in the sending project). The message waits until the owner decides on the
+  page; then it lands once in the target's Lead room, where the lead takes it like the owner's own feature or bug. Full
+  reference: <code>docs/cli.html</code> (<code>#lead-message</code>) and <code>docs/api.html</code> (<code>#lead</code>).</p>
+  <pre><code>$ jo lead-message --to projb --kind bug "Beta's 1.1 numbers differ from Alpha's" --file shots/numbers.png
+{ "id": "RM3", "status": "waiting", "to": "projb",
+  "note": "Waits for the owner to approve it on the page. You are told the outcome." }
+
+$ jo lead-message --list           # the last 50, newest last
+RM3  to projb  bug  sent as C51  18:06  (thread R1)</code></pre>
+  <table>
+    <tr><th>Rule</th><th>Value</th></tr>
+    <tr><td><code>--to</code></td><td>A project id from <code>jo project list</code>, not archived (ids are lowercase slugs: <code>proja</code>, <code>projb</code>); <code>--to .</code> = this project</td></tr>
+    <tr><td><code>--kind</code></td><td><code>feature</code> (when absent) or <code>bug</code></td></tr>
+    <tr><td>Text</td><td>1 to 4000 characters after trimming</td></tr>
+    <tr><td><code>--file</code></td><td>Repeated, up to 5; each a plain file of at most 20 MB inside the thread's clone (relative or absolute); copied at once as <code>lm-&lt;ms&gt;-&lt;n&gt;-&lt;name&gt;</code> into the sender's <code>state/media/</code> (never overwrites), copied again into the target's media at delivery</td></tr>
+    <tr><td>Waiting</td><td>At most 10 per project</td></tr>
+    <tr><td>Id</td><td><code>RM&lt;n&gt;</code>, counted per sending project (<code>state.seq.leadMessage</code>), never used again</td></tr>
+  </table>
+  <p>Every refusal exits 1 (the API answers 400) and stores nothing:</p>
+  <table>
+    <tr><th>Case</th><th>Text</th></tr>
+    <tr><td>Not a project's R&amp;D thread (a release agent, the Setup Agent, the Main agent, the main orch, the owner; also at home)</td><td><code>Only a project's R&amp;D thread sends a message to a Lead room.</code></td></tr>
+    <tr><td><code>--to</code> unknown or archived</td><td><code>No project projx to send to (jo project list shows them).</code></td></tr>
+    <tr><td><code>--to</code> or <code>--kind</code> without a value</td><td><code>--to needs a value (use --to '' to remove it)</code></td></tr>
+    <tr><td>Empty text</td><td><code>The message is empty.</code></td></tr>
+    <tr><td>Over 4000 characters</td><td><code>The message is 4210 characters; at most 4000.</code></td></tr>
+    <tr><td>Bad kind</td><td><code>--kind is feature or bug.</code></td></tr>
+    <tr><td>Files</td><td><code>At most 5 files.</code> / <code>shot.png is 31 MB; at most 20 MB.</code> / <code>../x is outside your clone.</code> (a link that leaves it too, or a clone that is itself a link) / <code>shot.png does not exist.</code> / <code>sub is not a file.</code></td></tr>
+    <tr><td>10 already wait</td><td><code>10 messages already wait for the owner; send more once they are decided.</code></td></tr>
+    <tr><td>The same text to the same project waits</td><td><code>The same message to projb already waits (RM3).</code></td></tr>
+  </table>
+
+  <h3>Deciding: approve, edit then approve, reject</h3>
+  <p>The owner decides on the approval card in the R&amp;D thread the message came from. The page sends the command with a
+  <code>cid</code>, so a retry delivers once. Decisions need orch running (the card is disabled offline, never queued).</p>
+  <table>
+    <tr><th>Command</th><th>Args</th><th>What it does</th></tr>
+    <tr><td><code>lead.approve</code></td><td><code>{ id }</code></td><td>Puts one item in the target's chat (<code>from: "rnd"</code>, <code>approvedBy: "owner"</code>, <code>via: { project, thread, id }</code>); the thread line <code>RM3 sent to Beta as C51</code></td></tr>
+    <tr><td>Edit then approve</td><td><code>lead.approve { id, text, kind }</code></td><td>The same text rules; <code>via.edited</code>; line <code>RM3 sent to Beta, edited by the owner</code></td></tr>
+    <tr><td><code>lead.reject</code></td><td><code>{ id, reason? }</code>, reason up to 500 characters</td><td>Line <code>RM3 rejected: &lt;reason&gt;</code></td></tr>
+  </table>
+  <table>
+    <tr><th>Decision refused</th><th>Text</th></tr>
+    <tr><td>Already decided</td><td><code>RM3 is already sent (18:06).</code> / <code>RM3 is already rejected (18:08).</code> (with <code>at</code>)</td></tr>
+    <tr><td>Target archived or deleted</td><td><code>Beta is archived; the message cannot be delivered.</code> (only Reject is left)</td></tr>
+    <tr><td>No such message</td><td><code>No message RM9 here.</code></td></tr>
+    <tr><td>Reason too long</td><td><code>The reason is 501 characters; at most 500.</code></td></tr>
+    <tr><td>An agent, the R&amp;D thread itself (a token)</td><td><code>Only the owner approves a message to a Lead room.</code></td></tr>
+    <tr><td>The Main agent, the main orch, anything tokenless from an agent's process, a sender not placed within 1 s</td><td><code>Only the owner can decide an R&amp;D message, on the page.</code></td></tr>
+  </table>
+  <div class="mocks">
+    <div class="desk" style="width:440px;height:auto">
+      <b>R&amp;D · Check 1.1 numbers</b> <span style="color:#8a94a2">thread R1</span>
+      <div style="margin-top:8px;border:1px solid #2a313c;border-radius:10px;padding:10px;background:#151a21">
+        <div><b>Bug to Beta's Lead room</b> <span style="color:#8a94a2">RM3 · 18:04</span></div>
+        <div style="margin-top:6px;border-left:2px solid #363e4a;padding-left:8px">Beta's 1.1 numbers differ from Alpha's.</div>
+        <div style="margin-top:6px"><span style="border:1px solid #2a313c;border-radius:6px;padding:2px 8px">numbers.png · Image · 1.2 MB</span></div>
+        <div style="margin-top:10px"><span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:3px 12px">Approve</span> <span style="border:1px solid #363e4a;border-radius:6px;padding:3px 12px">Edit</span> <span style="border:1px solid #363e4a;border-radius:6px;padding:3px 12px">Reject</span></div>
+      </div>
+      <div style="margin-top:8px;color:#4cc38a">Sent to Beta · 18:06 · C51</div>
+    </div>
+  </div>
+  <p class="caption">The approval card in the R&amp;D thread, and the chip it becomes once approved.</p>
+
+  <h3>Who decides: the tokenless rule</h3>
+  <p>A tokenless <code>POST /api/cmd</code> (root and <code>/p/&lt;id&gt;/</code>, http and https) from any process an agent
+  session started, at any depth, with or without a session of its own, environment kept or dropped, system program or
+  not, is never the owner. For <code>lead.approve</code>, <code>lead.reject</code> and Edit then approve it is refused 400,
+  before the command runs, with <code>Only the owner can decide an R&amp;D message, on the page.</code> (constant
+  <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code>): 0 deliveries, the message stays waiting.</p>
+  <table>
+    <tr><th>Sender</th><th>Answer</th></tr>
+    <tr><td>A process an agent session started (job, R&amp;D, Setup, Main agent, main orch), at any depth</td><td>400 refusal; <code>engine.log</code>: <code>lead.approve RM3 refused: tokenless sender is agent</code></td></tr>
+    <tr><td>A sender the engine cannot place within 1 s (<code>ORIGIN_MS</code> 1000)</td><td>400 refusal; <code>engine.log</code>: <code>... refused: tokenless sender is not known within 1 s</code></td></tr>
+    <tr><td>Header <code>x-jo-actor: main</code> (the main orch), or <code>main</code> / <code>owner</code> from an agent's child</td><td>400 refusal</td></tr>
+    <tr><td>The owner: the page (desktop browser on this machine, phone on the secure name), jo or curl from a terminal they opened, a background job of that shell</td><td>Decided, delivered once</td></tr>
+    <tr><td>Any other tokenless command from this machine</td><td>Works as before</td></tr>
+  </table>
+  <p>How a process is placed (the agent mark, nice 11) is on <a href="agents-at-runtime.html">Agents at runtime</a>.
+  Known limit: a decision handed to another service that starts it fresh under launchd (<code>launchctl submit</code>,
+  <code>at</code>, <code>osascript</code>, <code>open -a Terminal</code>, the owner's tmux server) is not caught.</p>
 
   <h2>HTTP API</h2>
   <p>Per scope (<code>lib/server.mjs</code>), each under its own prefix (<code>/</code>, <code>/p/&lt;id&gt;/</code>,
   <code>/demo/</code>); full list in <code>docs/api.html</code>.</p>
   <table>
     <tr><th>Route</th><th>What</th></tr>
-    <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE). Every scope but the demo carries <code>orch: { settings, found, secure, httpPort, httpsPort }</code>: the orch-wide settings, whether the four tool paths exist, the secure name (<code>{ url, until }</code> or <code>null</code>), the ports.</td></tr>
-    <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid? }</code>: every change. Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a cid already applied, or 400 <code>{ error }</code>.</td></tr>
+    <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE). Every scope but the demo carries <code>orch: { settings, found, secure, httpPort, httpsPort }</code>: the orch-wide settings, whether the four tool paths exist, the secure name (<code>{ url, until }</code> or <code>null</code>), the ports. Home adds <code>projects[]</code> with the counts below; a project's <code>state.leadMessages</code> lists its R&amp;D messages.</td></tr>
+    <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid? }</code>: every change. Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a cid already applied, or 400 <code>{ error }</code>; a refusal whose text names a time (<code>RM3 is already sent (18:06).</code>) also carries <code>at</code> (ISO), so the page shows it in browser time. A refused command that carried a video leaves no <code>q-*.html</code> in <code>state/media/</code>. A cross-site POST answers 403 (below).</td></tr>
     <tr><td><code>/api/log/&lt;agent&gt;</code></td><td>An agent's run log, readable.</td></tr>
     <tr><td><code>/api/docs</code>, <code>/api/persona</code>, <code>/api/memory</code></td><td>Document pages, a persona's starter context, memory files.</td></tr>
     <tr><td><code>/file/&lt;name&gt;</code>, <code>/media/&lt;name&gt;</code></td><td>Thread files and media pages, on the root and on <code>/p/&lt;id&gt;/</code>; see the table below.</td></tr>
@@ -121,6 +224,23 @@ $ jo project update proja --logo ''   # clears the logo</code></pre>
     <tr><td><code>/api/room/next</code></td><td>The held request behind <code>jo room wait</code>.</td></tr>
     <tr><td><code>/api/tts</code>, <code>/api/tts/voices</code></td><td>The orch-wide read-aloud voice (the same in every scope) and Kokoro's voices.</td></tr>
   </table>
+
+  <h3>Counts and attachment info in /api/state</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td><code>projects[].running</code> (home)</td><td>Agents with a live session plus agents waiting for the owner in the room (status <code>waiting</code>, talk open); the same number as the sidebar, top bar, switcher, Settings &gt; Engine and home card</td></tr>
+    <tr><td><code>projects[].waiting</code> (home)</td><td>Open questions + agents waiting in the room + waiting R&amp;D messages; <code>asks</code> without the messages, <code>lead_waiting</code> the messages alone</td></tr>
+    <tr><td><code>chat[].files</code>, <code>rnd.sessions[].messages[].files</code></td><td><code>[{ name, url, bytes, kind }]</code> beside the stored path strings in <code>attachments</code>: <code>name</code> without the upload time, <code>url</code> absolute (<code>/p/&lt;id&gt;/file/&lt;name&gt;</code> or <code>/media/</code>), <code>bytes</code> null when missing, <code>kind</code> image, video, page, pdf, text, archive or file</td></tr>
+    <tr><td><code>videoFile</code></td><td>The same object (kind video) on chat items, questions, R&amp;D messages and release stories with a video page</td></tr>
+    <tr><td><code>state.leadMessages[].files</code></td><td>Objects only</td></tr>
+  </table>
+  <p>Nothing of it is stored; the page reads <code>m.files ?? m.attachments</code>, so it works on an older <code>lib/</code>.</p>
+
+  <h3>Writes from a browser: the Origin check</h3>
+  <p>Every <code>POST</code> whose <code>Origin</code> is <code>null</code> or another host, or whose <code>Sec-Fetch-Site</code>
+  is <code>cross-site</code>, answers 403 <code>Writes come only from the orch page itself.</code>, whatever the address.
+  A document, video page or attached HTML file the page shows runs sandboxed (<code>Origin: null</code>), so it cannot write
+  as the owner. The page sends its own Origin; jo and agents send none and are unchanged.</p>
 
   <h3>File links</h3>
   <p><code>lib/server.mjs</code> checks the name (<code>fileName</code>) and opens the file without following links
@@ -130,11 +250,21 @@ $ jo project update proja --logo ''   # clears the logo</code></pre>
     <tr><td>A normal file inside its folder</td><td>200, the file</td></tr>
     <tr><td>No such file</td><td>404 <code>Not found</code></td></tr>
     <tr><td>A symlink, or a name whose real path leaves the folder</td><td>404 <code>Not found</code> (not told apart from missing)</td></tr>
-    <tr><td>Malformed: bad percent-encoding (<code>%E0%A4%A</code>), a NUL byte, a <code>..</code> part, a backslash, empty</td><td>400 <code>Bad file name</code></td></tr>
-    <tr><td><code>/media/</code> with a name not ending in <code>.html</code></td><td>404</td></tr>
+    <tr><td>Malformed: a NUL byte, a <code>..</code> part, a slash or backslash, empty</td><td>400 <code>Bad file name</code></td></tr>
+    <tr><td>A name the route does not serve (another extension)</td><td>404 <code>Not found</code></td></tr>
+    <tr><td>Bad percent-encoding (<code>%</code>, <code>%zz</code>, <code>%E0%A4</code>) on any route: <code>/p/&lt;id&gt;/...</code>, <code>/doc/</code>, <code>/logo/</code>, <code>/file/</code>, <code>/media/</code>, <code>/docs/</code>, the root, forms</td><td>400 <code>bad path</code>, checked before routing; the engine stays up (<code>test/bad-path.test.mjs</code>)</td></tr>
   </table>
-  <p>Still open (Known gaps): bad percent-encoding in a <code>/p/&lt;id&gt;/</code>, <code>/doc/</code> or <code>/logo/</code>
-  path, outside <code>/file/</code> and <code>/media/</code>, still throws.</p>
+  <p>What <code>/file/</code> serves, by kind (<code>nosniff</code> on all; a direct <code>.html</code> or <code>.svg</code> answers
+  <code>Content-Security-Policy: sandbox</code>). <code>/media/</code> serves video pages and the <code>lm-&lt;ms&gt;-&lt;n&gt;-&lt;name&gt;</code>
+  copies of R&amp;D message files the same way.</p>
+  <table>
+    <tr><th>Kind</th><th>Files</th><th>Served as</th></tr>
+    <tr><td>image, video, sound</td><td>png jpg jpeg gif webp svg, mp4 webm, voice notes</td><td>themselves (SVG sandboxed)</td></tr>
+    <tr><td>page</td><td>.html (TSVG video pages <code>q-*.html</code> are kind video)</td><td>sandboxed</td></tr>
+    <tr><td>pdf</td><td>.pdf</td><td>a PDF</td></tr>
+    <tr><td>text</td><td>txt md json log csv mjs js css</td><td><code>text/plain</code></td></tr>
+    <tr><td>archive, file</td><td>zip, anything else</td><td>a download (<code>Content-Disposition: attachment</code>)</td></tr>
+  </table>
 
   <h3>Form answers and messages applied once</h3>
   <p>The page's outbox sends <code>chat.send</code>, <code>rnd.send</code> and <code>question.answer</code> with a client
@@ -176,13 +306,17 @@ $ jo project update proja --logo ''   # clears the logo</code></pre>
     <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused</td></tr>
     <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main</td><td>Refused</td></tr>
     <tr><td>Role commands (task.*, qaqc.*, ops.*, roadmap.set, release.*, ...)</td><td>The persona of the role (<code>docs/api.html</code>)</td><td><code>&lt;role&gt; may not do this</code></td></tr>
-    <tr><td>Any write</td><td>An agent token, 127.0.0.1, the Tailscale range</td><td>403 <code>read only from this network</code>; an unknown token: 401 <code>unknown agent token</code></td></tr>
+    <tr><td><code>lead.message</code>, <code>lead.list</code></td><td>A project's R&amp;D thread (its session token)</td><td><code>Only a project's R&amp;D thread sends a message to a Lead room.</code></td></tr>
+    <tr><td><code>lead.approve</code>, Edit then approve, <code>lead.reject</code></td><td>The owner only, on the page or with jo from a terminal they opened</td><td>Agents: <code>Only the owner approves a message to a Lead room.</code>; Main agent, main orch, tokenless from an agent's process: <code>Only the owner can decide an R&amp;D message, on the page.</code></td></tr>
+    <tr><td>Any write</td><td>An agent token, 127.0.0.1, the Tailscale range; from a browser only the orch page's own Origin</td><td>403 <code>read only from this network</code>; 403 <code>Writes come only from the orch page itself.</code>; an unknown token: 401 <code>unknown agent token</code></td></tr>
   </table>
   <p>Project commands: chat.send, engine.start|pause|done, roadmap.set, release.start|update|story|stage|git, todo.set|mark,
   thread.post, remark.resolve, question.answer|withdraw, room.join|say|leave|close, setup.done|reopen, rnd.* (new, send,
   rename, pin, order, folder.*, move, stop, delete), tts.set, task.add|update|reject|remark, later.add, qaqc.plan|verdict,
-  ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry; settings.show and settings.set are answered in every
-  scope. Home commands: project.*, settings.show|set, rnd.*, tts.set, todo.*.</p>
+  ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry, lead.message|list|approve|reject; settings.show and settings.set are answered in every
+  scope. Home commands: project.*, settings.show|set, rnd.*, tts.set, todo.*; <code>lead.*</code> at home is refused with the
+  texts above (R&amp;D messages live in a project). <code>jo story facts</code> prints <code>questions_to_owner</code> and
+  <code>talks_with_owner</code> (X9).</p>
 
   <h2>bin/answer-rules.mjs</h2>
   <p>The deploy step that gives existing projects the answer rules R1-R5 (videos, document pages with their video and a

@@ -10,20 +10,26 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html" class="on">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Engine and projects</h1>
-  <p class="sub">Orch · Engine and projects · as of 1.1.1</p>
+  <p class="sub">Orch · Engine and projects · as of 1.2.3</p>
   <iframe class="video" title="Video: Engine and projects" src="assets/engine-and-projects.html"></iframe>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Now</th><th>Where</th></tr>
     <tr><td>The process</td><td>One engine, one tick every 5 s, one handler per scope: home, each project, demo, docs.</td><td><code>lib/engine.mjs</code>, <code>lib/server.mjs</code></td></tr>
-    <tr><td>State</td><td>One <code>state.json</code> per scope, written only by the engine. The owner is stored as actor kind <code>owner</code>.</td><td><code>lib/store.mjs</code></td></tr>
+    <tr><td>State</td><td>One <code>state.json</code> per scope, written only by the engine. The owner is stored as actor kind <code>owner</code>. A project also keeps its R&amp;D messages in <code>leadMessages</code>.</td><td><code>lib/store.mjs</code></td></tr>
+    <tr><td>Running count</td><td>Agents with a live session plus agents waiting for the owner in the room with the talk open. One rule, the same number in 6 places.</td><td><code>lib/engine.mjs</code>, <code>web/app.js</code> <code>running()</code>, <code>/api/state</code> <code>projects[].running</code></td></tr>
+    <tr><td>Waiting count</td><td>Open questions + agents waiting in the room + waiting R&amp;D messages.</td><td><code>lib/home.mjs</code>, <code>projects[].waiting</code></td></tr>
+    <tr><td>Star order</td><td>Stored once. Starring puts a project at the end of Starred, unstarring first in Others; same order on home cards, home sidebar and switcher.</td><td><code>lib/projects.mjs</code></td></tr>
+    <tr><td>Pause / Start engine</td><td>In the project's Settings &gt; Engine (first section), with one row per counted agent. Not in the sidebar.</td><td><code>web/settings.js</code>, <code>engine.pause</code>, <code>engine.start</code></td></tr>
+    <tr><td>R&amp;D messages</td><td>An approved message is delivered exactly once, across projects, into the target's Lead room.</td><td><code>leadPort()</code> in <code>lib/engine.mjs</code>, <code>lib/lead.mjs</code></td></tr>
+    <tr><td>Agent sessions</td><td>Every session the engine starts runs niced 11 above the engine: the mark that tells an agent from the owner.</td><td><code>spawnSession</code>, <code>SESSION_NICE</code> in <code>lib/runner.mjs</code></td></tr>
     <tr><td>Orch-wide settings</td><td>18 keys, one value for every project: model, team size, run limits, R&amp;D clones, voice, voice notes, bell, commit author. Set by the owner only, on home Settings or <code>jo settings set</code>.</td><td><code>ORCH_HOME/config.json</code>, <code>lib/settings.mjs</code></td></tr>
     <tr><td>Project settings</td><td>Only <code>major</code>, <code>ship</code>, <code>commit</code>, <code>knowledge</code>.</td><td><code>ORCH_HOME/projects/&lt;id&gt;/project.json</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
     <tr><td>Applies</td><td>From the next job, tick, bell, read-aloud and voice note; no restart. A running job keeps its values.</td><td><code>lib/engine.mjs</code> reads <code>config.json</code> again when it changes</td></tr>
     <tr><td>Commit author</td><td><code>commitAuthor</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>: author and committer of every commit the lead makes, unless the repository has its own git email.</td><td><code>lib/git.mjs</code>, <code>ORCH_KEYS</code> in <code>lib/settings.mjs</code></td></tr>
-    <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 copies each <code>state.json</code> to <code>state.pre-1.1.0.json</code> and migrates the old actor kind to <code>owner</code> (a second load: 0).</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
-    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 183 tests.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
+    <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 copies each <code>state.json</code> to <code>state.pre-1.1.0.json</code> and migrates the old actor kind to <code>owner</code> (a second load: 0). 1.2.0 to 1.2.3 migrate nothing.</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
+    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 333 tests.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
     <tr><td>Secure address</td><td><code>https://&lt;secure name&gt;:4791</code> while the <code>tailscaleCert</code> certificate is valid; carried in every payload as <code>orch.secure</code>.</td><td><code>secureName()</code>, <code>orchPayload()</code> in <code>lib/settings.mjs</code></td></tr>
   </table>
 
@@ -45,7 +51,8 @@
   archived: heartbeat, clear a passed usage-limit pause, <code>runner.poll</code> (ended runs, read by
   <code>flow.finish</code>), <code>pollRnd</code>. For an enabled project also: ring the bell (<code>lib/bell.mjs</code>),
   <code>flow.decide</code> (the jobs to start, none when paused), <code>syncGit</code> (<code>lib/git.mjs</code>), start
-  or resume each job. An error in one project goes to <code>state.engine.error</code> and the log; the other projects go on.</p>
+  or resume each job. Every tick also runs <code>settleDelivered()</code>: an R&amp;D message whose delivery finished in the
+  target but not in the sender (a restart in between) is marked sent. An error in one project goes to <code>state.engine.error</code> and the log; the other projects go on.</p>
 
   <h2>State</h2>
   <p>One <code>state.json</code> per scope (<code>lib/store.mjs</code>), written only by the engine process, atomically
@@ -53,13 +60,30 @@
   <code>engine</code>, <code>major</code>, <code>roadmap</code>, <code>chat</code>, <code>releases</code>,
   <code>agents</code>, <code>questions</code>, <code>talks</code>, <code>rnd</code>, <code>escalations</code>,
   <code>spawns</code>, <code>tts</code>, <code>cids</code> (last 500 client ids), <code>events</code> (last 1000),
-  <code>seq</code>, <code>setup</code>. A scope's own <code>tts</code> is no longer read: the read-aloud voice is the
+  <code>seq</code>, <code>setup</code>, <code>leadMessages</code> (new in 1.2.0, starts empty). A scope's own <code>tts</code> is no longer read: the read-aloud voice is the
   orch-wide <code>tts</code> in <code>config.json</code>.</p>
   <p>Every actor field (who wrote, who answered, <code>resolved_by</code>, ...) names the owner as
   <code>{ kind: 'owner' }</code>; <code>lib/commands.mjs</code> and <code>lib/home.mjs</code> build that actor for a
   call with no token from a trusted address. Message bodies are never rewritten. Readers still take a stored old actor
   kind as the owner (an old offline copy, a queued outbox item, an old tab): the marked lines
-  <code>// actor kind before 1.1.0</code> in <code>lib/store.mjs</code>, <code>web/app.js</code> and <code>web/sw.js</code>.</p>
+  <code>// actor kind before 1.1.0</code> in <code>lib/store.mjs</code>, <code>web/app.js</code> and <code>web/sw.js</code>.
+  One stored talk field is still named after the old actor kind (<code>lib/bell.mjs</code>, <code>lib/commands.mjs</code>,
+  <code>lib/room.mjs</code>); renaming it needs a migration and waits in jo later.</p>
+
+  <h3>R&amp;D messages in the state</h3>
+  <p>The sending project keeps each message in <code>leadMessages[]</code>: <code>{ id, thread, agent, to, kind, text,
+  files[], status, at, decidedAt, reason, edited, original, deliveredAs }</code>, status <code>waiting</code>,
+  <code>sent</code> or <code>rejected</code>. Ids are <code>RM&lt;n&gt;</code> from <code>state.seq.leadMessage</code>,
+  never reused; at most 10 wait per project. Files are copied into the sender's <code>state/media</code> as
+  <code>lm-&lt;ms&gt;-&lt;n&gt;-&lt;name&gt;</code> at send time, and again into the target's media on delivery.</p>
+  <table>
+    <tr><th>Step</th><th>What the engine does</th><th>Where</th></tr>
+    <tr><td>Send</td><td>An R&amp;D thread runs <code>jo lead-message --to projB</code>; the message waits for the owner (RM3, <code>waiting</code>).</td><td><code>lead.message</code> in <code>lib/commands.mjs</code></td></tr>
+    <tr><td>Approve</td><td>Only the owner, on the page (or a terminal the owner opened). Any process an agent session started is refused.</td><td><code>lead.approve</code>, <code>originOf</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Deliver</td><td><code>leadPort(projectId)</code> (given to the command as <code>ctx.lead</code>) writes the target's chat item with <code>takeRndMessage</code>, saves the target's <code>state.json</code> first, then the sender marks it <code>sent</code> with <code>deliveredAs</code> (C51).</td><td><code>lib/engine.mjs</code>, <code>lib/lead.mjs</code></td></tr>
+    <tr><td>Exactly once</td><td><code>find()</code> by <code>via { project, id }</code> refuses a second delivery; a retried cid, a kill or a restart gap delivers once.</td><td><code>lib/engine.mjs</code></td></tr>
+    <tr><td>Paused target</td><td>The item is stored; the target handles it when its engine runs.</td><td><code>lib/flow.mjs</code> <code>decide()</code></td></tr>
+  </table>
 
   <h2>Projects</h2>
   <p>A project is a repository plus a release team (<code>lib/projects.mjs</code>). Created from the home page form,
@@ -68,6 +92,40 @@
   enabled, order, settings. A new project is enabled but <b>paused</b>. Archive drops it from the engine; delete (only
   an archived one, only the owner) removes its folder, never the repository. <code>jo project import</code> brings in an
   engine that ran on its own (state and memory copied, run logs not).</p>
+  <h3>Counts, star order and the engine switch</h3>
+  <table>
+    <tr><th>What</th><th>Rule</th><th>Shown in</th></tr>
+    <tr><td>Running</td><td>Agents with a live session, plus agents with status <code>waiting</code> whose talk is open (what <code>lib/flow.mjs</code> leaves when a session ends while waiting in the room). Waiting with the talk closed does not count. One rule in <code>lib/engine.mjs</code> and <code>running()</code> in <code>web/app.js</code>.</td><td>(1) sidebar project row tip, (2) top bar, (3) switcher row, (4) Settings &gt; Engine, (5) home card "3 agents working" and badge, (6) <code>/api/state</code> <code>projects[].running</code></td></tr>
+    <tr><td>Waiting</td><td>Open questions + agents waiting in the room + waiting R&amp;D messages (<code>lib/home.mjs</code>).</td><td>Logo badge "3 waiting for you", switcher row, home card, <code>projects[].waiting</code></td></tr>
+    <tr><td>Star order</td><td>Stored once in <code>lib/projects.mjs</code> (<code>order</code>, <code>starred</code>). Starring puts the project at the end of Starred; unstarring puts it first in Others. Stays after a reload.</td><td>Home cards, home sidebar, switcher: the same order, a divider labelled "Others"</td></tr>
+    <tr><td>Pause / Start engine</td><td>Project Settings &gt; Engine, the first section: state line, one button (<code>engine.pause</code> or <code>engine.start</code>, "Pausing..." until the state changes), one row per counted agent.</td><td><code>/p/&lt;id&gt;/#/settings</code>; offline: "Needs orch to be running"</td></tr>
+  </table>
+  <div class="mocks">
+    <div class="desk" style="width:300px;height:auto">
+      <b>Projects</b>
+      <div style="color:#8a91a3;margin:6px 0 4px">Starred</div>
+      <div style="display:flex;align-items:center;gap:6px;background:#151a21;border-radius:10px;padding:6px 8px;margin-bottom:4px"><span style="background:#f0a43c;color:#1d1405;border-radius:50%;width:18px;height:18px;text-align:center">A</span>Alpha<span style="margin-left:auto;background:#f2c14e;color:#1d1405;border-radius:9px;padding:0 6px">2</span></div>
+      <div style="color:#8a91a3;padding:0 8px 4px">2 waiting for you · 3 agents working</div>
+      <div style="border-top:1px solid #2a313c;color:#8a91a3;margin:6px 0 4px;padding-top:4px">Others</div>
+      <div style="display:flex;align-items:center;gap:6px;background:#151a21;border-radius:10px;padding:6px 8px"><span style="background:#4cc38a;color:#1d1405;border-radius:50%;width:18px;height:18px;text-align:center">B</span>Beta<span style="margin-left:auto;background:#4cc38a;color:#1d1405;border-radius:9px;padding:0 6px">1</span></div>
+      <div style="color:#8a91a3;padding:4px 8px 0">1 agent working</div>
+    </div>
+    <div class="desk" style="width:320px;height:auto">
+      <b>Alpha · Settings</b>
+      <div style="margin:8px 0 4px"><b>Engine</b></div>
+      <div style="display:flex;align-items:center">Running · 3 agents<span style="margin-left:auto;border:1px solid #363e4a;border-radius:6px;padding:1px 8px">Pause engine</span></div>
+      <div style="color:#8a91a3;margin-top:6px">developer A12 · T1 · 14 min · Bash</div>
+      <div style="color:#8a91a3">developer A13 · T2 · 9 min · Edit</div>
+      <div style="color:#8a91a3">developer A14 · waiting for you in the room</div>
+      <div style="margin:8px 0 4px;border-top:1px solid #2a313c;padding-top:6px">Major<span style="float:right">1 fixed</span></div>
+      <div>Commit<span style="float:right">on</span></div>
+      <div>Ship<span style="float:right">default</span></div>
+      <div>Knowledge<span style="float:right">knowledge</span></div>
+      <div style="color:#8a91a3;margin-top:8px">Model, voice, bell and the other orch-wide settings are in <span style="color:#f0a43c">orch Settings</span>.</div>
+    </div>
+  </div>
+  <p class="caption">Home: Alpha starred, Beta in Others, each with its badge (amber = waiting, green = running). Alpha's Settings: the Engine section first, 3 agents counted, the waiting one included.</p>
+
   <p>A <b>fresh</b> project (no release, no roadmap, no finished setup) opens on the <b>Setup Agent</b>
   (<code>roles/setup.md</code>, an R&amp;D thread with role <code>setup</code>) until <code>jo setup done --major N</code>.</p>
 
@@ -120,7 +178,7 @@
   <p>Home <code>/#/settings</code> has six sections, each with its anchor: Agents, Voice, Voice notes, Bell, Offline,
   Address (read only); "Commit author" is a text field under Bell. A valid value saves on blur, Enter, or at once for a switch, and shows "Saved" for 2 s. A refused
   value shows its rule in red. With the engine away every field is read only: "Needs orch to be running". A project's
-  Settings page shows only the four project keys and a line pointing to orch Settings; a project's old
+  Settings page shows the Engine section, the four project keys and a last line pointing to orch Settings; a project's old
   <code>#/tts</code> opens home <code>#/settings/voice</code>.</p>
   <div class="mocks">
     <div class="desk" style="width:600px;height:auto;display:flex;gap:12px">
@@ -137,16 +195,8 @@
         <div style="color:#8a91a3;margin-top:6px">Voice · Voice notes · Bell · Offline · Address below</div>
       </div>
     </div>
-    <div class="desk" style="width:260px;height:auto">
-      <b>Alpha · Settings</b>
-      <div style="display:flex;padding:3px 0">Major<span style="margin-left:auto">1</span><span style="color:#8a91a3;margin-left:6px">fixed</span></div>
-      <div style="display:flex;padding:3px 0">Commit<span style="margin-left:auto">on</span></div>
-      <div style="display:flex;padding:3px 0">Ship<span style="margin-left:auto">default</span></div>
-      <div style="display:flex;padding:3px 0">Knowledge<span style="margin-left:auto">knowledge</span></div>
-      <div style="color:#8a91a3;margin-top:8px">Model, team size, voice and bell are set for all projects in <span style="color:#ffb86b">orch Settings</span>.</div>
-    </div>
   </div>
-  <p class="caption">Home Settings with one field saved and one refused; a project's Settings with its four keys.</p>
+  <p class="caption">Home Settings with one field saved and one refused. A project's Settings (above) has the Engine section and the four project keys.</p>
 
   <h3>The upgrades at a restart</h3>
   <p>The first start of an engine with new <code>lib/</code> (the owner restarts it; the team never does) changes
@@ -157,6 +207,7 @@
     <tr><td>Home's own read-aloud voice</td><td>Becomes the orch-wide <code>tts</code> key in <code>config.json</code>; every scope reads that one.</td><td>-</td></tr>
     <tr><td>An <code>rndClones</code> in <code>config.json</code> that does not fit the rule (a hand edit)</td><td>Never used: R&amp;D threads clone into <code>&lt;repo&gt;-rnd</code>. Home Settings shows the stored value with the refusal under it.</td><td>Once at start: <code>rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd.</code></td></tr>
     <tr><td>1.1.0: the old actor kind in any actor field of any scope's <code>state.json</code> (<code>resolved_by</code> included)</td><td><code>migrateOwnerKind</code> (<code>lib/store.mjs</code>) first copies <code>state.json</code> to <code>state.pre-1.1.0.json</code> beside it (only if that file does not exist), then rewrites every such kind to <code>owner</code> and saves. It runs on every load that finds one; message bodies are untouched.</td><td>Per scope, from <code>lib/engine.mjs</code>: <code>actor kind owner: N items migrated</code>; a second restart logs 0</td></tr>
+    <tr><td>1.2.0 to 1.2.3: nothing changes in the stored data</td><td><code>leadMessages</code> starts empty. After the restart every agent session runs at nice 11 above the engine, so agents run at a lower CPU priority than the owner's own apps; the owner reloads every open orch tab.</td><td>-</td></tr>
   </table>
 
   <h2>Who can reach it, and the secure address</h2>
@@ -164,6 +215,17 @@
   <code>httpsPort</code> 4791. Anyone who reaches a port can read pages and state. Writes come only from agents (their
   own bearer token), 127.0.0.1 and the Tailscale range 100.64.0.0/10; anyone else gets 403
   <code>read only from this network</code> (<code>lib/engine.mjs</code>, <code>lib/server.mjs</code>).</p>
+  <table>
+    <tr><th>Guard</th><th>What it does</th><th>Where</th></tr>
+    <tr><td>Origin check</td><td>A POST whose Origin is null or another host, or <code>Sec-Fetch-Site</code> cross-site, gets 403 <code>Writes come only from the orch page itself.</code> jo and agents send no Origin and are not affected.</td><td><code>lib/server.mjs</code></td></tr>
+    <tr><td>Bad path</td><td>A path that does not decode (<code>%</code>, <code>%zz</code>) answers 400 <code>bad path</code> on every route; the engine stays up.</td><td><code>lib/engine.mjs</code>, top of <code>handle</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup threads, the Main agent, the main orch) runs through <code>/usr/bin/nice -n 11</code>. The kernel copies nice into every child at any depth, through setsid, env -i and system programs; only root lowers it.</td><td><code>spawnSession</code>, <code>SESSION_NICE = 11</code>, <code>agentNice</code> in <code>lib/runner.mjs</code>; used in <code>lib/runner.mjs</code> (jobs), <code>lib/rnd.mjs</code> (R&amp;D, Setup, Main agent), <code>lib/doctor.mjs</code> (main orch)</td></tr>
+    <tr><td>Who is the owner</td><td><code>originOf</code> reads the sender's nice from <code>ps</code>: nice at or above min(engine nice + 11, 19) is an agent. The older marks stay (parent walk, a live session pid, a <code>JO_</code> key, the session's process group and session). A tokenless <code>lead.approve</code> or <code>lead.reject</code> from an agent, or from a sender not placed within 1 s, gets 400 <code>Only the owner can decide an R&amp;D message, on the page.</code> and a line in <code>engine.log</code>.</td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
+  </table>
+  <p>The owner's own terminal stays the owner: zsh runs background jobs 5 nicer and <code>nice</code> adds 10, both under 11.
+  An owner process niced 11 or more above the engine reads as an agent (refused, the safe side). A decision handed to
+  launchd, <code>at</code> or <code>osascript</code> is a known limit (see Known gaps). Until the owner restarts onto
+  1.2.3, live agents carry no nice mark.</p>
   <table>
     <tr><th>Setting</th><th>What it does</th></tr>
     <tr><td><code>tailscaleCert</code></td><td>This Mac's Tailscale name. <code>jo doctor --fix</code> fetches its certificate with <code>tailscale cert</code> (into <code>tlsCert</code>/<code>tlsKey</code>) and renews it 30 days before it ends. The https port answers that name with it, and every other address with orch's own certificate.</td></tr>

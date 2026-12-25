@@ -9,9 +9,8 @@
 <body>
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html" class="on">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
-<main class="doc">
   <h1>Release team and flow</h1>
-  <p class="sub">Orch · Release team and flow · as of 1.1.1</p>
+  <p class="sub">Orch · Release team and flow · as of 1.2.3</p>
   <iframe class="video" title="Video: Release team and flow" src="assets/release-team-and-flow.html"></iframe>
 
   <h2>Summary</h2>
@@ -22,22 +21,24 @@
     <tr><td>Stages</td><td>queued, planning, tasking, build, qaqc, deploy, knowledge, achieved (or patched); one release in flight</td><td><code>lib/store.mjs</code>, <code>lib/flow.mjs</code></td></tr>
     <tr><td>Questions</td><td>One video and one form; with a recommended answer for every decision, the work goes on after <code>defaultAnswerMin</code> (20)</td><td><code>jo ask</code></td></tr>
     <tr><td>Task paths</td><td><code>jo task add</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path, and a path that matches nothing</td><td><code>lib/commands.mjs</code> <code>checkPaths</code></td></tr>
-    <tr><td>Versions</td><td><code>N1.N2.N3</code>; a patch raises N3 and runs the whole cycle again. orch is at <code>1.1.1</code></td><td><code>nextMajor</code>, <code>nextPatch</code>, <code>package.json</code></td></tr>
-    <tr><td>Patches</td><td>Opened by the lead from QAQC failures (or a confirmed owner bug), carrying the failures and the parent's operations that never ran</td><td><code>lib/flow.mjs</code></td></tr>
+    <tr><td>Routing</td><td>New chat items from the owner and from an approved R&amp;D message (<code>from: rnd</code>) go to the team: a feature to the product owner, a bug to QAQC. Other senders are never routed.</td><td><code>ROUTED_FROM</code> in <code>decide()</code>, <code>lib/flow.mjs</code></td></tr>
+    <tr><td>Versions</td><td><code>N1.N2.N3</code>; a patch raises N3 and runs the whole cycle again. orch is at <code>1.2.3</code>: 1.2.0 and its patches 1.2.1, 1.2.2, 1.2.3</td><td><code>nextMajor</code>, <code>nextPatch</code>, <code>package.json</code></td></tr>
+    <tr><td>Patches</td><td>Opened by the lead from QAQC failures (or a confirmed owner bug), carrying the failures and the parent's operations that never ran. Only the release that is achieved gets a tag</td><td><code>lib/flow.mjs</code></td></tr>
+    <tr><td>Late answers</td><td>An answer decided after the build commit goes to <code>jo later</code> and the document's Out, never into the open release</td><td><code>jo later add</code></td></tr>
     <tr><td>Release operations</td><td>Run by one developer in the deploy stage, after QAQC passes, never skipped</td><td><code>jo ops plan</code>, <code>jo ops done</code></td></tr>
-    <tr><td>Git</td><td>The lead commits only the paths tasks own, signed with <code>commitAuthor</code> (or the repository's own git email), tags <code>v&lt;version&gt;</code>, runs ship</td><td><code>lib/git.mjs</code></td></tr>
+    <tr><td>Git</td><td>The lead commits only the paths tasks own, signed with <code>commitAuthor</code> (or the repository's own git email), tags <code>v&lt;version&gt;</code>, runs ship. Tags today: <code>v0.1.0</code>, <code>v1.0.3</code>, <code>v1.1.1</code>; <code>v1.2.3</code> comes with the 1.2.3 Product Knowledge commit</td><td><code>lib/git.mjs</code></td></tr>
   </table>
 
   <h2>The team</h2>
   <table>
     <tr><th>Persona</th><th>Is</th><th>Does</th><th>Brief</th></tr>
-    <tr><td>Lead</td><td>a script</td><td>routes the owner's messages, opens releases and patches, commits, tags, ships, says "achieved"</td><td><code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code></td></tr>
+    <tr><td>Lead</td><td>a script</td><td>routes the owner's messages and approved R&amp;D messages, opens releases and patches, commits, tags, ships, says "achieved"</td><td><code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code></td></tr>
     <tr><td>Product owner</td><td>agent</td><td>intake, roadmap, release document, Product Knowledge after each release (a patch's job covers the whole chain); never reads code</td><td><code>roles/product-owner.md</code></td></tr>
     <tr><td>Task manager</td><td>agent</td><td>tasks with disjoint, exact paths (<code>jo task add</code> refuses the rest), the QAQC plan, the release operations, the release story</td><td><code>roles/task-manager.md</code></td></tr>
     <tr><td>Developers</td><td>up to <code>maxDevs</code> agents</td><td>one task each; decisions, rejections, release operations, lessons</td><td><code>roles/developer.md</code></td></tr>
     <tr><td>QAQC</td><td>one agent per aspect</td><td>a QAQC document and a verdict; every failure needs where and proof; reproduces the owner's bugs</td><td><code>roles/qaqc.md</code>, <code>skills/qaqc.md</code></td></tr>
     <tr><td>Main orch</td><td>agent, woken by the doctor</td><td>repairs the engine or a stuck job</td><td><code>roles/main.md</code></td></tr>
-    <tr><td>R&amp;D / Main agent / Setup Agent</td><td>chat threads</td><td>the owner's own agents beside the team</td><td><code>roles/rnd.md</code>, <code>roles/home.md</code>, <code>roles/setup.md</code></td></tr>
+    <tr><td>R&amp;D / Main agent / Setup Agent</td><td>chat threads</td><td>the owner's own agents beside the team; an R&amp;D thread may send a message to a project's Lead room, delivered only after the owner approves it</td><td><code>roles/rnd.md</code>, <code>roles/home.md</code>, <code>roles/setup.md</code></td></tr>
   </table>
   <p>Every agent's system prompt is <code>roles/_common.md</code> + its role + <code>skills/&lt;persona&gt;.md</code> + the
   project's <code>brief.md</code> + its Persona Memory + the Product Knowledge index (<code>lib/prompts.mjs</code>), with
@@ -83,6 +84,33 @@
   <p>At every release end, achieved or patched, the task manager tells the story as one video in
   <code>what-happened.html</code> beside the release document (<code>jo story facts</code>, <code>jo release story</code>).</p>
 
+  <h2>Routing: what reaches the team</h2>
+  <p><code>decide()</code> in <code>lib/flow.mjs</code> (pure, over the state) routes every chat item with status
+  <code>new</code> whose sender is in <code>ROUTED_FROM = new Set(['owner', 'rnd'])</code>. Both take the same branches.</p>
+  <table>
+    <tr><th>Item</th><th>Goes to</th></tr>
+    <tr><td>Feature, no roadmap yet</td><td>Product owner, intake</td></tr>
+    <tr><td>Feature</td><td>Product owner, feature job</td></tr>
+    <tr><td>Bug</td><td>QAQC, on the last achieved release; nothing built yet: product input to the product owner</td></tr>
+    <tr><td>From an agent or the lead</td><td>Never routed</td></tr>
+  </table>
+  <p>An approved R&amp;D message arrives in the target project's Lead room as a chat item
+  <code>{ from: 'rnd', kind, text, files, via: { project, thread, id: 'RM3', edited }, approvedBy: 'owner' }</code>, room line
+  "R&amp;D · Alpha / Check 1.1 numbers approved by You · Feature · 18:06". The lead acknowledges it like an owner feature
+  ("Feature noted. The product owner takes it from here."); the product owner sees "R&amp;D message from Alpha, approved by
+  the owner" and treats it as the owner's words. A paused target stores it until its engine runs.</p>
+  <div class="mocks">
+    <div class="desk" style="width:520px;height:auto">
+      <b>Beta · Lead room</b>
+      <div style="margin-top:8px;background:#1b212a;border-radius:10px;padding:8px">
+        <span style="color:#f0a43c">R&amp;D · Alpha / Check 1.1 numbers</span> <span style="color:#8a91a3">approved by You · Feature · 18:06</span><br>
+        The 1.1 summary counts 183 tests; the suite has 333 now.
+      </div>
+      <div style="margin-top:6px;background:#151a21;border-radius:10px;padding:8px"><b>Lead</b> <span style="color:#8a91a3">18:06</span><br>Feature noted. The product owner takes it from here.</div>
+    </div>
+  </div>
+  <p class="caption">An approved R&amp;D message from Alpha, delivered as C51 into Beta's Lead room and routed like an owner feature.</p>
+
   <h2>Questions: one video and one form</h2>
   <p>An agent that needs the owner asks with <code>jo ask</code>: a title (at most 140 characters), one video, and one form
   of 1 to 12 decisions, each with 2 to 5 options, a recommended option and a one-line why. If every decision has a
@@ -109,7 +137,7 @@
   <h2>Versions and patches</h2>
   <p><code>N1.N2.N3</code> (<code>nextMajor</code>, <code>nextPatch</code> in <code>lib/store.mjs</code>). N1 is the
   project's <code>major</code> setting and never changes; the first release is <code>N1.0.0</code>; each release raises
-  N2; a patch raises N3. orch's own version is only in <code>package.json</code>; it is <code>1.1.1</code> today.</p>
+  N2; a patch raises N3. orch's own version is only in <code>package.json</code>; it is <code>1.2.3</code> today.</p>
   <table>
     <tr><th>QAQC outcome</th><th>The lead does</th></tr>
     <tr><td>A failed aspect, a QAQC run that failed, or any critical or major failure</td><td>Opens a patch (thread line "QAQC says &lt;v&gt; needs a patch (...). Opened &lt;patch&gt;.") and marks the release <code>patched</code></td></tr>
@@ -121,8 +149,8 @@
   <p>A patch carries "Failures to fix": each with an id (F44), severity, aspect, where, proof, expected and actual. It
   also carries every release operation of the parent that never ran, listed as "from 1.1.0/O1 (never ran)". Its release
   document lists the fixes; where it differs from the parent's document, the patch wins. A patched release has no
-  knowledge stage of its own: the Product Knowledge job after the patch is achieved covers the whole chain (for 1.1.1:
-  what 1.1.0 and 1.1.1 added). orch's own chain:</p>
+  knowledge stage of its own: the Product Knowledge job after the patch is achieved covers the whole chain (for 1.2.3:
+  what 1.2.0 to 1.2.3 added). orch's own chain:</p>
   <table>
     <tr><th>Release</th><th>QAQC</th><th>Outcome</th></tr>
     <tr><td>1.0.0 Steady, installable, offline orch</td><td>10 aspects, 7 failed, 26 failures</td><td>patched by 1.0.1</td></tr>
@@ -130,7 +158,28 @@
     <tr><td>1.0.2</td><td>4 aspects, 1 failed (security), 3 failures</td><td>patched by 1.0.3</td></tr>
     <tr><td>1.0.3</td><td>3 aspects, all pass</td><td>achieved, tag <code>v1.0.3</code>, on GitHub</td></tr>
     <tr><td>1.1.0 Safe and clean 1.0 (rows S1 to S10)</td><td>7 aspects, 2 failed (privacy, code review), 6 failures (F44 to F49)</td><td>patched by 1.1.1 (F44 to F48; F49 waits in later)</td></tr>
-    <tr><td>1.1.1 Patch of 1.1.0 (rows R1, P1a, P1b, D1, D2, V1)</td><td>5 aspects, all pass</td><td>deployed: O1 to O3 done; knowledge covers 1.1.0 and 1.1.1</td></tr>
+    <tr><td>1.1.1 Patch of 1.1.0 (rows R1, P1a, P1b, D1, D2, V1)</td><td>5 aspects, all pass</td><td>deployed: O1 to O3 done; knowledge covers 1.1.0 and 1.1.1; tag <code>v1.1.1</code></td></tr>
+    <tr><td>1.2.0 A better-looking page and R&amp;D messages, and its patches</td><td colspan="2">see the table below</td></tr>
+  </table>
+
+  <h3>The 1.2 chain</h3>
+  <table>
+    <tr><th>Version</th><th>Build commit</th><th>What it fixed</th><th>QAQC</th><th>Tests</th></tr>
+    <tr><td>1.2.0 A better-looking page and R&amp;D messages</td><td><code>8d88a2c</code></td><td>(the release: the redesigned page, R&amp;D messages, bad paths, links in task paths)</td><td><span class="fail">3 of 6 passed</span>; 48 findings, 9 major (one tokenless request could approve an R&amp;D message)</td><td>258</td></tr>
+    <tr><td>1.2.1 Patch of 1.2.0</td><td><code>5545b6f</code></td><td>F54 to F97 (44): rails, Enter sends, focus rings, 44 px targets, the running count, star order, who may approve</td><td><span class="fail">1 of 5 passed</span> (privacy)</td><td>298</td></tr>
+    <tr><td>1.2.2 Patch of 1.2.1</td><td><code>a4501ab</code></td><td>F98 to F116 (18): type scale, every target 44 px, running count with waiting agents, 64 MB frame limit</td><td><span class="fail">3 of 4 passed</span>; security failed (F117: a detached setsid chain approved as the owner)</td><td>314</td></tr>
+    <tr><td>1.2.3 Patch of 1.2.2</td><td><code>c40a68c</code></td><td>F117 (agent sessions niced 11, any process an agent started is never the owner), F118 (2 test lines with the old actor kind)</td><td><span class="pass">3 of 3 passed</span> (security, expect, review); 3 minor</td><td>333</td></tr>
+  </table>
+  <p>Only 1.2.3 is achieved; 1.2.0 to 1.2.2 are <code>patched</code>.</p>
+
+  <h3>How a patch chain ends, as 1.2.3 showed</h3>
+  <table>
+    <tr><th>What</th><th>As observed</th></tr>
+    <tr><td>Tags</td><td>One tag, at achievement: <code>v1.2.3</code> with the Product Knowledge commit. 1.2.0, 1.2.1 and 1.2.2 get no tag (like 1.0.0 to 1.0.2 and 1.1.0). Tags in the repository: <code>v0.1.0</code>, <code>v1.0.3</code>, <code>v1.1.1</code>.</td></tr>
+    <tr><td>Push</td><td><code>origin/main</code> is at <code>b81b103</code> (1.1.1 Product Knowledge). The four 1.2 build commits are local; ship pushes them with the <code>v1.2.3</code> tag.</td></tr>
+    <tr><td>Operations</td><td>Each patch carried "from &lt;parent&gt;/O1 (never ran)". 1.2.3 planned one O1 that replaced the three carried O1s: one restart message for 1.2.0 to 1.2.3, done once.</td></tr>
+    <tr><td>Answers after the build commit</td><td>The product owner decided G1f and G1g (engine-run git and ship carry the agent mark; a too-nice engine refuses tokenless decisions) after build <code>c40a68c</code> reached QAQC. No task can be added then: they went to <code>jo later</code> with the full task, and to the document's Out. QAQC graded them as known, not as failures.</td></tr>
+    <tr><td>Carried failures</td><td>A failure the patch leaves alone is named in Out with its id; 1.2.3 did not name F119 (a checkbox colour in <code>web/app.css</code>), so QAQC graded it again as F122 (minor). Its fix is a <code>jo later</code> item for the next release that touches <code>web/</code>.</td></tr>
   </table>
 
   <h2>Release operations (after QAQC)</h2>
@@ -145,6 +194,10 @@
     <tr><td>Rewrite before the push</td><td>Written by rule, counted when it runs: every commit in <code>origin/main..main</code>. A backup ref is written first (the operation stops if it exists), a counted dry run comes first, trees, dates and messages stay. Pushed commits and tags stay as they are: never a force push.</td></tr>
   </table>
   <table>
+    <tr><th>1.2.3 operation</th><th>What</th><th>Result</th></tr>
+    <tr><td>O1 Restart due (replaces the O1s of 1.2.0, 1.2.1, 1.2.2, never ran)</td><td>One message in the main room and one in the release thread: 1.2.0 to 1.2.3 change <code>lib/</code> (R&amp;D messages, counts, the star order, who may approve, how agents are told apart); after the restart agents run at a lower CPU priority than the owner's own apps (nice 11); restart orch, then reload every open orch tab. Nothing is migrated.</td><td>Done: main room message C63, thread note M407. The owner restarts</td></tr>
+  </table>
+  <table>
     <tr><th>1.1.1 operation (1.1.0's, never ran)</th><th>What</th><th>Result</th></tr>
     <tr><td>O1 Restart due</td><td>One line to the owner: "1.1.1 changes lib/: restart orch to use it." At that restart, once: each scope's <code>state.json</code> copied to <code>state.pre-1.1.0.json</code>, every stored old actor kind (<code>resolved_by</code> included) becomes <code>owner</code>, the log says "actor kind owner: N items migrated"; a second restart logs 0.</td><td>Message sent; the owner restarts</td></tr>
     <tr><td>O2 This repository's identity</td><td><code>git config --local</code> user.name <code>orch</code>, user.email <code>orch@noreply.invalid</code></td><td>Set; global config untouched</td></tr>
@@ -154,7 +207,7 @@
   <h2>Rules the engine enforces</h2>
   <table>
     <tr><th>Rule</th><th>What</th><th>Where</th></tr>
-    <tr><td>Scope freeze</td><td>Once building, a new task needs <code>--blocker</code> (at most 3); the rest is <code>jo later add</code></td><td><code>task.add</code>, <code>later.add</code></td></tr>
+    <tr><td>Scope freeze</td><td>Once building, a new task needs <code>--blocker</code> (at most 3); the rest is <code>jo later add</code>. After the build commit no task can be added: a late answer is a <code>jo later</code> item</td><td><code>task.add</code>, <code>later.add</code></td></tr>
     <tr><td>No chains, no finale task</td><td>A task waits only on one with overlapping paths; none depends on all others</td><td><code>noChain</code>, <code>noFinale</code> in <code>lib/commands.mjs</code></td></tr>
     <tr><td>Exact task paths</td><td><code>jo task add</code> and <code>jo task update --paths</code> refuse a bad path (table below); one bad path refuses the whole command</td><td><code>checkPaths</code> in <code>lib/commands.mjs</code></td></tr>
     <tr><td>Remark batching</td><td>Remarks wait up to <code>remarkBatchMin</code> while building</td><td><code>remarksDue</code></td></tr>
@@ -172,6 +225,7 @@
     <tr><td>Anything else: a prefix or a name that matches nothing (<code>test/page</code>)</td><td>No</td><td>Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /</td></tr>
     <tr><td>Absolute, or with a <code>..</code> part</td><td>No</td><td>Path "/x/y" must be inside the repository</td></tr>
     <tr><td>With <code>*</code>, <code>?</code> or <code>[</code></td><td>No</td><td>Path "web/*.png" has a wildcard: name each file</td></tr>
+    <tr><td>Through a link that leaves the repository (<code>outlink/</code>, also deeper like <code>web/out/x</code>); links inside are accepted</td><td>No</td><td>Path "outlink/" leaves the repository through a link</td></tr>
   </table>
   <p>The refusal exits 1 and names the first bad path; no task is made or changed. Tests: <code>test/task-paths.test.mjs</code>.</p>
 
@@ -192,9 +246,10 @@
   <code>v&lt;v&gt;</code>, then runs <code>ship</code> with <code>JO_VERSION</code>, <code>JO_TAG</code>, <code>JO_SHA</code>
   (default <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>, 10 minute limit). A failure escalates;
   <code>jo release git &lt;v&gt; build|ship</code> retries. With <code>commit: false</code> the lead does no git at all.</p>
-  <p class="note">The live engine runs the older <code>lib/</code> until the owner restarts it; until then this repository's
-  commits are signed by its local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (O2), after it by the same value
-  through <code>commitAuthor</code>.</p>
+  <p class="note">The live engine runs the older <code>lib/</code> until the owner restarts it onto 1.2.3. This repository's
+  commits are signed <code>orch &lt;orch@noreply.invalid&gt;</code> (its local identity, the same value as
+  <code>commitAuthor</code>); 17 commits are on <code>main</code>. Backup refs <code>refs/orch-backup/pre-1.0.3</code> and
+  <code>pre-1.1.0</code> stay.</p>
 </main>
 </body>
 </html>

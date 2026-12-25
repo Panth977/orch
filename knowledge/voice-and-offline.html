@@ -10,17 +10,18 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html" class="on">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Voice and offline</h1>
-  <p class="sub">Orch · Voice and offline · as of 1.1.1</p>
+  <p class="sub">Orch · Voice and offline · as of 1.2.3</p>
   <iframe class="video" title="Video: Voice and offline" src="assets/voice-and-offline.html"></iframe>
-  <p class="caption">Read aloud and voice notes set once for orch, what the service worker saves and how it counts, the outbox with old items, the offline strip and back online while typing, Settings > Offline and its one progress message, and the https that makes it work.</p>
+  <p class="caption">Read aloud and voice notes set once for orch, voice notes and .webm videos told apart, what the service worker saves and how it counts, pages and video pages opened offline in the lightbox with the 64 MB limit, the outbox with old items and the form card's "Answer waiting to send", the offline strip and back online while typing, Settings > Offline and its one progress message, and the https that makes it work.</p>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Now</th><th>Where</th></tr>
     <tr><td>Read aloud</td><td>One orch-wide voice (browser, tiny-voca or Kokoro) for home and every project, set in home Settings > Voice.</td><td><code>web/say.js</code>, <code>lib/tts.mjs</code></td></tr>
-    <tr><td>Voice notes</td><td>Written out on the machine with whisper.cpp after ffmpeg; the three paths are orch-wide.</td><td><code>lib/stt.mjs</code></td></tr>
-    <tr><td>Offline store</td><td>All text of home and every project, media once opened; 500 MB cap, media evicted oldest-opened first down to 450 MB, text never.</td><td><code>web/sw.js</code></td></tr>
-    <tr><td>Outbox</td><td>Messages and form answers wait on the device and are applied once; a refusal shows the engine's reason and Discard (at least 44 x 44 px on a phone). Items queued by an older page, and offline copies holding the old actor kind, still show as the owner and send.</td><td><code>web/outbox.js</code>, <code>once()</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Voice notes</td><td>Written out on the machine with whisper.cpp after ffmpeg; the three paths are orch-wide. A page-recorded <code>voice-*.webm</code> plays inline as a voice note; any other <code>.webm</code> is a Video chip.</td><td><code>lib/stt.mjs</code>, <code>web/files.js</code></td></tr>
+    <tr><td>Offline store</td><td>All text of home and every project, media once opened; 500 MB cap, media evicted oldest-opened first down to 450 MB, text never. The shell list holds <code>/files.js</code>, <code>/files.css</code>, <code>/leadmsg.js</code>, <code>/leadmsg.css</code>.</td><td><code>web/sw.js</code></td></tr>
+    <tr><td>Pages offline</td><td>A page (.html) or TSVG video page opened once online opens offline in the lightbox: read with fetch, framed as <code>srcdoc</code> in the same sandbox, counted in the 500 MB cap. Never opened: "Not saved on this device. Open it once online to keep it." Over 64 MB (bytes read) it opens by its address.</td><td><code>web/files.js</code>, <code>web/sw.js</code>, <code>docs/offline.html</code></td></tr>
+    <tr><td>Outbox</td><td>Messages and form answers wait on the device and are applied once; a refusal shows the engine's reason and Discard (at least 44 x 44 px on a phone). Items queued by an older page, and offline copies holding the old actor kind, still show as the owner and send. A form card says "Answer waiting to send" only offline or when the engine has not answered 3 s after Send.</td><td><code>web/outbox.js</code>, <code>once()</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>Offline strip</td><td>"Offline · showing what was saved at HH:MM (N min ago)", within 5 s, on a cold start too; 24-hour time. Back online within 10 s while the cursor is in a field (p50 2.15 s); text, caret and focus kept.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Settings > Offline</td><td>What is saved (text from the service worker's own tally), Save everything now ("Saving N of M projects" from one progress message shape), Clear saved media.</td><td><code>web/settings.js</code>, <code>web/sw.js</code>, <code>docs/offline.html</code></td></tr>
     <tr><td>https</td><td>The same page on <code>httpsPort</code> (4791); the Tailscale certificate makes the secure name, where install and offline work.</td><td><code>lib/tls.mjs</code>, <code>tailscaleCert</code></td></tr>
@@ -46,6 +47,24 @@
   All three are orch-wide (home Settings > Voice notes shows Found or Not found beside each path); notes are written out only when all three
   are set. The microphone needs a secure page. A note recorded offline goes up later from the outbox as a file; its words are not added
   to the message text.</p>
+  <h3>Voice notes and .webm videos</h3>
+  <p>Both are <code>.webm</code> files; <code>web/files.js</code> tells them apart by name and kind.</p>
+  <table>
+    <tr><th>File</th><th>Shown as</th></tr>
+    <tr><td><code>voice-*.webm</code>, recorded on the page</td><td>A voice note: inline audio player in the message, not a chip.</td></tr>
+    <tr><td>Any other <code>.webm</code> (kind video)</td><td>A Video chip ("Video · 648 KB"), listed in the rail's Files; opens in the lightbox at 16:9 and stops on close.</td></tr>
+    <tr><td>A voice note renamed (no longer <code>voice-*</code>)</td><td>A Video chip. Open later item (1.2.1 L1): tell a voice note by its content, not its file name.</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto">
+        You · 17:51: "the login bug, see below"<br>
+        <span style="border:1px solid #2a2f3d;border-radius:10px;padding:2px 8px;display:inline-block;margin-top:4px">&#9655; voice note · 0:14</span><br>
+        <span style="border:1px solid #2a2f3d;border-radius:6px;padding:2px 8px;display:inline-block;margin-top:6px">screen-login.webm<br><span style="color:#8a91a3">Video · 2.4 MB</span></span>
+      </div>
+      <figcaption>A page-recorded voice-*.webm plays inline; another .webm is a Video chip.</figcaption>
+    </figure>
+  </div>
 
   <h2>Installable, offline</h2>
   <p><code>web/manifest.webmanifest</code> installs the page as the app "orch" (see <a href="the-page.html">The page</a>).
@@ -54,12 +73,12 @@
   saved copy answers. A new service worker takes over at once (<code>skipWaiting</code>, <code>clients.claim</code>).</p>
   <table>
     <tr><th>Kind</th><th>What</th><th>When saved</th><th>Evicted by the cap</th></tr>
-    <tr><td>App shell</td><td>The page and its files in <code>web/</code> (app.js, settings.js, install.js, outbox.js, icons, avatars)</td><td>Every online load, network first</td><td>Never</td></tr>
-    <tr><td>The open scope's text</td><td>Its <code>/api/state</code>: threads, rooms, releases, tasks, QAQC, roadmap, R&amp;D threads</td><td>Within 5 s of each live update (<code>orch:keep</code>)</td><td>Never</td></tr>
+    <tr><td>App shell</td><td>The page and its files in <code>web/</code> (app.js, app.css, settings.js, install.js, outbox.js, <code>/files.js</code>, <code>/files.css</code>, <code>/leadmsg.js</code>, <code>/leadmsg.css</code>, icons, persona avatars, the owner's picture <code>/avatars/owner.svg</code>)</td><td>Every online load, network first</td><td>Never</td></tr>
+    <tr><td>The open scope's text</td><td>Its <code>/api/state</code>: threads, rooms, releases, tasks, QAQC, roadmap, R&amp;D threads</td><td>Within 5 s of each live update; <code>web/app.js</code> writes it into <code>orch-v1</code> itself (no page sends <code>orch:keep</code>; the handler stays for old pages)</td><td>Never</td></tr>
     <tr><td>Every other scope's text</td><td>Home's and every non-archived project's <code>/api/state</code></td><td>On page open, at once on reconnect, then every 10 min online</td><td>Never</td></tr>
     <tr><td>Documents</td><td>Every Product Knowledge, release and QAQC page with its css; folder lists (<code>/api/docs</code>); memory and starter context (<code>/api/persona</code>)</td><td>With that scope's text, only pages that changed (checksum)</td><td>Never</td></tr>
     <tr><td>Small pictures</td><td>Project logos (<code>/logo/</code>), persona avatars</td><td>With the text</td><td>Never</td></tr>
-    <tr><td>Media</td><td>TSVG videos (<code>/media/</code>, a document's <code>assets/</code>), pictures, attachments, voice notes (<code>/file/</code>)</td><td>When the owner opens one online</td><td>Yes, oldest-opened first</td></tr>
+    <tr><td>Media</td><td>TSVG videos (<code>/media/</code>, a document's <code>assets/</code>), pictures, attachments, voice notes (<code>/file/</code>), and pages (.html) and TSVG video pages opened in the lightbox</td><td>When the owner opens one online</td><td>Yes, oldest-opened first</td></tr>
     <tr><td>Never saved</td><td>Agent run logs (<code>/api/log</code>), the demo, archived projects</td><td>-</td><td>-</td></tr>
   </table>
   <p>A saved document page is served offline with its css, videos and pictures put inside it (the engine serves documents sandboxed, so
@@ -74,6 +93,38 @@
     <tr><td>Text</td><td>Never removed. Text alone over 500 MB: every media item goes and Settings > Offline says "Text alone is over 500 MB" in the warning colour.</td></tr>
     <tr><td>Per address</td><td>Each address is its own store (the browser's rule).</td></tr>
   </table>
+
+  <h3>Pages and video pages in the lightbox, offline</h3>
+  <p>A file chip opens in the lightbox (<code>web/files.js</code>, <code>window.orchFiles</code>). A Page (an .html attachment) or
+  a TSVG video page the owner opened once online opens offline the same way: the lightbox reads it with <code>fetch</code> from what
+  <code>web/sw.js</code> saved and frames it as <code>srcdoc</code>, in the same sandbox as online (allow-scripts, no
+  allow-same-origin). The page shows, a video plays. It counts toward the 500 MB media cap like other media.</p>
+  <table>
+    <tr><th>Case</th><th>What happens</th></tr>
+    <tr><td>Opened once online, now offline</td><td>Opens in the lightbox from the saved copy, sandboxed. Escape closes a video page, the arrows step to the next file; focus moves into the frame only when the owner clicks inside.</td></tr>
+    <tr><td>Never opened online</td><td>"Not saved on this device. Open it once online to keep it." with the name and size.</td></tr>
+    <tr><td>Over 64 MB</td><td>The saved-offline limit counts the bytes actually read (a stream reader that stops at 64 MB plus one 64 KB part), with a size header, without one or with a wrong one. Over it, online the page opens by its address; offline the Not saved text shows.</td></tr>
+    <tr><td>Other kinds offline</td><td>Saved pictures, videos, text and files open; the rest show the same Not saved text.</td></tr>
+  </table>
+  <p>Tests: <code>test/page-files.test.mjs</code> (chips, lightbox) and <code>test/frame-limit.test.mjs</code> (70 MB and 1 MB
+  chunked, a wrong size header, offline). <code>docs/offline.html</code> says the same. Open later item: <code>web/sw.js</code>
+  itself still caches a 70 MB page whole (1.2.2 L6).</p>
+  <div class="mocks">
+    <figure>
+      <div class="desk">
+        <div style="background:#3a2a12;border-radius:6px;padding:6px">Offline · showing what was saved at 17:42 (12 min ago)</div><br>
+        <div style="border:1px solid #2a2f3d;border-radius:14px;padding:8px">
+          <b>report.html</b> <span style="color:#8a91a3">Page · 40 KB</span> <span style="float:right">Close</span><br>
+          <div style="border:1px solid #2a2f3d;border-radius:6px;padding:10px;margin-top:6px">The saved page, framed as srcdoc, sandboxed</div>
+        </div><br>
+        <div style="border:1px solid #2a2f3d;border-radius:14px;padding:8px">
+          <b>q-a12.html</b> <span style="color:#8a91a3">Video · 648 KB</span><br>
+          <span style="color:#8a91a3">Not saved on this device. Open it once online to keep it.</span>
+        </div>
+      </div>
+      <figcaption>Desktop offline: a page opened once online shows; a video page never opened shows the Not saved text.</figcaption>
+    </figure>
+  </div>
 
   <h3>Where it is kept</h3>
   <table>
@@ -93,8 +144,8 @@
   means try later; anything else is a refusal.</p>
   <table>
     <tr><th>State</th><th>On screen</th></tr>
-    <tr><td><code>waiting</code></td><td>A message: "Waiting to send". A form: its picks and note stay, locked, with "Answer waiting to send".</td></tr>
-    <tr><td><code>sending</code></td><td>The same row; it turns into the sent row once, never absent in between.</td></tr>
+    <tr><td><code>waiting</code></td><td>A message: "Waiting to send". A form: its picks and note stay, locked, with "Answer waiting to send" and the toast "Answers waiting to send", only when offline or when the engine has not answered 3 s after Send (timed from the outbox item's age).</td></tr>
+    <tr><td><code>sending</code></td><td>The same row; it turns into the sent row once, never absent in between. A form online in flight reads "Sending..." with its pills locked; "Answers sent; the agent carries on." only after the engine confirms.</td></tr>
     <tr><td><code>not-delivered</code></td><td>"Not delivered: &lt;the engine's reason&gt;" and <b>Discard</b>. Never sent again by itself.</td></tr>
   </table>
   <table>
@@ -110,7 +161,7 @@
   <h3>Old items and old copies</h3>
   <p>An outbox item holds no actor: the engine sets it, so a message or form answer queued by an older page is sent and applied once
   by the current engine (QAQC: 4 of 4 queued items delivered once, 0 lost, 0 doubled). Offline copies and stored items that still name
-  the owner with the old actor kind are read as the owner: they show "You" and the owner's picture, online and on a cold offline start
+  the owner with the old actor kind are read as the owner: they show "You" and the owner's picture (<code>web/avatars/owner.svg</code> since 1.2.0; the old picture file, named after the old actor kind, is kept), online and on a cold offline start
   (the marked lines "// actor kind before 1.1.0" in <code>web/app.js</code> and <code>web/sw.js</code>). A tab still running a page
   from before 1.1.0 across the engine's restart shows the owner's messages as Lead until it is reloaded.</p>
 
@@ -119,8 +170,8 @@
     <tr><th>Moment</th><th>What the owner sees</th></tr>
     <tr><td>The stream is lost and <code>HEAD /api/state</code> fails</td><td>Within 5 s, at the top of every view, warning colour: "Offline · showing what was saved at 17:42 (12 min ago)". The minutes count up.</td></tr>
     <tr><td>Opened cold offline</td><td>The same text within 1 s of the saved copy showing; the last route opens. "Offline · nothing saved on this device yet" only for a scope with nothing saved.</td></tr>
-    <tr><td>A page or media never saved</td><td>"Not saved offline yet. It opens when orch is back." / "This video was not saved offline. It opens when orch is back." (picture, file the same). A video already loaded keeps playing.</td></tr>
-    <tr><td>Any other action</td><td>Start, Pause, settings, project edits, star, order, room close, withdraw, new thread, an upload outside a message: disabled, "Needs orch to be running". Nothing typed is lost.</td></tr>
+    <tr><td>A page or media never saved</td><td>In the lightbox: "Not saved on this device. Open it once online to keep it." In a document or a thread: "Not saved offline yet. It opens when orch is back." / "This video was not saved offline. It opens when orch is back." (picture, file the same). A video already loaded keeps playing.</td></tr>
+    <tr><td>Any other action</td><td>Start, Pause, settings, project edits, star, order, room close, withdraw, new thread, an upload outside a message, Approve, Edit and Reject on an R&amp;D message (never queued in the outbox): disabled, "Needs orch to be running". Nothing typed is lost.</td></tr>
     <tr><td>Engine back</td><td>"Back online · sending N waiting", then hidden 3 s after the last one is sent; "Back online" when nothing waits.</td></tr>
     <tr><td>Engine back, the cursor in a field</td><td>The page leaves offline within 10 s of the engine's first answer whatever has focus: the pill goes, Save and every button that needs the engine enable. The field being typed in is not redrawn: its text, caret position and focus stay, and Save then saves what was typed. Going offline with focus shows the pill within 10 s too.</td></tr>
   </table>
@@ -149,13 +200,14 @@
       <div class="phone">
         <div style="background:#3a2a12;border-radius:6px;padding:6px">Offline · saved at 17:42</div><br>
         <b>3 decisions before 1.1.0</b><br>Banner text: <b>Short</b><br>Cap: <b>500 MB</b><br>
-        <span style="color:#b7791f">Answer waiting to send</span><br><br>
+        <span style="color:#8a91a3">Online, in flight: Sending... (pills locked)</span><br>
+        <span style="color:#b7791f">Offline, or no answer 3 s after Send: Answer waiting to send</span><br><br>
         <div style="border-top:1px solid #2a2f3d;padding-top:6px"><span style="color:#ff6b6b">Not delivered: this question was already settled with the recommended answers at 18:03.</span><br>
         <span style="border:1px solid #2a2f3d;border-radius:6px;min-height:44px;min-width:67px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;margin-top:6px">Discard</span></div><br>
         <div style="background:#16301e;border-radius:6px;padding:6px">Back online · sending 2 waiting</div>
         <div style="border:1px solid #2a2f3d;padding:2px 6px;margin-top:6px">Name <span style="border-bottom:1px solid #e8730c">Alpha Dev|</span> <span style="color:#8a91a3">focus kept</span></div>
       </div>
-      <figcaption>Phone: a form answered offline, a refused one with a 44 px Discard, back online with the cursor still in a field.</figcaption>
+      <figcaption>Phone: a form sending and waiting, a refused one with a 44 px Discard, back online with the cursor still in a field.</figcaption>
     </figure>
   </div>
 
@@ -185,6 +237,15 @@
     <tr><td>Save everything now</td><td>Saves the text of every scope at once; "Saving 7 of 19 projects" while it runs (counted from the progress messages), then the new 24-hour time. Disabled offline. Measured on Alpha and Beta: "Saving 0 of 2 projects", 1 of 2, 2 of 2, then "last full save" within 0.4 s.</td></tr>
     <tr><td>Clear saved media</td><td>Removes every media item; within 1 s the total drops by what was cleared, text stays, media reads 0 MB (0 items), the same after a reload. A clear never evicts or warns.</td></tr>
     <tr><td>No service worker on this address</td><td>"Offline is off on this address." with a link to Settings > Address.</td></tr>
+  </table>
+
+  <h2>What 1.2.x added</h2>
+  <table>
+    <tr><th>Release</th><th>Here</th></tr>
+    <tr><td>1.2.0</td><td>File chips and the lightbox; <code>web/sw.js</code> shell gains <code>/files.js</code>, <code>/files.css</code>, <code>/leadmsg.js</code>, <code>/leadmsg.css</code>, <code>/avatars/owner.svg</code>; "Answers sent" only after the engine confirms.</td></tr>
+    <tr><td>1.2.1</td><td>Pages and TSVG video pages open offline once opened; the form card's "Sending..." online and "Answer waiting to send" only offline or after 3 s; a non-voice .webm is a Video chip.</td></tr>
+    <tr><td>1.2.2</td><td>The 64 MB saved-offline limit counts bytes read, with or without a size header (<code>test/frame-limit.test.mjs</code>).</td></tr>
+    <tr><td>1.2.3</td><td>Nothing here: no <code>web/</code> file changed.</td></tr>
   </table>
 
   <h2>https and the secure name</h2>

@@ -19,23 +19,23 @@
   developers build them, QAQC agents check every aspect with real proof, and a scripted lead commits, tags and ships.
   The owner watches it all on one web page, on desktop or as an installed app on the phone, and answers when the team
   needs them, with one video and one form at a time. Every agent answers the owner with a video first.</p>
-  <p>It is open source (MIT, <code>LICENSE</code>), on GitHub as <code>Panth977/orch</code>, and it is for one person
+  <p>It is open source (MIT, <code>LICENSE</code>), on GitHub as the owner's <code>orch</code> repository (<code>origin</code>), and it is for one person
   running it on their own machine (macOS first: launchd, <code>afplay</code>, Tailscale) for their own projects.</p>
 
   <h2>Today, in one table</h2>
   <table>
     <tr><th>What</th><th>Where</th></tr>
-    <tr><td>Version</td><td><code>1.1.1</code> in <code>package.json</code> (the only place that holds it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags today: <code>v0.1.0</code> and <code>v1.0.3</code> (there is no <code>v1.0.0</code>, <code>v1.0.1</code>, <code>v1.0.2</code> or <code>v1.1.0</code> tag); <code>v1.1.1</code> comes with its Product Knowledge commit.</td></tr>
-    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1, 1.0.2, 1.0.3; 1.1.0 "Safe and clean 1.0" (S1 to S10) and its patch 1.1.1 (R1, P1a, P1b, D1, D2, V1), which passed QAQC on 5 of 5 aspects and is deployed. Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
+    <tr><td>Version</td><td><code>1.2.3</code> in <code>package.json</code> (the only place that holds it; <code>test/answer-rules.test.mjs</code> checks it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags today: <code>v0.1.0</code>, <code>v1.0.3</code> and <code>v1.1.1</code> (no tag for 1.0.0 to 1.0.2, 1.1.0 or 1.2.0 to 1.2.2; on GitHub: <code>v1.0.3</code> and <code>v1.1.1</code>, <code>v0.1.0</code> is local only); <code>v1.2.3</code> comes with its Product Knowledge commit.</td></tr>
+    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1 to 1.0.3; 1.1.0 "Safe and clean 1.0" and its patch 1.1.1; 1.2.0 "A better-looking page and R&amp;D messages" and its patches 1.2.1, 1.2.2 and 1.2.3. 1.2.3 passed QAQC (security, expect, review) and is deployed: the restart note went to the owner. Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
     <tr><td>Stack</td><td>Node.js 20+ ESM, standard library only, no build step. One vendored library: Excalidraw in <code>web/vendor/excalidraw</code>.</td></tr>
-    <tr><td>Tests</td><td>183 tests in <code>test/</code>, all passing on a clean <code>git archive</code> of the 1.1.1 build (<code>npm test</code>), even with an agent's <code>JO_*</code> and <code>ORCH_HOME</code> set: <code>test/test-env.mjs</code> clears them before every test file.</td></tr>
+    <tr><td>Tests</td><td>333 tests in <code>test/</code>, all passing on a clean <code>git archive</code> of the 1.2.3 build <code>c40a68c</code> (<code>npm test</code>), even with an agent's <code>JO_*</code> and <code>ORCH_HOME</code> set: <code>test/test-env.mjs</code> clears them before every test file. (183 in 1.1.1, 258 in 1.2.0, 298 in 1.2.1, 314 in 1.2.2.)</td></tr>
     <tr><td>Process</td><td>One engine process (<code>lib/engine.mjs</code>) serves every page on port 4790 (http) and 4791 (https) and ticks every project.</td></tr>
     <tr><td>Address</td><td>The secure name <code>https://&lt;secure name&gt;:4791/</code> (the machine's Tailscale name, set in <code>tailscaleCert</code>): <code>jo url</code> prints it first; any other address shows a banner.</td></tr>
     <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, orch-wide settings in <code>config.json</code>, never in the code folder.</td></tr>
     <tr><td>Users</td><td>The owner (on the page, by phone or desktop, online or offline) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
     <tr><td>Docs</td><td><code>docs/</code>: a static site served at <code>/docs/</code>, the reference for every command, route and setting.</td></tr>
-    <tr><td>History</td><td>12 commits on <code>main</code>. On GitHub (<code>origin/main</code> and tag <code>v1.0.3</code>) up to <code>ac5be57</code>, the 1.0.3 Product Knowledge commit: the first 4 (multi-project engine and PWA, https certificates, imported engines, the Setup Agent), then baseline <code>77a902b</code>, 1.0.0 <code>adf74db</code>, 1.0.1 <code>0277121</code>, 1.0.2 <code>ebeb6a1</code>, 1.0.3 <code>54765a7</code>, <code>ac5be57</code>. Local, not yet pushed: 1.1.0 <code>f83e7e9</code> and 1.1.1 <code>f21b470</code>; the lead pushes them with the <code>v1.1.1</code> tag. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
-    <tr><td>Commit identity</td><td>The lead's commits carry the orch-wide <code>commitAuthor</code> setting as author and committer (default <code>orch &lt;orch@noreply.invalid&gt;</code>), unless a repository has its own git email. This repository has the local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>); <code>f83e7e9</code> and <code>f21b470</code> carry it. Commits on GitHub up to <code>ac5be57</code> keep their machine author.</td></tr>
+    <tr><td>History</td><td>17 commits on <code>main</code>. On GitHub (<code>origin/main</code>) up to <code>b81b103</code>, the 1.1.1 Product Knowledge commit: the first 4 (multi-project engine and PWA, https certificates, imported engines, the Setup Agent), then baseline <code>77a902b</code>, 1.0.0 <code>adf74db</code>, 1.0.1 <code>0277121</code>, 1.0.2 <code>ebeb6a1</code>, 1.0.3 <code>54765a7</code>, <code>ac5be57</code>, 1.1.0 <code>f83e7e9</code>, 1.1.1 <code>f21b470</code>, <code>b81b103</code>. Local, not yet pushed: 1.2.0 <code>8d88a2c</code>, 1.2.1 <code>5545b6f</code>, 1.2.2 <code>a4501ab</code>, 1.2.3 <code>c40a68c</code>; the lead pushes them with the <code>v1.2.3</code> tag. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
+    <tr><td>Commit identity</td><td>The lead's commits carry the orch-wide <code>commitAuthor</code> setting as author and committer (default <code>orch &lt;orch@noreply.invalid&gt;</code>), unless a repository has its own git email. This repository has the local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>); every commit from <code>f83e7e9</code> to <code>c40a68c</code> carries it. Commits on GitHub up to <code>ac5be57</code> keep their machine author.</td></tr>
   </table>
 
   <h2>What 1.0.x added</h2>
@@ -100,6 +100,60 @@
     <figcaption>What 1.1.x shows: "Resolved by You" and 24-hour times in the thread, a full-size Discard, the Commit author field on home Settings, and a refused value flag.</figcaption>
   </figure>
 
+  <h2>What 1.2.x added</h2>
+  <table>
+    <tr><th>Item</th><th>What the owner gets</th><th>Where</th></tr>
+    <tr><td>A refined dark look</td><td>Every colour comes from tokens on <code>:root</code> (<code>--bg</code>, <code>--surface</code>, <code>--raised</code>, one warm <code>--accent</code>, <code>--ok</code>, <code>--warn</code>, <code>--bad</code>); system fonts; type scale 12, 13, 14 (body), 16 (card titles), 20 px (page titles); radii 6, 10, 14; text at least 4.5:1; a 2 px accent focus ring on every field.</td><td><code>web/app.css</code>, <code>web/settings.js</code></td></tr>
+    <tr><td>One top bar</td><td>Every view has one 48 px sticky bar: menu button, breadcrumb, view actions ("Files N", "Open in new tab"); under 820 px the project logo with its badge. The old second header is the first line of the content.</td><td><code>web/app.js</code>, <code>web/index.html</code></td></tr>
+    <tr><td>Sidebar groups</td><td>Project row, Lead room (unread count), R&amp;D group (amber count of waiting R&amp;D messages), Releases with Document, Thread and the DEV, QAQC and DEPLOY groups (DEPLOY lists operations such as "O1 Restart due" with a state chip), Memory, then Knowledge, Activity, Settings. 260 px from 820 px, a drawer below.</td><td><code>web/app.js</code>, <code>web/app.css</code></td></tr>
+    <tr><td>Status badge on the logo</td><td>Amber with the waiting count, green with the running count, grey when paused, nothing when idle; on the sidebar, the phone top bar, every switcher row and home card; live within 2 s. Running counts agents with a live session plus agents waiting for the owner in the room, the same number in 6 places.</td><td><code>web/app.js</code> running(), <code>lib/engine.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>Switcher in home order</td><td>Starred first in drag order, an "Others" divider, then the rest, the same on home cards, the home sidebar and the switcher. Starring puts a project at the end of Starred; unstarring puts it first in Others.</td><td><code>web/app.js</code>, <code>lib/projects.mjs</code></td></tr>
+    <tr><td>Pause and Start engine in Settings</td><td>Project Settings &gt; Engine (first section): "Running · 2 agents", "Paused", "Off"; Pause engine or Start engine; one row per running agent. The sidebar pill and button are gone.</td><td><code>web/settings.js</code>, <code>web/app.js</code></td></tr>
+    <tr><td>Thread with a right rail</td><td>From 1280 px a 320 px rail beside every thread (Lead room, release thread, R&amp;D thread, agent and task views): Files, who is here, progress. Below 1280 "Files N" opens it as a sheet.</td><td><code>web/app.js</code>, <code>web/files.js</code></td></tr>
+    <tr><td>File chips and lightbox</td><td>Attachments are 48 px chips (thumbnail or type mark, "Image · 2 MB"); a click opens a full-screen lightbox for images, videos, pages, PDF and text, with arrows, swipe, Escape and Back. Pages and video pages open offline once opened, up to 64 MB.</td><td><code>web/files.js</code>, <code>web/files.css</code>, <code>web/sw.js</code></td></tr>
+    <tr><td>Forms and composer</td><td>Form cards with option pills, a marked recommended pill, "Sending..." while in flight, "Answer waiting to send" only offline. Composer keys by device: on a desktop Enter sends and Shift+Enter is a new line; on a phone Enter is a new line; Cmd+Enter or Ctrl+Enter sends everywhere.</td><td><code>web/app.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Micro animations</td><td>Menu button, drawer, switcher, groups, dropdowns, hover, new messages, lightbox, badge pulse, toasts: 120 to 220 ms, only transform and opacity; none with reduced motion.</td><td><code>web/app.css</code></td></tr>
+    <tr><td>44 px on a phone</td><td>Under 820 px every link, button, row and checkbox has a box of at least 44 x 44 px; inline links grow by padding so no line moves.</td><td><code>web/app.css</code></td></tr>
+    <tr><td>R&amp;D messages</td><td>A project's R&amp;D thread runs <code>jo lead-message --to &lt;project&gt; --kind feature|bug "&lt;text&gt;"</code> (up to 5 files). The message waits as RM&lt;n&gt; on an approval card in that R&amp;D thread: Approve, Edit (then "Approve edited") or Reject. Only then is it delivered, once, to the target's Lead room and routed like the owner's own feature or bug.</td><td><code>web/leadmsg.js</code>, <code>lib/commands.mjs</code> lead.*, <code>lib/flow.mjs</code> decide(), <code>lib/lead.mjs</code></td></tr>
+    <tr><td>Who may approve</td><td>Only the owner, on the page or from a terminal they opened. Any process an agent session started, at any depth, is never the owner: its approve or reject gets "Only the owner can decide an R&amp;D message, on the page." Every session the engine starts runs at nice 11, which every child keeps.</td><td><code>lib/runner.mjs</code> spawnSession, <code>lib/server.mjs</code> originOf</td></tr>
+    <tr><td>Safer writes and paths</td><td>A POST from a framed page or another site is refused 403 "Writes come only from the orch page itself."; a path that does not decode answers 400 "bad path"; a task path through a link that leaves the repository is refused.</td><td><code>lib/server.mjs</code>, <code>lib/engine.mjs</code>, <code>lib/commands.mjs</code></td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk mock" style="width:100%;max-width:860px;height:auto;padding:0;display:flex;flex-direction:column;background:#0e1116;color:#e6e8eb">
+        <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid #2a313c">
+          <span>&#8801;</span><span style="color:#8a94a2">Alpha</span> / <span style="color:#8a94a2">R&amp;D</span> / <b>R1 Check the numbers</b>
+          <span style="margin-left:auto;border:1px solid #2a313c;border-radius:6px;padding:2px 8px">Files 2</span></div>
+        <div style="display:flex;min-height:260px">
+          <div style="width:175px;background:#151a21;border-right:1px solid #2a313c;padding:8px;line-height:1.9">
+            <b>Alpha</b> <span style="background:#f0a43c;color:#1d1405;border-radius:50%;padding:0 5px">1</span> &#8964;<br>
+            Lead room <span style="color:#8a94a2">2</span><br>
+            <span style="color:#8a94a2">R&amp;D</span><br>
+            <span style="background:#232a35;border-radius:6px;padding:0 4px">R1 Check the numbers</span> <span style="color:#f0a43c">1</span><br>
+            <span style="color:#8a94a2">Releases</span><br>
+            &nbsp;1.2.3 Document<br>&nbsp;Thread<br>&nbsp;DEV 2/2<br>&nbsp;QAQC 3/3<br>&nbsp;DEPLOY 1/1<br>
+            <span style="color:#8a94a2">Memory</span><br>
+            Knowledge<br>Activity<br>Settings</div>
+          <div style="flex:1;padding:10px 14px">
+            <b style="font-size:14px">R1 Check the numbers</b><br><span style="color:#8a94a2">R&amp;D thread with the R&amp;D agent</span><br><br>
+            R&amp;D · 18:04 · The 1.1 numbers in Beta differ from its tests.<br>
+            <div style="display:inline-flex;gap:6px;margin:6px 0">
+              <span style="border:1px solid #2a313c;border-radius:6px;padding:3px 8px;background:#1b212a">&#9635; sum-before.png<br><span style="color:#8a94a2">Image · 2 MB</span></span>
+              <span style="border:1px solid #2a313c;border-radius:6px;padding:3px 8px;background:#1b212a">&#9654; q-numbers.html<br><span style="color:#8a94a2">Video · 648 KB</span></span></div>
+            <div style="border:1px solid #f0a43c;border-radius:10px;padding:8px 10px;background:#151a21;margin-top:6px">
+              <b>RM3 to Beta's Lead room · Feature</b><br>"Check the 1.1 numbers against the tests."<br>
+              <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:2px 10px">Approve</span>
+              <span style="border:1px solid #363e4a;border-radius:6px;padding:2px 10px">Edit</span>
+              <span style="border:1px solid #363e4a;border-radius:6px;padding:2px 10px">Reject</span></div></div>
+          <div style="width:160px;border-left:1px solid #2a313c;padding:8px;line-height:1.8">
+            <span style="color:#8a94a2">Files</span><br>sum-before.png<br>q-numbers.html<br>
+            <span style="color:#8a94a2">Here</span><br><span style="color:#4cc38a">&#9679;</span> R&amp;D agent<br>You<br>
+            <span style="color:#8a94a2">R&amp;D messages</span><br>RM3 to Beta · waiting<br>RM2 to Beta · <span style="color:#4cc38a">sent as C51</span></div>
+        </div></div>
+    </div>
+    <figcaption>The 1.2.x page at 1280 px: one top bar with the breadcrumb and "Files 2", the sidebar groups with the badge on the logo, file chips, an R&amp;D approval card, and the right rail.</figcaption>
+  </figure>
+
   <h2>The areas</h2>
   <div class="cards">
     <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, orch-wide settings.</a>
@@ -114,8 +168,9 @@
 
   <h2>Who it is for, and what they do</h2>
   <ul>
-    <li><b>The owner</b> creates a project (a repository), writes a feature in its main room, presses Start engine, answers
-    forms, talks to agents that join the room, sets orch-wide settings on home, reports bugs, tries each achieved release.</li>
+    <li><b>The owner</b> creates a project (a repository), writes a feature in its Lead room, presses Start engine in the
+    project's Settings &gt; Engine, answers forms, talks to agents that join the room, approves or rejects R&amp;D messages,
+    sets orch-wide settings on home, reports bugs, tries each achieved release.</li>
     <li><b>The agents</b> (product owner, task manager, developers, QAQC, main orch, R&amp;D, Main agent, Setup Agent) do the
     work through <code>jo</code>; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
   </ul>
@@ -123,12 +178,16 @@
   <h2>orch builds orch</h2>
   <p class="note">This project is orch itself. The live engine (launchd job <code>dev.orch.engine</code>) runs
   <code>lib/engine.mjs</code> from this repository. Node loads <code>lib/</code> once, so code changes take effect only when
-  the owner restarts the engine. A restart is due now: 1.1.0 and 1.1.1 change <code>lib/</code>, and the team told the owner in the
-  main room. At that restart, once, every scope's <code>state.json</code> is copied to <code>state.pre-1.1.0.json</code> beside it,
-  every stored old actor kind (who resolved a remark included) becomes <code>owner</code>, and the log says per scope
-  "actor kind owner: N items migrated"; a second restart logs 0. From then on the lead commits with <code>commitAuthor</code>.
-  Until then the live engine runs the older <code>lib/</code>. <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and
-  <code>web/</code> are read live, per job or per request, so a change there reaches the running team and the owner's page at once.</p>
+  the owner restarts the engine. A restart is due now: 1.2.0 to 1.2.3 change <code>lib/</code> (R&amp;D messages, counts, the
+  star order, who may approve, how agents are told apart), and the team told the owner once in the Lead room and the 1.2.3
+  release thread. At that restart nothing of 1.2.x migrates (no stored value changes); from then on every agent session
+  runs at nice 11, a lower CPU priority than the owner's own apps; the owner then reloads every open orch tab. Until then
+  the live engine runs the older <code>lib/</code>, so live agents carry no mark yet.
+  The 1.1.0 and 1.1.1 restart is part of the same pending restart: if the engine still runs code from before 1.1.0, it
+  then copies each <code>state.json</code> to <code>state.pre-1.1.0.json</code> once, rewrites the stored old actor kind to
+  <code>owner</code> and logs the count, and the lead commits with <code>commitAuthor</code>.
+  <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read live, per job or per request,
+  so a change there reaches the running team and the owner's page at once; each 1.2.x page works on the older <code>lib/</code>.</p>
 </main>
 </body>
 </html>

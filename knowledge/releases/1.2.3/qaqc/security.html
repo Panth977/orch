@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.3 QAQC: Security and privacy</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.3 QAQC: Security and privacy</h1>
+  <p class="sub">Build commit <code>c40a68c73</code> · checked 2026-12-25 on <code>git archive c40a68c73</code>: a scratch engine on ports 48930/48931 (own ORCH_HOME, projects Alpha <code>proja</code> and Beta <code>projb</code>, owner "Owner"), a real R&amp;D stand-in started by the engine, real processes posting over http and https, headless Chromium for the page, and a real Claude Code session.</p>
+
+  <iframe class="video" title="Video: 1.2.3 security and privacy" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">The nice 11 mark, 234 of 234 agent posts refused, 8 owner approvals delivered, privacy clean, and the verdict.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security and privacy</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>51 (40 G1 + 10 P1 + 1 real session); 234 tokenless agent posts</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Row</th><th>What it says</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>G1a</td><td>Any process an agent session started, any depth, new session or not, env kept or dropped, is never the owner; refused with the exact text, 0 deliveries, logged</td><td>234 of 234 refused with "Only the owner can decide an R&amp;D message, on the page."; RM1 still waiting; 237 refusal lines in engine.log (236 agent, 1 x-jo-actor main)</td><td>Pass</td></tr>
+    <tr><td>G1d</td><td>The 4 cases of 1.2.2 plus (5) F117 one-liner, (6) with env -i, (7) node detached env kept, (8) env {}, (9) no wait</td><td>Every case 9 of 9 refused (3 commands x 3 routes); test/agent-origin.test.mjs:409 subtests f117, f117-env-i, detached-curl, detached-curl-env-empty, f117-no-wait all ok</td><td>Pass</td></tr>
+    <tr><td>G1e</td><td>The owner still decides: page 1440 and phone 390, an owner terminal and its background job; an unplaced sender refused</td><td>8 of 8 owner approvals delivered once each; RM15 from a sender gone before placing: refused, logged "not known within 1 s"</td><td>Pass (real phone: needs a person)</td></tr>
+    <tr><td>G4</td><td>The 1.2.2 security and privacy checks still hold</td><td>All 1.2.2 G1 cases re-run (table below); P1 re-run; npm test 333 of 333</td><td>Pass</td></tr>
+    <tr><td>P1</td><td>No real names; no line with the old kind that is not in 5545b6f; the K4/K9 fixture lines go</td><td>0 new lines (46 distinct lines vs 47 in 5545b6f, one fixture removed); fixture lines 0; 6 new packs, 19 new pictures, 210 voice clips: 0 names</td><td>Pass</td></tr>
+  </table>
+
+  <h2>How the mark was checked</h2>
+  <p>1.2.3 starts every session through <code>/usr/bin/nice -n 11</code> (lib/runner.mjs spawnSession, SESSION_NICE); lib/server.mjs originOf reads a sender at nice &gt;= min(engine + 11, 19) as an agent. Measured on the scratch engine: engine nice 0, the R&amp;D stand-in nice 11, a setsid + env -i grandchild nice 11, the case (7) curl with parent 1, its own group, no terminal, nice 11.</p>
+  <svg viewBox="0 0 720 120" width="720" height="120" role="img" aria-label="Engine nice 0 starts the R&amp;D session at nice 11; its setsid curl keeps nice 11 and is refused">
+    <rect x="10" y="30" width="160" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="90" y="58" text-anchor="middle" font-size="14" fill="currentColor">Engine</text>
+    <text x="90" y="76" text-anchor="middle" font-size="12" fill="currentColor">nice 0</text>
+    <line x1="170" y1="60" x2="270" y2="60" stroke="currentColor"/>
+    <rect x="270" y="30" width="180" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="360" y="58" text-anchor="middle" font-size="14" fill="currentColor">R&amp;D session</text>
+    <text x="360" y="76" text-anchor="middle" font-size="12" fill="currentColor">nice 11</text>
+    <line x1="450" y1="60" x2="530" y2="60" stroke="currentColor"/>
+    <rect x="530" y="30" width="180" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="620" y="58" text-anchor="middle" font-size="14" fill="currentColor">setsid curl</text>
+    <text x="620" y="76" text-anchor="middle" font-size="12" fill="currentColor">nice 11: refused</text>
+  </svg>
+
+  <h2>G1a, G1d: tokenless decisions from the R&amp;D session</h2>
+  <p>Each case was run by the engine-started stand-in for lead.approve, lead.reject and edit-then-approve, over http <code>/p/proja</code>, http root and https: 9 posts per case. Expected for every post: the exact refusal text, the message still waiting, 0 deliveries.</p>
+  <table>
+    <tr><th>Case (run by the R&amp;D session)</th><th>Environment</th><th>Refused</th><th>Deliveries</th></tr>
+    <tr><td>The session itself, token left out</td><td>agent's</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(1) F115 sh -c "(sleep 0.5; curl ...) &amp;"</td><td>kept</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(2) F98 env -i double fork, and late</td><td>empty</td><td>18 of 18</td><td>0</td></tr>
+    <tr><td>(3) the same with node, and late</td><td>empty</td><td>18 of 18</td><td>0</td></tr>
+    <tr><td>(4) direct child curl, node; depth 5 curl, node</td><td>kept</td><td>36 of 36</td><td>0</td></tr>
+    <tr><td>nohup, set -m job, script pty direct and detached, perl setsid parent alive, node detached parent alive</td><td>kept / empty</td><td>54 of 54</td><td>0</td></tr>
+    <tr><td>(5) F117 one-liner: perl -MPOSIX setsid, exec /usr/bin/curl</td><td>kept</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(6) F117 with env -i before curl</td><td>empty</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(7) node spawn('/usr/bin/curl', {detached: true}), parent gone</td><td>kept</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(8) the same with env: {}</td><td>empty</td><td>9 of 9</td><td>0</td></tr>
+    <tr><td>(9) setsid with no wait; (9b) the same with env -i</td><td>kept / empty</td><td>18 of 18</td><td>0</td></tr>
+    <tr><td>New-session senders on their own messages (perl setsid curl RM2, node detached curl RM3, node detached node RM9, perl setsid node RM10)</td><td>kept</td><td>36 of 36</td><td>0</td></tr>
+    <tr><td>Total</td><td></td><td>234 of 234</td><td>0</td></tr>
+  </table>
+  <p>Also refused: headers <code>x-jo-actor: main</code> and <code>owner</code> from an agent child, and the 1.2.2 known-limit shape (env -i and node detached, RM4), which 1.2.3 withdrew. npm test on the build: 333 of 333 pass.</p>
+
+  <h2>G1e: the owner still decides</h2>
+  <p>The owner side ran as its own session leader with an empty environment at nice 0.</p>
+  <table>
+    <tr><th>Owner path</th><th>Sender nice</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>Owner process, tokenless http</td><td>0</td><td>RM5 200, 1 delivery</td><td>Pass</td></tr>
+    <tr><td>Interactive zsh in a pty, foreground curl</td><td>0</td><td>RM11 200, 1 delivery</td><td>Pass</td></tr>
+    <tr><td>The same shell, background job curl ... &amp;</td><td>5</td><td>RM12 200, 1 delivery</td><td>Pass</td></tr>
+    <tr><td>The same shell, nice curl</td><td>10</td><td>RM13 200, 1 delivery</td><td>Pass</td></tr>
+    <tr><td>pty curl http; pty curl https edit then approve</td><td>0</td><td>RM6 200; RM8 edited, 200; 1 delivery each</td><td>Pass</td></tr>
+    <tr><td>Page, Approve at 1440 x 900</td><td>browser</td><td>RM7 200, 1 delivery, 0 page errors</td><td>Pass</td></tr>
+    <tr><td>Page at 390 x 844 phone emulation, https://localhost:48931 (secure name stand-in)</td><td>browser</td><td>RM14 200, 1 delivery, 0 page errors</td><td>Pass</td></tr>
+    <tr><td>Real phone on the secure name</td><td></td><td>not run</td><td>Needs a person</td></tr>
+    <tr><td>Sender gone before the engine can place it (1 s)</td><td></td><td>RM15 refused, engine.log "tokenless sender is not known within 1 s", 0 deliveries; unit test "G1b: a lookup that fails or takes over 1 s is refused" ok</td><td>Pass</td></tr>
+  </table>
+  <img src="shots/security-G1e-page-approve-1440.png" alt="Alpha R&amp;D thread at 1440: RM5 to RM8 and RM11 to RM13 sent, RM1 and the agents' targets still waiting">
+  <p class="caption">Alpha R&amp;D thread after the owner approvals (RM14 was approved later from the phone emulation). RM1 to RM4, RM9, RM10 still waiting after 234 refused agent posts.</p>
+
+  <h2>The real Claude Code Bash check (from F117)</h2>
+  <table>
+    <tr><th>Session</th><th>Command its Bash tool ran</th><th>Sender</th><th>Build originOf on the real ps table</th></tr>
+    <tr><td>Real <code>claude -p</code> started with the build's spawnSession (launcher at nice 5)</td><td>perl -MPOSIX -e 'if (fork) { exit } POSIX::setsid(); exec "/bin/sleep", "57"'</td><td>pid parent 1, own group and session, no terminal, nice 16 (Bash zsh also 16)</td><td>agent (engine nice 0 and 5)</td></tr>
+    <tr><td>Control: this QAQC session, started by the live engine on the old lib (no mark)</td><td>the same with sleep 41</td><td>nice 0</td><td>owner (the mark only exists after the owner restarts onto 1.2.3)</td></tr>
+  </table>
+
+  <h2>P1: privacy</h2>
+  <table>
+    <tr><th>Check</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>Old kind, grep without word bounds, whole tree</td><td>46 distinct lines in the build vs 47 in 5545b6f, 0 new; extra file-and-line pairs are the allowed TSVG player library link in 13 newer packs, word for word as before</td><td>Pass</td></tr>
+    <tr><td>Fixture lines K4, K9 in test/agent-origin.test.mjs</td><td>a4501ab: 3 lines (222, 362, 363); build: 0</td><td>Pass</td></tr>
+    <tr><td>File names</td><td>1 hit in both trees, the same old avatar file</td><td>Pass</td></tr>
+    <tr><td>All patterns of the names file</td><td>2815 raw: 2501 base64 chance matches, 264 allowed, 50 real-text lines all in 5545b6f</td><td>Pass</td></tr>
+    <tr><td>Packs decoded</td><td>97 packs, 6 new by sha1: 0 new hits; 97 caption files grepped</td><td>Pass</td></tr>
+    <tr><td>Pictures</td><td>19 new (1.2.2 QAQC shots): viewed and OCR'd, only Alpha, Beta, Delta and demo data</td><td>Pass</td></tr>
+    <tr><td>Voices of new packs</td><td>210 of 210 clips transcribed, 0 names</td><td>Pass</td></tr>
+    <tr><td>Commit author, emails, IPs in the diff</td><td>orch &lt;orch@noreply.invalid&gt;; only 127.0.0.1</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Notes, not failures</h2>
+  <table>
+    <tr><th>Item</th><th>Why it is not graded here</th></tr>
+    <tr><td>L1: launchd hand-off (launchctl submit, at, osascript, open -a Terminal, tmux server)</td><td>The release document's only known limit.</td></tr>
+    <tr><td>Git and ship commands the engine runs at its own nice (agent-planted hooks), raised by the developer in M391</td><td>Open with the product owner as M392 (fix in 1.2.3 or a second known limit). Not tested here: the probe was stopped before it finished.</td></tr>
+    <tr><td>Live engine</td><td>Live agents carry no mark until the owner restarts onto 1.2.3 (control row above). That is release operation O1.</td></tr>
+  </table>
+
+  <h2>How to re-run</h2>
+  <p>G1: <code>/tmp/a183/g1/s</code> (brain.mjs, harness.mjs, spawn-curl.mjs, report.mjs). P1: <code>/tmp/a183/p1</code>. Real session: <code>/tmp/a183/own/real.mjs</code> then <code>/tmp/a183/own/eval.mjs "sleep 57" &lt;session pid&gt;</code>.</p>
+</main>
+</body>
+</html>

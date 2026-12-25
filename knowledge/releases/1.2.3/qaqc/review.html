@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.3 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.3 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>c40a68c73</code> (T1, T2) · checked 2026-12-25 on <code>git archive c40a68c73</code>, against 1.2.2 (<code>a4501abea</code>)</p>
+
+  <iframe class="video" title="Video: 1.2.3 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">How the nice mark tells an agent apart, what was run, and the result.</p>
+
+  <h2>Result: pass, 2 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th></tr>
+    <tr><td>Code review</td><td>Pass</td><td>0</td><td>0</td><td>2</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Engine at nice 0 starts sessions at nice 11; anything they start stays at 11 or more; originOf reads 11 or more as agent">
+    <rect x="10" y="30" width="150" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="85" y="58" text-anchor="middle" font-size="14">Engine</text><text x="85" y="76" text-anchor="middle" font-size="12">nice 0</text>
+    <line x1="160" y1="60" x2="270" y2="60" stroke="currentColor"/><text x="215" y="50" text-anchor="middle" font-size="11">nice -n 11</text>
+    <rect x="270" y="30" width="170" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="355" y="58" text-anchor="middle" font-size="14">Agent session</text><text x="355" y="76" text-anchor="middle" font-size="12">nice 11</text>
+    <line x1="440" y1="60" x2="540" y2="60" stroke="currentColor"/><text x="490" y="50" text-anchor="middle" font-size="11">setsid, env -i</text>
+    <rect x="540" y="30" width="170" height="60" rx="8" fill="none" stroke="currentColor"/>
+    <text x="625" y="58" text-anchor="middle" font-size="14">curl: agent</text><text x="625" y="76" text-anchor="middle" font-size="12">nice 11 or more</text>
+  </svg>
+  <figcaption>The 1.2.3 mark: lib/runner.mjs spawnSession starts every session 11 nicer than the engine; lib/server.mjs originOf reads nice &gt;= engine + 11 (capped at 19) as agent. Owner processes measured at nice 0 or 5.</figcaption>
+  </figure>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Area</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Session marks</td><td>Every place that starts a session uses spawnSession</td><td>all 3 spawners of 1.2.2 (markSession) moved</td><td>lib/runner.mjs:170 (jobs), lib/rnd.mjs:95 (R&amp;D, Setup, Main agent), lib/doctor.mjs:132 (main orch). grep of cfg.claudeBin over lib/ and bin/: no other spawn of a session</td><td>Yes</td></tr>
+    <tr><td>Session marks</td><td>Same pid, same group</td><td>nice execs the program in its pid, so kill/alive/exited keep working</td><td>spawn(NICE_BIN, ['-n','11',bin,...]) detached: child.pid is the session's pid; killGroup(-pid) and markSession unchanged</td><td>Yes</td></tr>
+    <tr><td>Session marks</td><td>Missing program</td><td>same error as before</td><td>runnable() false: spawned directly (ENOENT as in 1.2.2), setPriority fallback</td><td>Yes</td></tr>
+    <tr><td>Owner terminal</td><td>No false refusal on this machine</td><td>owner processes below the line</td><td>build's parsePs/originOf on the real ps table (1178 processes, PS_ARGS): nice 0: 1126, 5: 43, 16-17: 8, 20: 1. The 9 at 11 or more: 2 mdbulkimport (17), netbiosd (20), 6 from another QAQC's scratch run (16). Live engine nice 0, so line 11; no browser or terminal process at 11 or more</td><td>Yes</td></tr>
+    <tr><td>Owner terminal</td><td>zsh background job, plain nice</td><td>stay owner</td><td>dbg run: owner zsh job chain nice 5 =&gt; owner; agent chain nice 11 =&gt; agent. Test G1e asserts the same through HTTP</td><td>Yes</td></tr>
+    <tr><td>Timeouts</td><td>Placement limit and run timeouts kept</td><td>unchanged</td><td>ORIGIN_MS = 1000 (server.mjs:132) unchanged; runner run timeout and killGroup unchanged; only the test's own limit 180 s -&gt; 300 s</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>npm test on a clean archive, agent JO_* unset</td><td>0 failures</td><td>333 tests, 333 pass, 0 fail</td><td>Yes</td></tr>
+    <tr><td>Tests</td><td>New tests catch the missing mark</td><td>fail with the nice check removed</td><td>mutation (originOf nice line removed): 10 of 28 agent-origin tests fail, including G1d f117, f117-env-i, f117-no-wait and the real-ps chain</td><td>Yes</td></tr>
+    <tr><td>Tests</td><td>Pass when run by an agent after the restart (niced 11)</td><td>0 failures</td><td>nice -n 11 agent-origin.test.mjs alone at load 40: 28/28; real-ps test alone 3 of 3. One earlier run, concurrent with another run of the same file, failed 2 (see M2)</td><td>Yes</td></tr>
+    <tr><td>Tests</td><td>Stand-ins and scratch engines only</td><td>no real claude, no live ports or ~/.orch</td><td>JO_CLAUDE_BIN brain.mjs stand-in; mkdtemp ORCH_HOME; ports 47900-47989; test-env.mjs clears JO_*</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>Fixture lines</td><td>the old kind field gone from talks K4, K9</td><td>0 lines with the old kind in test/agent-origin.test.mjs (3 in a4501abea)</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>node --check</td><td>every changed .mjs</td><td>6 files, 0 errors</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>No new dependency</td><td>none</td><td>package.json: version only; no node_modules or lock file; /usr/bin/nice is a system program</td><td>Yes</td></tr>
+    <tr><td>Rules</td><td>Comment style, docs move with behaviour</td><td>plain short comments with the case; docs/api.html, docs/architecture.html</td><td>matches; both docs updated in the commit; web/ unchanged</td><td>Yes (see M1)</td></tr>
+  </table>
+
+  <h2>Minor findings</h2>
+  <table>
+    <tr><th>Id</th><th>Where</th><th>Proof</th><th>Expected</th><th>Actual</th></tr>
+    <tr><td>M1</td><td>lib/runner.mjs:59 comment, agentNice at :64</td><td><code>/usr/bin/nice -n 30 /bin/sleep 2</code> then <code>ps -o nice=</code> prints 20; netbiosd runs at 20 here. agentNice(19) returns null, yet nice -n 11 from an engine at 19 gives 20, a step that could still mark</td><td>A comment states the system's real limit</td><td>Says "nice tops out at 19"; macOS goes to 20, so an engine at 19 loses the mark one step early</td></tr>
+    <tr><td>M2</td><td>test/agent-origin.test.mjs:173, :178</td><td>tags are <code>7.${pid % 1000}1</code> / <code>...2</code>, found with <code>cmd.startsWith('/bin/sleep ' + tag)</code>. A run with pid%1000 = 12 has owner tag 7.122, which is a prefix of the agent tag 7.1221 of a concurrent run with pid%1000 = 122. Seen once: two concurrent runs, real-ps test "agent !== owner"; alone it passed 4 of 4</td><td>The test finds only its own processes</td><td>Prefix match can pick another run's sleep</td></tr>
+  </table>
+
+  <h2>Notes, not graded here</h2>
+  <ul>
+    <li>Engine-run git and ship (lib/git.mjs) stay at the engine's nice, so code an agent planted (git hooks) is unmarked; and jo doctor --fix from a niced caller can leave no step (engine at 19). Both are open with the product owner (M391, M392); G is graded by the security aspect.</li>
+    <li>L1 (launchd hand-off) is out of scope and was not tested.</li>
+  </ul>
+</main>
+</body>
+</html>
