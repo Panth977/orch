@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.3 QAQC: Code review and build</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.3 QAQC: Code review and build</h1>
+  <p class="sub">Build commit <code>84f168b95</code> (T1 to T3) · checked 2026-12-27 on <code>git archive 84f168b95</code></p>
+
+  <iframe class="video" title="Video: 1.3.3 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The diff, the R1 stand-in fix and its test, the R2 retry rules, and the clean-copy npm test.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review and build</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>17</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="Four check groups, all pass">
+    <g font-size="13" text-anchor="middle">
+      <rect x="10" y="20" width="160" height="50" rx="6" fill="none" stroke="currentColor"/><text x="90" y="50">Diff: 25 files, pass</text>
+      <rect x="190" y="20" width="160" height="50" rx="6" fill="none" stroke="currentColor"/><text x="270" y="50">R1 code: pass</text>
+      <rect x="370" y="20" width="160" height="50" rx="6" fill="none" stroke="currentColor"/><text x="450" y="50">R2 code: pass</text>
+      <rect x="550" y="20" width="160" height="50" rx="6" fill="none" stroke="currentColor"/><text x="630" y="50">npm test: 0 fail</text>
+      <text x="360" y="100">486 tests, 481 pass, 5 skipped, on the clean copy with an agent's JO_* set</text>
+    </g>
+  </svg>
+  <figcaption>Every check group of the review aspect holds on the build commit.</figcaption>
+  </figure>
+
+  <h2>How</h2>
+  <ul>
+    <li><code>git show --stat 84f168b95</code> against the task paths in <code>jo show 1.3.3</code>; <code>git diff cb0c0e419 84f168b95 --stat</code> over lib, web, bin, docs, roles, skills, templates, README.md.</li>
+    <li>Read every changed test file and stand-in against the R1 and R2 rows of the release document.</li>
+    <li>R1 mutation: a copy of the build with the 1.3.2 (<code>cb0c0e419</code>) <code>fake-claude.mjs</code>, <code>brain.mjs</code>, <code>rnd-brain.mjs</code> put back; only the new '1.3.3 R1' case run on both.</li>
+    <li>R2 probe (<code>/tmp/a383/s/retry.mjs</code>): the build's own <code>request</code>/<code>fetch</code> lifted from each file (limit scaled 90 s to 4 s) and driven against a local server that answers 400/403, resets, or is closed.</li>
+    <li>One whole npm test on <code>git archive 84f168b95</code>, started as its own session from the agent shell (nice 11, agent JO_* and ORCH_HOME set), load 28 to 44 (1 min). The C3c 7 runs at normal priority are the expect aspect's.</li>
+  </ul>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>D1</td><td>No change to lib/, web/, bin/, docs/, roles/, skills/, templates/</td><td>0 files</td><td>0 files (diff stat empty)</td><td>Yes</td></tr>
+    <tr><td>D2</td><td>Every file in a task's paths; no new file unless named</td><td>25 of 25</td><td>25 of 25: 6 test files (T1, T2), package.json and answer-rules (T3), 1.3.3 document (T3), 1.3.2 records under knowledge/releases/1.3.2/qaqc and its named pages (T3)</td><td>Yes</td></tr>
+    <tr><td>D3</td><td>Version</td><td>1.3.3, asserted</td><td>package.json 1.3.3; test/answer-rules.test.mjs:112 'V1: the version is 1.3.3'</td><td>Yes</td></tr>
+    <tr><td>R1a</td><td>An exit the stand-in decides on ends it whatever read waits</td><td>Forced end in all 3</td><td>process.kill(process.pid, 'SIGKILL') on parent gone: fake-claude.mjs:34 (watch and runJo), brain.mjs:17 (watch during first read), rnd-brain.mjs:18-20</td><td>Yes</td></tr>
+    <tr><td>R1b</td><td>brain's first read no longer blocks the watch</td><td>Async read with watch</td><td>fs.readSync replaced by fs.read with a 500 ms parent watch (brain.mjs firstInput); work after it ends by process.exit with no read pending</td><td>Yes</td></tr>
+    <tr><td>R1c</td><td>'no stand-in outlives its engine' keeps its 120 s limit and ps lines</td><td>Unchanged</td><td>setup-gate.test.mjs:536 120_000, :540 ps pid,ppid,etime,stat in the message; no line of it in the diff</td><td>Yes</td></tr>
+    <tr><td>R1d</td><td>New case in setup-gate covers all 3 stand-ins</td><td>fake-claude, brain, rnd-brain</td><td>'1.3.3 R1' (setup-gate.test.mjs:643-688): O_RDWR FIFO stdin, stream-json, parent exits 1 s after a preload marks the stand-in running, gone within 5 s by pid and its unique command line</td><td>Yes</td></tr>
+    <tr><td>R1e</td><td>The new case catches the 1.3.2 stand-ins</td><td>Fails on them</td><td>Build: pass 1. With 1.3.2 stand-ins: fail, 'fake-claude: 13461 1 00:06 SNs', 'brain: 13464 1 00:06 SNs' (rnd-brain already ended)</td><td>Yes</td></tr>
+    <tr><td>R2a</td><td>No elapsed-time assert in e2e and session-delivery</td><td>0</td><td>0: step times go to t.diagnostic only ('a measurement'); grep of assert with ms, t0, Date.now: no hit</td><td>Yes</td></tr>
+    <tr><td>R2b</td><td>A 4xx answer from the engine is never retried</td><td>1 request</td><td>Probe, both files: 400 GET 1 request, 403 POST 1 request, answer returned to the case</td><td>Yes</td></tr>
+    <tr><td>R2c</td><td>Every retry inside one overall limit</td><td>Stops at the limit and at the case deadline</td><td>Limit 4 s (scaled): reset GET 5 tries, 3.8-4.2 s; refused GET 3.8 s; case deadline 1.5 s: stops at 1.76-1.86 s (last try waits at least 1 s)</td><td>Yes</td></tr>
+    <tr><td>R2d</td><td>A command is never sent twice</td><td>POST that connected: 1 try</td><td>reset POST 1 request, ECONNRESET thrown; session-delivery retries a POST only when refused before connecting; e2e never retries a POST</td><td>Yes</td></tr>
+    <tr><td>R2e</td><td>More than raised limits (M742)</td><td>Structural change</td><td>own connection per request (agent:false), one 840 s budget per case, owner sends in live windows over HTTP (chat.send), A3 waits for asks_at instead of sleep 1500, 500 ms polls in e2e</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>Decision M749 (T1) against R1</td><td>Matches the row</td><td>Matches R1a-R1d</td><td>Yes</td></tr>
+    <tr><td>P2</td><td>Decision M753 (T2) against R2</td><td>Matches the row</td><td>Matches R2a-R2e; no lib/ change, no new setting, no new file</td><td>Yes</td></tr>
+    <tr><td>P3</td><td>Decision M747 (T3) against V1</td><td>Privacy method sound</td><td>Pack decode plus the 91-pattern names list; same method as earlier QAQC privacy checks</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>npm test on the clean copy, agent JO_* and ORCH_HOME set</td><td>0 failures, at least 485 tests (1.3.2)</td><td>486 tests, 481 pass, 0 fail, 5 skipped, 189 s, load 44 to 28 (1 min), nice 11</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>An unowned 'offline' step line (main orch's work) entered the commit with T1's path</td><td>test/fake-claude.mjs:99</td><td>Known case M752; no existing answer or protocol changes; nothing in the commit uses it.</td></tr>
+    <tr><td>The A1 and A2 'both in openRequests at once' assert became two checks (A1 alone, then A2 once)</td><td>test/session-delivery.test.mjs:185, :196</td><td>A1 may finish first under load; the openRequests rule itself stays covered by the unit case at :87 (I3).</td></tr>
+    <tr><td>The npm test here ran at nice 11 inside an agent session, not at normal priority</td><td>/tmp/a383/npm.log</td><td>The normal-priority C3c runs belong to the expect aspect; this run is the V1 'agent JO_* set' variant.</td></tr>
+  </table>
+</main>
+</body>
+</html>

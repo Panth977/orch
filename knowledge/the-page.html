@@ -10,9 +10,9 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.2.9</p>
+  <p class="sub">Orch · The page · as of 1.3.3</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
-  <p class="caption">The page in one chapter per section: the files, the look, the top bar and routes, the sidebar, the badge and switcher, Settings &gt; Engine and the running count, threads and the right rail, file chips and the lightbox, the setup gate, the R&amp;D approval card, the form card and composer, motion and reach, home, install and offline.</p>
+  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, Settings &gt; Engine and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings, install and offline, the drawing editor; then in short.</p>
 
   <h2>Summary</h2>
   <table>
@@ -20,7 +20,8 @@
     <tr><td>One page</td><td>Home, every project and the demo, no framework; the state comes live over <code>/api/stream</code>; routes live in the hash; a view updates in place.</td><td><code>web/index.html</code>, <code>web/app.js</code>, <code>web/app.css</code></td></tr>
     <tr><td>Look</td><td>"Refined dark": 14 colour tokens on <code>:root</code>, the system font, type sizes 12 / 13 / 14 / 16 / 20 px (a Target), radii 6 / 10 / 14 / 50%, space on a 4 px grid.</td><td><code>web/app.css</code></td></tr>
     <tr><td>Top bar</td><td>One sticky 48 px bar per view: menu, breadcrumb, view actions ("Files N" where a rail draws).</td><td><code>web/index.html</code>, <code>web/app.js</code></td></tr>
-    <tr><td>Sidebar</td><td>Fixed order: project row, Lead room (or Setup Agent), R&amp;D, Releases with DEV / QAQC / DEPLOY groups, Memory, Knowledge, Activity, Settings. 260 px from 820 px, a drawer below.</td><td><code>web/app.js</code>, <code>web/app.css</code></td></tr>
+    <tr><td>Sidebar</td><td>Fixed order: project row, Lead room (or Setup Agent), R&amp;D, Releases, Memory, Knowledge, Activity, Settings. 260 px from 820 px, a drawer below (inert while closed).</td><td><code>web/app.js</code>, <code>web/app.css</code></td></tr>
+    <tr><td>Releases group</td><td>No colour bar. One row per minor ("1.3.x") newest first, its chip the chip of its last patch; v rows inside (v0, v1, ...) with Release document, Thread, DEV, QAQC, DEPLOY. The minor label opens the newest release document.</td><td><code>web/app.js</code>, <code>localStorage</code> <code>orch.groups.&lt;project&gt;</code></td></tr>
     <tr><td>Status badge</td><td>On every project logo: amber waiting, green running, grey paused; "99+"; pulses once when waiting goes up.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Switcher</td><td>Home's order: Starred, a divider "Others", the rest. Starring puts a project at the end of Starred, unstarring first in Others.</td><td><code>web/app.js</code>, <code>lib/projects.mjs</code></td></tr>
     <tr><td>Settings &gt; Engine</td><td>First section of a project's Settings: state line, Pause engine / Start engine, one row per running agent.</td><td><code>web/app.js</code></td></tr>
@@ -28,13 +29,16 @@
     <tr><td>Threads and rail</td><td>A 320 px right rail (Files, People or Agent, Progress) from 1280 px on rooms, R&amp;D threads, release threads, agent and task views; a sheet below.</td><td><code>web/app.js</code>, <code>web/files.js</code></td></tr>
     <tr><td>Files</td><td>Every attachment, and every page or video an agent puts in a message (R&amp;D answer, <code>VIDEO:</code> line, form video), is a 48 px chip; it opens in a lightbox that steps through every file of the thread, oldest first, by arrows, keys or swipe. Pages and video pages opened once open offline (up to 64 MB).</td><td><code>web/files.js</code> (<code>window.orchFiles</code>), <code>web/files.css</code></td></tr>
     <tr><td>R&amp;D approval card</td><td>Approve, Edit, Reject on a message an R&amp;D thread wants to send to a Lead room; then a delivered line.</td><td><code>web/leadmsg.js</code> (<code>window.orchLeadMsg</code>), <code>web/leadmsg.css</code></td></tr>
-    <tr><td>Form card and composer</td><td>A video chip in the head, option pills, Recommended marked, one Send; Sending..., waiting, sent, withdrawn. Enter sends on a desktop, makes a new line on a phone (the built 1.3.x <code>web/</code> in the tree changes the composer; written here once 1.3.x is achieved).</td><td><code>web/app.js</code>, <code>web/outbox.js</code></td></tr>
-    <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1.</td><td><code>web/app.css</code></td></tr>
+    <tr><td>Form card</td><td>A video chip in the head, option pills, Recommended marked, one Send; Sending..., waiting, sent, withdrawn.</td><td><code>web/app.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Composer</td><td>One row: attach, voice note, a box that grows to 40% of the visible height, Send. In the Lead room a split Send with a dropdown (Lead · Feature, Lead · Bug, agents in the room, product owner jobs working on the owner's request); plain Send in R&amp;D, Main agent and Setup threads. No key sends anywhere. One press is one message, one row.</td><td><code>web/app.js</code>, <code>web/app.css</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Lead's thumbs-up</td><td>The lead takes a feature or bug with a thumbs-up mark under the owner's message (an SVG, "Lead: taken"), not a "Feature noted." text.</td><td><code>web/app.js</code>, <code>reactions</code> in <code>/api/state</code></td></tr>
+    <tr><td>No autofill pop-up</td><td>Every text box carries the six no-autofill attributes, <code>web/draw.html</code> included.</td><td><code>web/*.js</code>, <code>web/*.html</code></td></tr>
+    <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1; the checkbox tick in <code>--accent-ink</code>.</td><td><code>web/app.css</code></td></tr>
     <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (18 orch-wide settings); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Setup gate</td><td>While a project's setup is open: the Setup Agent row in the Lead room's place, <code>#/chat</code> opens <code>#/setup</code>, the home card's second pill "needs setup", the switcher "Setting up"; a feature or bug to the lead is refused with one text.</td><td><code>fresh()</code> and <code>card()</code> in <code>web/app.js</code>, <code>setupOpen</code> in <code>/api/state</code></td></tr>
   </table>
 
-  <h3>What 1.2.x added</h3>
+  <h3>What 1.2.x and 1.3.x added</h3>
   <table>
     <tr><th>Release</th><th>On the page</th></tr>
     <tr><td>1.2.0</td><td>The redesign: tokens, one top bar, the sidebar order, the badge, the switcher divider, Settings &gt; Engine, the right rail, file chips and the lightbox, the form card, the R&amp;D approval card, motion.</td></tr>
@@ -45,6 +49,7 @@
     <tr><td>1.2.5</td><td>The lightbox steps through the whole thread's file list (the rail's list, oldest first), not one message's.</td></tr>
     <tr><td>1.2.6</td><td>A swipe steps on every file kind on a phone: head bar, a 48 px step bar under a page or PDF, the stage of a picture, text or Download box; one 40 px rule at every width.</td></tr>
     <tr><td>1.2.7 + 1.2.9</td><td>The setup gate: the page follows <code>setupOpen</code> from <code>/api/state</code>; "needs setup" on the home card beats the release pill; the outbox's refused row; R&amp;D Approve refused for a target whose setup is open.</td></tr>
+    <tr><td>1.3.0 to 1.3.3</td><td>"One Send and live agents" with its patches, achieved at 1.3.3: the one-row composer with the split Send and its dropdown, no key sends, the growing box, the lead's thumbs-up, the Releases group by minor, no autofill pop-up, the tick colour, the inert closed drawer, 13 px heads, the agent-mark-off toast. 1.3.1 made the dropdown a sheet under 820 px and tied each row to its send; 1.3.2 kept focus in the box on a busy Send; 1.3.3 changed tests only.</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -66,6 +71,19 @@
     <tr><td>New messages, a todo tick, a stage change</td><td>Only the changed rows; video, scroll and a draft with its cursor stay.</td><td>On screen in about 0.33 s (target 2 s)</td></tr>
     <tr><td>Engine stops and comes back</td><td>A loaded video stays and keeps its time.</td><td>24 of 24 video pages kept their iframe</td></tr>
     <tr><td>A message queued offline</td><td>"Waiting to send", then the sent row; never absent in between.</td><td>0 ms absent</td></tr>
+  </table>
+
+  <h3>What the page reads from <code>/api/state</code></h3>
+  <p>Besides the release, jobs, chat and talks, the page reads these fields; an older <code>lib/</code> that sends none of them still
+  draws a working page.</p>
+  <table>
+    <tr><th>Field</th><th>What it is</th><th>What the page does with it</th></tr>
+    <tr><td><code>openRequests</code></td><td><code>[{ agent, persona: 'product-owner', chat, title }]</code>: product owner jobs (intake or feature, from an owner item) with a live session; title is the first line, up to 80 characters</td><td>The "Working on your request" group of the Send dropdown</td></tr>
+    <tr><td><code>cids</code></td><td>The send ids (<code>cid</code>) of stored messages</td><td>Hides an outbox row only when its own send is stored: one row per frame</td></tr>
+    <tr><td>Chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code></td><td>The lead's thumbs-up mark under the owner's message</td></tr>
+    <tr><td>Chat item <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code></td><td>Where an owner message went</td><td>"To Developer A187", "To Product owner A51 · added to its request", the rerouted line</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."</td></tr>
+    <tr><td><code>setupOpen</code>, <code>running</code></td><td>Setup open; the running count</td><td>The setup gate; the badge and Settings &gt; Engine</td></tr>
   </table>
 
   <h3>Times, the owner, names</h3>
@@ -105,7 +123,7 @@
   <table>
     <tr><th>Type size</th><th>Used for</th></tr>
     <tr><td>12 px</td><td>Times, day lines, chips</td></tr>
-    <tr><td>13 px</td><td>Sidebar rows, breadcrumb, To: chips, secondary lines, help lines under form fields</td></tr>
+    <tr><td>13 px</td><td>Sidebar rows and sidebar heads (Releases, Memory), breadcrumb, secondary lines, help lines under form fields and in home Settings</td></tr>
     <tr><td>14 px</td><td>Body text</td></tr>
     <tr><td>16 px</td><td>Card titles (and a form's questions)</td></tr>
     <tr><td>20 px</td><td>Page titles: the first line of every view, DEV, QAQC, DEPLOY, Activity and home Settings included</td></tr>
@@ -114,7 +132,7 @@
   icon and initial boxes are exempt and listed at the top of <code>web/app.css</code>. A miss goes to the later list, never to a patch.</p>
   <table>
     <tr><th>Radius</th><th>Used for</th></tr>
-    <tr><td>6 px</td><td>Chips, pills, sidebar rows, To: chips</td></tr>
+    <tr><td>6 px</td><td>Chips, pills, sidebar rows</td></tr>
     <tr><td>10 px</td><td>Cards, tiles, bubbles, inputs</td></tr>
     <tr><td>14 px</td><td>Lightbox, sheets</td></tr>
     <tr><td>50%</td><td>Dots, avatars, the logo badge</td></tr>
@@ -149,15 +167,17 @@
 
   <h2>The sidebar</h2>
   <p>A project's sidebar, top to bottom. 260 px wide from 820 px (820 px counts as desktop for every rule); under 820 px the same
-  content is a drawer opened by the menu button. Open or closed for R&amp;D and Memory is kept per project in <code>localStorage</code>
-  <code>orch.groups.&lt;project&gt;</code>; release groups follow the stage.</p>
+  content is a drawer opened by the menu button (<code>#menuBtn</code>, <code>aria-expanded</code>); a closed drawer is <code>inert</code>, so it
+  holds no Tab stop; opening it focuses its first control, Escape closes it and focus goes back to the menu button. Open or closed for
+  R&amp;D, Memory and the Releases rows is kept per project in <code>localStorage</code> <code>orch.groups.&lt;project&gt;</code>. The heads
+  (Releases, Memory) are 13 px.</p>
   <table>
     <tr><th>#</th><th>Part</th><th>Rows and target</th><th>Counts and states</th></tr>
     <tr><td>1</td><td>Project row</td><td>Logo with its badge, name, chevron: opens the switcher</td><td>Chevron up while the switcher is open; the row's tip shows the waiting and running counts</td></tr>
     <tr><td>2</td><td>Lead room</td><td><code>#/chat</code></td><td>Unread: Lead room messages from anyone but the owner newer than the newest the owner saw on this device (<code>localStorage</code> <code>orch.seen.&lt;project&gt;</code>, no server state); 0 on first visit, reset on opening, "99+" over 99, a muted chip; join and leave lines not counted. The warn mark while an agent waits stays. Open questions are in the logo badge, not here.</td></tr>
     <tr><td>2</td><td>Setup Agent row</td><td><code>#/setup</code>, in the Lead room's place while setup is open</td><td>Same unread rule; becomes the Lead room once setup is done, back after <code>jo setup reopen</code></td></tr>
     <tr><td>3</td><td>R&amp;D group</td><td>One row per R&amp;D thread (<code>#/rnd/&lt;thread&gt;</code>), starred first; last row "New R&amp;D thread"</td><td>Amber count of the thread's waiting R&amp;D messages; a starred row's star sits at its right end, the title cut with an ellipsis before it</td></tr>
-    <tr><td>4</td><td>Releases group</td><td>Roadmap bar (cells by stage), then each release newest first: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, QAQC, DEPLOY</td><td>Thread count; the open release expanded, the others collapsed; none: "No release yet"</td></tr>
+    <tr><td>4</td><td>Releases group</td><td>Head "Releases", "roadmap N of M"; one row per minor, a v row per release inside it: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, QAQC, DEPLOY; "N more planned · &lt;version&gt;"</td><td>Chips per row, thread count; see <a href="#releases-group">The Releases group</a>; none: "No release yet"</td></tr>
     <tr><td>4a</td><td>DEV group</td><td>One row per task, <code>/t/&lt;T&gt;</code></td><td>done / total; open while building</td></tr>
     <tr><td>4b</td><td>QAQC group</td><td>One row per aspect, <code>/q/&lt;aspect&gt;</code></td><td>done / total; open while building</td></tr>
     <tr><td>4c</td><td>DEPLOY group</td><td>Name opens <code>#/r/&lt;v&gt;/deploy</code>; one row per operation ("O1 Restart due"), a click scrolls to it and highlights it 2 s</td><td>done / total; chips todo, running, done, failed; none: "0/0" and "No operations planned"; collapsed until the deploy stage</td></tr>
@@ -166,6 +186,58 @@
     <tr><td>7</td><td>Activity</td><td><code>#/activity</code></td><td>-</td></tr>
     <tr><td>8</td><td>Settings</td><td><code>#/settings</code></td><td>A small <code>--warn</code> dot while the engine is paused</td></tr>
   </table>
+  <h3 id="releases-group">The Releases group</h3>
+  <p>No coloured roadmap bar anywhere (sidebar, drawer, overview). The head keeps "Releases" and "roadmap N of M"; "N more planned ·
+  &lt;version&gt;" stays under the rows. Releases are grouped by minor (pinned by <code>test/releases-group.test.mjs</code>).</p>
+  <table>
+    <tr><th>Row</th><th>Shows</th><th>A click</th></tr>
+    <tr><td>Minor row, one per MAJOR.MINOR, newest first</td><td>Chevron, bold "1.3.x", the title of its .0 release ("One Send and live agents"), and the chip of its newest release (its last patch). A failed release being patched shows the patch's chip (BUILDING), never a red PATCHED. A minor with only its .0 still gets a row, with v0 inside.</td><td>The label opens the newest release document (<code>#/r/1.3.3/doc</code>); the chevron only opens or closes</td></tr>
+    <tr><td>v row inside, newest first</td><td>Bold "v3", the muted title, its own chip; the accessible name and title are whole ("1.3.3 Patch of 1.3.2"); inside: Release document, Thread (count), DEV, QAQC, DEPLOY</td><td>The label opens <code>#/r/&lt;id&gt;/doc</code>; the chevron only opens or closes</td></tr>
+    <tr><td>Under 820 px</td><td>Every minor and v row at least 44 px tall</td><td>Same</td></tr>
+  </table>
+  <table>
+    <tr><th>State</th><th>Open</th><th>Closed</th></tr>
+    <tr><td>No release</td><td colspan="2">"No release yet"</td></tr>
+    <tr><td>A release is open (planned to deploy)</td><td>Its minor and its v row</td><td>Every other row</td></tr>
+    <tr><td>Nothing open</td><td>The newest minor</td><td>Its v rows and every other minor</td></tr>
+    <tr><td>The owner opened or closed a row</td><td colspan="2">Kept in <code>localStorage</code> <code>orch.groups.&lt;project&gt;</code> until that release's stage changes; the same in every project's sidebar</td></tr>
+    <tr><td>Cold start, online, before the first payload</td><td colspan="2">The page shows "Loading..." and no sidebar (a page-wide rule)</td></tr>
+    <tr><td>Offline with a saved copy</td><td colspan="2">The Releases rows from the saved copy</td></tr>
+    <tr><td>Offline, no saved copy</td><td colspan="2">No sidebar; the main area reads "Not saved offline yet. It opens when orch is back."</td></tr>
+  </table>
+  <table>
+    <tr><th>Nothing open</th><th>A patch building</th><th>The owner opened an older minor</th></tr>
+    <tr>
+      <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
+        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 4 of 7</span></div>
+        <div>v <b>1.3.x</b> <span style="color:#8a94a2">One Send and live...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div style="padding-left:14px">&gt; <b>v3</b> <span style="color:#8a94a2">Patch of 1.3.2</span></div>
+        <div style="padding-left:14px">&gt; <b>v2</b> <span style="color:#8a94a2">Patch of 1.3.1</span></div>
+        <div style="padding-left:14px">&gt; <b>v1</b> <span style="color:#8a94a2">Patch of 1.3.0</span></div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">One Send and...</span></div>
+        <div>&gt; <b>1.2.x</b> <span style="color:#8a94a2">...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div style="color:#8a94a2">3 more planned · 1.4.0</div>
+      </div></td>
+      <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
+        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 1 of 2</span></div>
+        <div>v <b>0.2.x</b> <span style="color:#8a94a2">Search</span> <span style="float:right;background:rgba(242,193,78,.15);color:#f2c14e;border-radius:6px;padding:0 5px">BUILDING</span></div>
+        <div style="padding-left:14px">v <b>v1</b> <span style="color:#8a94a2">Patch of 0.2.0</span> <span style="float:right;color:#f2c14e">BUILDING</span></div>
+        <div style="padding-left:28px;color:#8a94a2">Release document<br>Thread 6<br>DEV 2/3 · QAQC 0/2<br>DEPLOY 0/1</div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">Search</span> <span style="float:right;color:#8a94a2">PATCHED</span></div>
+        <div>&gt; <b>0.1.x</b> <span style="color:#8a94a2">First page</span> <span style="float:right;color:#4cc38a">ACHIEVED</span></div>
+      </div></td>
+      <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
+        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 2 of 2</span></div>
+        <div>&gt; <b>0.2.x</b> <span style="color:#8a94a2">Search</span> <span style="float:right;color:#4cc38a">ACHIEVED</span></div>
+        <div>v <b>0.1.x</b> <span style="color:#8a94a2">First page</span> <span style="float:right;color:#4cc38a">ACHIEVED</span></div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">First page</span> <span style="float:right;color:#4cc38a">ACHIEVED</span></div>
+        <div style="color:#8a94a2;font-size:11px">kept in orch.groups.projb</div>
+      </div></td>
+    </tr>
+  </table>
+  <p class="caption">The Releases group in three states: nothing open (the newest minor open, its v rows closed), a patch building
+  (its minor shows the patch's BUILDING chip and its v row is open), an older minor the owner opened (kept until a stage changes).</p>
+
   <p>Not in the sidebar: a running pill, a Pause engine button (both moved to the badge and Settings &gt; Engine), a per-page Knowledge
   group, an "orch Settings" link (now the last line of project Settings). The home sidebar lists Projects, Main agent threads and
   Settings, with Install orch at its bottom.</p>
@@ -333,7 +405,7 @@
             <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:0 5px">A</span><span style="background:#f2c14e;color:#1d1405;border-radius:50%;padding:0 4px;font-size:10px">2</span> <b>Alpha</b> v<br>
             <span style="background:#1b212a;border-left:2px solid #f0a43c;padding:0 4px;display:block">Lead room <span style="color:#8a94a2">4</span></span>
             v R&amp;D <span style="color:#f2c14e">1</span><br>&nbsp; Check 1.1 numbers<br>&nbsp; + New R&amp;D thread<br>
-            v Releases<br>&nbsp; 1.2.0 building<br>&nbsp; &nbsp;DEV 3/5 · QAQC 2/4<br>&nbsp; &nbsp;DEPLOY 0/1<br>
+            v Releases<br>&nbsp; v <b>1.2.x</b> <span style="color:#f2c14e">BUILDING</span><br>&nbsp; &nbsp;v <b>v0</b> DEV 3/5 · QAQC 2/4<br>&nbsp; &nbsp; &nbsp;DEPLOY 0/1<br>
             &gt; Memory<br><span style="color:#8a94a2">Knowledge<br>Activity<br>Settings</span>
           </div>
           <div style="flex:1;padding:12px">
@@ -342,7 +414,7 @@
             <div style="background:#1b212a;border-radius:10px;padding:8px;margin-bottom:8px"><b>Lead</b> <span style="color:#8a94a2">· 18:06</span><br>1.2.0 is building. Shots attached.<br>
               <span style="display:inline-block;border:1px solid #2a313c;border-radius:6px;padding:4px 6px;margin-top:4px;width:150px">cache-order.png<br><span style="color:#8a94a2">Image · 2 MB</span></span></div>
             <div style="background:#1b212a;border-radius:10px;padding:8px"><b>R&amp;D · Alpha</b> / Check 1.1 numbers <span style="color:#8a94a2">approved by You · Feature · 18:06</span></div>
-            <div style="margin-top:20px;border:1px solid #2a313c;border-radius:10px;padding:8px;color:#8a94a2">To: Lead · Feature | Bug · ... <span style="float:right;color:#f0a43c">Send</span></div>
+            <div style="margin-top:20px;border:1px solid #2a313c;border-radius:10px;padding:6px;color:#8a94a2;display:flex;gap:6px;align-items:center"><span>clip</span><span>mic</span><span style="flex:1;background:#1b212a;border-radius:10px;padding:4px 8px">Write a message</span><span style="background:#f0a43c;color:#1d1405;border-radius:6px 0 0 6px;padding:3px 8px">Send</span><span style="background:#d8912f;color:#1d1405;border-left:1px solid #1d1405;border-radius:0 6px 6px 0;padding:3px 6px;margin-left:-6px">Feature v</span></div>
           </div>
           <div style="width:200px;border-left:1px solid #2a313c;padding:10px;line-height:1.8">
             <b>Files 4</b><br><span style="color:#8a94a2">cache-order.png · Image<br>story.html · Page<br>q-1798...html · Video</span><br>
@@ -455,6 +527,9 @@
   <p>The Sent chip opens the target's Lead room with the message in view, even while that project is in setup. In the target room the
   message reads "R&amp;D · Alpha / Check 1.1 numbers approved by You · Feature · 18:06". The sidebar R&amp;D row's amber count and the
   logo badge's waiting number include waiting R&amp;D messages.</p>
+  <p>When the engine runs at nice 10 or more the agent mark is off (<code>markOff: true</code> in <code>/api/state</code>; engine.log
+  "agent mark off: engine runs at nice N; restart orch at normal priority"): the engine refuses every decision it cannot tie to the
+  owner, and the page shows the toast "Restart orch at normal priority to decide R&amp;D messages."</p>
   <div class="mocks">
     <figure>
       <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px">
@@ -475,7 +550,7 @@
     </figure>
   </div>
 
-  <h2>The form card and the composer</h2>
+  <h2>The form card</h2>
   <p>Head: title, who asks, "n of N answered", the form's video as a chip in the head (since 1.2.4; it opens the lightbox). Each question: number, 16 px question, option pills that wrap;
   the recommended pill has an <code>--accent</code> outline and a "Recommended" label but nothing is picked on open; the why in
   <code>--muted</code>; "Other..." opens a one-line field up to 300 characters. Room talk <code>--options</code> show as the same pills; a
@@ -516,24 +591,140 @@
         <div style="border:1px solid #363e4a;border-radius:6px;min-height:44px;display:flex;align-items:center;padding:0 8px;margin-top:6px">The main room</div>
         <div style="border:1px solid #363e4a;border-radius:6px;min-height:44px;display:flex;align-items:center;padding:0 8px;margin-top:6px">Other...</div>
         <div style="border:1px solid #363e4a;border-radius:6px;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:12px;color:#8a94a2">Answer 2 more</div>
-        <div style="position:absolute;left:14px;right:14px;bottom:14px;border:1px solid #2a313c;border-radius:10px;padding:8px;color:#8a94a2">To: Lead · ... (Enter: new line)</div>
+        <div style="position:absolute;left:14px;right:14px;bottom:14px;border:1px solid #2a313c;border-radius:10px;padding:6px;color:#8a94a2;display:flex;gap:4px;align-items:center"><span>clip</span><span>mic</span><span style="flex:1;background:#1b212a;border-radius:10px;padding:4px 6px">Message</span><span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:3px 6px">Send</span><span style="background:#d8912f;color:#1d1405;border-radius:6px;padding:3px 4px">v</span></div>
       </div>
-      <figcaption>Phone: pills stacked full width, 44 px tall; the composer below.</figcaption>
+      <figcaption>Phone: pills stacked full width, 44 px tall; the one-row composer below.</figcaption>
     </figure>
   </div>
 
-  <h3>The composer</h3>
-  <p>To: picker (Lead or an agent in the room), Feature / Bug switch (Lead only), attached files as chips with rename and remove, the
-  text field, a voice note, Send; the outbox, voice notes and pasting a picture work as before. It is in the Lead room, R&amp;D and Setup
-  threads and room talk.</p>
+  <h2 id="composer">The composer</h2>
+  <p>Every thread with a composer: the Lead room <code>#/chat</code> (room talk is in it), R&amp;D and Main agent threads
+  <code>#/rnd/&lt;thread&gt;</code>, the Setup Agent thread. Release threads, agent and task views have none. It is <b>one row</b>: attach (a
+  paper clip; its menu keeps File and Drawing; Cmd+V pastes a picture), voice note (its own button), the text box, Send. Attached files
+  sit as chips above the row, with rename and remove. The target is picked on Send itself, not in a row of its own.</p>
   <table>
-    <tr><th>Key</th><th>Desktop (820 px and up, not touch-only)</th><th>Phone (under 820 px or touch-only)</th></tr>
-    <tr><td>Enter</td><td>Sends</td><td>New line</td></tr>
-    <tr><td>Shift+Enter</td><td>New line</td><td>New line</td></tr>
-    <tr><td>Cmd+Enter / Ctrl+Enter</td><td>Sends</td><td>Sends</td></tr>
-    <tr><td>Enter while an IME is composing</td><td>Never sends</td><td>Never sends</td></tr>
-    <tr><td>Enter with empty text and no files</td><td>Does nothing</td><td>New line</td></tr>
+    <tr><th>Thread</th><th>Send</th><th>Where a message goes</th></tr>
+    <tr><td>Lead room</td><td>Split: left "Send" sends; the right part names the target ("Feature", "Bug", "A187", "A51") with a chevron, the accent one step darker, a 1 px divider; it opens the dropdown</td><td>The target picked in the dropdown</td></tr>
+    <tr><td>R&amp;D, Main agent, Setup thread</td><td>Plain "Send"</td><td>That thread's agent</td></tr>
   </table>
+
+  <h3>The Send dropdown (Lead room)</h3>
+  <p>A menu of <code>menuitemradio</code> entries (<code>aria-checked</code>; the target part has <code>aria-haspopup</code>), opening upward.
+  Empty groups are not drawn; more than 8 entries in a group scroll; before the first payload only the Lead group shows.</p>
+  <table>
+    <tr><th>Group head</th><th>Entry (exact)</th><th>Shown when</th><th>What a send does</th></tr>
+    <tr><td>Lead</td><td><code>Lead · Feature</code>, <code>Lead · Bug</code></td><td>Always</td><td>The lead routes it (a new job); it answers with the thumbs-up</td></tr>
+    <tr><td>In the room</td><td><code>Developer A187 · in the room</code> (persona, id)</td><td>The agent is in the main room</td><td>Written into the agent's running session within 2 s; the row reads "To Developer A187"</td></tr>
+    <tr><td>Working on your request</td><td><code>Product owner A51 · add to its request</code></td><td>A product owner job (intake or feature, from an owner item) with a live session: <code>openRequests</code></td><td>Added to that request, no new job; the row reads "To Product owner A51 · added to its request"</td></tr>
+  </table>
+  <table>
+    <tr><th>Rule</th><th>What holds</th></tr>
+    <tr><td>Default target</td><td>Lead · Feature; while agents are in the room, the agent that joined the room last. A pick sticks until changed or until its target ends.</td></tr>
+    <tr><td>Width</td><td>Under 820 px (up to 819.98 px) a sheet: full width minus 16 px (8 px each side), opening upward, every entry at least 44 x 44 px; the long entry "Product owner A51 · add to its request" is whole from 480 px and may wrap at 390. From 820 px a 280 px popover with 40 px entries.</td></tr>
+    <tr><td>Narrow target part</td><td>Under 480 px it shows its chevron only; the target is in its <code>aria-label</code> and title ("Send to Lead · Feature").</td></tr>
+    <tr><td>Keyboard</td><td>Tab order: attach, voice, box, Send, target part. Enter or Space opens the dropdown, Up and Down move, Enter or Space picks, Escape closes; after a pick or Escape focus is on the target part.</td></tr>
+    <tr><td>A product owner job that ended first</td><td>The message goes to Lead · Feature as a new job, with the line "A51 had finished, so this went to the lead as a feature."; never both.</td></tr>
+    <tr><td>An unknown agent id</td><td>Refused: "No such agent: A99"</td></tr>
+  </table>
+  <table>
+    <tr><th></th><th>Desktop (820 px and up)</th><th>Phone (under 820 px)</th></tr>
+    <tr><td>Lead room, dropdown open</td>
+      <td><div class="desk" style="height:auto;width:400px;background:#0e1116;font-size:12px">
+        <div style="margin-left:110px;width:280px;background:#232a35;border:1px solid #363e4a;border-radius:10px;padding:6px;line-height:1.6">
+          <div style="color:#8a94a2;font-size:11px">LEAD</div>
+          <div style="height:30px;line-height:30px;padding:0 6px;background:#1b212a;border-radius:6px"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f0a43c;margin-right:6px"></span>Lead · Feature</div>
+          <div style="height:30px;line-height:30px;padding:0 6px">Lead · Bug</div>
+          <div style="color:#8a94a2;font-size:11px">IN THE ROOM</div>
+          <div style="height:30px;line-height:30px;padding:0 6px">Developer A187 · in the room</div>
+          <div style="color:#8a94a2;font-size:11px">WORKING ON YOUR REQUEST</div>
+          <div style="height:30px;line-height:30px;padding:0 6px">Product owner A51 · add to its request</div>
+        </div>
+        <div style="margin-top:6px;border:1px solid #2a313c;border-radius:10px;padding:6px;display:flex;gap:6px;align-items:center;color:#8a94a2"><span>clip</span><span>mic</span><span style="flex:1;background:#1b212a;border-radius:10px;padding:4px 8px;color:#e6e8eb">The badge should pulse twice</span><span style="background:#f0a43c;color:#1d1405;border-radius:6px 0 0 6px;padding:3px 8px">Send</span><span style="background:#d8912f;color:#1d1405;border-left:1px solid #1d1405;border-radius:0 6px 6px 0;padding:3px 6px;margin-left:-6px">Feature ^</span></div>
+      </div></td>
+      <td><div class="phone" style="background:#0e1116;height:330px">
+        <div style="position:absolute;left:8px;right:8px;bottom:62px;background:#232a35;border:1px solid #363e4a;border-radius:14px;padding:6px">
+          <div style="color:#8a94a2;font-size:10px">LEAD</div>
+          <div style="min-height:44px;display:flex;align-items:center;padding:0 6px;background:#1b212a;border-radius:6px"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f0a43c;margin-right:6px"></span>Lead · Feature</div>
+          <div style="min-height:44px;display:flex;align-items:center;padding:0 6px">Lead · Bug</div>
+          <div style="color:#8a94a2;font-size:10px">WORKING ON YOUR REQUEST</div>
+          <div style="min-height:44px;display:flex;align-items:center;padding:0 6px">Product owner A51 · add to its request</div>
+        </div>
+        <div style="position:absolute;left:8px;right:8px;bottom:8px;border:1px solid #2a313c;border-radius:10px;padding:5px;display:flex;gap:4px;align-items:center;color:#8a94a2"><span>clip</span><span>mic</span><span style="flex:1;background:#1b212a;border-radius:10px;padding:4px 6px">Message</span><span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:3px 6px">Send</span><span style="background:#d8912f;color:#1d1405;border-radius:6px;padding:3px 4px">^</span></div>
+      </div></td></tr>
+    <tr><td>R&amp;D, Main agent, Setup thread</td>
+      <td><div class="desk" style="height:auto;width:400px;background:#0e1116;font-size:12px"><div style="border:1px solid #2a313c;border-radius:10px;padding:6px;display:flex;gap:6px;align-items:center;color:#8a94a2"><span>clip</span><span>mic</span><span style="flex:1;background:#1b212a;border-radius:10px;padding:4px 8px">Write a message</span><span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:3px 10px">Send</span></div></div></td>
+      <td><div class="phone" style="background:#0e1116;height:110px"><div style="position:absolute;left:8px;right:8px;bottom:8px;border:1px solid #2a313c;border-radius:10px;padding:5px;display:flex;gap:4px;align-items:center;color:#8a94a2"><span>clip</span><span>mic</span><span style="flex:1;background:#1b212a;border-radius:10px;padding:4px 6px">Message</span><span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:3px 8px">Send</span></div></div></td></tr>
+  </table>
+  <p class="caption">The composer: the Lead room's split Send with its dropdown (a 280 px popover from 820 px, a sheet of 44 px entries
+  under 820 px; an empty group is not drawn) and the plain Send of the other threads.</p>
+
+  <h3>Keys and the growing box</h3>
+  <p><b>No key sends anywhere</b> (<code>test/composer-keys.test.mjs</code>); only Send sends.</p>
+  <table>
+    <tr><th>Key</th><th>Every width and device</th></tr>
+    <tr><td>Enter, Shift+Enter, Cmd+Enter, Ctrl+Enter in the composer</td><td>New line</td></tr>
+    <tr><td>Enter while an IME is composing</td><td>Ends the composition only</td></tr>
+    <tr><td>Enter in a one-line field (a form's "Other...", a Reject reason)</td><td>Does nothing</td></tr>
+    <tr><td>Enter in the switcher filter, in Settings; Escape</td><td>Unchanged: opens the first match, saves the field; Escape closes</td></tr>
+  </table>
+  <p>The box grows with its text up to 40% of the visible height (<code>floor(0.4 x visualViewport.height)</code>), then scrolls inside,
+  the caret kept in view; it follows a <code>visualViewport</code> resize (a phone keyboard) and the thread stays at the bottom. Empty it is
+  40 px from 820 px (20 px line), 44 px under 820 px (22 px line, 16 px font); at 390 px it is at least 160 px wide. At its cap it keeps
+  its inner scroll, scroll bar and position, value, caret and focus across every composer redraw. After a send it is one line again; a
+  draft keeps its height across redraws.</p>
+
+  <h3>One press, one message</h3>
+  <table>
+    <tr><th>Moment</th><th>What holds</th></tr>
+    <tr><td>Press Send</td><td>One message: one <code>cid</code> (send id) per outbox put. Send is busy from the press until the outbox says sent, refused or waiting (3 s).</td></tr>
+    <tr><td>Busy Send</td><td><code>aria-disabled="true"</code>, not <code>disabled</code>: the same busy look (opacity .6, no hover colour, no press shift), still one Tab stop, its state "unavailable". Every mouse, touch or pen press reaches the guard; focus never leaves the text box (one, two or five presses in a second), so a phone keyboard stays open. Space or Enter on a busy Send does nothing.</td></tr>
+    <tr><td>A press that cannot send (a send going, an empty box with no files)</td><td>Nothing: no second row, no toast, no second stored message</td></tr>
+    <tr><td>Files only</td><td>Posts the files</td></tr>
+    <tr><td>Send while a voice note records</td><td>Stops it and sends it with the text, once. A voice note never holds Send: it goes as a file and its words are written out afterwards on the machine (<code>lib/stt.mjs</code>).</td></tr>
+    <tr><td>The row</td><td>One row per frame: the outbox row is hidden only by the stored message of the same send (<code>cids</code>), never by the same words; a direct jump to the sent row is right. A refused row ("Not delivered: ..." with Discard) stays until Discard or a resend. An old outbox item without a cid is hidden only by a stored message with the same words in the same thread stored after it.</td></tr>
+  </table>
+  <table>
+    <tr><th>Event (one toast each, 3 s)</th><th>Toast, exact</th><th>Then</th></tr>
+    <tr><td>Press, the room agent left</td><td>"A187 left the room. Press Send again to send this to Lead · Feature."</td><td>Not sent; the text stays; the next press sends</td></tr>
+    <tr><td>Press, the product owner job finished</td><td>"A51 finished. Press Send again to send this to Lead · Feature."</td><td>Same</td></tr>
+    <tr><td>The payload shows the room agent left</td><td>"A187 left the room. Next message goes to Lead · Feature."</td><td>The target falls back</td></tr>
+    <tr><td>The payload shows the job finished</td><td>"A51 finished. Next message goes to Lead · Feature."</td><td>Same</td></tr>
+    <tr><td>The outbox cannot store (storage full, a private window)</td><td>"Could not keep the message on this device. Try again."</td><td>Text and files stay, Send enabled, nothing sent</td></tr>
+  </table>
+  <p>The fallback named is the default (the agent that joined last, else Lead · Feature); a target gone is told once. In a browser the
+  payload toast comes first.</p>
+
+  <h3>The Lead room head, offline, an older <code>lib/</code></h3>
+  <table>
+    <tr><th>Case</th><th>What the page does</th></tr>
+    <tr><td>End talk</td><td>The End talk button is in the Lead room head</td></tr>
+    <tr><td>Offline</td><td>The dropdown shows the saved room agents and product owner jobs greyed with "may have ended"; one "Waiting to send" row; the outbox item carries <code>to</code> and <code>kind</code>. An older item without <code>to</code> goes to the lead with its kind.</td></tr>
+    <tr><td>What it sends</td><td><code>chat.send</code> with <code>{ text, files, kind: 'feature' | 'bug', to? }</code>; <code>to</code> is one agent id, sent only for an announced agent (in the room or in <code>openRequests</code>); <code>kind</code> always</td></tr>
+    <tr><td>An older <code>lib/</code> (the live engine until the owner restarts it)</td><td>The page works: no "Working on your request" entries, no <code>to</code> unless announced, and no thumbs-up yet (that lead still posts its texts)</td></tr>
+  </table>
+
+  <h3 id="thumbs-up">The lead's thumbs-up</h3>
+  <p>When the lead takes the owner's feature or bug it adds <code>reactions: [{ by: 'lead', kind: 'thumbsup', at }]</code> to that message
+  instead of posting "Feature noted. ..." or "Bug noted. ..." (old items keep their old texts). Also on an add to a request (when it is
+  written into the session) and on a reroute. Approved R&amp;D messages get none.</p>
+  <table>
+    <tr><th>Part</th><th>Rule</th></tr>
+    <tr><td>Mark</td><td>A 16 x 16 inline SVG outline in <code>currentColor</code> <code>--ok</code>, never an emoji character, in a 20 px pill <code>.react</code> with a 1 px <code>--ok</code> border, right of the message's time</td></tr>
+    <tr><td>Names</td><td><code>role="img"</code>, <code>aria-label</code> "Lead: taken", title "Lead took it at HH:MM" (24 h)</td></tr>
+    <tr><td>Motion, counts</td><td>A 160 ms fade (none with reduced motion); no unread count, no bell; the offline copy keeps it</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:360px;background:#0e1116;font-size:12px">
+        <div style="margin-left:60px;background:#232a35;border-radius:10px;padding:8px">The switcher should remember the filter.<br>
+          <span style="color:#8a94a2">You · 18:12</span>
+          <span style="display:inline-flex;align-items:center;height:20px;border:1px solid #4cc38a;border-radius:10px;padding:0 6px;margin-left:6px;color:#4cc38a" title="Lead took it at 18:12"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#4cc38a" stroke-width="1.5"><path d="M5 7v7H2V7zM5 7l3-5c1 0 2 1 1.6 2.4L9 7h4.2c.8 0 1.4.8 1.2 1.6l-1.3 4.6c-.2.5-.6.8-1.1.8H5"/></svg></span></div>
+        <div style="margin-top:8px;color:#8a94a2">To Product owner A51 · added to its request</div>
+        <div style="margin-left:60px;background:#232a35;border-radius:10px;padding:8px">Also keep it per project.</div>
+      </div>
+      <figcaption>The lead's thumbs-up drawn as an outline mark in a green pill right of the time, and an add to a running request.</figcaption>
+    </figure>
+  </div>
 
   <h2>Motion and reach</h2>
   <table>
@@ -542,7 +733,7 @@
     <tr><td>Phone drawer</td><td>Slides in, scrim fades</td><td>220 ms</td></tr>
     <tr><td>Switcher</td><td>Fade and scale from 0.98, on every open</td><td>160 ms</td></tr>
     <tr><td>Sidebar group</td><td>Chevron turns 90 degrees, height</td><td>160 ms</td></tr>
-    <tr><td>Dropdowns and menus (To: picker, more menus)</td><td>Fade and 4 px drop</td><td>140 ms</td></tr>
+    <tr><td>Dropdowns and menus</td><td>Fade and 4 px drop</td><td>140 ms</td></tr>
     <tr><td>Hover on chips, cards, rows</td><td>Ends at <code>--raised</code>; chips lift 1 px</td><td>120 ms</td></tr>
     <tr><td>New message in any open thread (rooms, R&amp;D, release threads)</td><td>Slides up 8 px and fades in; arrivals only, never a first draw or redraw</td><td>200 ms</td></tr>
     <tr><td>Lightbox</td><td>Scrim fade, scale from 0.96</td><td>180 ms</td></tr>
@@ -557,6 +748,9 @@
     <tr><th>Rule</th><th>What holds</th><th>Measured</th></tr>
     <tr><td>44 px hit areas</td><td>Under 820 px every visible <code>a</code>, <code>button</code>, <code>summary</code>, <code>[role=button]</code>, label used as a button and checkbox has a box at least 44 x 44 px (<code>getBoundingClientRect</code>, every target). Inline links grow by padding (15px 14px, margin-inline -14px) so no line moves; <code>a.ref</code> by <code>::before</code>; form checkboxes a 44 px box.</td><td>4032 boxes at 390 and 819 px, 0 under 44 (QAQC 1.2.2)</td></tr>
     <tr><td>Focus rings</td><td>A 2 px <code>--accent</code> ring on <code>:focus-visible</code> on every button, link, row and field (New project, project and home Settings, composer, forms); never <code>outline: none</code>. Upload picture is a real <code>&lt;button&gt;</code>, a Tab stop between logo text and Colour; Enter or Space opens the picker.</td><td>-</td></tr>
+    <tr><td>Checkboxes</td><td>The tick is drawn by a mask in <code>var(--accent-ink)</code>; no URL-encoded colour (<code>%23</code>) in any <code>web/*.css</code>.</td><td>-</td></tr>
+    <tr><td>No autofill pop-up</td><td>Every text box (input and textarea) carries <code>autocomplete="off" autocorrect="off" autocapitalize="off" data-1p-ignore data-lpignore="true" data-form-type="other"</code> and a <code>name="search-&lt;x&gt;"</code>, so no browser or password manager offers to fill it; file, checkbox and colour inputs are exempt. <code>test/no-autofill.test.mjs</code> scans <code>web/*.js</code> and <code>web/*.html</code>, <code>web/draw.html</code> included.</td><td>-</td></tr>
+    <tr><td>Closed drawer</td><td>Under 820 px the closed sidebar is <code>inert</code>: no Tab stop in it.</td><td>-</td></tr>
     <tr><td>Contrast</td><td>Text at least 4.5:1: <code>--text</code> and <code>--muted</code> on <code>--bg</code>, <code>--surface</code>, <code>--surface-2</code>; <code>--accent-ink</code> on <code>--accent</code>; todo and planned chips, the owner bubble's "You · HH:MM", outcome line and BUG tag, the Withdrawn card.</td><td>-</td></tr>
     <tr><td>No sideways scroll</td><td>At 390 x 844 on every route; the project form's logo row wraps, its swatch follows Colour at once (under 100 ms, before Save), leaving without Save keeps the stored colour.</td><td>-</td></tr>
   </table>
@@ -564,9 +758,7 @@
   <h3>Open on the page (later list)</h3>
   <table>
     <tr><th>Item</th><th>Where</th></tr>
-    <tr><td>Checkbox tick colour is a URL-encoded hex <code>%231d1405</code> in a data: URL (= <code>--accent-ink</code>); to become a mask image</td><td><code>web/app.css</code></td></tr>
-    <tr><td>Sidebar heads Releases and Memory at 12 px; home Settings help lines at 12 px</td><td><code>web/app.css</code>, <code>web/settings.js</code></td></tr>
-    <tr><td>A closed phone drawer keeps 14 Tab stops at 390 px</td><td><code>web/app.js</code></td></tr>
+    <tr><td>At a cold start the sidebar is not drawn from the saved copy before the first payload ("Loading..." instead)</td><td><code>web/app.js</code></td></tr>
     <tr><td>A renamed <code>voice-*.webm</code> shows as a Video chip</td><td><code>web/files.js</code></td></tr>
     <tr><td>The service worker caches a 70 MB page whole</td><td><code>web/sw.js</code></td></tr>
   </table>
@@ -615,7 +807,9 @@
   (up to 64 MB). What is saved, the 500 MB cap and the outbox: <a href="voice-and-offline.html">Voice and offline</a>.</p>
 
   <h2>The drawing editor and the demo</h2>
-  <p><code>web/draw.html</code> opens Excalidraw (<code>web/vendor/excalidraw</code>) to draw or mark up an attachment.
+  <p><code>web/draw.html</code> opens Excalidraw (<code>web/vendor/excalidraw</code>) to draw or mark up an attachment (Attach &gt;
+  Drawing, or a chip's mark-up). Its "Name of the attachment" box carries the six no-autofill attributes (<code>name="search-attname"</code>);
+  Excalidraw's own boxes are left as they are.
   <code>/demo/</code> is the project page on made-up data (<code>demo/make.mjs</code>, documents in <code>demo/docs/</code>, its product
   named "Alpha", id <code>proja</code>). Read only; no service worker, no banner.</p>
 </main>

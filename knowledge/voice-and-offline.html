@@ -10,18 +10,18 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html" class="on">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Voice and offline</h1>
-  <p class="sub">Orch · Voice and offline · as of 1.2.3</p>
+  <p class="sub">Orch · Voice and offline · as of 1.3.3</p>
   <iframe class="video" title="Video: Voice and offline" src="assets/voice-and-offline.html"></iframe>
-  <p class="caption">Read aloud and voice notes set once for orch, voice notes and .webm videos told apart, what the service worker saves and how it counts, pages and video pages opened offline in the lightbox with the 64 MB limit, the outbox with old items and the form card's "Answer waiting to send", the offline strip and back online while typing, Settings > Offline and its one progress message, and the https that makes it work.</p>
+  <p class="caption">Read aloud and voice notes set once for orch, a voice note that never holds Send, voice notes and .webm videos told apart, what the service worker saves and how it counts, pages and video pages opened offline in the lightbox with the 64 MB limit, the outbox with one row per send, its target and refusals, old items and the form card's "Answer waiting to send", the offline strip and back online while typing, Settings > Offline and its one progress message, and the https that makes it work.</p>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Now</th><th>Where</th></tr>
     <tr><td>Read aloud</td><td>One orch-wide voice (browser, tiny-voca or Kokoro) for home and every project, set in home Settings > Voice.</td><td><code>web/say.js</code>, <code>lib/tts.mjs</code></td></tr>
-    <tr><td>Voice notes</td><td>Written out on the machine with whisper.cpp after ffmpeg; the three paths are orch-wide. A page-recorded <code>voice-*.webm</code> plays inline as a voice note; any other <code>.webm</code> is a Video chip.</td><td><code>lib/stt.mjs</code>, <code>web/files.js</code></td></tr>
+    <tr><td>Voice notes</td><td>Written out on the machine with whisper.cpp after ffmpeg; the three paths are orch-wide. A page-recorded <code>voice-*.webm</code> plays inline as a voice note; any other <code>.webm</code> is a Video chip. A voice note never holds Send: it goes as a file, and the words are written out after it arrives.</td><td><code>lib/stt.mjs</code>, <code>web/files.js</code></td></tr>
     <tr><td>Offline store</td><td>All text of home and every project, media once opened; 500 MB cap, media evicted oldest-opened first down to 450 MB, text never. The shell list holds <code>/files.js</code>, <code>/files.css</code>, <code>/leadmsg.js</code>, <code>/leadmsg.css</code>.</td><td><code>web/sw.js</code></td></tr>
     <tr><td>Pages offline</td><td>A page (.html) or TSVG video page opened once online opens offline in the lightbox: read with fetch, framed as <code>srcdoc</code> in the same sandbox, counted in the 500 MB cap. Never opened: "Not saved on this device. Open it once online to keep it." Over 64 MB (bytes read) it opens by its address.</td><td><code>web/files.js</code>, <code>web/sw.js</code>, <code>docs/offline.html</code></td></tr>
-    <tr><td>Outbox</td><td>Messages and form answers wait on the device and are applied once; a refusal shows the engine's reason and Discard (at least 44 x 44 px on a phone). Items queued by an older page, and offline copies holding the old actor kind, still show as the owner and send. A form card says "Answer waiting to send" only offline or when the engine has not answered 3 s after Send.</td><td><code>web/outbox.js</code>, <code>once()</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Outbox</td><td>Messages and form answers wait on the device and are applied once; one row per send, tied by its <code>cid</code>; an item keeps its target (<code>to</code>, <code>kind</code>); a refusal shows the engine's reason and Discard (at least 44 x 44 px on a phone). If the device cannot keep a message: "Could not keep the message on this device. Try again." Items queued by an older page, and offline copies holding the old actor kind, still show as the owner and send. A form card says "Answer waiting to send" only offline or when the engine has not answered 3 s after Send.</td><td><code>web/outbox.js</code>, <code>once()</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>Offline strip</td><td>"Offline · showing what was saved at HH:MM (N min ago)", within 5 s, on a cold start too; 24-hour time. Back online within 10 s while the cursor is in a field (p50 2.15 s); text, caret and focus kept.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Settings > Offline</td><td>What is saved (text from the service worker's own tally), Save everything now ("Saving N of M projects" from one progress message shape), Clear saved media.</td><td><code>web/settings.js</code>, <code>web/sw.js</code>, <code>docs/offline.html</code></td></tr>
     <tr><td>https</td><td>The same page on <code>httpsPort</code> (4791); the Tailscale certificate makes the secure name, where install and offline work.</td><td><code>lib/tls.mjs</code>, <code>tailscaleCert</code></td></tr>
@@ -47,6 +47,16 @@
   All three are orch-wide (home Settings > Voice notes shows Found or Not found beside each path); notes are written out only when all three
   are set. The microphone needs a secure page. A note recorded offline goes up later from the outbox as a file; its words are not added
   to the message text.</p>
+  <h3>A voice note never holds Send</h3>
+  <p>The voice note has its own button in the composer row (attach, voice note, text box, Send). A note is sent as a file like
+  any other attachment; the page never waits for its words. <code>lib/stt.mjs</code> writes the words out on the machine after the
+  file has arrived. Pressing Send while a note records stops the recording and sends it with the text, once.</p>
+  <table>
+    <tr><th>Case</th><th>What happens</th></tr>
+    <tr><td>The page is closed after the note was sent</td><td>Nothing is lost: the file is on the machine, its words are written there.</td></tr>
+    <tr><td>Closed before it was sent (offline, or no answer yet)</td><td>The outbox keeps it and sends it later.</td></tr>
+    <tr><td>No whisper.cpp, ffmpeg or model set</td><td>The note stays a playable voice note with no words.</td></tr>
+  </table>
   <h3>Voice notes and .webm videos</h3>
   <p>Both are <code>.webm</code> files; <code>web/files.js</code> tells them apart by name and kind.</p>
   <table>
@@ -81,7 +91,8 @@
     <tr><td>Media</td><td>TSVG videos (<code>/media/</code>, a document's <code>assets/</code>), pictures, attachments, voice notes (<code>/file/</code>), and pages (.html) and TSVG video pages opened in the lightbox</td><td>When the owner opens one online</td><td>Yes, oldest-opened first</td></tr>
     <tr><td>Never saved</td><td>Agent run logs (<code>/api/log</code>), the demo, archived projects</td><td>-</td><td>-</td></tr>
   </table>
-  <p>A saved document page is served offline with its css, videos and pictures put inside it (the engine serves documents sandboxed, so
+  <p>Offline copies of a thread keep the lead's thumbs-up reactions on the owner's items (drawn as the same small mark, "Lead: taken").
+  A saved document page is served offline with its css, videos and pictures put inside it (the engine serves documents sandboxed, so
   their own files bypass the service worker). Saved audio and video answer Range requests with 206. Measured: a full text save of 19
   projects is 4.7 to 7.1 MB in 0.5 to 2.1 s (target under 50 MB, under 60 s); typing never waits over 1 s during it.</p>
 
@@ -142,6 +153,16 @@
   (<code>once()</code>, <code>lib/server.mjs</code>, the last 500 cids in <code>state.cids</code>). It sends at once, on online, on show,
   every 10 s, on stream reconnect, and by Background Sync (tag <code>orch-outbox</code>). No answer, 408, 429, 5xx or a captive portal page
   means try later; anything else is a refusal.</p>
+  <p>One press of Send makes one outbox item and one message. A row and its stored message are tied by the send's <code>cid</code>
+  (the engine keeps it in <code>state.cids</code>), never by the words: in any frame a send shows either as "Waiting to send" or as
+  sent, never both, and two messages with the same words never hide each other. A refused row ("Not delivered: ..." with Discard)
+  stays until Discard or a resend. An item queued by an older page without a <code>cid</code> is hidden only by a stored message
+  with the same words in the same thread, stored after it, and never when refused.</p>
+  <p>An item keeps where it goes: <code>to</code> (an agent id, only for an agent the page was told of) and <code>kind</code>
+  (<code>feature</code> or <code>bug</code>). Sent later, the engine applies the same rule as online: if that product owner has
+  ended, the message goes to the lead as a feature. Older items without <code>to</code> go to the lead with their kind. When the
+  outbox cannot store at all (storage full, a private window) the page shows "Could not keep the message on this device. Try
+  again." for 3 s; text and files stay, Send stays enabled, nothing is sent.</p>
   <table>
     <tr><th>State</th><th>On screen</th></tr>
     <tr><td><code>waiting</code></td><td>A message: "Waiting to send". A form: its picks and note stay, locked, with "Answer waiting to send" and the toast "Answers waiting to send", only when offline or when the engine has not answered 3 s after Send (timed from the outbox item's age).</td></tr>
@@ -171,6 +192,7 @@
     <tr><td>The stream is lost and <code>HEAD /api/state</code> fails</td><td>Within 5 s, at the top of every view, warning colour: "Offline · showing what was saved at 17:42 (12 min ago)". The minutes count up.</td></tr>
     <tr><td>Opened cold offline</td><td>The same text within 1 s of the saved copy showing; the last route opens. "Offline · nothing saved on this device yet" only for a scope with nothing saved.</td></tr>
     <tr><td>A page or media never saved</td><td>In the lightbox: "Not saved on this device. Open it once online to keep it." In a thread an agent's page or video is a chip (since 1.2.4) and opens the lightbox with that text. In a document: "Not saved offline yet. It opens when orch is back." / "This video was not saved offline. It opens when orch is back." (picture, file the same). A video already loaded keeps playing.</td></tr>
+    <tr><td>Sending in the Lead room</td><td>The same composer row. The Send dropdown shows Lead · Feature and Lead · Bug as usual, and the last saved room agents and product owner jobs greyed with "may have ended" under each. A message sent offline shows one "Waiting to send" row and keeps its target.</td></tr>
     <tr><td>Any other action</td><td>Start, Pause, settings, project edits, star, order, room close, withdraw, new thread, an upload outside a message, Approve, Edit and Reject on an R&amp;D message (never queued in the outbox): disabled, "Needs orch to be running". Nothing typed is lost.</td></tr>
     <tr><td>Engine back</td><td>"Back online · sending N waiting", then hidden 3 s after the last one is sent; "Back online" when nothing waits.</td></tr>
     <tr><td>Engine back, the cursor in a field</td><td>The page leaves offline within 10 s of the engine's first answer whatever has focus: the pill goes, Save and every button that needs the engine enable. The field being typed in is not redrawn: its text, caret position and focus stay, and Save then saves what was typed. Going offline with focus shows the pill within 10 s too.</td></tr>
@@ -209,6 +231,22 @@
       </div>
       <figcaption>Phone: a form sending and waiting, a refused one with a 44 px Discard, back online with the cursor still in a field.</figcaption>
     </figure>
+    <figure>
+      <div class="desk" style="height:auto">
+        <div style="background:#3a2a12;border-radius:6px;padding:6px">Offline · showing what was saved at 17:42 (12 min ago)</div><br>
+        <div style="border:1px solid #2a2f3d;border-radius:10px;padding:8px;width:280px">
+          <span style="color:#8a91a3">Lead</span><br>
+          Lead · Feature<br>Lead · Bug<br>
+          <span style="color:#8a91a3">In the room</span><br>
+          <span style="color:#8a91a3">Developer A187 · in the room<br><small>may have ended</small></span><br>
+          <span style="color:#8a91a3">Working on your request</span><br>
+          <span style="color:#8a91a3">Product owner A51 · add to its request<br><small>may have ended</small></span>
+        </div><br>
+        You · 17:53 · To Developer A187: "use the darker blue" <span style="color:#b7791f">Waiting to send</span><br>
+        <span style="color:#ff6b6b">Could not keep the message on this device. Try again.</span> <span style="color:#8a91a3">(only when storage refuses)</span>
+      </div>
+      <figcaption>Desktop offline: the Send dropdown with saved agents greyed "may have ended", one waiting row with its target, and the toast when the device cannot keep a message.</figcaption>
+    </figure>
   </div>
 
   <h2>Settings > Offline</h2>
@@ -239,7 +277,7 @@
     <tr><td>No service worker on this address</td><td>"Offline is off on this address." with a link to Settings > Address.</td></tr>
   </table>
 
-  <h2>What 1.2.x added</h2>
+  <h2>What 1.2.x and 1.3.x added</h2>
   <table>
     <tr><th>Release</th><th>Here</th></tr>
     <tr><td>1.2.0</td><td>File chips and the lightbox; <code>web/sw.js</code> shell gains <code>/files.js</code>, <code>/files.css</code>, <code>/leadmsg.js</code>, <code>/leadmsg.css</code>, <code>/avatars/owner.svg</code>; "Answers sent" only after the engine confirms.</td></tr>
@@ -247,6 +285,7 @@
     <tr><td>1.2.2</td><td>The 64 MB saved-offline limit counts bytes read, with or without a size header (<code>test/frame-limit.test.mjs</code>).</td></tr>
     <tr><td>1.2.3</td><td>Nothing here: no <code>web/</code> file changed.</td></tr>
     <tr><td>1.2.4 to 1.2.6</td><td>An agent's page or video in a message is a chip; offline it opens the lightbox from the saved copy, or shows the Not saved text. The lightbox steps the thread's files and takes swipes on every kind (see <a href="the-page.html">The page</a>). Voice notes stay inline. No <code>web/sw.js</code> change.</td></tr>
+    <tr><td>1.3.0 to 1.3.3</td><td>One composer row and one press per message; the outbox item carries <code>to</code> and <code>kind</code>; one row per send by <code>cid</code>; refused rows always shown; the "Could not keep the message on this device." toast; greyed "may have ended" entries offline; reactions kept in offline copies; a voice note never holds Send. No new <code>web/</code> file, no shell list change.</td></tr>
   </table>
 
   <h2>https and the secure name</h2>

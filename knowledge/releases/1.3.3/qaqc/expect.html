@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.3 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.3 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>84f168b95</code> · checked 2026-12-27 on <code>git archive 84f168b95</code> (and <code>cb0c0e419</code>, 1.3.2, as the control) in a temp folder, at normal priority: nice 0, run by the owner from a terminal (not root), every test with its own ORCH_HOME, JO_PORT, JO_HTTPS_PORT, JO_STATE_DIR through test/test-env.mjs.</p>
+
+  <iframe class="video" title="Video: 1.3.3 product expectation" src="assets/expect.html" allowfullscreen></iframe>
+  <p class="caption">How the gate was run, R1 and R2, the seven C3c runs, the verdict.</p>
+
+  <h2>Result: pass</h2>
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured (nice 0)</th><th>Verdict</th></tr>
+    <tr><td>G0</td><td>1.3.2 rows S1c, S1f, C3b, DOC, W1 hold</td><td>lib/, web/, bin/, docs/, roles/, skills/, templates/ byte-identical to 1.3.2 (git diff 0 bytes), where S1c 105/105, S1f 105/105, DOC, W1 passed; C3b re-run: owner-files 3/3, whole npm test 502 pass, 0 fail, 1 skip (whisper)</td><td>pass</td></tr>
+    <tr><td>R1</td><td>0 of 5 alive per stand-in; 0 after every run</td><td>0 of 15 alive (5 per stand-in) in both parent modes; 0 stand-ins left after each of the 7 C3c runs and every other run</td><td>pass</td></tr>
+    <tr><td>R2</td><td>3 of 3 each at load 250+; 0 timed out, 0 fetch failed</td><td>e2e 3/3 (load 295-331), session-delivery 3/3 (load 295-331); 0 timed out, 0 fetch failed; both also passed in all 7 C3c runs</td><td>pass</td></tr>
+    <tr><td>C3c</td><td>7 of 7: 0 failures in R1/R2 files and 1.3.2 C files</td><td>7 of 7 with 0 failures in those files; runs 4 and 7 each lost one other file, which passes alone on build and 1.3.2 (Other files table: jo later)</td><td>pass</td></tr>
+    <tr><td>V1</td><td>1.3.3; answer-rules asserts it; 0 failures; at least 485 tests</td><td>package.json 1.3.3; test/answer-rules.test.mjs:112-113; clean archive 503/503 plain and 503/503 with agent JO_* and ORCH_HOME set (0 files written into the fake agent folders)</td><td>pass</td></tr>
+    <tr><td>O1</td><td>told once</td><td>deploy stage, not graded here</td><td>other</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 760 130" width="100%" role="img" aria-label="Seven C3c runs: 5 clean, runs 4 and 7 lost one non-named file each">
+    <g font-size="13" text-anchor="middle">
+      <rect x="10" y="30" width="95" height="50" rx="6" fill="none" stroke="currentColor"/><text x="57" y="52">1 clean</text><text x="57" y="70">load 7</text>
+      <rect x="115" y="30" width="95" height="50" rx="6" fill="none" stroke="currentColor"/><text x="162" y="52">2 clean</text><text x="162" y="70">load 7</text>
+      <rect x="220" y="30" width="95" height="50" rx="6" fill="none" stroke="currentColor"/><text x="267" y="52">3 clean</text><text x="267" y="70">load 7</text>
+      <rect x="325" y="30" width="95" height="50" rx="6" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><text x="372" y="52">4 setup-from</text><text x="372" y="70">load 8</text>
+      <rect x="430" y="30" width="95" height="50" rx="6" fill="none" stroke="currentColor"/><text x="477" y="52">5 clean</text><text x="477" y="70">load 255-366</text>
+      <rect x="535" y="30" width="95" height="50" rx="6" fill="none" stroke="currentColor"/><text x="582" y="52">6 clean</text><text x="582" y="70">load 366-373</text>
+      <rect x="640" y="30" width="95" height="50" rx="6" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><text x="687" y="52">7 lead-message</text><text x="687" y="70">load 325-369</text>
+      <text x="380" y="110">dashed: one non-named file failed; it passes alone on build and 1.3.2 (jo later)</text>
+    </g>
+  </svg>
+  <figcaption>C3c: 503 tests per run at nice 0; no failure in a file R1, R2 or the 1.3.2 C rows name.</figcaption>
+  </figure>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>How it was run</h2>
+  <p>This QAQC agent's shell runs at nice 11 (agent mark off, G1g), which the release document says is not the gate. The owner started three scripts from a terminal at nice 0 (the first attempt under sudo was stopped at once and re-run as the owner: root changes what the tests see). Each script checks its own nice and refuses root. Load was raised for runs 5-7, R2 and the high-load reruns with <code>yes &gt; /dev/null</code> burners (110 from the script, 20 from this agent's shell) until the 1-minute load was 250 or more.</p>
+  <table>
+    <tr><th>Script</th><th>What</th><th>Time</th></tr>
+    <tr><td>gate.sh</td><td>R1 x2 modes, V1 agent env, C3c 1-7, R2 3+3, alone reruns of failing files</td><td>01:09-02:05</td></tr>
+    <tr><td>c3b.sh</td><td>G0 C3b: env -i with TMPDIR unset, owner-files then the whole npm test</td><td>02:06-02:09</td></tr>
+    <tr><td>cmp.sh</td><td>Other files: setup-from x5 and lead-message x5 alone, build vs 1.3.2 interleaved</td><td>02:09-02:13</td></tr>
+  </table>
+
+  <h2>R1 stand-ins exit</h2>
+  <p>QAQC's own case (not the developer's test): a parent node opens a FIFO O_RDWR, starts the stand-in with <code>--input-format stream-json</code> and that fd as stdin, writes nothing, exits 1 s later. Mode spawn: 1 s after spawn. Mode up: 1 s after a preload marks the stand-in running (so it is surely waiting on its first read). ps by the run's unique command line 5 s after the parent ended.</p>
+  <table>
+    <tr><th>Tree</th><th>Mode</th><th>Nice</th><th>fake-claude</th><th>brain</th><th>rnd-brain</th></tr>
+    <tr><td>build 84f168b</td><td>spawn</td><td>0</td><td>0 of 5 alive</td><td>0 of 5</td><td>0 of 5</td></tr>
+    <tr><td>build 84f168b</td><td>up</td><td>0</td><td>0 of 5</td><td>0 of 5</td><td>0 of 5</td></tr>
+    <tr><td>build 84f168b</td><td>spawn, up</td><td>16</td><td>0 of 5, 0 of 5</td><td>0 of 5, 0 of 5</td><td>0 of 5, 0 of 5</td></tr>
+    <tr><td>1.3.2 cb0c0e4 (control)</td><td>spawn, up</td><td>16</td><td>5 of 5, 5 of 5</td><td>5 of 5, 5 of 5</td><td>0 of 5, 0 of 5</td></tr>
+  </table>
+  <p>The control proves the probe sees the 1.3.2 fault (F158). After every gate run, <code>ps</code> for any stand-in of the build folder: 0, 21 times.</p>
+
+  <h2>C3c and R2 runs</h2>
+  <table>
+    <tr><th>Run</th><th>Load start -&gt; end (1/5/15 min)</th><th>Secs</th><th>Tests</th><th>Pass</th><th>Fail</th><th>Failing file</th><th>Stand-ins left</th></tr>
+    <tr><td>V1 agent env</td><td>7/14/94</td><td>186</td><td>503</td><td>503</td><td>0</td><td>-</td><td>0</td></tr>
+    <tr><td>C3c 1</td><td>7/14/94 -&gt; 6/11/77</td><td>193</td><td>503</td><td>503</td><td>0</td><td>-</td><td>0</td></tr>
+    <tr><td>C3c 2</td><td>6/11/77 -&gt; 7/9/63</td><td>192</td><td>503</td><td>503</td><td>0</td><td>-</td><td>0</td></tr>
+    <tr><td>C3c 3</td><td>7/9/63 -&gt; 7/8/52</td><td>192</td><td>503</td><td>503</td><td>0</td><td>-</td><td>0</td></tr>
+    <tr><td>C3c 4</td><td>7/8/52 -&gt; 8/9/39</td><td>295</td><td>503</td><td>499</td><td>4</td><td>test/setup-from.test.mjs (N4-N6 at :298/:331/:344, 'timed out')</td><td>0</td></tr>
+    <tr><td>C3c 5</td><td>255/107/73 -&gt; 366/256/149</td><td>253</td><td>503</td><td>503</td><td>0</td><td>-</td><td>0</td></tr>
+    <tr><td>C3c 6</td><td>366/256/149 -&gt; 373/322/209</td><td>278</td><td>503</td><td>503</td><td>0</td><td>-</td><td>0</td></tr>
+    <tr><td>C3c 7</td><td>369/325/213 -&gt; 325/325/243</td><td>265</td><td>503</td><td>502</td><td>1</td><td>test/lead-message.test.mjs:145 (400 'Only the owner can decide an R&amp;D message' at :264)</td><td>0</td></tr>
+    <tr><td>R2 e2e 1/2/3</td><td>325, 295, 331 -&gt; 313, 306, 321</td><td>88, 93, 102</td><td>1 each</td><td>3 of 3</td><td>0</td><td>-</td><td>0</td></tr>
+    <tr><td>R2 session-delivery 1/2/3</td><td>313, 310, 321 -&gt; 295, 331, 327</td><td>198 each</td><td>4 each</td><td>3 of 3</td><td>0</td><td>-</td><td>0</td></tr>
+  </table>
+  <p>R2 logs: 0 'timed out', 0 'fetch failed' in all six alone runs and in all seven C3c runs.</p>
+
+  <h2>Other files (not 1.3.3 failures)</h2>
+  <table>
+    <tr><th>File</th><th>In C3c</th><th>Alone, build</th><th>Alone, 1.3.2</th><th>Result</th></tr>
+    <tr><td>test/setup-from.test.mjs</td><td>run 4, load 8: N4-N6 hit their 90 s until() limits</td><td>3 of 3 (load 128-256) + 5 of 5 (load 145-303)</td><td>5 of 5 (load 150-303)</td><td>jo later</td></tr>
+    <tr><td>test/lead-message.test.mjs</td><td>run 7, load 325-369: owner approve refused 400</td><td>1 of 3 right after (load ~320, 5-min 317), then 5 of 5 (load 303-382)</td><td>5 of 5 (load 320-403)</td><td>jo later</td></tr>
+  </table>
+  <p>Both files and lib/ are identical on build and 1.3.2; lead-message's refusal is the sender lookup under load (lib/server.mjs, the L6 family), not a stand-in. Neither fails alone on the build while passing on 1.3.2 in the side-by-side run, so by the document's Other files table neither is a 1.3.3 failure. Both are in jo later with their log lines.</p>
+
+  <h2>V1 and G0</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>V1a version</td><td>1.3.3</td><td>package.json "version": "1.3.3"</td><td>yes</td></tr>
+    <tr><td>V1b answer-rules</td><td>asserts 1.3.3</td><td>test/answer-rules.test.mjs:112 'V1: the version is 1.3.3', passes in every run</td><td>yes</td></tr>
+    <tr><td>V1c clean archive</td><td>0 failures, at least 485 tests</td><td>503 tests, 503 pass (runs 1-3, 5, 6)</td><td>yes</td></tr>
+    <tr><td>V1d agent env</td><td>0 failures with JO_* and ORCH_HOME set</td><td>503/503 with JO_URL, JO_HOME_URL, JO_TOKEN, JO_STATE_DIR, JO_MEMORY_DIR, JO_REPO, JO_AGENT, JO_PROJECT, JO_PORT, ORCH_HOME set to fake values; 0 files written there</td><td>yes</td></tr>
+    <tr><td>G0 C3b</td><td>0 failures with TMPDIR unset</td><td>env -i, HOME in /tmp: owner-files 3/3; whole npm test 502 pass, 0 fail, 1 skip (no whisper.cpp under that HOME)</td><td>yes</td></tr>
+    <tr><td>G0 S1c, S1f, DOC, W1</td><td>as 1.3.2</td><td>git diff cb0c0e419 84f168b95 over lib web bin docs roles skills templates: 0 bytes; 1.3.2 expect graded them pass on the same bytes</td><td>yes</td></tr>
+  </table>
+
+  <h2>Notes</h2>
+  <ul>
+    <li>Known cases, not graded: the uncommitted main-orch edits (lib/config.mjs, lib/runner.mjs, lib/prompts.mjs, docs/config.html, test/runner.test.mjs, test/idle-system-lines.test.mjs) are not in the build commit; all runs used git archive.</li>
+    <li>O1 is checked in the deploy stage.</li>
+  </ul>
+</main>
+</body>
+</html>

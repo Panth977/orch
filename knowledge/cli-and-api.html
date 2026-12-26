@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.2.9</p>
+  <p class="sub">Orch · CLI and API · as of 1.3.3</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
@@ -23,6 +23,11 @@
     <tr><td>Who may do what</td><td>Checked in each command; a refusal says why. The owner is the actor kind <code>owner</code>.</td><td><code>allow(actor, ...)</code> in <code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
     <tr><td>R&amp;D messages</td><td><code>jo lead-message</code> from a project's R&amp;D thread only: 1 to 4000 characters, up to 5 files of 20 MB, at most 10 waiting per project. Nothing is delivered until the owner decides on the page (<code>lead.approve</code>, Edit then approve, <code>lead.reject</code>).</td><td><code>lead.message</code>, <code>lead.list</code>, <code>lead.approve</code>, <code>lead.reject</code> in <code>lib/commands.mjs</code>; <code>bin/jo.mjs</code></td></tr>
     <tr><td>Who decides an R&amp;D message</td><td>The owner only. A tokenless decision from any process an agent session started (at any depth) is refused 400 <code>Only the owner can decide an R&amp;D message, on the page.</code>; so is a sender not placed within 1 s, and the main orch.</td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Agent mark off</td><td>An engine at nice 10 or more cannot tell an agent from the owner: every tokenless R&amp;D decision is refused, <code>/api/state</code> carries <code>markOff: true</code>.</td><td><code>markOff()</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
+    <tr><td>Files for the owner</td><td>Agents attach every file. A message naming an existing, unattached local path is refused: <code>Attach the file instead of naming its path: --file &lt;path&gt;</code>. <code>jo attach &lt;path&gt;...</code> posts files in an R&amp;D, Main agent or Setup thread (1 to 5, 20 MB each).</td><td><code>attach</code> in <code>lib/commands.mjs</code>, <code>bin/jo.mjs</code></td></tr>
+    <tr><td>Sending to an agent</td><td><code>chat.send</code> takes <code>to</code> (one agent id: a room agent or a running product owner job) and <code>kind</code>; an unknown id: <code>No such agent: A99</code>. A message to a working agent goes into its session.</td><td><code>chat.send</code> in <code>lib/commands.mjs</code>, <code>lib/runner.mjs</code></td></tr>
+    <tr><td>New payload fields</td><td><code>openRequests</code>, <code>markOff</code>, <code>cids</code>, chat item <code>reactions</code>, <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code>.</td><td><code>lib/server.mjs</code></td></tr>
+    <tr><td>Sender lookup limit</td><td><code>JO_ORIGIN_MS</code> (environment, tests only): 1000 to 600000 ms, default 1000; the live engine keeps 1000.</td><td><code>originMs</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>Writes from a browser</td><td>A <code>POST</code> with <code>Origin</code> null or another host, or <code>Sec-Fetch-Site: cross-site</code>, answers 403 <code>Writes come only from the orch page itself.</code></td><td><code>lib/server.mjs</code></td></tr>
     <tr><td>Attachments in the payload</td><td>Stored as path strings; the payload adds <code>files: [{ name, url, bytes, kind }]</code> beside them, and <code>videoFile</code>.</td><td><code>lib/server.mjs</code></td></tr>
     <tr><td>Counts</td><td>Home <code>/api/state</code> <code>projects[].running</code> and <code>waiting</code> (R&amp;D messages included), the numbers every badge shows.</td><td><code>lib/home.mjs</code>, <code>lib/engine.mjs</code></td></tr>
@@ -44,7 +49,9 @@
     <tr><td>1.2.3</td><td>"At any depth", also a process that starts a session of its own or drops its environment (the agent mark, see <a href="agents-at-runtime.html">Agents at runtime</a>).</td></tr>
     <tr><td>1.2.8</td><td><code>jo setup done --from &lt;x.y.z&gt;</code> (<code>setup.done</code> arg <code>from</code>): a project continues its own version (below).</td></tr>
     <tr><td>1.2.7, 1.2.9</td><td>The setup gate: <code>jo chat</code> / <code>chat.send</code> refuse a feature or bug while setup is open; the <code>jo start</code> note; <code>jo setup done --major</code> must match the releases; <code>jo project create</code> writes <code>setup { done: false }</code>; R&amp;D Approve to a setup-open target refused (below).</td></tr>
+    <tr><td>1.3.0 to 1.3.3</td><td><code>jo attach</code> and the path refusal; <code>chat.send</code> <code>to</code> and <code>kind</code>; the new <code>/api/state</code> fields; decisions refused under the agent mark and with the mark off; <code>JO_ORIGIN_MS</code>. 1.3.3 changed test files only.</td></tr>
   </table>
+  <p class="note">The live engine loads these <code>lib/</code> changes only when the owner restarts orch (due; the owner was told once in the Lead room and the 1.3.3 thread). Until then it runs an older <code>lib/</code>: no <code>jo attach</code> command, no path refusal, no <code>to</code> on <code>chat.send</code>.</p>
 
   <h2>jo</h2>
   <p><code>bin/jo.mjs</code> (wrapper <code>bin/jo</code>) is the one command for the owner and every agent. Its header
@@ -59,7 +66,8 @@
     <tr><td>Developer</td><td><code>task reject|remark</code>, <code>ops done|fail</code></td></tr>
     <tr><td>QAQC</td><td><code>qaqc verdict</code>, <code>bug confirm</code></td></tr>
     <tr><td>Setup Agent</td><td><code>setup done [--from &lt;x.y.z&gt;] [--major N] --summary</code> (<code>--major</code> may be left out with <code>--from</code>)</td></tr>
-    <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code></td></tr>
+    <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code>, <code>attach</code></td></tr>
+    <tr><td>The Main agent, the Setup Agent</td><td><code>attach</code> (in their own thread)</td></tr>
     <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code></td></tr>
   </table>
 
@@ -239,14 +247,75 @@ RM3  to projb  bug  sent as C51  18:06  (thread R1)</code></pre>
   <table>
     <tr><th>Sender</th><th>Answer</th></tr>
     <tr><td>A process an agent session started (job, R&amp;D, Setup, Main agent, main orch), at any depth</td><td>400 refusal; <code>engine.log</code>: <code>lead.approve RM3 refused: tokenless sender is agent</code></td></tr>
-    <tr><td>A sender the engine cannot place within 1 s (<code>ORIGIN_MS</code> 1000)</td><td>400 refusal; <code>engine.log</code>: <code>... refused: tokenless sender is not known within 1 s</code></td></tr>
+    <tr><td>A process the engine itself ran for git or the ship command (<code>execMarked</code>, nice 11: hooks, <code>core.fsmonitor</code>, <code>package.json</code> scripts)</td><td>400 refusal; the commit itself still happens</td></tr>
+    <tr><td>Any tokenless sender while the agent mark is off (the engine runs at nice 10 or more)</td><td>400 refusal; <code>/api/state</code> <code>markOff: true</code>; the page toast "Restart orch at normal priority to decide R&amp;D messages."</td></tr>
+    <tr><td>A sender the engine cannot place within 1 s (<code>ORIGIN_MS</code> 1000, set by <code>JO_ORIGIN_MS</code>)</td><td>400 refusal; <code>engine.log</code>: <code>... refused: tokenless sender is not known within 1 s</code></td></tr>
     <tr><td>Header <code>x-jo-actor: main</code> (the main orch), or <code>main</code> / <code>owner</code> from an agent's child</td><td>400 refusal</td></tr>
     <tr><td>The owner: the page (desktop browser on this machine, phone on the secure name), jo or curl from a terminal they opened, a background job of that shell</td><td>Decided, delivered once</td></tr>
     <tr><td>Any other tokenless command from this machine</td><td>Works as before</td></tr>
   </table>
+  <p><b>The agent mark off.</b> The mark is nice 11 above the engine, and nice stops at 20. An engine that itself runs at
+  nice 10 or more (engine nice + 11 over 20) cannot tell an agent from the owner, so it refuses every tokenless R&amp;D
+  decision, writes once at start to <code>engine.log</code>
+  <code>agent mark off: engine runs at nice N; restart orch at normal priority</code>, carries <code>markOff: true</code> in
+  <code>/api/state</code>, and the page shows the toast "Restart orch at normal priority to decide R&amp;D messages."</p>
+  <p><b><code>JO_ORIGIN_MS</code></b> (environment variable, read once at engine start; no <code>config.json</code> key) sets the
+  sender lookup limit in ms: a whole number 1000 to 600000. Unset or anything else (<code>""</code>, <code>999</code>,
+  <code>600001</code>, <code>"2000 "</code>, <code>1e4</code>) gives 1000. It is for tests; the live engine keeps 1000 ms. The
+  log line names the limit: <code>tokenless sender is not known within 60 s</code> with 60000; the 400 text is the same.</p>
   <p>How a process is placed (the agent mark, nice 11) is on <a href="agents-at-runtime.html">Agents at runtime</a>.
   Known limit: a decision handed to another service that starts it fresh under launchd (<code>launchctl submit</code>,
   <code>at</code>, <code>osascript</code>, <code>open -a Terminal</code>, the owner's tmux server) is not caught.</p>
+
+  <h2 id="files">Files for the owner: attach, never a path</h2>
+  <p>The owner reads on the page or a phone and cannot open a local path, so every file an agent gives them (playground,
+  mockup, screenshot, page, log, video, archive) goes as an attachment: <code>jo room say --file &lt;path&gt;</code>,
+  <code>jo ask --video</code>, or <code>jo attach &lt;path&gt;</code> in an R&amp;D, Main agent or Setup thread. The rule is in
+  the briefs (<code>roles/_common.md</code>, <code>roles/rnd.md</code>, <code>roles/setup.md</code>) and the engine checks it.</p>
+
+  <h3>The path refusal</h3>
+  <p>A message that names an existing local file it does not attach is refused in the engine (<code>lib/commands.mjs</code>,
+  so a raw <code>/api/cmd</code> too): exit 1, nothing posted, no room joined.</p>
+  <pre><code>$ jo room say "The playground is at /tmp/x/playground-colours.html"
+Attach the file instead of naming its path: --file /tmp/x/playground-colours.html
+$ echo $?
+1</code></pre>
+  <table>
+    <tr><th>What</th><th>Rule</th></tr>
+    <tr><td>Checked</td><td><code>jo room join</code> (topic, message), <code>jo room say</code> (message, options), <code>jo room leave --text</code>, <code>jo ask</code> (title, questions, options, why), <code>jo lead-message</code>, <code>jo attach --text</code></td></tr>
+    <tr><td>The hint</td><td><code>--file &lt;path&gt;</code>; in <code>jo ask</code> <code>--video &lt;path&gt;</code>; in <code>jo attach</code> <code>jo attach &lt;path&gt;</code></td></tr>
+    <tr><td>A path is</td><td>A word starting with <code>/</code> or <code>~/</code> (also inside backticks or a code block), trailing <code>. , ; : ) ] " ' `</code> stripped, that is an existing regular file and not attached (the same resolved path or name)</td></tr>
+    <tr><td>Not a path</td><td>Repository-relative paths, folders, missing paths, URLs, routes</td></tr>
+    <tr><td>Not checked</td><td><code>jo thread post</code>, <code>jo remark</code>, <code>jo task remark</code>, <code>jo ops done</code></td></tr>
+    <tr><td>A thread session's answer</td><td>An R&amp;D, Main agent or Setup answer naming an unattached file is not posted; the session is told once <code>Attach the file instead of naming its path: jo attach &lt;path&gt;</code>. If the next answer names it again, the engine attaches each file within the limits below and posts (<code>lib/rnd.mjs</code>).</td></tr>
+  </table>
+
+  <h3>jo attach</h3>
+  <pre><code>$ jo attach /tmp/x/playground-colours.html shots/before.png --text "Two colour sets to compare"</code></pre>
+  <p><code>jo attach &lt;path&gt; [&lt;path&gt;...] [--text "one line"]</code> (engine command <code>attach</code>) posts one
+  message in the session's own thread with a chip per file (the rail shows "Files N"); each file is copied into
+  <code>state/media/</code> as <code>lm-&lt;ms&gt;-&lt;n&gt;-&lt;name&gt;</code>. Who may run it: an R&amp;D, Main agent or Setup
+  session only. The Main agent's call goes to the root <code>/api/cmd</code>, never to <code>/p/&lt;id&gt;/</code>, so it posts to
+  its home thread wherever the shell is. The Setup Agent is a project session and posts to its own Setup thread.</p>
+  <table>
+    <tr><th>Limit</th><th>Value</th></tr>
+    <tr><td>Files</td><td>1 to 5 paths per call</td></tr>
+    <tr><td>Each</td><td>A regular file of at most 20 MB, with one hard link; no symlink</td></tr>
+    <tr><td>Roots: R&amp;D thread, Setup Agent</td><td>Its own repository or R&amp;D clone, <code>/tmp</code>, <code>/private/tmp</code>, the session's <code>TMPDIR</code></td></tr>
+    <tr><td>Roots: the Main agent</td><td><code>/tmp</code>, <code>/private/tmp</code>, <code>TMPDIR</code>, and the repository or R&amp;D clone of any project orch knows that is not archived. Never the rest of the home folder (<code>~/.ssh</code>, <code>~/.zshrc</code>), <code>ORCH_HOME</code>, any state folder, <code>tlsKey</code>/<code>tlsCert</code></td></tr>
+    <tr><td>Also refused</td><td>A file with more than one hard link (checked on the opened file), a file whose identity or real path changes around open and read, any file holding an agent or R&amp;D token of any scope's <code>state.json</code></td></tr>
+  </table>
+  <p>Every refusal exits 1 and posts and copies nothing:</p>
+  <table>
+    <tr><th>Case</th><th>Text</th></tr>
+    <tr><td>Not an R&amp;D, Main agent or Setup session (a release agent, the owner)</td><td><code>jo attach is for R&amp;D, Main agent and Setup threads. Use jo room say --file.</code></td></tr>
+    <tr><td>Missing</td><td><code>No such file: &lt;path&gt;</code></td></tr>
+    <tr><td>A folder or other non-file</td><td><code>Not a file: &lt;path&gt;</code></td></tr>
+    <tr><td>Too big</td><td><code>&lt;name&gt; is over 20 MB</code></td></tr>
+    <tr><td>More than 5</td><td><code>At most 5 files per jo attach</code></td></tr>
+    <tr><td>Outside the roots, a hard link, a symlink, a token file</td><td><code>Attach files from the repository or a temp folder: &lt;path&gt;</code></td></tr>
+    <tr><td><code>--text</code> naming an unattached path</td><td><code>Attach the file instead of naming its path: jo attach &lt;path&gt;</code></td></tr>
+  </table>
 
   <h2>HTTP API</h2>
   <p>Per scope (<code>lib/server.mjs</code>), each under its own prefix (<code>/</code>, <code>/p/&lt;id&gt;/</code>,
@@ -273,6 +342,27 @@ RM3  to projb  bug  sent as C51  18:06  (thread R1)</code></pre>
     <tr><td><code>state.leadMessages[].files</code></td><td>Objects only</td></tr>
   </table>
   <p>Nothing of it is stored; the page reads <code>m.files ?? m.attachments</code>, so it works on an older <code>lib/</code>.</p>
+
+  <h3>Sending to an agent: chat.send</h3>
+  <p><code>chat.send { text, files|attachments, kind: 'feature'|'bug', to?: '&lt;agent id&gt;' }</code>, the owner only. The
+  page always sends <code>kind</code>, and <code>to</code> as one id only for an agent the payload announced (in the room, or
+  in <code>openRequests</code>). Without <code>to</code> the message goes to the lead as a feature or bug. An unknown id is
+  refused 400: <code>No such agent: A99</code>. A message to a working agent is written into its running session within 2 s
+  (<a href="engine-and-projects.html#live">Engine and projects</a>). To a running product owner job it is added to that request:
+  no new job; if the job ended first it goes to the lead as a feature, with the line
+  "A51 had finished, so this went to the lead as a feature."</p>
+
+  <h3>Fields added to /api/state</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td><code>openRequests</code></td><td><code>[{ agent, persona: 'product-owner', chat, title }]</code>: the product owner jobs (intake or feature from an owner item, with a live session) a message can be added to; <code>title</code> is the item's first line, up to 80 characters</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> when the engine runs at nice 10 or more (above)</td></tr>
+    <tr><td><code>cids</code></td><td>The client ids already applied; the page ties an outbox row to its stored message by the send's id, never by the words</td></tr>
+    <tr><td>chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code>: the lead took the owner's feature or bug (in place of a "noted" text)</td></tr>
+    <tr><td>chat item <code>to</code>, <code>toRole</code></td><td>The agent id and its persona a message went to</td></tr>
+    <tr><td>chat item <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code></td><td>A message added to a running product owner job's request</td></tr>
+    <tr><td>chat item <code>rerouted</code></td><td>Set when that job had ended and the message went to the lead as a feature (then <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code> are dropped, status <code>new</code>; never both)</td></tr>
+  </table>
 
   <h3>Writes from a browser: the Origin check</h3>
   <p>Every <code>POST</code> whose <code>Origin</code> is <code>null</code> or another host, or whose <code>Sec-Fetch-Site</code>
@@ -341,7 +431,8 @@ RM3  to projb  bug  sent as C51  18:06  (thread R1)</code></pre>
     <tr><td><code>settings.show</code></td><td>The owner, the main orch, the Main agent, every project agent and every R&amp;D session, on the root <code>/api/cmd</code> and on <code>/p/&lt;id&gt;/api/cmd</code> (a project agent's call is answered by its project with the same check, wrapped in <code>lib/engine.mjs</code>)</td><td>The lead: <code>only the owner or an agent reads the orch-wide settings</code></td></tr>
     <tr><td><code>settings.set</code> (all 18 keys, <code>commitAuthor</code> included)</td><td>The owner only</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
     <tr><td><code>project.update</code> settings</td><td>Owner, main, Main agent; only major, commit, ship, knowledge</td><td><code>&lt;key&gt; is an orch-wide setting: set it in orch Settings (jo settings set &lt;key&gt; &lt;value&gt;)</code>; major once a release exists is refused</td></tr>
-    <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused</td></tr>
+    <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused; <code>chat.send</code> with an unknown <code>to</code>: <code>No such agent: A99</code></td></tr>
+    <tr><td><code>attach</code></td><td>An R&amp;D, Main agent or Setup session (its session token); the Main agent on the root <code>/api/cmd</code></td><td><code>jo attach is for R&amp;D, Main agent and Setup threads. Use jo room say --file.</code></td></tr>
     <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main</td><td>Refused</td></tr>
     <tr><td><code>setup.done</code> (<code>major</code>, <code>from</code>, <code>summary</code>)</td><td>The Setup Agent, the owner</td><td>Refused; a bad <code>from</code> gets one of the four texts above (400)</td></tr>
     <tr><td>Role commands (task.*, qaqc.*, ops.*, roadmap.set, release.*, ...)</td><td>The persona of the role (<code>docs/api.html</code>)</td><td><code>&lt;role&gt; may not do this</code></td></tr>
@@ -352,7 +443,7 @@ RM3  to projb  bug  sent as C51  18:06  (thread R1)</code></pre>
   <p>Project commands: chat.send, engine.start|pause|done, roadmap.set, release.start|update|story|stage|git, todo.set|mark,
   thread.post, remark.resolve, question.answer|withdraw, room.join|say|leave|close, setup.done|reopen, rnd.* (new, send,
   rename, pin, order, folder.*, move, stop, delete), tts.set, task.add|update|reject|remark, later.add, qaqc.plan|verdict,
-  ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry, lead.message|list|approve|reject; settings.show and settings.set are answered in every
+  ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry, lead.message|list|approve|reject, attach; settings.show and settings.set are answered in every
   scope. Home commands: project.*, settings.show|set, rnd.*, tts.set, todo.*; <code>lead.*</code> at home is refused with the
   texts above (R&amp;D messages live in a project). <code>jo story facts</code> prints <code>questions_to_owner</code> and
   <code>talks_with_owner</code> (X9).</p>

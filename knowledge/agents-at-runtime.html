@@ -10,20 +10,22 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime · as of 1.2.8</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.3.3</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Today</th><th>Where</th></tr>
-    <tr><td>A job</td><td>One headless <code>claude -p</code> run in the repository, its own process group, a log file; resumed in the same session; started through <code>/usr/bin/nice -n 11</code></td><td><code>lib/runner.mjs</code> (<code>spawnSession</code>)</td></tr>
+    <tr><td>A job</td><td>One headless <code>claude -p</code> run in the repository with stream-json input through a pipe, its own process group, a log file; resumed in the same session; started through <code>/usr/bin/nice -n 11</code></td><td><code>lib/runner.mjs</code> (<code>spawnSession</code>)</td></tr>
+    <tr><td>Live input</td><td>The owner's message to a working agent (room agent, R&amp;D, Main agent or Setup thread, added to a running product owner request) is written into its running session within 2 s; Claude Code queues it, orch keeps no queue</td><td><code>lib/runner.mjs</code> (<code>writeInput</code>, <code>deliverLive</code>), <code>state/input/&lt;id&gt;.in</code></td></tr>
     <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 18 keys (<code>commitAuthor</code> included) with <code>jo settings</code>, only the owner changes one</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
     <tr><td>The owner as an actor</td><td>Kind <code>owner</code>: agents, <code>jo show</code> and the main room name the owner so; an agent token (R&amp;D included) is never the owner, and neither is a tokenless request from any process an agent session started</td><td><code>lib/commands.mjs</code>, <code>lib/home.mjs</code>, <code>originOf</code> in <code>lib/server.mjs</code></td></tr>
-    <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup, Main agent, main orch) runs at nice 11 above the engine; the kernel passes it to every child, so <code>originOf</code> reads it</td><td><code>SESSION_NICE</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
+    <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup, Main agent, main orch) runs at nice 11 above the engine, and so do the git and ship commands the engine runs; the kernel passes it to every child, so <code>originOf</code> reads it. An engine at nice 10 or more turns the mark off and refuses every tokenless decision</td><td><code>SESSION_NICE</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
     <tr><td>R&amp;D messages</td><td>An R&amp;D thread sends a message to any project's Lead room; the owner approves it on the page; delivered once, routed to the product owner like the owner's own item</td><td><code>lib/commands.mjs</code>, <code>leadPort</code> in <code>lib/engine.mjs</code>, <code>ROUTED_FROM</code> in <code>lib/flow.mjs</code></td></tr>
     <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file</td><td><code>test/test-env.mjs</code></td></tr>
     <tr><td>Something goes wrong</td><td>Stopped and resumed, or the main orch is woken</td><td><code>runTimeoutMin</code> 120, <code>maxResumes</code> 4</td></tr>
-    <tr><td>The main room</td><td>Agents join to talk to the owner; messages reach them in 3 ways; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
+    <tr><td>Files for the owner</td><td>Every file goes as an attachment (<code>jo room say --file</code>, <code>jo ask --video</code>, <code>jo attach</code>); a message naming an unattached local path is refused</td><td><code>roles/_common.md</code>, <code>lib/commands.mjs</code>, <code>lib/rnd.mjs</code></td></tr>
+    <tr><td>The main room</td><td>Agents join to talk to the owner; a message reaches a working agent live, a waiting one through <code>jo room wait</code>, an ended one by resume; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
     <tr><td>The doctor</td><td>Every 2 minutes: restarts a dead engine, renews the certificate, wakes the main orch</td><td><code>lib/doctor.mjs</code></td></tr>
     <tr><td>R&amp;D clones</td><td><code>rndClones</code> is <code>&lt;repo&gt;</code> plus a name ending; clones land beside the repository, in <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> by default</td><td><code>lib/rnd.mjs</code>, <code>bin/rnd-guard.mjs</code></td></tr>
     <tr><td>Setup Agent</td><td>Runs only <code>setup.done</code> and todo; finds the project's own version (newest <code>vX.Y.Z</code> tag, else <code>package.json</code>/<code>jsr.json</code>/<code>deno.json</code>) and passes it as <code>--from</code></td><td><code>roles/setup.md</code>, <code>lib/rnd.mjs</code></td></tr>
@@ -31,9 +33,10 @@
   </table>
 
   <h2>How an agent runs</h2>
-  <p><code>lib/runner.mjs</code> starts each job as <code>claude -p &lt;job&gt; --output-format stream-json --json-schema
+  <p><code>lib/runner.mjs</code> starts each job as <code>claude -p --input-format stream-json --output-format stream-json --json-schema
   &lt;outcome&gt; --append-system-prompt-file &lt;brief&gt; --session-id &lt;uuid&gt;</code> in the repository, detached, in
-  its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. The outcome is
+  its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. Its standard input is a pipe
+  (below); the job itself is the first stream-json user line. The outcome is
   <code>{ status: done|waiting|failed, summary, question_id? }</code>; <code>flow.finish</code> reads it. A resume uses
   <code>--resume &lt;session&gt;</code>. Agents talk to the engine only through <code>jo</code>, with their own token. Every
   session is spawned through <code>/usr/bin/nice -n 11</code> (<code>spawnSession</code>); nice runs <code>claude</code> in
@@ -42,13 +45,53 @@
   <code>npm test</code>, <code>test/test-env.mjs</code> (preloaded by <code>scripts.test</code> in <code>package.json</code>) clears
   every one of them before each test file, and <code>loadConfig</code> keeps a test's own home, state, memory, repository and
   commit folders over them, so a test writes only into its own temp folders and never into the live inbox or state
-  (<code>test/test-env.test.mjs</code>; 333 tests in 1.2.3).</p>
-  <p>The engine runs the <code>lib/</code> it loaded at its start. 1.2.0 to 1.2.3 change <code>lib/</code> (R&amp;D messages,
-  counts, the star order, who may approve, how agents are told apart), so a restart by the owner is due; the owner was told
-  (release operation O1). Until then the live engine runs the older <code>lib/</code> and live agents carry no mark. After it,
-  agents run at a lower CPU priority than the owner's own apps (nice 11); reload every open orch tab. Nothing is migrated
-  at this restart. A state from before 1.1.0 is still rewritten once at its first load (old actor kind to <code>owner</code>,
+  (<code>test/test-env.test.mjs</code>). Tests use stand-ins for <code>claude</code> (<code>test/fake-claude.mjs</code>,
+  <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>) that read every stream-json line and end by <code>SIGKILL</code>
+  within 500 ms once their engine is gone, so none outlives a test. 503 tests in 48 files pass at normal priority; inside an
+  agent session (nice 11 to 20, the mark off) 486 run and 5 are skipped. <code>JO_ORIGIN_MS</code> (environment variable, 1000 to
+  600000, default 1000) sets the tokenless sender lookup limit for tests; the live engine keeps 1000 ms.</p>
+  <p>The engine runs the <code>lib/</code> it loaded at its start. Every <code>lib/</code> change since then (from 1.2.0 to
+  1.3.2: R&amp;D messages, who may approve, the agent mark, live input, the thumbs-up, the attach rule and <code>jo attach</code>,
+  adding to a request, the mark on git and ship) waits for a restart by the owner; the owner was told once (1.3.3 O1). Until
+  then the live engine runs the older <code>lib/</code>: live agents carry no mark and get no live input. At the restart each
+  <code>state.json</code> is copied to <code>state.pre-1.3.0.json</code> and the talk field is renamed <code>owner_at</code>
+  (log <code>talk field owner_at: N talks migrated (project &lt;id&gt;|home)</code> when N &gt; 0); then the owner reloads every
+  open orch tab. A state from before 1.1.0 is still rewritten once at its first load (old actor kind to <code>owner</code>,
   a copy in <code>state.pre-1.1.0.json</code>).</p>
+
+  <h2>Live input into a running session</h2>
+  <p>Every session (release jobs, R&amp;D, Main agent, Setup, main orch) reads its standard input from a FIFO
+  <code>state/input/&lt;agent or session id&gt;.in</code> (mode 600, held open at both ends, kept across an engine restart). Each tick
+  the engine writes the owner's new messages for a working agent into it as more stream-json user lines, within 2 s, and marks
+  them read; Claude Code queues each one for the session's next turn, and orch keeps no queue. The run log shows the line as
+  <code>{type: user, orch: live}</code>, <code>/api/log/&lt;agent&gt;</code> as kind <code>user</code>. Files go as their
+  <code>state/inbox/</code> or <code>state/media/</code> path.</p>
+  <table>
+    <tr><th>Goes in live</th><th>First line of the message (exact)</th></tr>
+    <tr><td>The owner's room message to a room agent (Send dropdown, option pills, <code>jo say</code>)</td><td>Message from the owner in the main room (answer with jo room say):</td></tr>
+    <tr><td>A message in an R&amp;D, Setup or Main agent thread</td><td>Message from the owner in this R&amp;D thread (your answer is posted to them): (also "this Setup thread", "this Main agent thread")</td></tr>
+    <tr><td>Added to a running product owner request</td><td>Message from the owner, added to the request you work on (C15): it is part of the same request, one summary at the end. Ask them with jo room join if you need to.</td></tr>
+  </table>
+  <p>Not live: Lead · Feature and Lead · Bug (the lead routes them as a new job), remarks, thread posts, form answers, and the R&amp;D
+  approved or rejected outcome lines.</p>
+  <table>
+    <tr><th>The agent is not working</th><th>What happens</th></tr>
+    <tr><td>Standing by in <code>jo room wait</code></td><td>The wait returns the message; nothing is written live.</td></tr>
+    <tr><td>Ended, or past its outcome but not yet exited</td><td>Its session is resumed with the message.</td></tr>
+    <tr><td>The write fails (no reader)</td><td>The resume path.</td></tr>
+  </table>
+  <p>A line goes in whole or not at all. <code>writeInput</code> answers <code>sent</code>, <code>part</code>, <code>busy</code> or
+  <code>gone</code>; a long line (8 KB or more) is written in parts and counts as delivered only once all of it is in. On a broken
+  pipe, 30 s with no byte taken, or an engine restart mid-line the session is marked <code>inputBroken</code>, nothing more is
+  written into that pipe, and it is resumed with the message once. One line in flight per session, in order.</p>
+  <table>
+    <tr><th>Engine <code>config.json</code> key</th><th>Default</th><th>Does</th></tr>
+    <tr><td><code>liveSettleMs</code></td><td>3000</td><td>A session that gave its result is closed after this much quiet (at once when news waits).</td></tr>
+    <tr><td><code>liveQueueMs</code></td><td>60000</td><td>The quiet used instead when a live line came in that turn.</td></tr>
+  </table>
+  <p>Both are engine settings like <code>tickMs</code>, not orch-wide ones: a change needs a restart. The PostToolUse hook
+  (<code>[ ! -f "$JO_FLAG" ] || jo room hook</code>), the flag file <code>state/room/&lt;agent&gt;.new</code> and <code>JO_FLAG</code>
+  stay for news that does not go in live (a form answer, the owner ending a talk) and for sessions started before the pipe.</p>
 
   <h2>How agents are told apart from the owner</h2>
   <p>The owner may send tokenless requests from this machine; so could any process an agent starts. For deciding an R&amp;D
@@ -74,9 +117,14 @@
   </table>
   <p>Why 11: it is the smallest step above what the owner's own shell gives (5 for a background job, 10 for plain
   <code>nice</code>), so those stay the owner. The trade-offs, accepted: agents run at a lower CPU priority than the owner's
-  apps; an owner process niced 11 or more above the engine reads as an agent and is refused; an engine already at nice 19 has
-  no step left, so only the older marks work. Without a <code>nice</code> program a session is spawned directly with a
-  priority fallback.</p>
+  apps; an owner process niced 11 or more above the engine reads as an agent and is refused. Without a <code>nice</code> program a
+  session is spawned directly with a priority fallback.</p>
+  <table>
+    <tr><th>Also marked or guarded</th><th>How</th></tr>
+    <tr><td>Git and ship the engine runs</td><td><code>execMarked</code> in <code>lib/runner.mjs</code> runs git (<code>lib/git.mjs</code>: add, commit, tag, push, status) and the ship <code>sh -c</code> under <code>/usr/bin/nice -n 11</code>, output through temp files. Their hooks, <code>core.fsmonitor</code> and <code>package.json</code> scripts carry the mark: a tokenless approve or reject from them gets <code>400 Only the owner can decide an R&amp;D message, on the page.</code>, and the commit still happens.</td></tr>
+    <tr><td>An engine at nice 10 or more</td><td>No step is left above it (nice tops at 20), so the mark is off: <code>engine.log</code> says once at start <code>agent mark off: engine runs at nice N; restart orch at normal priority</code>, every tokenless R&amp;D decision is refused, <code>/api/state</code> carries <code>markOff: true</code> and the page shows "Restart orch at normal priority to decide R&amp;D messages."</td></tr>
+    <tr><td>Live input</td><td>Sessions with a pipe keep nice 11; a pipe line carries no token and no actor.</td></tr>
+  </table>
   <figure>
     <pre>R&amp;D session (nice 11)            # started by the engine through /usr/bin/nice -n 11
  └─ sh -c "( (sleep 0.5; exec perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' curl ... lead.approve RM2) &amp;)"
@@ -89,7 +137,7 @@
   <table>
     <tr><th>Still open</th><th>What</th></tr>
     <tr><td>Known limit L1</td><td>A decision handed to another service that starts it fresh under launchd on the agent's behalf (<code>launchctl submit</code>, <code>at</code>, <code>osascript</code>, <code>open -a Terminal</code>, the owner's running tmux server) carries no mark. A full boundary needs a separate user or a sandbox.</td></tr>
-    <tr><td>jo later (1.2.3 L1, decided, not built)</td><td>Engine-run git (<code>lib/git.mjs</code> add, commit, tag), its hooks, <code>core.fsmonitor</code>, <code>package.json</code> scripts and the ship <code>sh -c</code> run at the engine's nice, unmarked: to run through <code>spawnSession</code>'s nice. An engine restarted at nice 19 turns the mark off silently: to log <code>agent mark off: engine runs at nice N; restart orch at normal priority</code> once and refuse tokenless decisions.</td></tr>
+    <tr><td>jo later</td><td>Under heavy load the 1 s tokenless sender lookup can run out and refuse an owner's decision (the safe side).</td></tr>
   </table>
 
   <h2>Settings at each job</h2>
@@ -149,11 +197,47 @@ Only the owner changes orch-wide settings.</pre>
   <table>
     <tr><th>The agent is</th><th>The owner's message reaches it by</th></tr>
     <tr><td>standing by in <code>jo room wait</code></td><td>the held request returning at once</td></tr>
-    <tr><td>busy</td><td>a PostToolUse hook (<code>jo room hook</code>, flag file <code>state/room/&lt;agent&gt;.new</code>) after its next tool call</td></tr>
+    <tr><td>working</td><td>a line written into its running session within 2 s (live input, above)</td></tr>
     <tr><td>ended</td><td>its session resumed with the message, before any other job</td></tr>
   </table>
+  <p>The owner picks who gets a Lead room message from the split Send's dropdown: <code>Lead · Feature</code>, <code>Lead · Bug</code>,
+  an agent in the room ("Developer A187 · in the room"), or a product owner working on the owner's own request ("Product owner A51 ·
+  add to its request", from the payload's <code>openRequests</code>: intake and feature jobs from an owner item with a live session).
+  An added message is stored with <code>to</code> and <code>added</code>, written into that session, and starts no new job; the lead
+  does not route it. If that product owner ended first, the message is routed as Lead · Feature (a new product owner job) and the
+  row says "A51 had finished, so this went to the lead as a feature." It is never both.</p>
+  <p>The lead no longer answers a feature or bug in words: it adds a thumbs-up reaction (<code>reactions: [{ by: 'lead', kind:
+  'thumbsup' }]</code>) to the owner's item, also when a message is added to a request or rerouted. An approved R&amp;D message
+  gets none.</p>
   <p>The bell (<code>lib/bell.mjs</code>) rings on this machine while a form or a talk waits, then every
   <code>bellEveryMin</code> (60), but not within 5 minutes of the owner's last message in that talk.</p>
+
+  <h2>Files for the owner: attach, never a path</h2>
+  <p>The owner reads on the page or a phone and cannot open a path on this machine. Every brief (<code>roles/_common.md</code>,
+  <code>roles/rnd.md</code>, <code>roles/setup.md</code>) carries the rule, exactly:</p>
+  <blockquote>Every file you give the owner (playground, mockup, screenshot, page, log, video, archive) goes as an attachment:
+  jo room say --file &lt;path&gt;, jo ask --video, or jo attach &lt;path&gt; in an R&amp;D, Main agent or Setup thread.
+  Never write a local path for the owner to open: they read on the page or a phone and cannot open it.</blockquote>
+  <p>The engine checks it (<code>lib/commands.mjs</code>, raw <code>/api/cmd</code> too) in <code>jo room join</code>, <code>jo room say</code>, <code>jo room leave --text</code>, <code>jo ask</code>, <code>jo lead-message</code> and <code>jo attach --text</code>: a
+  word starting <code>/</code> or <code>~/</code> (in backticks too, trailing punctuation stripped) that names an existing file not
+  attached is refused, exit 1, nothing posted, no room joined:</p>
+  <pre>Attach the file instead of naming its path: --file /tmp/x/playground-colours.html</pre>
+  <p>(<code>jo ask</code> hints <code>--video &lt;path&gt;</code>, <code>jo attach</code> hints <code>jo attach &lt;path&gt;</code>.)
+  Repository-relative paths, folders, missing paths, URLs and routes do not count. A thread session's answer that names an
+  unattached file is not posted: the session is told once "Attach the file instead of naming its path: jo attach &lt;path&gt;"; if
+  the next answer names it again, the engine attaches each file within the limits itself and posts (<code>lib/rnd.mjs</code>).</p>
+  <p><code>jo attach &lt;path&gt; [&lt;path&gt;...] [--text "one line"]</code> is for R&amp;D, Main agent and Setup sessions: one message
+  in its thread with the file chips, the files copied into <code>state/media/</code>. 1 to 5 regular files, each at most 20 MB; no
+  symlinks and no file with more than one hard link (checked on the opened file), nor a file holding any token.</p>
+  <table>
+    <tr><th>Session</th><th>May attach from</th><th>Posts to</th></tr>
+    <tr><td>R&amp;D</td><td>its repository or clone, <code>/tmp</code>, <code>/private/tmp</code>, <code>TMPDIR</code></td><td>its R&amp;D thread</td></tr>
+    <tr><td>Setup Agent (a project session)</td><td>the same as R&amp;D</td><td>its own Setup thread</td></tr>
+    <tr><td>Main agent</td><td>a temp folder, or the repository or R&amp;D clone of any project orch knows that is not archived; never the rest of the home folder, <code>ORCH_HOME</code>, a state folder or the certificate files</td><td>its home thread wherever the shell is (sent to the root <code>/api/cmd</code>, never to <code>/p/&lt;id&gt;/</code>)</td></tr>
+  </table>
+  <p>Refusals (exact): "jo attach is for R&amp;D, Main agent and Setup threads. Use jo room say --file." · "No such file: &lt;path&gt;" ·
+  "Not a file: &lt;path&gt;" · "&lt;name&gt; is over 20 MB" · "At most 5 files per jo attach" · "Attach files from the repository or a
+  temp folder: &lt;path&gt;". Commands in full: <a href="cli-and-api.html">CLI and API</a>.</p>
 
   <h2>The doctor and the main orch</h2>
   <p><code>lib/doctor.mjs</code>; launchd runs <code>jo doctor --fix</code> every 2 minutes after <code>jo install</code>
@@ -172,7 +256,7 @@ Only the owner changes orch-wide settings.</pre>
   It finds the project's own version (<code>roles/setup.md</code>): the newest <code>vX.Y.Z</code> tag by number, else the
   <code>"version"</code> of <code>package.json</code>, <code>jsr.json</code> or <code>deno.json</code> at the repository root, the higher if
   both; with none it sets up without <code>--from</code>. An answer over 700
-  characters without a video is sent back once to be made a video. A project's R&amp;D thread may also run
+  characters without a video is sent back once to be made a video. Each of the three posts files with <code>jo attach</code> (above). A project's R&amp;D thread may also run
   <code>jo lead-message</code> (below). R&amp;D, Setup and Main agent sessions start through the same nice 11
   (<code>lib/rnd.mjs</code>).</p>
   <p><code>rndClones</code> takes exactly one form: <code>&lt;repo&gt;</code> at the start, once, then a name ending of 1 to 64
@@ -218,13 +302,9 @@ Only the owner changes orch-wide settings.</pre>
         <div style="color:#8a94a2">R&amp;D · Alpha / Check 1.1 numbers approved by You · Feature · 18:06</div>
         <div style="margin-top:6px">Beta's 1.1 numbers differ from Alpha's.</div>
       </div>
-      <div style="margin-top:8px;border:1px solid #2a313c;border-radius:10px;padding:10px;background:#151a21">
-        <div style="color:#8a94a2">Lead · 18:06</div>
-        <div style="margin-top:6px">Feature noted. The product owner takes it from here.</div>
-      </div>
     </div>
   </div>
-  <p class="caption">The approved message as it lands in the target's Lead room, then routed like the owner's own feature.</p>
+  <p class="caption">The approved message as it lands in the target's Lead room, then routed like the owner's own feature. The lead posts no text and gives an approved R&amp;D message no reaction.</p>
 
   <h2>Memory and knowledge</h2>
   <p>Persona Memory: <code>ORCH_HOME/projects/&lt;id&gt;/memory/&lt;persona&gt;.md</code>, started from
