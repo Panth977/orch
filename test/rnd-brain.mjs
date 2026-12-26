@@ -13,8 +13,11 @@ const a = process.argv.slice(2);
 const live = a[a.indexOf('--input-format') + 1] === 'stream-json';
 const parent = process.ppid;
 const orphan = () => process.ppid !== parent || parent === 1;
-if (live && orphan()) process.exit(0);
-setInterval(() => { if (orphan()) process.exit(0); }, 500).unref();
+// Ended by SIGKILL, as test/fake-claude.mjs: process.exit does not end a process while a read waits in a thread of the
+// pool (1.3.2 F158), so a kill is the one end that holds whatever read is waiting.
+const quit = () => process.kill(process.pid, 'SIGKILL');
+if (live && orphan()) quit();
+setInterval(() => { if (orphan()) quit(); }, 500).unref();
 /** A stdin line's text ('' when it is not a user message). */
 function textOf(line) {
   try { return JSON.parse(line).message.content.map((c) => c.text).join(''); } catch { return ''; }

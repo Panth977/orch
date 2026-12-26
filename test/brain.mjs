@@ -7,22 +7,40 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Its prompt: the first stdin line (stream-json input, every session since 1.3.0), else the -p argument.
+// Its prompt: the first stdin line (stream-json input, every session since 1.3.0), else the -p argument. The line is
+// read with fs.read in a thread of the pool, so the parent watch below keeps running: its stdin is its own read-write
+// end of a FIFO, and a readSync there never ended when the engine stopped before writing the line (1.3.3 R1: 5 of 5
+// alive with ppid 1). Once the parent is gone it ends by SIGKILL, since process.exit does not end a process while such
+// a read waits (1.3.2 F158).
+const parent = process.ppid;
+const gone = () => process.ppid !== parent || process.ppid === 1;
+const quit = () => process.kill(process.pid, 'SIGKILL');
 function firstInput(args) {
   if (args[args.indexOf('--input-format') + 1] !== 'stream-json') return args[args.indexOf('-p') + 1];
-  const buf = Buffer.alloc(65_536);
-  let got = Buffer.alloc(0);
-  while (got.indexOf(10) < 0) {
-    let n = 0;
-    try { n = fs.readSync(0, buf, 0, buf.length, null); } catch (e) { if (e.code === 'EAGAIN') continue; break; }
-    if (!n) break;
-    got = Buffer.concat([got, buf.subarray(0, n)]);
-  }
-  try { return JSON.parse(got.subarray(0, got.indexOf(10)).toString('utf8')).message.content.map((c) => c.text).join(''); } catch { return ''; }
+  if (gone()) quit();
+  return new Promise((resolve) => {
+    const watch = setInterval(() => { if (gone()) quit(); }, 500);
+    const buf = Buffer.alloc(65_536);
+    let got = Buffer.alloc(0);
+    const end = () => {
+      clearInterval(watch);
+      try { resolve(JSON.parse(got.subarray(0, got.indexOf(10)).toString('utf8')).message.content.map((c) => c.text).join('')); } catch { resolve(''); }
+    };
+    const next = () => {
+      if (got.indexOf(10) >= 0) return end();
+      fs.read(0, buf, 0, buf.length, null, (e, n) => {
+        if (e?.code === 'EAGAIN') return setTimeout(next, 50);
+        if (e || !n) return end();
+        got = Buffer.concat([got, buf.subarray(0, n)]);
+        next();
+      });
+    };
+    next();
+  });
 }
 const JO = path.join(path.dirname(fileURLToPath(import.meta.url)), '../bin/jo.mjs');
 const args = process.argv.slice(2);
-const prompt = firstInput(args);
+const prompt = await firstInput(args);
 const sysFile = args[args.indexOf('--append-system-prompt-file') + 1];
 const jo = (...a) => execFileSync(process.execPath, [JO, ...a], { encoding: 'utf8' });
 const tmp = (obj) => { const f = path.join(os.tmpdir(), `brain-${process.pid}-${Math.random()}.json`); fs.writeFileSync(f, JSON.stringify(obj)); return f; };

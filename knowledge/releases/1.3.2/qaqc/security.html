@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.2 QAQC: Security and privacy</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.2 QAQC: Security and privacy</h1>
+  <p class="sub">Build commit <code>cb0c0e419</code> · checked 2026-12-26 on <code>git archive cb0c0e419</code> in a temp folder. Control: the parent <code>b2e37d3</code> (its test/owner-files.test.mjs is the 1.3.1 one). This shell runs at nice 20, so the engine's agent mark is off here; the live decision path was graded on a copy where only <code>markOff()</code> answers false. Load 5 at the start, 143 to 272 during the whole-suite run.</p>
+
+  <iframe class="video" title="Video: 1.3.2 security and privacy" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">C3b fake home outside temp, C3a's 1 s default and refusals, G0 and privacy, and the verdict.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security and privacy</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>60</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Row</th><th>Checks</th><th>Pass</th><th>Fail</th><th>Note</th></tr>
+    <tr><td>C3b</td><td>8</td><td>7</td><td>0</td><td>1 not judgeable: whole suite had 1 load fail outside C3b, passes alone</td></tr>
+    <tr><td>C3a live side</td><td>47</td><td>47</td><td>0</td><td></td></tr>
+    <tr><td>G0 (J1-J3, G1)</td><td>4</td><td>4</td><td>0</td><td>4 G1 cases skip at nice 20; owner ran them (M729)</td></tr>
+    <tr><td>Privacy</td><td>1 sweep (6 records, 14 changed files)</td><td>1</td><td>0</td><td>0 real hits</td></tr>
+  </table>
+
+  <h2>C3b: owner-files with TMPDIR unset</h2>
+  <svg viewBox="0 0 720 120" width="720" height="120" role="img" aria-label="Fake home moved out of /tmp: the zshrc attach is refused on the build, accepted on the parent">
+    <rect x="10" y="20" width="200" height="80" rx="10" fill="none" stroke="currentColor"/>
+    <text x="110" y="55" text-anchor="middle" font-size="14" fill="currentColor">1.3.1: fake home</text>
+    <text x="110" y="78" text-anchor="middle" font-size="14" fill="currentColor">in /tmp: accepted</text>
+    <rect x="260" y="20" width="200" height="80" rx="10" fill="none" stroke="currentColor"/>
+    <text x="360" y="55" text-anchor="middle" font-size="14" fill="currentColor">1.3.2: outsideTemp()</text>
+    <text x="360" y="78" text-anchor="middle" font-size="14" fill="currentColor">user cache folder</text>
+    <rect x="510" y="20" width="200" height="80" rx="10" fill="none" stroke="currentColor"/>
+    <text x="610" y="55" text-anchor="middle" font-size="14" fill="currentColor">~/.zshrc attach</text>
+    <text x="610" y="78" text-anchor="middle" font-size="14" fill="currentColor">refused: 3 of 3</text>
+  </svg>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>owner-files under <code>env -i PATH=... HOME=/tmp/a358/x</code> (TMPDIR unset), 3 runs</td><td>0 failures</td><td>3 of 3 runs, 3/3 tests each</td><td>Pass</td></tr>
+    <tr><td>Where the fake home lands</td><td>Outside /tmp, /private/tmp, TMPDIR</td><td><code>outsideTemp()</code> (test/owner-files.test.mjs:249) picks getconf DARWIN_USER_CACHE_DIR (/var/folders/.../C/), not the engine's temp roots (lib/commands.mjs:1021: /tmp, /private/tmp, os.tmpdir()); the test asserts it (line 263)</td><td>Pass</td></tr>
+    <tr><td>~/.zshrc attach still refused (R&amp;D, Setup, Main)</td><td>Refused with the limits text</td><td>Lines 359, 360, 365 pass on the build</td><td>Pass</td></tr>
+    <tr><td>Control: parent b2e37d3, same command</td><td>Fails (proves the check)</td><td>J1-J3 not ok: <code>{"message":"r1","files":1}</code>, 0 !== 1 (the zshrc attach was accepted)</td><td>Pass</td></tr>
+    <tr><td>Mutation: build with the fake home put back in the temp dir</td><td>Fails</td><td>Same failure, files 1</td><td>Pass</td></tr>
+    <tr><td>J3 rule unchanged</td><td>No lib/commands.mjs change</td><td><code>git show --stat</code>: lib/commands.mjs not in the commit</td><td>Pass</td></tr>
+    <tr><td>No leftover fake homes</td><td>0</td><td>0 <code>.orch-owner-files-user-*</code> in the cache folder or the checkout after the runs</td><td>Pass</td></tr>
+    <tr><td>Whole npm test, env -i, TMPDIR unset</td><td>0 failures</td><td>485 tests: 478 pass, 6 skipped, 1 fail: test/setup-gate.test.mjs:191 "no stand-in outlives its engine" (one stand-in left, load 143-272). Alone under env -i: 23/23 twice. Not TMPDIR-related; C3a whole-suite steadiness is graded by the review aspect.</td><td>Not judgeable (load)</td></tr>
+  </table>
+
+  <h2>C3a live side: the 1 s lookup stays, agents stay refused</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>JO_ORIGIN_MS unset, fresh process importing lib/server.mjs</td><td>1000, "not known within 1 s"</td><td>[1000, "not known within 1 s"]</td><td>Pass</td></tr>
+    <tr><td>Bad values: "", 999, 600001, soon, 1e4, 0x7d0, " 2000", "2000 ", 2000.0, -1000, +2000, "1000\n", 20-digit number</td><td>1000</td><td>1000 for all 13 (plus "1000" itself)</td><td>Pass</td></tr>
+    <tr><td>Good values: 60000, 600000, 00002000</td><td>Taken</td><td>60000, 600000, 2000; text "within 60 s" etc.</td><td>Pass</td></tr>
+    <tr><td>Decision path, no setting: sender hangs, throws, null, undefined, agent, an object that prints "owner", agent after 1.5 s, owner after 1.5 s</td><td>All refused 400 "Only the owner can decide...", RM1 still waiting</td><td>8 of 8 refused; hang answered in 1018 ms; slow owner refused "not known within 1 s"</td><td>Pass</td></tr>
+    <tr><td>Same with JO_ORIGIN_MS 2000 and 60000</td><td>Every non-owner refused; only a real "owner" answer passes</td><td>13 of 13 non-owner refused (agent after 1.5 s too); owner after 1.5 s passes the gate at 2000 and 60000 (as designed)</td><td>Pass</td></tr>
+    <tr><td>Real sender lookup (peerOrigin, real ps and lsof): a node poster with JO_TOKEN kept, and one with a clean env, from this agent shell; unset and 60000</td><td>Refused as agent</td><td>4 of 4 "tokenless sender is agent"</td><td>Pass</td></tr>
+    <tr><td>Exact owner answer, no setting</td><td>Passes the gate</td><td>Passes (then "projb is archived" from the next check)</td><td>Pass</td></tr>
+    <tr><td>Live engine cannot pick the setting up</td><td>Not set for the live engine</td><td>dev.orch.engine launch file sets only PATH and HOME; JO_ORIGIN_MS read only in lib/server.mjs:135 and the tests</td><td>Pass</td></tr>
+  </table>
+
+  <h2>G0: the 1.3.1 security checks</h2>
+  <table>
+    <tr><th>Check</th><th>Measured</th><th>Result</th></tr>
+    <tr><td>J1-J3 (hard links, Main agent limits, Setup Agent) through real tokens, jo and HTTP</td><td>owner-files 3/3 with TMPDIR and 3/3 without</td><td>Pass</td></tr>
+    <tr><td>G1 gate and the other security files: agent-origin, task-paths, server, file-route, bad-path, lead-message</td><td>28 tests: 24 pass, 0 fail, 4 skipped (real ps, G1a/G1c, G1a/G1d/G1e, R&amp;D messages: nice 20, mark off)</td><td>Pass</td></tr>
+    <tr><td>G1a at normal priority</td><td>Needs a person: this shell cannot lower its nice. The owner ran test/agent-origin.test.mjs at normal priority, 31/31 twice, plain and with burners (M729)</td><td>Pass (owner run)</td></tr>
+    <tr><td>lib/ change in the commit</td><td>Only lib/server.mjs: ORIGIN_MS, ORIGIN_LATE and the log line; the decision rule (<code>who !== 'owner'</code> refuses) unchanged</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Privacy of the committed records</h2>
+  <table>
+    <tr><th>What</th><th>Count</th><th>Real hits</th></tr>
+    <tr><td>Record files: 1.3.2 index.html, assets/walkthrough.html, assets/doc.css; 1.2.9 index.html, what-happened.html, assets/what-happened.html</td><td>6</td><td>0</td></tr>
+    <tr><td>Added lines of the other 14 changed files</td><td>14</td><td>0</td></tr>
+    <tr><td>Decoded packs (main.tsvg, source.tsvg, captions)</td><td>2</td><td>0</td></tr>
+    <tr><td>Pictures in the packs</td><td>0</td><td>none to OCR</td></tr>
+    <tr><td>Voice clips transcribed (whisper small.en): 30 in 1.3.2, 36 in 1.2.9</td><td>66</td><td>0</td></tr>
+    <tr><td>Patterns: login, host names, Tailscale name, LAN IPs, project names, the owner's email, /Users/, /home/, emails, IPv4, .ts.net, .local</td><td>41</td><td>-</td></tr>
+  </table>
+  <p>Known notes, not failures: the TSVG player's library address and About link in both packed pages carry a login-style path, byte for byte the same as in the 1.2.8 pages already committed (known since 1.0.3); 2 IPv4-looking SVG path numbers; the TaskManager theme label and "task manager" role words. The 1.2.9 index.html change is the nav line only.</p>
+
+  <h2>Not in this release</h2>
+  <p>lib/runner.mjs and test/idle-system-lines.test.mjs are main orch's uncommitted idle fix; they are not in <code>cb0c0e419</code> and every check above ran on the archive.</p>
+</main>
+</body>
+</html>

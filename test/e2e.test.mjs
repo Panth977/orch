@@ -27,7 +27,8 @@ async function engineOn(start) {
     const done = new Promise((r) => eng.on('exit', () => { gone = true; r(); }));
     const end = Date.now() + 60_000;
     while (!gone && Date.now() < end) {
-      try { if ((await (await fetch(`http://127.0.0.1:${port}/api/state`)).json()).state.engine.pid === eng.pid) return { eng, port, httpsPort }; } catch {}
+      // One try per poll (no retry): a refused start shows at once and the loop sees the engine gone.
+      try { if ((await (await request(`http://127.0.0.1:${port}/api/state`, { method: 'GET', headers: {}, ms: 5_000 })).json()).state.engine.pid === eng.pid) return { eng, port, httpsPort }; } catch {}
       await sleep(150);
     }
     eng.kill('SIGTERM');
@@ -37,18 +38,40 @@ async function engineOn(start) {
 }
 // fetch with a new connection each time: a spawnSync (jo) blocks this process for seconds on a loaded machine, the
 // engine closes a kept-alive socket meanwhile and the next request got ECONNRESET ("fetch failed", 1.3.1 M497).
-const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
-  const r = http.request(url, { method, headers, agent: false }, (res) => {
+// A request the engine could not take (refused, reset, no answer in 30 s) is tried again within one overall limit: 90 s,
+// and never past the case's deadline (caseEnd), each try's wait cut to what is left (1.3.3 R2, F159). This file only
+// reads (GET), so a retry never sends a command twice. An answer that arrives whole, any status (a 4xx refusal too),
+// is never retried: it goes back to the case.
+const NET_LIMIT_MS = 90_000;
+let caseEnd = Infinity; // set by the case to its deadline
+const request = (url, { method, headers, body, ms = 30_000 }) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false, timeout: ms }, (res) => {
     const parts = [];
     res.on('data', (d) => parts.push(d));
     res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ ok: res.statusCode < 300, status: res.statusCode, headers: { get: (k) => res.headers[k.toLowerCase()] ?? null }, text: async () => text, json: async () => JSON.parse(text) }); });
     res.on('error', bad);
   });
+  r.on('timeout', () => r.destroy(Object.assign(new Error(`no answer in ${ms} ms: ${method} ${url}`), { code: 'ETIMEDOUT' })));
   r.on('error', bad);
   r.end(body);
 });
+const fetch = async (url, { method = 'GET', headers = {}, body } = {}) => {
+  const end = Math.min(Date.now() + NET_LIMIT_MS, caseEnd);
+  for (let i = 0; ; i++) {
+    try { return await request(url, { method, headers, body, ms: Math.max(1_000, Math.min(30_000, end - Date.now())) }); } catch (e) {
+      if (method !== 'GET' || Date.now() + 500 > end) throw e;
+      await sleep(Math.min(250 * 2 ** i, 2_000));
+    }
+  }
+};
 
-test('engine end to end', { timeout: 180_000 }, async (t) => {
+// One budget for the whole case (1.3.3 R2, F159): at load 250+ in the whole npm test the steps together took more than
+// the old 180 s, and the test runner's timeout then said nothing of where. Every wait now shares one deadline, so a
+// slow step leaves less to the rest instead of failing on a limit of its own, and a run out of time fails in until()
+// with the step and the releases and agents, before the runner's own limit. Each step's time is printed, never asserted.
+const BUDGET_MS = 840_000;
+test('engine end to end', { timeout: BUDGET_MS + 60_000 }, async (t) => {
+  const deadline = caseEnd = Date.now() + BUDGET_MS;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-e2e-'));
   // A scratch repository with a bare "prod" remote: the lead commits, tags and ships there, never in the real one.
   const repo = path.join(dir, 'repo');
@@ -71,13 +94,14 @@ test('engine end to end', { timeout: 180_000 }, async (t) => {
   };
   const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: envFor(p), stdio: 'ignore' }));
   const env = envFor(port);
-  const jo = (...a) => execFileSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...a], { env, encoding: 'utf8' });
+  const jo = (...a) => execFileSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...a], { env, encoding: 'utf8', timeout: 120_000 });
   const state = async () => (await (await fetch(`${env.JO_URL}/api/state`)).json()).state;
-  const until = async (what, fn, ms = 60_000) => {
-    const end = Date.now() + ms;
-    while (Date.now() < end) { try { const s = await state(); if (fn(s)) return s; } catch {} await sleep(200); }
+  // Polls every 500 ms: each poll makes the engine serialise the whole state, which a loaded engine also pays for.
+  const until = async (what, fn) => {
+    const t0 = Date.now();
+    while (Date.now() < deadline) { try { const s = await state(); if (fn(s)) { t.diagnostic(`${what}: ${Date.now() - t0} ms (a measurement)`); return s; } } catch {} await sleep(500); }
     const s = await state().catch(() => null);
-    throw new Error(`timed out waiting for ${what}\n${JSON.stringify(s?.releases.map((r) => [r.id, r.stage]))}\n${JSON.stringify(s?.agents.filter((a) => a.status !== 'done').map((a) => [a.id, a.role, a.job, a.status, a.summary]))}`);
+    throw new Error(`timed out waiting for ${what} (${BUDGET_MS / 1000} s for the whole case)\n${JSON.stringify(s?.releases.map((r) => [r.id, r.stage]))}\n${JSON.stringify(s?.agents.filter((a) => a.status !== 'done').map((a) => [a.id, a.role, a.job, a.status, a.summary]))}`);
   };
   try {
     await until('engine', () => true);
@@ -103,7 +127,7 @@ test('engine end to end', { timeout: 180_000 }, async (t) => {
     t.diagnostic(`a standing agent answered in ${Date.now() - t0} ms (a measurement, not an assert: 1.3.1 C3)`);
     const away = await until('a developer waits in the room without a run', (x) => x.agents.some((a) => a.talk && a.status === 'waiting'));
     jo('say', away.agents.find((a) => a.talk && a.status === 'waiting').id, 'keep it blue');
-    const s = await until('the engine stops after 5.0.1', (x) => x.engine.stopped && x.agents.every((a) => a.status !== 'running'), 120_000);
+    const s = await until('the engine stops after 5.0.1', (x) => x.engine.stopped && x.agents.every((a) => a.status !== 'running'));
     const r = s.releases.find((x) => x.id === '5.0.0');
     const p = s.releases.find((x) => x.id === '5.0.1');
     assert.equal(r.stage, 'patched');
@@ -136,7 +160,7 @@ test('engine end to end', { timeout: 180_000 }, async (t) => {
     // The owner's bug after the stop: start again, QAQC confirms, patch 5.0.2 runs and the engine stops again.
     jo('start');
     jo('chat', 'the dock flickers', '--kind', 'bug');
-    const s2 = await until('patch 5.0.2 achieved', (x) => x.releases.some((y) => y.id === '5.0.2' && y.stage === 'achieved') && x.engine.stopped, 90_000);
+    const s2 = await until('patch 5.0.2 achieved', (x) => x.releases.some((y) => y.id === '5.0.2' && y.stage === 'achieved') && x.engine.stopped);
     assert.equal(s2.releases.find((y) => y.id === '5.0.2').failures[0].title, 'Dock flickers');
     assert.match(jo('show', '5.0.0'), /Cold start 2 s/);
     // git: every QAQC report taught the developers; the achieved patch is tagged and shipped to the remote

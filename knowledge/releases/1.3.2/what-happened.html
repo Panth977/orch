@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.3.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.3.2</h1>
+  <p class="sub">1.3.2 "Patch of 1.3.1" · patched · QAQC 3 of 4 aspects passed · code review failed 2 major (F158, F159), both on the C3a test gate · patch 1.3.3 opened</p>
+
+  <iframe class="video" title="Video: what happened in 1.3.2" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: focus on Send is fixed; the steady npm test gate failed a second time.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 of 3 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>24 h opened to verdict: queued 20.4 h, planning 5 min, tasking 5 min, build 1.9 h, QAQC 1.5 h</td></tr>
+    <tr><td>Cost</td><td>$46.20: QAQC $23.33 (4 runs), build $15.72 (3 runs), tasking $1.87, plan $1.80, task manager remarks $1.79, product owner remarks $1.67</td></tr>
+    <tr><td>QAQC</td><td>Product expectation pass, UI/UX pass, security pass (60 checks), code review fail (2 major)</td></tr>
+    <tr><td>Thread</td><td>25 items: 3 developer decisions (all accepted), 4 lessons, 1 later item (L1)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk (ran test/agent-origin.test.mjs at normal priority: 31 of 31 twice)</td></tr>
+    <tr><td>Persona Memory</td><td>QAQC +4, developer +2, product owner +2, task manager +2 and 1 line sharpened by this story</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>F146 and F145 are fixed. A busy Send is drawn <code>aria-disabled="true"</code> in place of <code>disabled</code>
+  (<code>web/app.js</code> composeBox), so focus stays in the box on every press: 2100 of 2100 runs (1.3.1: 4 of 52).
+  The docs name the Main agent's R&amp;D clones for <code>jo attach</code> (<code>docs/cli.html</code>, <code>docs/api.html</code>).
+  F144 is not: on <code>git archive cb0c0e419</code> only 3 of 7 npm test runs were clean (gate 7 of 7).</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Tasks</td><td>3 of 3 on the first attempt, none added, none reworked</td></tr>
+    <tr><td>Speed</td><td>3.6 h of work from planning to the QAQC verdict</td></tr>
+    <tr><td>Focus</td><td>2100 of 2100 runs: 5 threads, 1440 and 390 px, mouse, touch, pen, single, double, 5 in 1 s</td></tr>
+    <tr><td>Look</td><td>Busy and empty Send pixel-identical to 1.3.1 in 24 of 24 crops; still announced unavailable</td></tr>
+    <tr><td>Security</td><td>60 checks, 0 failures; the live sender lookup stays 1000 ms</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>The same gate failed twice</td><td>C3a failed in 1.3.1 and again here (F158, F159); another patch, 1.3.3</td><td>F158: the fake-claude fix made its first read async, but a node process cannot exit while that read waits; it was not reproduced outside the suite first. F159: e2e and session-delivery failures were reported during the build (M730) and settled as an agent-session effect, sent to later, no blocker task</td></tr>
+    <tr><td>Agents cannot run the gate</td><td>4 tests skip in every agent run; the owner ran 1 test by hand</td><td>Every agent session runs at nice 20, where the agent mark is off and tokenless owner calls are refused</td></tr>
+    <tr><td>Waiting in the queue</td><td>20.4 of 24 h, $0</td><td>One release builds at a time: 1.3.2 waited for 1.2.9 to be achieved</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Fix</th><th>Where</th></tr>
+    <tr><td>Reported failures sent to later</td><td>A whole-suite failure a developer reports while tasks still run is a blocker task with its files by full path, never jo later</td><td>task manager memory (sharpened line)</td></tr>
+    <tr><td>Gate files missed at tasking</td><td>Run the whole suite under burners before splitting; own every failing file</td><td>task manager memory +2</td></tr>
+    <tr><td>Stand-in exit not reproduced</td><td>Reproduce a stand-in exit outside the suite in 1 min, build against parent</td><td>QAQC memory +4</td></tr>
+    <tr><td>Nice 20 in agent sessions</td><td>MARK_OFF skips tokenless tests; ask the owner for a normal-priority run; a stand-in treats ppid 1 as gone</td><td>developer memory +2</td></tr>
+    <tr><td>Gate with no named run</td><td>A whole-suite gate names the run it is graded on; a focus row names every drawn-unavailable state</td><td>product owner memory +2</td></tr>
+  </table>
+  <p>Still not fixed: no agent can run npm test at normal priority, so a gate that needs it cannot be proven by the team;
+  F158 and F159 go to 1.3.3; the engine restart due since 1.2.0.</p>
+
+  <h2>How the documents changed</h2>
+  <table>
+    <tr><th>Document</th><th>Change</th></tr>
+    <tr><td>Release document</td><td>F144 to F146 became rows S1c, S1f (focus), C3a, C3b (tests), DOC and V1; no change during the build</td></tr>
+    <tr><td>Product Knowledge</td><td>Unchanged: it is written when a release is achieved</td></tr>
+  </table>
+
+  <h2>What is next</h2>
+  <p>Patch 1.3.3 fixes the stand-in that outlives its engine and the e2e and session-delivery failures under load.
+  For the owner: restart orch when convenient, then reload every open orch tab.</p>
+</main>
+</body>
+</html>

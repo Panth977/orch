@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.3 Patch of 1.3.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.3 Patch of 1.3.2</h1>
+  <p class="sub">Patch · version <code>1.3.3</code> in <code>package.json</code> · fixes the 2 QAQC findings of 1.3.2 (F158, F159) · test files only</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.3.3 Patch of 1.3.2" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The two fixes, what QAQC measures for each, and the gate.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.3.2 as its document meant it. Nothing changes for the owner: no change to <code>lib/</code>, <code>web/</code>,
+  <code>bin/</code>, <code>roles/</code>, <code>skills/</code> or <code>templates/</code>. Every row of
+  <code>knowledge/releases/1.3.0/</code>, <code>1.3.1/</code> and <code>1.3.2/</code> stays as written, except where a
+  row below replaces it (named in the row).</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Findings</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>R1 Stand-ins exit</td><td>Every test stand-in ends within 5 s of its engine ending, also when the engine ended before the stand-in read its first line.</td><td>R1</td><td>F158</td><td>Gate</td></tr>
+      <tr><td>R2 Engine tests under load</td><td>test/e2e.test.mjs and test/session-delivery.test.mjs pass in the whole npm test also at a machine load of 250 or more.</td><td>R2</td><td>F159</td><td>Gate</td></tr>
+      <tr><td>C3c The suite</td><td>The whole npm test 7 of 7 at normal priority; replaces 1.3.2 C3a.</td><td>C3c</td><td>F158, F159</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>Version 1.3.3, clean build, the restart told once.</td><td>V1, O1</td><td>patch rule</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row holds on <code>git archive &lt;build commit&gt;</code>, run from a
+  terminal at normal priority (nice 0, not inside an agent session), with its own <code>ORCH_HOME</code>,
+  <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>, and the stand-ins
+  <code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>G0</td><td>Every 1.3.2 Gate row still holds, with C3a read as C3c below.</td><td>The 1.3.2 checks on this build (S1c, S1f, C3b, DOC, W1 unchanged: this patch touches no web/ or docs/ file).</td><td>All rows</td></tr>
+      <tr><td>R1</td><td>A stand-in whose engine (its parent) ends is gone within 5 s, in every state: before its first line, while waiting for a line, while working. This holds for <code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code> and <code>test/rnd-brain.mjs</code>.</td><td>QAQC's own case: a parent starts the stand-in with <code>--input-format stream-json</code> and stdin a read-write FIFO, exits after 1 s without writing; ps 5 s later. 5 times per stand-in. Then after each of the 7 C3c runs: ps for every stand-in.</td><td>0 of 5 alive per stand-in; 0 stand-ins alive after every run</td></tr>
+      <tr><td>R2</td><td><code>test/e2e.test.mjs</code> ('engine end to end') and <code>test/session-delivery.test.mjs</code> ('live delivery into running sessions (A1-A6)') pass at a machine load of 250 or more. No assert rests on how fast the machine is: every wait is a limit, with no elapsed-time assert.</td><td>Each file alone 3 times while load is 250 or more (other agents, or <code>yes &gt; /dev/null</code> burners until it is), then inside C3c.</td><td>3 of 3 each; 0 'timed out' and 0 'fetch failed'</td></tr>
+      <tr><td>C3c</td><td>Replaces 1.3.2 C3a. The whole npm test is steady.</td><td>On the clean copy at normal priority: npm test 7 times; runs 1 to 4 at the machine's load as it is, runs 5 to 7 at load 250 or more. Write the load at the start and end of each run.</td><td>7 of 7 runs: 0 failures in the files R1 and R2 name and in the 1.3.2 C files; see "Other files" for the rest</td></tr>
+      <tr><td>V1</td><td>package.json "version" is 1.3.3; <code>test/answer-rules.test.mjs</code> asserts 1.3.3; npm test passes on a clean copy of the build commit.</td><td>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;; npm test there, also with an agent's JO_* and ORCH_HOME set.</td><td>0 failures; at least the 1.3.2 test count</td></tr>
+      <tr><td>O1</td><td>The owner is told once to restart and reload, with the 1.3.3 text below.</td><td>The Lead room and the 1.3.3 release thread.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>R1 Stand-ins exit (F158)</h2>
+  <ul>
+    <li>What failed: <code>test/fake-claude.mjs</code> waits for its first line with a read on its own read-write FIFO end. When the engine stops before that line, the stand-in's parent watch calls exit, but a read still waiting keeps the process alive (parent 1, state SN). 1 of 7 runs of 1.3.2 failed <code>test/setup-gate.test.mjs</code> 'no stand-in outlives its engine' on it; QAQC's own case left 5 of 5 alive, on 1.3.2 and on its parent.</li>
+    <li>What must be true: an exit the stand-in decides on always ends it, whatever read is waiting. How (a different read, a forced end, no FIFO read before the parent check) is the developer's choice.</li>
+    <li>The same rule for <code>test/brain.mjs</code> and <code>test/rnd-brain.mjs</code>: the task checks each with the R1 case and fixes any that stays.</li>
+    <li>Test: <code>test/setup-gate.test.mjs</code> 'no stand-in outlives its engine' keeps its 120 s limit and its ps lines on failure. A new case in it starts each stand-in as R1 says (parent exits after 1 s, nothing written) and checks it is gone within 5 s.</li>
+  </ul>
+
+  <figure>
+    <svg viewBox="0 0 640 150" width="640" height="150" role="img" aria-label="Stand-in life after its engine ends">
+      <rect x="0" y="0" width="640" height="150" fill="#0a0b10" rx="10"/>
+      <text x="16" y="28" fill="#e8eaf2" font-size="13">Engine (parent)</text>
+      <rect x="150" y="16" width="120" height="18" fill="#3b7d5a"/><text x="280" y="30" fill="#e8eaf2" font-size="12">ends at 1 s, writes nothing</text>
+      <text x="16" y="72" fill="#e8eaf2" font-size="13">1.3.2 stand-in</text>
+      <rect x="150" y="60" width="470" height="18" fill="#a8453c"/><text x="160" y="74" fill="#fff" font-size="12">read on fd 0 waits; exit called; still alive (ppid 1, SN)</text>
+      <text x="16" y="116" fill="#e8eaf2" font-size="13">1.3.3 stand-in</text>
+      <rect x="150" y="104" width="160" height="18" fill="#3b7d5a"/><text x="320" y="118" fill="#e8eaf2" font-size="12">gone within 5 s of the parent ending (R1)</text>
+    </svg>
+    <figcaption>R1: what the stand-in does after its engine ends before the first line, in 1.3.2 and as 1.3.3 must.</figcaption>
+  </figure>
+  <h2>R2 Engine tests under load (F159)</h2>
+  <ul>
+    <li>What failed: at load 235 to 310 (other agents on the machine), runs 3, 4 and 5 of 7 failed <code>test/e2e.test.mjs:51</code> ('test timed out after 180000ms') and <code>test/session-delivery.test.mjs:77</code> ('fetch failed' at :132). Alone at load 155 to 193 both pass, on 1.3.2 and on its parent: not a regression, but the gate is the whole npm test.</li>
+    <li>What must be true: both files pass under that load. Waits are limits with no elapsed-time assert; a fetch to the scratch engine that fails while the engine is busy is retried within one overall limit, but a refusal the engine answers (any 4xx text) is never retried and fails the case. How (a request with no kept-alive socket as <code>test/owner-files.test.mjs</code> does, waiting on the engine's own answer, fewer parallel engines inside the file) is the developer's choice; raising the limits alone is not enough (M742).</li>
+    <li>The product stays as it is: no lib/ change, no new setting.</li>
+  </ul>
+
+  <h2>Other files</h2>
+  <p>The owner decided (C95) that only real failures block; test tidiness goes to jo later. So in C3c:</p>
+  <table>
+    <thead><tr><th>A test file fails in a C3c run</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>A file R1 or R2 names, or a 1.3.2 C file (agent-origin, owner-files, setup-gate)</td><td>The patch fails (real: the row did not hold).</td></tr>
+      <tr><td>Any other file, and it passes 3 of 3 alone at the same load</td><td>Not a 1.3.3 failure: QAQC records it with its log line in jo later. No new patch for it.</td></tr>
+      <tr><td>Any other file that also fails alone at the same load, on this build but not on the parent commit</td><td>Real: graded as a failure.</td></tr>
+      <tr><td>Any run inside an agent session (nice 10 or more: agent mark off, G1g)</td><td>Not the gate; e2e fails there by design (owner calls refused). Developers may measure there; QAQC grades at normal priority.</td></tr>
+    </tbody>
+  </table>
+  <p>A failure blamed on the environment (agent session, nice, load) is re-run under the grading conditions (normal priority, same load) before a blocker is declined; if it fails there it is real and gets a task (M742).</p>
+  <p>Seen at nice 20 in 1.3.2 (M730) and already in jo later: test/settings-routing.test.mjs:65, test/settings.test.mjs:307,
+  test/task-paths.test.mjs:118. The R task may harden them too if they fail in its own normal-priority runs; it owns them for that.</p>
+
+  <h2>Build and ship</h2>
+  <h3>V1 Version and clean build</h3>
+  <ul>
+    <li><code>package.json</code> "version" is <code>1.3.3</code>; <code>test/answer-rules.test.mjs</code> asserts 1.3.3. The task that sets the version owns both files.</li>
+    <li>No new file is expected. A task that adds one names it by full path in <code>jo task add --paths</code>.</li>
+    <li>W1 needs no new check: no web/ file changes.</li>
+  </ul>
+
+  <h3>O1 The restart</h3>
+  <p>Replaces the 1.3.2, 1.3.1 and 1.3.0 O1 (none ran; do not post those). After QAQC passes, a developer posts this text
+  word for word, once in the Lead room (jo room join --topic "Restart due" "&lt;text&gt;", then jo room leave --text
+  "Told the owner the 1.3.3 restart is due.") and once in the 1.3.3 release thread (jo thread post "&lt;text&gt;").</p>
+  <pre>orch 1.3.3 passed QAQC. Please restart orch, then reload every open orch tab. After the restart: messages to a working
+agent go into its session at once; the lead answers your feature or bug with a thumbs-up; agents must attach files;
+you can add a message to a running product owner job; git and ship the engine runs carry the agent mark. One stored
+field is renamed: each state.json is copied to state.pre-1.3.0.json first and the log says how many talks moved.
+The team does not restart the engine itself.</pre>
+  <p>Never restart the engine, never run jo up, jo down, jo install, jo doctor --fix, launchctl or a kill.</p>
+
+  <h2>Owned paths</h2>
+  <table>
+    <thead><tr><th>Path</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>test/fake-claude.mjs, test/brain.mjs, test/rnd-brain.mjs, test/setup-gate.test.mjs</td><td>R1</td></tr>
+      <tr><td>test/e2e.test.mjs, test/session-delivery.test.mjs, test/settings-routing.test.mjs, test/settings.test.mjs, test/task-paths.test.mjs</td><td>R2</td></tr>
+      <tr><td>package.json, test/answer-rules.test.mjs</td><td>V1</td></tr>
+      <tr><td>knowledge/releases/1.3.3/index.html, knowledge/releases/1.3.3/assets/walkthrough.html, knowledge/releases/1.3.3/assets/doc.css</td><td>This document (owned by the V1 task)</td></tr>
+    </tbody>
+  </table>
+  <p>R1 and R2 share no file, so their tasks run side by side.</p>
+
+  <h2>Decided by the product owner</h2>
+  <ul>
+    <li>The gate is graded at normal priority only; an agent-session run is not the gate (M730, M733).</li>
+    <li>Load 250 or more is the bar for R2 and runs 5 to 7: QAQC met 235 to 310 from other agents in 1.3.2.</li>
+    <li>A file outside R1, R2 and the 1.3.2 C files that fails only under load and passes alone goes to jo later, not a patch (C95).</li>
+  </ul>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>Any change to lib/, web/, bin/, docs/ or the product's behaviour.</li>
+    <li>L6 (jo later): a faster sender lookup under heavy load. L1 (jo later): the tests that fail inside an agent session.</li>
+    <li>1.4.0 and 1.5.0 items (the roadmap).</li>
+  </ul>
+</main>
+</body>
+</html>

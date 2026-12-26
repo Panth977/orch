@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.2 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.2 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>cb0c0e419</code> (T1 to T3) · checked 2026-12-26 on <code>git archive cb0c0e419</code></p>
+
+  <iframe class="video" title="Video: 1.3.2 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The diff, the seven npm test runs, why a stand-in stays behind, and the result.</p>
+
+  <h2>Result: fail, 2 major</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review</td><td>Fail</td><td>0</td><td>2</td><td>0</td><td>14</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Seven npm test runs: runs 1, 3, 4 and 5 failed">
+    <g font-size="13" text-anchor="middle">
+      <rect x="10" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><text x="55" y="60">1 FAIL</text>
+      <rect x="110" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="155" y="60">2 pass</text>
+      <rect x="210" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><text x="255" y="60">3 FAIL</text>
+      <rect x="310" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><text x="355" y="60">4 FAIL</text>
+      <rect x="410" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><text x="455" y="60">5 FAIL</text>
+      <rect x="510" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="555" y="60">6 pass</text>
+      <rect x="610" y="30" width="90" height="50" rx="6" fill="none" stroke="currentColor"/><text x="655" y="60">7 pass</text>
+      <text x="55" y="105">load 5: F1</text><text x="355" y="105">load 235-310: F2</text><text x="605" y="105">runs 6, 7: 10 burners</text>
+    </g>
+  </svg>
+  <figcaption>C3a: 3 of 7 npm test runs on the clean copy had 0 failures; the gate is 7 of 7.</figcaption>
+  </figure>
+
+  <h2>How</h2>
+  <ul>
+    <li><code>git archive cb0c0e419</code> into /tmp/a359/build; every run from there, never the working tree.</li>
+    <li>npm test 5 times plain, then 2 times with 10 <code>yes &gt; /dev/null</code> burners (one per core, 10 cores), each under <code>env -i</code> with PATH, HOME and TMPDIR only; then once with an agent's JO_URL, JO_TOKEN, JO_AGENT, JO_PROJECT, JO_STATE_DIR, JO_MEMORY_DIR and ORCH_HOME set (V1).</li>
+    <li>All runs at nice 20 (this agent session). There G1a, G1c, G1d and "real ps" skip by MARK_OFF (5 skipped per run), as M724 and M728 say. Their run at normal priority is the owner's (M729: test/agent-origin.test.mjs 31 of 31 twice, plain and with burners); QAQC cannot run at normal priority from an agent session.</li>
+    <li>Leftover stand-ins of this build counted after each run (<code>ps</code> match on /tmp/a359/build/test/fake-claude).</li>
+    <li>Diff read file by file; <code>node --check</code> on every changed .mjs/.js; mutation: the parent commit's web/app.js and web/app.css in a build copy, composer tests run.</li>
+    <li>Failing files of runs 3 to 5 run alone 3 times, build and parent commit side by side at the same load.</li>
+    <li>The stand-in failure reproduced outside the suite with the build's and the parent's test/fake-claude.mjs.</li>
+  </ul>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>C3a-1</td><td>npm test, 5 plain runs</td><td>5 of 5, 0 failures</td><td>2 of 5 (run 1: setup-gate 1 fail, load 5-11; runs 3-5: e2e and session-delivery, load 235-310)</td><td>No</td></tr>
+    <tr><td>C3a-2</td><td>npm test, 2 runs with 10 burners</td><td>2 of 2</td><td>2 of 2 (480 pass, 5 skipped, load 197-310)</td><td>Yes</td></tr>
+    <tr><td>C3a-3</td><td>G1a retries only on the exact text, no round cap</td><td>exact text, no cap, one overall limit</td><td>test/agent-origin.test.mjs:644 <code>why(c).endsWith(SLOW)</code>, SLOW = 'tokenless sender is not known within 60 s' (the engine's own limit, M721); loop <code>for (end = now + 1 200 000; ...)</code>, no round count</td><td>Yes</td></tr>
+    <tr><td>C3a-4</td><td>G1a at normal priority</td><td>passes</td><td>Skipped here (nice 20); owner's run M729 31 of 31 twice</td><td>Owner's run</td></tr>
+    <tr><td>C3a-5</td><td>setup-gate: no stand-in outlives its engine</td><td>0 left in 7 runs</td><td>1 left in run 1 (pid 31808, ppid 1, 02:09, SNs); repro 5 of 5 alive</td><td>No (F1)</td></tr>
+    <tr><td>C3a-6</td><td>Stand-ins of the build left after the runs</td><td>0</td><td>0 after every run (the test SIGKILLs what it finds)</td><td>Yes</td></tr>
+    <tr><td>C3a-7</td><td>JO_ORIGIN_MS default</td><td>1000 ms, text 'within 1 s', live unchanged</td><td>lib/server.mjs:134 originMs, unset or not 1000-600000 gives 1000; test pins it (agent-origin.test.mjs:315)</td><td>Yes</td></tr>
+    <tr><td>V1-1</td><td>version</td><td>1.3.2 in package.json and test</td><td>package.json "1.3.2"; test/answer-rules.test.mjs:112 asserts 1.3.2</td><td>Yes</td></tr>
+    <tr><td>V1-2</td><td>npm test with an agent's JO_* and ORCH_HOME</td><td>0 failures, at least the 1.3.1 count</td><td>485 tests, 480 pass, 0 fail, 5 skipped (1.3.1: 411 at its build)</td><td>Yes</td></tr>
+    <tr><td>DOC-1</td><td>docs/cli.html jo attach Main agent sentence</td><td>word for word</td><td>docs/cli.html:200 matches</td><td>Yes</td></tr>
+    <tr><td>DOC-2</td><td>docs/api.html attach Main agent sentence</td><td>word for word</td><td>docs/api.html:168 matches, with "(jo sends it to the root /api/cmd, never to /p/&lt;id&gt;/)"</td><td>Yes</td></tr>
+    <tr><td>DOC-3</td><td>docs/config.html line for the setting</td><td>name, default 1000 ms, "for tests; the live engine keeps the default"</td><td>docs/config.html:161 JO_ORIGIN_MS row, all three parts</td><td>Yes</td></tr>
+    <tr><td>D-1</td><td>Every changed file owned by a task</td><td>20 of 20</td><td>20 of 20 (T1 4, T2 6, T3 10); tree has only the known lib/runner.mjs and test/idle-system-lines.test.mjs outside</td><td>Yes</td></tr>
+    <tr><td>D-2</td><td>No lib/ change beyond the setting; node --check; comment style; tests catch the old web/</td><td>all</td><td>lib/server.mjs only (originMs, ORIGIN_MS, ORIGIN_LATE); node --check 9 of 9; comments match the file; parent web/ in a build copy: 6 composer tests fail, build 52 of 52</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Runs</h2>
+  <table>
+    <tr><th>Run</th><th>Kind</th><th>Load at start, end (1 min)</th><th>Seconds</th><th>Pass</th><th>Fail</th><th>Cancelled</th><th>Failing test</th></tr>
+    <tr><td>1</td><td>plain</td><td>4.6, 11.0</td><td>171</td><td>479</td><td>1</td><td>0</td><td>setup-gate.test.mjs:191</td></tr>
+    <tr><td>2</td><td>plain</td><td>11.0, 228.7</td><td>124</td><td>480</td><td>0</td><td>0</td><td>none</td></tr>
+    <tr><td>3</td><td>plain</td><td>235.7, 274.4</td><td>275</td><td>478</td><td>1</td><td>1</td><td>e2e.test.mjs:51 (timeout 180 s), session-delivery.test.mjs:77</td></tr>
+    <tr><td>4</td><td>plain</td><td>274.4, 304.7</td><td>300</td><td>478</td><td>1</td><td>1</td><td>the same two</td></tr>
+    <tr><td>5</td><td>plain</td><td>304.0, 310.0</td><td>279</td><td>478</td><td>1</td><td>1</td><td>the same two</td></tr>
+    <tr><td>6</td><td>10 burners</td><td>310.3, 212.3</td><td>173</td><td>480</td><td>0</td><td>0</td><td>none</td></tr>
+    <tr><td>7</td><td>10 burners</td><td>212.3, 197.2</td><td>147</td><td>480</td><td>0</td><td>0</td><td>none</td></tr>
+    <tr><td>V1</td><td>agent env</td><td>197.2, 184.7</td><td>140</td><td>480</td><td>0</td><td>0</td><td>none</td></tr>
+  </table>
+  <p>The load of 200 to 310 came from other agents on the machine, not from these runs (run 2 started at 11).</p>
+
+  <h2>Failures</h2>
+
+  <h3>F1 major: a stand-in still outlives its engine (setup-gate, test/fake-claude.mjs)</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td>test/fake-claude.mjs:31 and :37-53 (readLine: an async fs.read on fd 0 with orphanWatch calling process.exit while it waits); seen at test/setup-gate.test.mjs:544</td></tr>
+    <tr><td>Expected</td><td>C3a: 7 of 7 runs, 0 failures; 0 stand-ins left (M724: the async first read with the parent watched fixes the stand-in that outlived its engine)</td></tr>
+    <tr><td>Actual</td><td>Run 1, at load 5 to 11, failed "no stand-in outlives its engine: 31808 1 02:09 SNs". A stand-in whose engine stops before its first line does not exit: 5 of 5 alive 15 s after the parent left, the same 5 of 5 with the parent commit's fake-claude.</td></tr>
+  </table>
+  <p>Proof:</p>
+  <ul>
+    <li>/tmp/a359/logs/run1.log:2281-2302: <code>not ok 420 - 1.2.7 setup gate</code>, error <code>no stand-in outlives its engine: 31808     1 02:09 SNs | calls: [...31 calls...]</code>, after the 120 s wait.</li>
+    <li>/tmp/a359/exit/many.sh: a parent starts the build's test/fake-claude.mjs as the engine does (<code>--input-format stream-json</code>, stdin its own O_RDWR end of a FIFO) and exits after 1 s without writing a line. 15 s later: build 5 of 5 alive (<code>ppid 1, 00:17, SNs</code>), parent commit 5 of 5 alive.</li>
+    <li>/tmp/a359/exit/r2.mjs: 4 lines, <code>fs.read(0, ...)</code> pending on a FIFO and <code>process.exit(0)</code> from an interval once the parent changes: still alive 8 s later (state SN). A read waiting in Node's thread pool keeps process.exit from ending the process, so orphanWatch's exit cannot work while readLine waits.</li>
+  </ul>
+
+  <h3>F2 major: e2e and session-delivery fail in the whole npm test at load 235 to 310</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td>test/e2e.test.mjs:51 'engine end to end'; test/session-delivery.test.mjs:77 'live delivery into running sessions (A1-A6)', fetch at :132</td></tr>
+    <tr><td>Expected</td><td>C3a: the gate is the whole npm test, 7 of 7; any other test file found failing under load is a blocker task (release document, C section)</td></tr>
+    <tr><td>Actual</td><td>Runs 3, 4 and 5 (load 235 to 310): e2e 'test timed out after 180000ms', session-delivery 'fetch failed' (TypeError). No blocker task was added; M730 (open) asked for one.</td></tr>
+  </table>
+  <p>Proof: /tmp/a359/logs/run3.log:477-483 and :2047-2056, the same two in run4.log and run5.log. Run alone, 3 rounds side by side at load 155 to 193: build 5 of 5 and parent 5 of 5 each round (/tmp/a359/logs/side/summary.txt). Not a regression of this build (neither file nor any lib/ they use changed except lib/server.mjs's lookup limit), but the C3a gate is not met.</p>
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>test/owner-files.test.mjs outsideTemp falls back to the checkout folder when getconf has no DARWIN_USER_CACHE_DIR (Linux); the folder is removed in finally. No leftover found in the user cache folder after 8 runs.</li>
+    <li>Busy Send look: in Chromium a disabled button and an aria-disabled one both take the .btn:hover colour and the :active 1px shift (measured on a plain page), so the CSS keeps the 1.3.1 look. Graded by uiux.</li>
+  </ul>
+</main>
+</body>
+</html>

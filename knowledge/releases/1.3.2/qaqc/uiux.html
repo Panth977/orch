@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.2 QAQC: UI/UX and accessibility</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.2 QAQC: UI/UX and accessibility</h1>
+  <p class="sub">Build commit <code>cb0c0e419</code> · checked 2026-12-26 on <code>git archive cb0c0e419</code>, a scratch engine with placeholder projects Alpha and Beta, owner "Owner", two agents in Alpha's room (A51, A52) and one open request (A53, injected into the payload). Control: <code>git archive 3c788032b</code> (1.3.1) on a second scratch engine with the same seed. Headless Chromium (and WebKit for touch) at 390x844, 480, 600, 819, 820 and 1440x900; every send was held in the page (<code>/api/cmd</code> not answered) so Send stays busy for its 3 s. Machine load 6 to 300 while it ran. Look, announcement and reach only; behaviour counts are the expect aspect's.</p>
+
+  <iframe class="video" title="Video: 1.3.2 UI/UX and accessibility" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">Send looks exactly as in 1.3.1 in every state, still reads "unavailable" while busy, has one Tab stop, and a second press or tap while busy no longer takes focus out of the box. The 1.3.1 uiux checks all still hold. 0 failures. Verdict pass.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Expectation</th><th>Verdict</th><th>Measured</th></tr></thead>
+    <tbody>
+      <tr><td>S1c look</td><td>Send keeps its 1.3.0 look in every state: busy and empty as 1.3.1, at 1440 and 390</td><td>Pass</td><td>24 of 24 crops (empty, empty hover, text, text hover, busy, busy hover; Lead room and R&amp;D; 1440 and 390) 0 px off against 1.3.1 (channel diff over 2); opacity .6, cursor default, same colour while busy in both; held press 400 ms: translateY 1 px, opacity .6 in both builds</td></tr>
+      <tr><td>S1c state</td><td>Accessible state says it cannot be pressed while a send is going; empty box as before</td><td>Pass</td><td>Chromium accessibility tree of #sendBtn while busy: role button, name "Send", disabled true (build via aria-disabled="true", 1.3.1 via disabled), 4 of 4 cells; empty box: disabled false in both, as 1.3.1</td></tr>
+      <tr><td>S1c Tab</td><td>Tab still reaches Send: one Tab stop</td><td>Pass</td><td>Tab walk from the box: Send once, then the target part, idle and busy, in 4 of 4 cells. 1.3.1 skipped Send while busy (0 stops); the build keeps its one stop, which the row's "Space or Enter on it while a send is going" needs</td></tr>
+      <tr><td>S1c keyboard</td><td>On a 390 px phone the keyboard stays open: no focus loss on a press while busy</td><td>Pass</td><td>Second press 150 ms into a held send, activeElement at 0, 300, 2000 ms: box in 80 of 80 build runs (touch Chromium and WebKit, pen, mouse; Lead room and R&amp;D); 1.3.1: 0 of 80 (focus on BODY). focusout on the box: 0 in 77 of 80; 3 single events, all on run 0 of an R&amp;D cell with focus back on the box at every sample, not seen again in 9 reruns (note below)</td></tr>
+      <tr><td>G0 S5a</td><td>Send menu: a sheet under 820 px, 280 px from 820</td><td>Pass</td><td>Menu left 8, width 374 / 464 / 584 / 803 at 390 / 480 / 600 / 819; 280 at 820 and 1440; opens above Send at every width; identical to 1.3.1</td></tr>
+      <tr><td>G0 S6a, S6</td><td>44 px entries under 820 px; every target 44 x 44</td><td>Pass</td><td>5 entries 44 px tall at 390 to 819 (40 px at 820 and 1440, as 1.3.1); sweep of a, button, input, [role=button] over 8 routes at 390 and 819: 0 misses, no horizontal scroll, box 176 px wide at 390</td></tr>
+      <tr><td>G0 contrast, look</td><td>Contrast and the 1.3.0 look kept</td><td>Pass</td><td>Menu heads 5.69:1, entries 14.24:1, Send text 8.73:1 (same in 1.3.1); 6 composer box sets (row, box, Send, target, attach, mic) at 6 widths identical to 1.3.1; layout shift on menu open 0; Escape returns focus to the target part</td></tr>
+      <tr><td>G0 B1a, S3a</td><td>Draw name box attributes; a capped box keeps scrolling</td><td>Pass</td><td>web/draw.html unchanged from 1.3.1 (diff empty), the six attributes on 1 line; 30-line box at 600 and 1440: 337 / 360 px, overflow-y auto after the menu opens and closes, scroll 100 kept</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Checks</h2>
+  <figure><svg viewBox="0 0 720 170" width="720" role="img" aria-label="Checks per row: all passed" style="max-width:100%;font:13px sans-serif">
+    <g fill="#888"><text x="0" y="30">S1c look (24 crops, 8 presses)</text><text x="0" y="70">S1c state and Tab (8 cells)</text><text x="0" y="110">S1c keyboard (80 runs)</text><text x="0" y="150">G0 rerun (6 widths, 16 sweeps)</text></g>
+    <rect x="290" y="16" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="56" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="96" width="380" height="20" fill="#4cc38a"/>
+    <rect x="290" y="136" width="380" height="20" fill="#4cc38a"/>
+  </svg><figcaption>Green: passed. No row failed.</figcaption></figure>
+
+  <h3>S1c: Send by state, build against 1.3.1</h3>
+  <table>
+    <thead><tr><th>State</th><th>Build opacity, cursor</th><th>1.3.1 opacity, cursor</th><th>Pixels off (4 cells)</th><th>Accessible disabled (build / 1.3.1)</th></tr></thead>
+    <tbody>
+      <tr><td>Empty box</td><td>1, pointer</td><td>1, pointer</td><td>0 / 0 / 0 / 0</td><td>false / false</td></tr>
+      <tr><td>Empty box, hover</td><td>1, pointer</td><td>1, pointer</td><td>0 / 0 / 0 / 0</td><td>false / false</td></tr>
+      <tr><td>Text</td><td>1, pointer</td><td>1, pointer</td><td>0 / 0 / 0 / 0</td><td>false / false</td></tr>
+      <tr><td>Text, hover</td><td>1, pointer</td><td>1, pointer</td><td>0 / 0 / 0 / 0</td><td>false / false</td></tr>
+      <tr><td>Busy (send held)</td><td>0.6, default</td><td>0.6, default</td><td>0 / 0 / 0 / 0</td><td>true / true</td></tr>
+      <tr><td>Busy, hover</td><td>0.6, default</td><td>0.6, default</td><td>0 / 0 / 0 / 0</td><td>true / true</td></tr>
+      <tr><td>Busy, press held 400 ms</td><td>0.6, translateY(1px)</td><td>0.6, translateY(1px)</td><td>same transform; crops at 80 ms differ by where the 1 px transition was</td><td>true / true</td></tr>
+    </tbody>
+  </table>
+  <p>How: <code>getComputedStyle</code>, <code>getBoundingClientRect</code> and a crop of <code>#sendBtn</code> (with the target part in the Lead room) per state; crops compared pixel by pixel on a canvas. Accessible state from CDP <code>Accessibility.getPartialAXTree</code> (Chromium maps disabled true to "unavailable" / "dimmed" in screen readers). Busy = a press with the engine's answer held in the page, measured 250 ms after it. Cells: Lead room and new R&amp;D thread, 1440 and 390.</p>
+
+  <h3>S1c: focus after a second press while busy</h3>
+  <table>
+    <thead><tr><th>Input</th><th>Width, engine</th><th>Build: box focused at 0, 300, 2000 ms</th><th>1.3.1</th></tr></thead>
+    <tbody>
+      <tr><td>Touch tap</td><td>390, Chromium</td><td>20 of 20 (Lead room 10, R&amp;D 10)</td><td>0 of 20</td></tr>
+      <tr><td>Touch tap</td><td>390, WebKit</td><td>20 of 20</td><td>0 of 20</td></tr>
+      <tr><td>Pen</td><td>390, Chromium</td><td>20 of 20</td><td>0 of 20</td></tr>
+      <tr><td>Mouse</td><td>1440, Chromium</td><td>20 of 20</td><td>0 of 20</td></tr>
+    </tbody>
+  </table>
+  <p>Screenshots 350 ms after the second tap at 390 px: the build keeps the box's focus ring (the phone keyboard stays up); 1.3.1 drops it.</p>
+  <p><img src="shots/uiux-second-b-390.png" alt="Build at 390 px: after a second tap on busy Send, the text box keeps its focus ring" width="390"> <img src="shots/uiux-second-c-390.png" alt="1.3.1 at 390 px: after a second tap on busy Send, the text box has lost focus" width="390"></p>
+  <p class="caption">Left: build, box focused, Send dimmed. Right: 1.3.1, same Send, box not focused.</p>
+  <p>Note, not graded: in the first batch, run 0 of three R&amp;D cells (mouse 1440, touch 390, pen 390) saw one focusout on the box although activeElement was the box at all three samples. Not seen again in 9 reruns with 0.8 s and 4 s page settle, nor in a single-press probe; it reads as the page settling right after load. Focus counts are the expect aspect's (S1c, 0 focusout).</p>
+
+  <h3>G0: the 1.3.1 uiux checks on this build</h3>
+  <table>
+    <thead><tr><th>Width</th><th>Menu left, width</th><th>Entries (w x h)</th><th>Opens upward</th><th>Same as 1.3.1</th></tr></thead>
+    <tbody>
+      <tr><td>390</td><td>8, 374</td><td>5 x 360 x 44</td><td>yes</td><td>yes</td></tr>
+      <tr><td>480</td><td>8, 464</td><td>5 x 450 x 44</td><td>yes</td><td>yes</td></tr>
+      <tr><td>600</td><td>8, 584</td><td>5 x 570 x 44</td><td>yes</td><td>yes</td></tr>
+      <tr><td>819</td><td>8, 803</td><td>5 x 789 x 44</td><td>yes</td><td>yes</td></tr>
+      <tr><td>820</td><td>516, 280</td><td>5 x 266 x 40</td><td>yes</td><td>yes</td></tr>
+      <tr><td>1440</td><td>816, 280</td><td>5 x 266 x 40</td><td>yes</td><td>yes</td></tr>
+    </tbody>
+  </table>
+  <p>Sweep: 16 route and width pairs (Lead room with the menu open at 390 / 480 / 600 / 819; R&amp;D, project Settings, Knowledge, Releases, Activity, home at 390 and 819): 0 targets under 44 x 44. Home Settings showed 17 field labels (19.5 px tall) only because this run also counted <code>label[for]</code>; they are captions, not targets, and the same 17 on 1.3.1. No page errors on any route in either build.</p>
+  <p><img src="shots/uiux-g0-b-menu-390.png" alt="Lead room at 390 px with the Send menu open as a sheet with five 44 px entries" width="300"></p>
+  <p class="caption">The Send menu sheet at 390 px on the build.</p>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+</main>
+</body>
+</html>

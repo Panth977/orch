@@ -28,7 +28,11 @@ const textOf = (line) => { try { const j = JSON.parse(line); return (j.message?.
 // stopped while node was still starting this stand-in (a loaded machine) leaves it to launchd before it can look.
 const parent = process.ppid;
 const gone = () => process.ppid !== parent || process.ppid === 1;
-const orphanWatch = () => { if (gone()) process.exit(0); return setInterval(() => { if (gone()) process.exit(0); }, 500); };
+// It ends by SIGKILL, never process.exit: an fs.read on its FIFO stdin waits in a thread of the pool, and while one
+// waits process.exit does not end the process, so a stand-in whose engine stopped before its first line lived on
+// with ppid 1 (1.3.2 F158: 5 of 5 alive 15 s later). A kill ends it whatever read is waiting.
+const quit = () => process.kill(process.pid, 'SIGKILL');
+const orphanWatch = () => { if (gone()) quit(); return setInterval(() => { if (gone()) quit(); }, 500); };
 // The first input line, read before anything else (the engine writes it right after the start). Read without
 // blocking this thread, with the parent watched meanwhile: its stdin is its own read-write end of a FIFO, so a sync read
 // never ends when the engine is stopped before it writes the line, and that stand-in outlived its engine by more than
@@ -63,7 +67,7 @@ const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 out({ type: 'assistant', message: { content: [{ type: 'text', text: `fake ${step}` }] } });
 const JO = path.join(path.dirname(fileURLToPath(import.meta.url)), '../bin/jo.mjs');
 // Each call only while its engine is there: a stand-in whose engine stopped exits instead of waiting on jo.
-const runJo = () => { for (const a of spec.jo ?? []) { if (gone()) process.exit(0); try { execFileSync(process.execPath, [JO, ...a], { env: process.env, stdio: 'ignore', timeout: 30_000 }); } catch {} } };
+const runJo = () => { for (const a of spec.jo ?? []) { if (gone()) quit(); try { execFileSync(process.execPath, [JO, ...a], { env: process.env, stdio: 'ignore', timeout: 30_000 }); } catch {} } };
 const result = (status = spec.status ?? 'done') => runJo() ?? out({ type: 'result', is_error: false, total_cost_usd: 0.5, result: `fake ${status}`, structured_output: { status, summary: `fake ${status}`, ...(status === 'waiting' && spec.question ? { question_id: spec.question } : {}) } });
 
 if (step === 'live' || step === 'livetool') {
@@ -92,5 +96,6 @@ else if (step === 'crash') process.exit(3);
 else if (step === 'crash429') { out({ type: 'system', subtype: 'api_retry', uuid: '8569e04c-034a-429d-a184-92a01b45ecb7' }); process.exit(3); }
 else if (step === 'billing') { out({ type: 'result', is_error: true, api_error_status: 403, result: "Claude Code can't use your Claude subscription, usually because a payment is past due" }); process.exit(1); }
 else if (step === 'expired') { out({ type: 'result', is_error: true, result: 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again' }); process.exit(1); }
+else if (step === 'offline') { out({ type: 'result', is_error: true, result: "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)" }); process.exit(1); }
 else if (step === 'rate') { out({ type: 'result', is_error: true, result: 'Claude usage limit reached' }); process.exit(1); }
 else runJo() ?? out({ type: 'result', is_error: false, total_cost_usd: 0.5, structured_output: { status: step, summary: `fake ${step}`, ...(step === 'waiting' ? { question_id: st.question ?? 'Q1' } : {}) } });

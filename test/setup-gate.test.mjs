@@ -633,3 +633,56 @@ test('1.2.9 R4, R5: every record-less project gets a setup record once, with its
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// 1.3.3 R1: every stand-in ends within 5 s of its engine ending, also when the engine ended before it wrote the first
+// line (1.3.2 F158: a read waiting on the FIFO kept process.exit from ending test/fake-claude.mjs, 5 of 5 alive). The
+// parent stands in for the engine: it opens a FIFO read-write and gives that fd as the stand-in's stdin (as
+// lib/runner.mjs openInput), starts it with --input-format stream-json, writes nothing and exits 1 s after the stand-in
+// runs. A preload marks that moment: at load 340 node took over 1 s to start, so a parent that left 1 s after spawn
+// was gone before the stand-in could read, and the 1.3.2 stand-in then passed by its ppid-1-at-start check.
+test('1.3.3 R1: a stand-in whose engine ended before its first line is gone within 5 s', { timeout: 180_000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-standin-end-'));
+  const up = path.join(dir, 'up.mjs');
+  fs.writeFileSync(up, "import fs from 'node:fs'; if (process.env.R1_UP) fs.writeFileSync(process.env.R1_UP, String(process.pid));\n");
+  const PARENT = `const { spawn } = require('node:child_process'); const fs = require('node:fs');
+const [up, script, fifo, plan, tag] = process.argv.slice(1);
+const fd = fs.openSync(fifo, fs.constants.O_RDWR);
+const mark = fifo + '.up';
+const c = spawn(process.execPath, ['--import', up, script, '--input-format', 'stream-json', '-p', tag], { stdio: [fd, 'ignore', 'ignore'], detached: true, env: { ...process.env, R1_UP: mark, FAKE_PLAN: plan, JO_AGENT: 'A1', JO_PROJECT: 'projq' } });
+c.unref(); process.stdout.write(String(c.pid) + '\\n');
+const end = Date.now() + 120000;
+const wait = () => fs.existsSync(mark) || Date.now() > end ? setTimeout(() => process.exit(0), 1000) : setTimeout(wait, 20);
+wait();`;
+  // The stand-in with this pid, by its whole command line (a tag unique to the run), so a reused pid is never read as it.
+  const alive = (pid, cmd) => spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim() === cmd;
+  const one = async (name) => {
+    const sub = path.join(dir, name);
+    fs.mkdirSync(sub);
+    const fifo = path.join(sub, 'in.fifo');
+    const plan = path.join(sub, 'plan.json');
+    assert.equal(spawnSync('mkfifo', [fifo]).status, 0, 'mkfifo');
+    fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: ['done'], by: {} }));
+    const script = path.join(HERE, `${name}.mjs`);
+    const tag = `r1-${name}-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    const p = spawn(process.execPath, ['-e', PARENT, up, script, fifo, plan, tag], { stdio: ['ignore', 'pipe', 'inherit'], env: cleanEnv() });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    await new Promise((ok) => p.on('exit', ok));
+    const pid = Number(out.trim());
+    assert.ok(pid > 0, `${name}: the parent started it`);
+    assert.ok(fs.existsSync(`${fifo}.up`), `${name}: it ran before its parent ended`);
+    const cmd = `${process.execPath} --import ${up} ${script} --input-format stream-json -p ${tag}`;
+    const end = Date.now() + 5_000;
+    while (alive(pid, cmd) && Date.now() < end) await sleep(100);
+    const seen = spawnSync('ps', ['-o', 'pid=,ppid=,etime=,stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
+    const left = alive(pid, cmd);
+    if (left) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+    return { name, left, seen };
+  };
+  try {
+    const res = await Promise.all(['fake-claude', 'brain', 'rnd-brain'].map(one));
+    assert.deepEqual(res.filter((r) => r.left).map((r) => `${r.name}: ${r.seen}`), [], 'every stand-in is gone within 5 s of its parent');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

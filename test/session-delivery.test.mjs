@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,7 +37,8 @@ async function startEngine(home, envFor, port = null) {
     eng.on('exit', () => { gone = true; });
     const end = Date.now() + 30_000;
     while (!gone && Date.now() < end) {
-      try { if ((await (await fetch(`http://127.0.0.1:${p}/p/proja/api/state`)).json()).state.engine.pid === eng.pid) return { eng, port: p }; } catch {}
+      // One try per poll (no retry): a refused start shows at once and the loop sees the engine gone.
+      try { if ((await (await request(`http://127.0.0.1:${p}/p/proja/api/state`, { method: 'GET', headers: {}, ms: 5_000 })).json()).state.engine.pid === eng.pid) return { eng, port: p }; } catch {}
       await sleep(100);
     }
     eng.kill('SIGTERM');
@@ -44,6 +46,42 @@ async function startEngine(home, envFor, port = null) {
   }
   throw new Error('the scratch engine did not start');
 }
+// Every request to the scratch engine goes through here (1.3.3 R2, F159). Its own connection (agent: false): a spawnSync
+// (jo) blocks this process for seconds on a loaded machine, the engine closes a kept-alive socket meanwhile and the
+// global fetch's next request got ECONNRESET ("fetch failed" at load 235-310). A request the engine could not take
+// (refused, reset, no answer in 30 s) is tried again within one overall limit: 90 s, and never past the case's own
+// deadline (caseEnd), each try's wait cut to what is left. A POST is tried again only when it never reached the
+// engine, so a command is never sent twice. An answer that arrives whole, any status (a 4xx refusal too), is never
+// retried: it goes back to the case, which asserts on it.
+const NET_LIMIT_MS = 90_000;
+let caseEnd = Infinity; // set by each engine case to its deadline
+const request = (url, { method, headers, body, ms = 30_000 }) => new Promise((ok, bad) => {
+  let sent = false;
+  const r = http.request(url, { method, headers, agent: false, timeout: ms }, (res) => {
+    const parts = [];
+    res.on('data', (d) => parts.push(d));
+    res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ ok: res.statusCode < 300, status: res.statusCode, text: async () => text, json: async () => JSON.parse(text) }); });
+    res.on('error', (e) => { e.retry = method === 'GET'; bad(e); });
+  });
+  r.on('socket', (sock) => sock.once('connect', () => { sent = true; }));
+  r.on('timeout', () => r.destroy(Object.assign(new Error(`no answer in ${ms} ms: ${method} ${url}`), { code: 'ETIMEDOUT' })));
+  r.on('error', (e) => { e.retry = method === 'GET' || !sent; bad(e); });
+  r.end(body);
+});
+const fetch = async (url, { method = 'GET', headers = {}, body } = {}) => {
+  const end = Math.min(Date.now() + NET_LIMIT_MS, caseEnd);
+  for (let i = 0; ; i++) {
+    try { return await request(url, { method, headers, body, ms: Math.max(1_000, Math.min(30_000, end - Date.now())) }); } catch (e) {
+      if (!e.retry || Date.now() + 500 > end) throw e;
+      await sleep(Math.min(250 * 2 ** i, 2_000));
+    }
+  }
+};
+// One budget per engine case (1.3.3 R2, F159): every wait in the case shares one deadline, so a step slowed by a loaded
+// machine leaves less to the rest instead of failing on a limit of its own; a run out of time fails in until() with the
+// step's name, before the runner's own limit. The stand-ins' lifetimes in each plan leave the room a loaded machine
+// needs between the owner's messages, and the owner's own sends in those windows go over HTTP, not through a jo process.
+const BUDGET_MS = 840_000;
 const stopEngine = (eng) => new Promise((ok) => { if (eng.exitCode != null || eng.signalCode) return ok(); eng.on('exit', ok); eng.kill('SIGTERM'); });
 
 test('openRequests: only live intake and feature jobs of the product owner, from an owner item (I3)', () => {
@@ -74,13 +112,14 @@ test('openRequests: only live intake and feature jobs of the product owner, from
   assert.deepEqual(liveFor(s, 'A1').map((m) => m.id), ['C4', 'C6'], 'A11 is not A1; read is not given again');
 });
 
-test('live delivery into running sessions: room, R&D, Main agent, Setup, add to a request (A1-A6)', { timeout: 180_000 }, async (t) => {
+test('live delivery into running sessions: room, R&D, Main agent, Setup, add to a request (A1-A6)', { timeout: BUDGET_MS + 60_000 }, async (t) => {
+  const deadline = caseEnd = Date.now() + BUDGET_MS;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-live-'));
   const home = path.join(dir, 'home');
   const repo = path.join(dir, 'repos', 'proja');
   fs.mkdirSync(repo, { recursive: true });
   fs.mkdirSync(home, { recursive: true });
-  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, maxAgents: 12, liveSettleMs: 4000, liveQueueMs: 6000, assumeSessions: true, rndClones: '<repo>-rnd' }, null, 2) + '\n');
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, maxAgents: 12, liveSettleMs: 30000, liveQueueMs: 6000, assumeSessions: true, rndClones: '<repo>-rnd' }, null, 2) + '\n');
   createProject(home, { id: 'proja', name: 'Alpha', repo });
   const sdir = path.join(home, 'projects', 'proja', 'state');
   const st = openStore(sdir);
@@ -90,24 +129,28 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
   st.save();
   const plan = path.join(dir, 'plan.json');
   fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: [], by: {
-    'proja-A1': [{ do: 'livetool', ms: 16_000, toolMs: 8_000 }], // the room agent
-    'proja-A2': [{ do: 'live', ms: 40_000 }], // the request the owner adds to (A5)
-    'proja-A3': [{ do: 'live', ms: 9_000, status: 'waiting' }, 'done'], // room wait, then ended and resumed
+    // A1 must read the owner's four messages before its tool call, A2 still run when the owner adds to it, A3 still
+    // wait in the room when the owner writes: lifetimes that leave a loaded machine room (16, 8, 40, 9 s failed at 250+).
+    'proja-A1': [{ do: 'livetool', ms: 60_000, toolMs: 40_000 }], // the room agent
+    'proja-A2': [{ do: 'live', ms: 300_000 }], // the request the owner adds to (A5)
+    'proja-A3': [{ do: 'live', ms: 60_000, status: 'waiting' }, 'done'], // room wait, then ended and resumed
     'proja-A4': [{ do: 'live', ms: 2_000 }, 'done'], // its result comes, then a message before it exits
     'proja-A5': [{ do: 'live', ms: 1_000 }], // ends before the owner adds to it (A6)
-    'proja-R1': [{ do: 'live', ms: 12_000 }], 'proja-R2': [{ do: 'live', ms: 12_000 }], 'home-R1': [{ do: 'live', ms: 12_000 }],
+    'proja-R1': [{ do: 'live', ms: 300_000 }], 'proja-R2': [{ do: 'live', ms: 300_000 }], 'home-R1': [{ do: 'live', ms: 300_000 }],
   } }));
   const { eng, port } = await startEngine(home, (p) => cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '400', JO_BELL_CMD: '', FAKE_PLAN: plan }));
   const ROOT = `http://127.0.0.1:${port}`;
   const BASE = `${ROOT}/p/proja`;
-  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error(`timed out: ${what}`); };
+  const until = async (what, fn) => { const t0 = Date.now(); while (Date.now() < deadline) { try { const v = await fn(); if (v) { if (Date.now() - t0 > 5_000) t.diagnostic(`${what}: ${Date.now() - t0} ms (a measurement)`); return v; } } catch {} await sleep(100); } throw new Error(`timed out: ${what} (${BUDGET_MS / 1000} s for the whole case)`); };
   const state = async () => (await (await fetch(`${BASE}/api/state`)).json());
   const disk = () => JSON.parse(fs.readFileSync(path.join(sdir, 'state.json'), 'utf8'));
   const cmd = async (name, args, base = BASE) => { const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); return { status: r.status, body: await r.json() }; };
+  // An agent's command with its own token over HTTP, as jo sends it: no jo start inside a stand-in's live window.
+  const agentCmd = async (id, name, args) => { const r = await fetch(`${BASE}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${disk().agents.find((x) => x.id === id).token}` }, body: JSON.stringify({ name, args }) }); return { status: r.status, body: await r.json() }; };
   const inputs = (who) => { try { return fs.readFileSync(`${plan}.${who}.inputs.jsonl`, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
   const calls = (who) => JSON.parse(fs.readFileSync(plan, 'utf8')).calls.filter((c) => c.who === who);
-  const asAgent = (id) => { const a = disk().agents.find((x) => x.id === id); return (...args) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: BASE, JO_TOKEN: a.token, JO_AGENT: id }), encoding: 'utf8', timeout: 60_000 }); };
-  const owner = (...args) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_PROJECT: 'proja' }), encoding: 'utf8', timeout: 30_000 });
+  const asAgent = (id) => { const a = disk().agents.find((x) => x.id === id); return (...args) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: BASE, JO_TOKEN: a.token, JO_AGENT: id }), encoding: 'utf8', timeout: 120_000 }); };
+  const owner = (...args) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_PROJECT: 'proja' }), encoding: 'utf8', timeout: 120_000 });
   const startFeature = async (text, id) => {
     assert.equal(owner('chat', text).status, 0);
     await until(`${id} reads its prompt`, () => inputs(`proja-${id}`).some((x) => x.kind === 'prompt'));
@@ -116,7 +159,7 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
   const timed = async (who, text, send) => {
     await send();
     const t0 = Date.now();
-    const got = await until(`${text} reaches ${who}`, () => inputs(who).find((x) => x.kind === 'input' && x.text.includes(text)), 10_000);
+    const got = await until(`${text} reaches ${who}`, () => inputs(who).find((x) => x.kind === 'input' && x.text.includes(text)));
     return got.at - t0;
   };
   try {
@@ -124,7 +167,8 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
     // ── A1: the room agent A1 works; the owner's message goes into its session within 2 s ──
     await startFeature('Feature one', 'A1');
     const a1 = asAgent('A1');
-    assert.equal(a1('room', 'join', '--topic', 'Stand-in', 'Here while I work').status, 0);
+    let r = await agentCmd('A1', 'room.join', { topic: 'Stand-in', text: 'Here while I work' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
     let ms = await timed('proja-A1', 'first message', () => assert.equal(owner('say', 'A1', 'first message').status, 0));
     t.diagnostic(`A1: ${ms} ms (budget 2000, a QAQC measurement)`);
     const line = inputs('proja-A1').find((x) => x.text.includes('first message'));
@@ -132,12 +176,16 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
     const log = (await (await fetch(`${BASE}/api/log/A1`)).json()).lines;
     assert.ok(log.some((l) => l.kind === 'user' && l.text.includes('first message')), 'a user message in /api/log (A1)');
     // A3: three messages 200 ms apart arrive in that order.
-    for (const t of ['three-1', 'three-2', 'three-3']) { assert.equal(owner('say', 'A1', t).status, 0); await sleep(200); }
+    // The same command jo say sends (chat.send to A1), from the owner's own process: no jo start between them.
+    for (const t of ['three-1', 'three-2', 'three-3']) { const x = await cmd('chat.send', { to: 'A1', text: t }); assert.equal(x.status, 200, JSON.stringify(x.body)); await sleep(200); }
     await until('three in', () => inputs('proja-A1').filter((x) => /three-\d/.test(x.text)).length === 3);
     assert.deepEqual(inputs('proja-A1').filter((x) => /three-\d/.test(x.text)).map((x) => x.text.match(/three-\d/)[0]), ['three-1', 'three-2', 'three-3']);
+    // Checked here, while A1 works for sure (before its tool call), not later beside A2: at load 500 A1 gave its
+    // result before A2 started.
+    assert.deepEqual((await state()).openRequests, [{ agent: 'A1', persona: 'product-owner', chat: disk().chat.find((m) => m.text === 'Feature one').id, title: 'Feature one' }], 'A1 alone, once');
 
     // ── A3: then the tool call (the hook path) and room wait give nothing again; the end is checked last ──
-    const hooks = await until('A1 called its tool', () => { const h = inputs('proja-A1').filter((x) => x.kind === 'hook'); return h.length ? h : null; }, 15_000);
+    const hooks = await until('A1 called its tool', () => { const h = inputs('proja-A1').filter((x) => x.kind === 'hook'); return h.length ? h : null; });
     assert.ok(hooks.every((h) => h.text === ''), `the hook gave nothing: ${JSON.stringify(hooks)}`);
     const rw = a1('room', 'wait', '--min', '0.05');
     assert.match(rw.stdout, /has not written yet/, 'room wait gives nothing again');
@@ -145,8 +193,7 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
     // ── A5: a second feature job A2; the owner adds a message to its request ──
     await startFeature('Feature two', 'A2');
     let s = await state();
-    assert.deepEqual(s.openRequests.map((x) => x.agent).sort(), ['A1', 'A2']);
-    assert.deepEqual(s.openRequests.find((x) => x.agent === 'A2'), { agent: 'A2', persona: 'product-owner', chat: s.state.chat.find((m) => m.text === 'Feature two').id, title: 'Feature two' });
+    assert.deepEqual(s.openRequests.filter((x) => x.agent !== 'A1'), [{ agent: 'A2', persona: 'product-owner', chat: s.state.chat.find((m) => m.text === 'Feature two').id, title: 'Feature two' }], 'A2 once, nothing else (A1 may have given its result by now)');
     const jobs = disk().agents.length;
     ms = await timed('proja-A2', 'and billing too', async () => { const r = await cmd('chat.send', { text: 'and billing too', kind: 'feature', to: 'A2' }); assert.equal(r.status, 200, JSON.stringify(r.body)); });
     t.diagnostic(`A5: ${ms} ms (budget 2000, a QAQC measurement)`);
@@ -157,7 +204,7 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
     await until('thumbs-up', () => disk().chat.find((m) => m.id === item.id).reactions?.[0]?.kind === 'thumbsup');
 
     // ── Unknown agent (I2) ──
-    let r = await cmd('chat.send', { text: 'to nobody', to: 'A99' });
+    r = await cmd('chat.send', { text: 'to nobody', to: 'A99' });
     assert.deepEqual([r.status, r.body.error], [400, 'No such agent: A99']);
 
     // ── R&D, Setup and Main agent threads (A2) ──
@@ -180,43 +227,48 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
 
     // ── A4: an agent in jo room wait gets the message there, at once, never in its session ──
     await startFeature('Feature three', 'A3');
-    const a3 = asAgent('A3');
-    assert.equal(a3('room', 'join', '--topic', 'Waiting one', 'I wait for you').status, 0);
+    r = await agentCmd('A3', 'room.join', { topic: 'Waiting one', text: 'I wait for you' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
     const waiting = new Promise((resolve) => {
       const p = spawn(process.execPath, [JO, 'room', 'wait', '--min', '1'], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: BASE, JO_TOKEN: disk().agents.find((x) => x.id === 'A3').token, JO_AGENT: 'A3' }) });
       let out = '';
       p.stdout.on('data', (d) => { out += d; });
       p.on('exit', () => resolve({ out, at: Date.now() }));
     });
-    await sleep(1500);
+    // It stands by once the engine marks the talk (asks_at, set with the wait), not after a fixed 1.5 s: a jo start
+    // can take longer than that on a loaded machine, and the message then went into the session instead.
+    await until('A3 stands by in jo room wait', () => disk().talks.find((x) => x.agent === 'A3' && x.status !== 'closed')?.asks_at);
     const sent = Date.now();
-    assert.equal(owner('say', 'A3', 'while you wait').status, 0);
+    r = await cmd('chat.send', { to: 'A3', text: 'while you wait' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
     const w = await waiting;
     assert.match(w.out, /while you wait/);
     t.diagnostic(`room wait returned after ${w.at - sent} ms`);
     await sleep(1500);
     assert.ok(!inputs('proja-A3').some((x) => x.text.includes('while you wait')), 'not written into the session too');
     // It ends waiting in the room; the owner writes; it is resumed with the message (A4).
-    await until('A3 ended, waiting', () => disk().agents.find((x) => x.id === 'A3').status === 'waiting', 20_000);
+    await until('A3 ended, waiting', () => disk().agents.find((x) => x.id === 'A3').status === 'waiting');
     assert.equal(owner('say', 'A3', 'after you ended').status, 0);
-    await until('A3 resumed with it', () => calls('proja-A3').length === 2, 15_000);
+    await until('A3 resumed with it', () => calls('proja-A3').length === 2);
     assert.match(calls('proja-A3')[1].prompt, /after you ended/);
     assert.ok(calls('proja-A3')[1].args.includes('--resume'));
 
     // ── A4: a message after the result but before the exit takes the resume path ──
     await startFeature('Feature four', 'A4');
-    const a4 = asAgent('A4');
-    assert.equal(a4('room', 'join', '--topic', 'Ending', 'Nearly done').status, 0);
+    r = await agentCmd('A4', 'room.join', { topic: 'Ending', text: 'Nearly done' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
     const a4log = () => disk().agents.find((x) => x.id === 'A4').log;
-    await until('A4 gave its result', () => fs.readFileSync(a4log(), 'utf8').trim().split('\n').at(-1).includes('"type":"result"'), 15_000);
-    assert.equal(owner('say', 'A4', 'too late for the session').status, 0);
-    await until('A4 resumed with it', () => calls('proja-A4').length === 2, 15_000);
+    await until('A4 gave its result', () => fs.readFileSync(a4log(), 'utf8').trim().split('\n').at(-1).includes('"type":"result"'));
+    // Within the 30 s the engine keeps a session that gave its result (liveSettleMs; 4 s missed at load 370): over HTTP.
+    r = await cmd('chat.send', { to: 'A4', text: 'too late for the session' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await until('A4 resumed with it', () => calls('proja-A4').length === 2);
     assert.match(calls('proja-A4')[1].prompt, /too late for the session/);
     assert.ok(!inputs('proja-A4').some((x) => x.kind === 'input' && x.text.includes('too late')), 'never the live write');
 
     // ── A6: the request ended 1 s before the owner adds to it ──
     await startFeature('Feature five', 'A5');
-    await until('A5 done', () => disk().agents.find((x) => x.id === 'A5').status === 'done', 20_000);
+    await until('A5 done', () => disk().agents.find((x) => x.id === 'A5').status === 'done');
     await sleep(1000);
     const before = disk().agents.filter((x) => x.role === 'product-owner').length;
     r = await cmd('chat.send', { text: 'one more thing', kind: 'feature', to: 'A5' });
@@ -229,7 +281,7 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
     assert.equal(disk().agents.at(-1).chat, item.id);
     assert.ok(!(await state()).openRequests.some((x) => x.agent === 'A5'), 'an ended job is not offered');
 
-    await until('A1 done', () => disk().agents.find((x) => x.id === 'A1').status === 'done', 30_000);
+    await until('A1 done', () => disk().agents.find((x) => x.id === 'A1').status === 'done');
     await sleep(1500);
     assert.equal(calls('proja-A1').length, 1, 'not resumed with anything');
     for (const t of ['first message', 'three-1', 'three-2', 'three-3']) assert.equal(inputs('proja-A1').filter((x) => x.text.includes(t)).length, 1, t);
@@ -306,7 +358,8 @@ test('writeInput: a line longer than the pipe is whole or not delivered, never j
   for (const p of [a, b, c, e, f]) for (const fd of [p.rw, p.rd]) try { fs.closeSync(fd); } catch {}
 });
 
-test('A3a: a 64 KB message to a working agent: whole once, or resumed with it once, also across an engine restart', { timeout: 240_000 }, async () => {
+test('A3a: a 64 KB message to a working agent: whole once, or resumed with it once, also across an engine restart', { timeout: BUDGET_MS + 60_000 }, async (t) => {
+  const deadline = caseEnd = Date.now() + BUDGET_MS;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-long-'));
   const home = path.join(dir, 'home');
   const repo = path.join(dir, 'repos', 'proja');
@@ -327,12 +380,12 @@ test('A3a: a 64 KB message to a working agent: whole once, or resumed with it on
   } }));
   const envFor = (p) => cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan });
   let { eng, port } = await startEngine(home, envFor);
-  const until = async (what, fn, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error(`timed out: ${what}`); };
+  const until = async (what, fn) => { const t0 = Date.now(); while (Date.now() < deadline) { try { const v = await fn(); if (v) { if (Date.now() - t0 > 5_000) t.diagnostic(`${what}: ${Date.now() - t0} ms (a measurement)`); return v; } } catch {} await sleep(100); } throw new Error(`timed out: ${what} (${BUDGET_MS / 1000} s for the whole case)`); };
   const disk = () => JSON.parse(fs.readFileSync(path.join(sdir, 'state.json'), 'utf8'));
   const agent = (id) => disk().agents.find((x) => x.id === id);
   const inputs = (who) => { try { return fs.readFileSync(`${plan}.${who}.inputs.jsonl`, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
   const calls = (who) => JSON.parse(fs.readFileSync(plan, 'utf8')).calls.filter((c) => c.who === who);
-  const jo = (env, ...args) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), ...env }), encoding: 'utf8', timeout: 60_000 });
+  const jo = (env, ...args) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), ...env }), encoding: 'utf8', timeout: 120_000 });
   const owner = (...args) => jo({ JO_PROJECT: 'proja' }, ...args);
   const asAgent = (id) => (...args) => jo({ JO_URL: `http://127.0.0.1:${port}/p/proja`, JO_TOKEN: agent(id).token, JO_AGENT: id }, ...args);
   const ticks = async (n) => { let seen = disk().engine.heartbeat_at; for (let i = 0; i < n; i++) seen = await until('a tick', () => { const h = disk().engine.heartbeat_at; return h !== seen && h; }); };
