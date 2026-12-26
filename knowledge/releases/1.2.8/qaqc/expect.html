@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.8 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.8 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>30fc94c45</code> · checked 2026-12-26 on <code>git archive 30fc94c45</code> in /tmp, one scratch engine (own ORCH_HOME, JO_PORT 48951, JO_HTTPS_PORT 0), placeholder projects Alpha and Beta (proja, projb) plus seeded test projects, each a scratch git repository, owner Owner, stand-in <code>test/fake-claude.mjs</code>. Machine load 140 to 240.</p>
+
+  <iframe class="video" title="Video: 1.2.8 product expectation" src="assets/expect.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How it was checked, the first numbers, the result and the verdict.</p>
+
+  <h2>Result: pass (0 failures)</h2>
+  <p>36 of 36 checks pass. <code>jo setup done --from</code> stores from, major and the tag commit (HEAD without a tag); the four refusal texts come word for word on jo (exit 1) and the API (400) with the state file unchanged; set up at 0.4.0 the first feature is 0.5.0 (tagged v0.5.0) and a first bug opens 0.4.1 "Patch of 0.4.0" with no intake; its QAQC prompt names the set-up commit; then 0.5.0 and 0.4.2; 0.14.3, 0.1.0 and 2.3.9 continue; --major alone is unchanged.</p>
+
+  <table>
+    <tr><th>Rows</th><th>How</th><th>Checks</th><th>Verdict</th></tr>
+    <tr><td>F1-F6</td><td>/tmp/a325/s/run.mjs: owner tokenless jo and POST /p/&lt;id&gt;/api/cmd; Setup Agent token on jo, /p/&lt;id&gt;/api/cmd and /api/cmd; state.json compared byte for byte after each refusal</td><td>18</td><td>pass</td></tr>
+    <tr><td>N1-N6</td><td>Same engine: jo chat and chat.send, the stand-in runs intake (roadmap set, release start); later stages seeded with the engine stopped; QAQC prompt read from the stand-in's input log</td><td>14</td><td>pass</td></tr>
+    <tr><td>A1</td><td>roles/setup.md in the archive</td><td>1</td><td>pass</td></tr>
+    <tr><td>The page</td><td>/tmp/a325/s/page.mjs, headless Chromium at 1440x900 and 390x844 on the same engine; control patch 0.4.2 whose parent exists</td><td>3</td><td>pass</td></tr>
+  </table>
+
+  <svg viewBox="0 0 720 130" width="720" role="img" aria-label="Checks by row group: F 18, N 14, A 1, page 3, all pass">
+    <g font-size="13" fill="currentColor">
+      <text x="0" y="22">F1-F6</text><rect x="90" y="8" width="360" height="20" fill="#3fa66b"/><text x="460" y="22">18 / 18</text>
+      <text x="0" y="52">N1-N6</text><rect x="90" y="38" width="280" height="20" fill="#3fa66b"/><text x="380" y="52">14 / 14</text>
+      <text x="0" y="82">A1</text><rect x="90" y="68" width="20" height="20" fill="#3fa66b"/><text x="120" y="82">1 / 1</text>
+      <text x="0" y="112">The page</text><rect x="90" y="98" width="60" height="20" fill="#3fa66b"/><text x="160" y="112">3 / 3</text>
+    </g>
+  </svg>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+<tr><td>F1a</td><td>Setup Agent jo setup done --from 0.4.0 (proja, annotated tag on commit 2 of 3)</td><td>exit 0; from 0.4.0, major 0, fromCommit = tag commit dedd07ca2 (HEAD ab9c81c22, tag object 8d9ed9c7f), setup done</td><td><code>{"exit":0,"out":"{ \"done\": true, \"at\": \"2026-12-26T07:37:42.389Z\", \"by\": \"R1\", \"summary\": \"v0.4.0\", \"major\": 0, \"from\": \"0.4.0\", \"fromCommit\": \"dedd07ca24388933cb30548bb64ce0960c04f1ee\" }","setup":{"done":true,"at":"2026-12-26T07:37:42.389Z","by":"R1","summary":"v0.4.0","major":0,"from":"0.4.0","fromCommit":"dedd07ca24388933cb30548bb64ce0960c04f1ee"},"major":0}</code></td><td>pass</td></tr>
+<tr><td>F1b</td><td>owner tokenless jo setup done --from 0.4.0 (projo, fresh)</td><td>exit 0; from 0.4.0, major 0, fromCommit 60e4e9956, by owner</td><td><code>{"exit":0,"setup":{"done":true,"at":"2026-12-26T07:37:42.662Z","by":"owner","summary":"v0.4.0","major":0,"from":"0.4.0","fromCommit":"60e4e9956594c31b6d066feafc36972c2e285f1b"}}</code></td><td>pass</td></tr>
+<tr><td>F1c</td><td>Setup Agent token POST /p/projf/api/cmd setup.done from 0.4.0</td><td>200; fromCommit a2cd09c79</td><td><code>{"status":200,"setup":{"done":true,"at":"2026-12-26T07:37:42.787Z","by":"R1","summary":"s","major":0,"from":"0.4.0","fromCommit":"a2cd09c7934924aa9c200918ba1ae9435d5d4d40"}}</code></td><td>pass</td></tr>
+<tr><td>F1d</td><td>owner API, lightweight tag v0.4.0 on commit 1 of 3</td><td>200; fromCommit = dbf7445ff (not HEAD bd5906182)</td><td><code>{"status":200,"fromCommit":"dbf7445ff5e1550431379f192bd55b1a6c92a39c"}</code></td><td>pass</td></tr>
+<tr><td>F2a</td><td>Setup Agent token POST /api/cmd --from v0.4.0 (projb, no tag)</td><td>200; from "0.4.0", major 0, fromCommit = HEAD 838384764</td><td><code>{"status":200,"setup":{"done":true,"at":"2026-12-26T07:37:43.048Z","by":"R1","summary":"s","major":0,"from":"0.4.0","fromCommit":"838384764cd3bb3b370731a51892643f3776a308"}}</code></td><td>pass</td></tr>
+<tr><td>F2b</td><td>jo --from v0.4.0 (projg, tag v0.4.0 exists)</td><td>exit 0; stored "0.4.0", fromCommit = tag commit</td><td><code>{"exit":0,"setup":{"done":true,"at":"2026-12-26T07:37:43.252Z","by":"R1","summary":"s","major":0,"from":"0.4.0","fromCommit":"838384764cd3bb3b370731a51892643f3776a308"}}</code></td><td>pass</td></tr>
+<tr><td>F3a</td><td>12 bad forms x (owner jo, Setup jo, owner /p API, Setup /p API, Setup /api/cmd)</td><td>exit 1 / 400 "--from needs a version like 0.4.0" each, 60 refusals</td><td><code>"0.4":ok "0.4.0-beta.1":ok "04.0.0":ok "1000.0.0":ok "abc":ok "":ok "V0.4.0":ok "v":ok "0.4.0 ":ok "1.2.3.4":ok "0.0.00":ok "-1.0.0":ok</code></td><td>pass</td></tr>
+<tr><td>F3b</td><td>state after 60 bad-form calls</td><td>state.json byte-equal (engine block aside)</td><td><code>equal</code></td><td>pass</td></tr>
+<tr><td>F3c</td><td>--from 0.4.0 --major 1 (owner jo, Setup jo, owner API, Setup /api/cmd)</td><td>exit 1 / 400 "--from 0.4.0 has major 0, --major is 1: use the same major"</td><td><code>exit 1 "--from 0.4.0 has major 0, --major is 1: use the same major" | exit 1 "--from 0.4.0 has major 0, --major is 1: use the same major" | 400 "--from 0.4.0 has major 0, --major is 1: use the same major" | 400 "--from 0.4.0 has major 0, --major is 1: use the same major"</code></td><td>pass</td></tr>
+<tr><td>F3d</td><td>jo --from with no value; state after</td><td>exit 1 S6 text, state unchanged</td><td><code>exit 1 "--from needs a value (use --from '' to remove it)"; equal</code></td><td>pass</td></tr>
+<tr><td>F4a</td><td>projd (1.0.0 achieved, 1.1.0 planning) --from: owner jo, Setup jo, owner API, Setup /api/cmd (1.5.0)</td><td>exit 1 / 400 "This project already has release 1.1.0; its versions continue from there."; state equal</td><td><code>exit 1 "This project already has release 1.1.0; its versions continue from there." | exit 1 "This project already has release 1.1.0; its versions continue from there." | 400 "This project already has release 1.1.0; its versions continue from there." | 400 "This project already has release 1.1.0; its versions continue from there."; equal</code></td><td>pass</td></tr>
+<tr><td>F4b</td><td>projq releases created 1.1.0 then patch 1.0.1 (queued): names the last created</td><td>"This project already has release 1.0.1; its versions continue from there."; state equal</td><td><code>exit 1 "This project already has release 1.0.1; its versions continue from there."; equal</code></td><td>pass</td></tr>
+<tr><td>F4c</td><td>projp only 1.0.0 planning, --from 1.0.0 (same major)</td><td>400 "This project already has release 1.0.0; its versions continue from there."; state equal</td><td><code>400 "This project already has release 1.0.0; its versions continue from there."; equal</code></td><td>pass</td></tr>
+<tr><td>F5a</td><td>proje git init, no commit: owner jo, Setup jo, owner API, Setup /api/cmd</td><td>exit 1 / 400 "--from needs a commit to continue from; this repository has none."; state equal</td><td><code>exit 1 "--from needs a commit to continue from; this repository has none." | exit 1 "--from needs a commit to continue from; this repository has none." | 400 "--from needs a commit to continue from; this repository has none." | 400 "--from needs a commit to continue from; this repository has none."; equal</code></td><td>pass</td></tr>
+<tr><td>F5b</td><td>projn repo folder that is not a git repository</td><td>"--from needs a commit to continue from; this repository has none."; state equal</td><td><code>exit 1 "--from needs a commit to continue from; this repository has none."; equal</code></td><td>pass</td></tr>
+<tr><td>F6a</td><td>projm (0.14.3 achieved) --major 1 alone: the 1.2.7 M1 text</td><td>exit 1 / 400 "Major 1 does not match planned release 0.14.3. Use --major 0."; state equal</td><td><code>exit 1 "Major 1 does not match planned release 0.14.3. Use --major 0." | 400 "Major 1 does not match planned release 0.14.3. Use --major 0."; equal</code></td><td>pass</td></tr>
+<tr><td>F6b</td><td>projm --major 0 alone works; no from/fromCommit stored</td><td>exit 0; setup keys at,by,done,major,summary</td><td><code>{"exit":0,"keys":["at","by","done","major","summary"]}</code></td><td>pass</td></tr>
+<tr><td>F6c</td><td>projc --major 1 alone (Setup Agent): no from stored, major 1</td><td>exit 0; no from, no fromCommit</td><td><code>{"exit":0,"setup":{"done":true,"at":"2026-12-26T07:37:53.006Z","by":"R1","summary":"s","major":1}}</code></td><td>pass</td></tr>
+<tr><td>N2a</td><td>projb (--from v0.4.0, no tag) jo chat --kind bug before any release</td><td>one release 0.4.1 "Patch of 0.4.0", kind patch, parent 0.4.0</td><td><code>[["0.4.1","Patch of 0.4.0","patch","0.4.0","planning"]]</code></td><td>pass</td></tr>
+<tr><td>N2b</td><td>the bug is its failure; chat stays bug; 0 intake, 0 QAQC bug jobs (3 s after)</td><td>failure title = bug text, aspect owner; 0 intake; 0 bug jobs</td><td><code>{"failures":[["F1","The splash is wrong","owner","major","C1"]],"chat":[["C1","bug","done"]],"agents":[["A1","product-owner","plan"]]}</code></td><td>pass</td></tr>
+<tr><td>N2c</td><td>projg (tag v0.4.0) bug by POST /p/projg/api/cmd chat.send</td><td>200; 0.4.1 Patch of 0.4.0; 0 intake</td><td><code>{"send":200,"rel":[["0.4.1","Patch of 0.4.0","0.4.0"]],"intakes":0}</code></td><td>pass</td></tr>
+<tr><td>N2d</td><td>projg: 2nd bug while 0.4.1 is open (as the engine does for an open patch)</td><td>no 0.4.2; a QAQC bug job on 0.4.1</td><td><code>{"rel":["0.4.1"],"bugJobs":[["A2","0.4.1","C2"]]}</code></td><td>pass</td></tr>
+<tr><td>N3a</td><td>projb 0.4.1 QAQC prompt names state.setup.fromCommit (HEAD)</td><td>contains "grade it against commit 838384764cd3bb3b370731a51892643f3776a308"</td><td><code> 0.4.1 patches 0.4.0, the version this project was set up with (no orch release): grade it against commit 838384764cd3bb3b370731a51892643f3776a308 (`git diff 838384764cd3bb3b370731a51892643f3776a308` is what the patch changed).</code></td><td>pass</td></tr>
+<tr><td>N3b</td><td>projg 0.4.1 QAQC prompt names the tag commit (not HEAD)</td><td>contains 838384764cd3bb3b370731a51892643f3776a308 (HEAD 1e1279fcb)</td><td><code> 0.4.1 patches 0.4.0, the version this project was set up with (no orch release): grade it against commit 838384764cd3bb3b370731a51892643f3776a308 (`git diff 838384764cd3bb3b370731a51892643f3776a308` is what the patch changed).</code></td><td>pass</td></tr>
+<tr><td>N4a</td><td>projb after 0.4.1 achieved: a feature opens</td><td>0.5.0</td><td><code>[["0.4.1","patch"],["0.5.0","major"]]</code></td><td>pass</td></tr>
+<tr><td>N4b</td><td>projb 0.4.1 achieved, 0.5.0 planning: 2nd bug (QAQC confirms on 0.4.1) opens</td><td>0.4.2 "Patch of 0.4.1"</td><td><code>[["0.4.1","Patch of 0.4.0","0.4.0"],["0.5.0","Next",null],["0.4.2","Patch of 0.4.1","0.4.1"]]</code></td><td>pass</td></tr>
+<tr><td>N1a</td><td>proja (--from 0.4.0) first feature through intake</td><td>0.5.0 (never 0.0.0), 1 intake</td><td><code>{"rel":[["0.5.0","major"]],"intakes":1}</code></td><td>pass</td></tr>
+<tr><td>N1b</td><td>proja 0.5.0 achieved: tags in the repository</td><td>v0.5.0 present, no v0.0.0</td><td><code>{"stage":"achieved","tags":["v0.4.0","v0.5.0"]}</code></td><td>pass</td></tr>
+<tr><td>N5-0.14.3</td><td>--from 0.14.3: first feature / first bug</td><td>0.15.0 / 0.14.4 "Patch of 0.14.3", 0 intake on the bug project</td><td><code>{"setup":[0,200],"major":0,"feature":["0.15.0"],"bug":[["0.14.4","Patch of 0.14.3"]],"bugIntakes":0}</code></td><td>pass</td></tr>
+<tr><td>N5-0.1.0</td><td>--from 0.1.0: first feature / first bug</td><td>0.2.0 / 0.1.1 "Patch of 0.1.0", 0 intake on the bug project</td><td><code>{"setup":[0,200],"major":0,"feature":["0.2.0"],"bug":[["0.1.1","Patch of 0.1.0"]],"bugIntakes":0}</code></td><td>pass</td></tr>
+<tr><td>N5-2.3.9</td><td>--from 2.3.9: first feature / first bug</td><td>2.4.0 / 2.3.10 "Patch of 2.3.9", 0 intake on the bug project</td><td><code>{"setup":[0,200],"major":2,"feature":["2.4.0"],"bug":[["2.3.10","Patch of 2.3.9"]],"bugIntakes":0}</code></td><td>pass</td></tr>
+<tr><td>N6</td><td>--major 1, no --from: first feature; a bug before any release</td><td>1.0.0; bug becomes feature, 1 intake, 0 releases</td><td><code>{"feature":["1.0.0"],"bugRel":0,"kind":"feature","intakes":1}</code></td><td>pass</td></tr>
+<tr><td>A1</td><td>roles/setup.md (build) tells the Setup Agent to find and pass the version</td><td>newest vX.Y.Z by number; else package.json, jsr.json, deno.json; the higher if both; none = no --from; one line each for first feature and first bug</td><td><code>lines 64-82: "newest git tag of the form vX.Y.Z ... highest by number, not by date"; "Else the "version" of the first of package.json, jsr.json, deno.json"; "Both found and different: the higher one"; "None found: no --from"; "first feature is x.(y+1).0 (0.4.0 gives 0.5.0)"; "a first bug ... is patch x.y.(z+1) (0.4.1, "Patch of 0.4.0")". Markdown, read live, no template breakage</code></td><td>pass</td></tr>
+<tr><td>P1</td><td>Page: "Patch of 0.4.0" of 0.4.1 (pap) is plain text, no link to 0.4.0</td><td>0 links to #/r/0.4.0 on #/r/0.4.1, its thread, #/chat at 1440 and 390</td><td><code>links to the parent: 0 in 6 views; each mention sits in the patch's own row link (#/r/0.4.1/doc) or a plain &lt;b&gt; room title</code></td><td>pass</td></tr>
+<tr><td>P2</td><td>Page: 0.4.1 shows as any patch (control: projb 0.4.2, parent 0.4.1 exists)</td><td>PATCH chip, title "0.4.1 Patch", sidebar "0.4.x Patch of ..."; the control alone has the "patch of 0.4.1" link chip</td><td><code>pap chips ["patch"], heading "0.4.1 Patch"; control chips ["patch","patch of 0.4.1"]</code></td><td>pass</td></tr>
+<tr><td>P3</td><td>Page errors over 12 views</td><td>0 pageerror, 0 console error</td><td><code>0</code></td><td>pass</td></tr>
+  </table>
+
+  <h2>The page: 0.4.1 "Patch of 0.4.0"</h2>
+  <p>The release view shows the PATCH chip and no parent link; the control 0.4.2 shows "PATCH OF 0.4.1" as a link chip.</p>
+  <img src="shots/expect-pap-r-0.4.1-1440.png" alt="pap 0.4.1 release view at 1440 px: PLANNING and PATCH chips, no parent link" width="720">
+  <img src="shots/expect-pap-r-0.4.1-390.png" alt="pap 0.4.1 release view at 390 px" width="195">
+  <img src="shots/expect-projb-r-0.4.2-1440.png" alt="control: Beta 0.4.2 with the PATCH OF 0.4.1 link chip" width="720">
+
+  <h2>Seen, not graded</h2>
+  <table>
+    <tr><th>What</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>Sidebar "1 more planned · 5.6.0" on Beta (major 0, roadmap 2, 0.5.0 open); 0.6.0 expected</td><td>web/app.js:427 planned() writes <code>5.${top + 1 + i}.0</code></td><td>Unchanged since f35badb, not a 1.2.8 row; sent to <code>jo later</code>. It will show on every --from project with a roadmap.</td></tr>
+    <tr><td>Commit hashes equal across scratch repos (projb HEAD = projg tag commit)</td><td>Harness</td><td>Same files, author and second give the same commit; N3b still proves the tag commit differs from HEAD.</td></tr>
+  </table>
+</main>
+</body>
+</html>

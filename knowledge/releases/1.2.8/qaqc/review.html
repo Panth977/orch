@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.8 QAQC: Code review and build</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.8 QAQC: Code review and build</h1>
+  <p class="sub">Build commit <code>30fc94c45</code> (T1, T2) · checked 2026-12-26 on <code>git archive 30fc94c45</code>, parent <code>587ae81</code></p>
+
+  <iframe class="video" title="Video: 1.2.8 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">How setup.done checks --from, the numbers probed on the build, the test run, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review and build (T1, T2, V1, DOC)</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>19</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="npm test 465 pass on the build; with the 1.2.7 lib put back 12 of 13 new cases fail">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">npm test on build: 465 pass, 1 fail</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">1.2.7 lib back: 12 of 13 new fail</text>
+      <text x="360" y="104">The 1 build fail (agent-origin real ps) fails the same way on the parent: not from 1.2.8.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>T1</td><td>test/setup-from.test.mjs has one case per row</td><td>F1-F6, N1-N6 each a case</td><td>12 subtests named F1..F6, N1..N6, plus "N4 (flow)" (lines 174-344, 369)</td><td>Yes</td></tr>
+    <tr><td>T1</td><td>Stand-ins and scratch engine, real tokens over HTTP</td><td>fake claude, own ORCH_HOME/port</td><td>JO_CLAUDE_BIN test/fake-claude.mjs, own home, freePort, Bearer tokens on /api/cmd (line 113, 150)</td><td>Yes</td></tr>
+    <tr><td>T1</td><td>Waits are limits, no elapsed-time assert</td><td>0 asserts on time</td><td>Date.now only in until() limits (lines 124, 144, 358); 0 asserts on durations</td><td>Yes</td></tr>
+    <tr><td>T1</td><td>The new test catches the old code</td><td>fails with the 1.2.7 lib</td><td>build copy with parent lib/store, commands, flow, lead: 12 fail, 1 pass (F6, unchanged rule)</td><td>Yes</td></tr>
+    <tr><td>T2</td><td>No existing test changed or deleted</td><td>only the new file in test/</td><td>git show --stat -- test/: 1 file, test/setup-from.test.mjs +400; 47 test files on parent, 48 on build</td><td>Yes</td></tr>
+    <tr><td>T2, V1</td><td>npm test on a clean git archive of 30fc94c45</td><td>0 failures</td><td>465 pass, 1 fail, 5 skipped (load 140-230)</td><td>Yes (see below)</td></tr>
+    <tr><td>V1</td><td>The 1 fail is not from 1.2.8</td><td>same on parent</td><td>test/agent-origin.test.mjs alone: build 10 pass 1 fail, parent 10 pass 1 fail, same case "real ps: the perl setsid chain..." (expected agent, actual owner); 1.2.8 touches no origin code</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>package.json version</td><td>1.3.1, unchanged</td><td>1.3.1 on build and parent; package.json not in the commit</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>setup-from test in the commit</td><td>in git archive</td><td>present, ran from the archive</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>setup.done order: form, major, release, then git</td><td>no git call on a refusal</td><td>lib/commands.mjs:475-488; probe: 9 bad forms (incl. '', ' 0.4.0', '0.4.0\n', '--upload-pack=x') refused, state unchanged</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>Refusal texts word for word</td><td>4 texts of F3-F5</td><td>probe: all 4 exact, state unchanged; no repo, not a repo and no commit all give the F5 text</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>versionCommit: tag commit, else HEAD, no shell</td><td>peeled tag, argument list</td><td>lib/git.mjs:30 rev-parse --verify --quiet refs/tags/v&lt;x&gt;^{commit} via execMarked args; probe on an annotated tag: commit 1b984cdb = rev-parse v0.4.0^{commit}, not HEAD 97ac0ee1</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>lib/store.mjs nextMajor / nextPatch</td><td>x.(y+1).0, x.y.(z+1)</td><td>0.4.0: 0.5.0, 0.4.1, 0.4.2; 0.14.3: 0.15.0, 0.14.4; 0.1.0: 0.2.0, 0.1.1; 2.3.9: 2.4.0, 2.3.10; feature after the first patch still 0.5.0</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>Without --from nothing changes</td><td>1.0.0, no from stored</td><td>--major 1: setup keys done, at, by, summary, major; first 1.0.0</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>lib/flow.mjs bug branch</td><td>patch at once, no intake, no QAQC bug job</td><td>flow.mjs:131-139: failure built like an owner bug, chat done, startPatch(from); with no from the 1.2.7 path (feature + intake) is untouched</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>Intake after a first patch</td><td>first feature still the intake</td><td>flow.mjs:147 and :345 count only non-patch releases; without --from every list starts with a minor, so no change</td><td>Yes</td></tr>
+    <tr><td>Code</td><td>lib/lead.mjs startPatch and achieved with a version-string parent</td><td>no crash, "Patch of 0.4.0", no carried ops</td><td>startPatch takes a string (lead.mjs:68-73); achieved: release('0.4.0') is undefined and it falls back to r.title (lead.mjs:88); every other r.parent reader (git.mjs:107, prompts.mjs:43, web/app.js:369/880/1329) only prints or looks it up</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>docs/concepts.html, cli.html, api.html, architecture.html, projects.html, bin/jo.mjs header</td><td>each says how the first version is chosen</td><td>concepts "The first version" paragraph; cli and api carry all 4 refusal texts (1 each); architecture test row; projects Setup Agent line; jo.mjs header lines 12-21</td><td>Yes</td></tr>
+    <tr><td>Known</td><td>lib/runner.mjs, test/idle-system-lines.test.mjs uncommitted</td><td>outside 1.2.8</td><td>not in the commit; not graded</td><td>n/a</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <ul>
+    <li><code>git archive 30fc94c45</code> and <code>30fc94c45^</code> to /tmp; npm test as its own session with a clean environment (no JO_*, no ORCH_HOME).</li>
+    <li>A unit probe called the build's <code>apply('setup.done')</code>, <code>nextMajor</code>, <code>nextPatch</code> and <code>startPatch</code> on fresh states with a scratch git repository (annotated tag v0.4.0 on the second of three commits) and an empty one.</li>
+    <li>Mutation: a copy of the build with the parent's lib/store.mjs, commands.mjs, flow.mjs and lead.mjs, running only test/setup-from.test.mjs.</li>
+  </ul>
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>--from 0.0.0 is accepted and gives a first feature 0.1.0. The document allows each number 0 to 999, so it is in range.</li>
+    <li>In the mutation run N6 also failed (a release in pn6b), though N6 tests unchanged behaviour; earlier subtests in the same engine failed midway in the mutant. On the build N6 passes.</li>
+  </ul>
+</main>
+</body>
+</html>

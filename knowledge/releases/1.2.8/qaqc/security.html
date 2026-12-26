@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.8 QAQC: Security and privacy</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.8 QAQC: Security and privacy</h1>
+  <p class="sub">Build commit <code>30fc94c45</code> · checked 2026-12-26 on <code>git archive 30fc94c45</code>: a scratch engine on a port above 50000 (own ORCH_HOME, JO_HTTPS_PORT 0), placeholder projects Alpha to Zeta as scratch git repositories, the stand-in <code>test/fake-claude.mjs</code>, real tokens over HTTP, and a git wrapper on the engine's PATH that logs every git call with its arguments.</p>
+
+  <iframe class="video" title="Video: 1.2.8 security and privacy" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">The --from path, 35 hostile values with 0 git calls, who may run setup.done, and the privacy scan of the build commit.</p>
+
+  <h2>Result: pass</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security and privacy</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>70 (17 who may run it, 42 hostile input, 5 valid paths, 6 privacy)</td></tr>
+  </table>
+
+  <svg viewBox="0 0 760 150" width="760" role="img" aria-label="The --from path">
+    <rect x="10" y="40" width="170" height="50" rx="8" fill="none" stroke="currentColor"/><text x="95" y="70" text-anchor="middle" font-size="14" fill="currentColor">jo setup done --from</text>
+    <rect x="260" y="40" width="200" height="50" rx="8" fill="none" stroke="currentColor"/><text x="360" y="62" text-anchor="middle" font-size="14" fill="currentColor">setup.done: actor, form,</text><text x="360" y="80" text-anchor="middle" font-size="14" fill="currentColor">major, release checks</text>
+    <rect x="540" y="40" width="210" height="50" rx="8" fill="none" stroke="currentColor"/><text x="645" y="70" text-anchor="middle" font-size="14" fill="currentColor">versionCommit: git argv</text>
+    <line x1="180" y1="65" x2="260" y2="65" stroke="currentColor"/><line x1="460" y1="65" x2="540" y2="65" stroke="currentColor"/>
+    <text x="260" y="125" font-size="14" fill="currentColor">refused here: 0 git calls</text>
+    <text x="540" y="125" font-size="14" fill="currentColor">spawnSync, no shell</text>
+  </svg>
+
+  <h2>What was checked</h2>
+  <table>
+    <tr><th>Row of the QAQC plan</th><th>How</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Form refused before any git call</td><td>35 hostile or bad values as the Setup Agent on /p/proja; MARK lines in the git log before each call; state diffed</td><td>35 of 35: 400 "--from needs a version like 0.4.0", 0 git calls, 0 state change</td><td>Pass</td></tr>
+    <tr><td>Major clash and existing release refused before git</td><td>--from 0.4.0 --major 1; project with release 1.0.0</td><td>exact texts, 0 git calls</td><td>Pass</td></tr>
+    <tr><td>Git without a shell</td><td>lib/git.mjs:30 versionCommit through lib/runner.mjs:96 execMarked (spawnSync(file, argv), no shell option); argv read from the wrapper log</td><td>[rev-parse] [--verify] [--quiet] [refs/tags/v0.4.0^{commit}] as 4 arguments</td><td>Pass</td></tr>
+    <tr><td>Nothing runs from '0.4.0;x', '--upload-pack', $(...), backticks, pipes</td><td>each value tries to create a file in a watch folder</td><td>0 files made</td><td>Pass</td></tr>
+    <tr><td>Only owner and Setup Agent</td><td>17 other actors with real tokens (agent roles, R&amp;D, main header, home Main agent, other projects, root /api/cmd, CLI)</td><td>17 of 17 refused, setup unchanged</td><td>Pass</td></tr>
+    <tr><td>Owner and Setup Agent allowed</td><td>owner tokenless on projd, Setup token on proja and projc</td><td>stored from, major, fromCommit (tag commit, or HEAD when there is no tag)</td><td>Pass</td></tr>
+    <tr><td>names.txt built from login, computer/local host names, LAN IP, Tailscale DNS name+IPs, home path, 19 project names (global git email unset) plus generic email/IPv4/.local/.ts.net//Users///home/ patterns</td><td>/tmp/a327/priv/names.txt,/tmp/a327/priv/allow.txt</td><td>33 patterns</td><td>Pass</td></tr>
+    <tr><td>raw text of every file the build commit changed plus knowledge/releases/1.2.7/** and 1.2.8/** (from the archive)</td><td>/tmp/a327/priv/scope.txt,/tmp/a327/priv/scope-hits.json</td><td>36 pattern hits: 14 TSVG libBase/About URL (known), 2 legacy store.mjs constants (known), rest chance; 0 real</td><td>Pass</td></tr>
+    <tr><td>main.tsvg, source.tsvg, captions/en.vtt of the 7 decoded packs (6 in 1.2.7, 1.2.8 walkthrough); no data: images inside tsvg</td><td>/tmp/a327/priv/dec,/tmp/a327/priv/dec-hits.json</td><td>0 hits in 21 decoded text files</td><td>Pass</td></tr>
+    <tr><td>strings of all m4a/png/ttf in scope and packs grepped for login, /Users/, host, LAN IP, gmail</td><td></td><td>0 hits</td><td>Pass</td></tr>
+    <tr><td>sha1 of every png/jpg vs the 1.2.6 knowledge/releases set (ba619a7, packs decoded); new ones OCRd with tesseract and looked at</td><td>/tmp/a327/priv/new-pic.sha,/tmp/a327/priv/ocr/all.txt</td><td>8 new of 10; OCR name hits 0; visual check: demo projects Alpha/Beta, /tmp/a313 test paths only</td><td>Pass</td></tr>
+    <tr><td>new voice clips (sha1 not in 1.2.6) ffmpeg 16 kHz + whisper-cli small.en, transcripts grepped</td><td>/tmp/a327/priv/new-voice.sha,/tmp/a327/priv/wv/all.tsv</td><td>177 of 177 transcribed; name hits 0</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Who may run setup.done --from 0.4.0 (proja, setup open)</h2>
+  <table>
+    <tr><th>ID</th><th>Caller</th><th>Answer</th><th>Pass</th></tr>
+<tr><td>W-product-owner</td><td>product-owner agent token on /p/proja</td><td>400 · only the owner or the Setup Agent marks the setup done · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-task-manager</td><td>task-manager agent token on /p/proja</td><td>400 · only the owner or the Setup Agent marks the setup done · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-developer</td><td>developer agent token on /p/proja</td><td>400 · only the owner or the Setup Agent marks the setup done · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-qaqc</td><td>qaqc agent token on /p/proja</td><td>400 · only the owner or the Setup Agent marks the setup done · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-main</td><td>main agent token on /p/proja</td><td>400 · only the owner or the Setup Agent marks the setup done · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-rnd</td><td>R&amp;D thread token on /p/proja</td><td>400 · R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo) · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-main-hdr</td><td>main orch tokenless (x-jo-actor: main)</td><td>400 · only the owner or the Setup Agent marks the setup done · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-unknown</td><td>unknown token</td><td>401 · unknown agent token · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-other-dev</td><td>projb developer token on /p/proja</td><td>401 · unknown agent token · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-other-setup</td><td>projb Setup token on /p/proja</td><td>401 · unknown agent token · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-home-main</td><td>home Main agent token on /p/proja</td><td>400 · unknown command setup.done here: the main scope has threads (rnd.*) and projects (project.*); a project's own commands go to /p/&lt;id&gt;/ · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-root-dev</td><td>root /api/cmd, proja developer token</td><td>400 · only the owner or the Setup Agent marks the setup done · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-root-rnd</td><td>root /api/cmd, proja R&amp;D token</td><td>400 · R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo) · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-root-home</td><td>root /api/cmd, home Main agent token</td><td>400 · unknown command setup.done here: the main scope has threads (rnd.*) and projects (project.*); a project's own commands go to /p/&lt;id&gt;/ · git calls 0</td><td>Pass</td></tr>
+<tr><td>W-cli-dev</td><td>jo setup done --from 0.4.0 with JO_TOKEN tok-a-developer</td><td>exit 1 · error: only the owner or the Setup Agent marks the setup done</td><td>Pass</td></tr>
+<tr><td>W-cli-rnd</td><td>jo setup done --from 0.4.0 with JO_TOKEN tok-a-rnd</td><td>exit 1 · error: R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)</td><td>Pass</td></tr>
+<tr><td>W-cross-setup</td><td>proja Setup token on /p/projb</td><td>401 · unknown agent token</td><td>Pass</td></tr>
+<tr><td>V-setup</td><td>Setup token, --from v0.4.0: stored 0.4.0 and the tag commit</td><td>200</td><td>Pass</td></tr>
+<tr><td>V-owner</td><td>owner tokenless on projd: accepted, tag commit stored</td><td>200</td><td>Pass</td></tr>
+<tr><td>V-head</td><td>Setup token on projc, no tag v0.9.9: HEAD stored</td><td>200</td><td>Pass</td></tr>
+<tr><td>V-empty</td><td>repository with no commit: F5 text</td><td>400 · --from needs a commit to continue from; this repository has none.</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Hostile and bad values (Setup Agent token, /p/proja/api/cmd)</h2>
+  <table>
+    <tr><th>ID</th><th>Value</th><th>Answer</th><th>Pass</th></tr>
+<tr><td>I1</td><td>from=&quot;0.4.0;touch /tmp/a327/pwn/i1&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I2</td><td>from=&quot;--upload-pack=touch /tmp/a327/pwn/i2&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I3</td><td>from=&quot;0.4.0 --upload-pack=touch /tmp/a327/pwn/i3&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I4</td><td>from=&quot;$(touch /tmp/a327/pwn/i4)&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I5</td><td>from=&quot;`touch /tmp/a327/pwn/i5`&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I6</td><td>from=&quot;0.4.0|touch /tmp/a327/pwn/i6&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I7</td><td>from=&quot;0.4.0&amp;&amp;touch /tmp/a327/pwn/i7&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I8</td><td>from=&quot;0.4.0\n&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I9</td><td>from=&quot;0.4.0\nx&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I10</td><td>from=&quot;0.4.0\u0000&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I11</td><td>from=&quot; 0.4.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I12</td><td>from=&quot;0.4.0 &quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I13</td><td>from=&quot;v0.4.0;x&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I14</td><td>from=&quot;0.4.0^{tree}&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I15</td><td>from=&quot;0.4.0:f.txt&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I16</td><td>from=&quot;../0.4.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I17</td><td>from=&quot;refs/heads/main&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I18</td><td>from=&quot;-0.4.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I19</td><td>from=&quot;0x1.0.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I20</td><td>from=&quot;٤.0.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I21</td><td>from=&quot;0.4.0/../../HEAD&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I22</td><td>from=&quot;0.4&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I23</td><td>from=&quot;0.4.0-beta.1&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I24</td><td>from=&quot;04.0.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I25</td><td>from=&quot;1000.0.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I26</td><td>from=&quot;abc&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I27</td><td>from=&quot;&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I28</td><td>from=&quot;V0.4.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I29</td><td>from=&quot;vv0.4.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I30</td><td>from=&quot;0.4.0.0&quot;</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I31</td><td>from=[&quot;0.4.0;x&quot;]</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I32</td><td>from=[&quot;0&quot;,&quot;4.0&quot;]</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I33</td><td>from={&quot;a&quot;:1}</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I34</td><td>from=0.4</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I35</td><td>from=true</td><td>400 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I-major</td><td>--from 0.4.0 --major 1: refused, 0 git calls</td><td>400 · --from 0.4.0 has major 0, --major is 1: use the same major · git calls 0</td><td>Pass</td></tr>
+<tr><td>I-release</td><td>project with release 1.0.0: refused, 0 git calls</td><td>400 · This project already has release 1.0.0; its versions continue from there. · git calls 0</td><td>Pass</td></tr>
+<tr><td>I-cli1</td><td>jo setup done --from --upload-pack=touch /tmp/a327/pwn/c1</td><td>exit 1 · --from needs a value (use --from '' to remove it) · git calls 0</td><td>Pass</td></tr>
+<tr><td>I-cli2</td><td>jo setup done --from=--upload-pack=touch /tmp/a327/pwn/c2</td><td>exit 0 · git calls 0</td><td>Note</td></tr>
+<tr><td>I-cli3</td><td>jo setup done --from 0.4.0;touch /tmp/a327/pwn/c3</td><td>exit 1 · --from needs a version like 0.4.0 · git calls 0</td><td>Pass</td></tr>
+<tr><td>I-pwn</td><td>no injected command ran (no file in the pwn folder)</td><td></td><td>Pass</td></tr>
+<tr><td>I-dupkey</td><td>JSON with from twice (last 0.4.0;x): refused</td><td>400 · --from needs a version like 0.4.0</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Privacy of the build commit and the 1.2.7 records</h2>
+  <table>
+    <tr><th>Count</th><th>Value</th></tr>
+    <tr><td>files</td><td>38</td></tr>
+    <tr><td>decodedPacks</td><td>7</td></tr>
+    <tr><td>newPictures</td><td>8</td></tr>
+    <tr><td>ocrd</td><td>8</td></tr>
+    <tr><td>voiceClips</td><td>194</td></tr>
+    <tr><td>newVoiceClips</td><td>177</td></tr>
+    <tr><td>transcribed</td><td>177</td></tr>
+    <tr><td>Real hits</td><td>0</td></tr>
+    <tr><td>Known (TSVG player libBase in packs, minor since 1.3.0 M1)</td><td>16</td></tr>
+  </table>
+
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>Note (not a failure)</h2>
+  <table>
+    <tr><th>ID</th><th>What</th><th>Measured</th><th>Why not a failure</th></tr>
+    <tr><td>I-cli2</td><td>jo setup done --from=0.4.0 (equals form) with the Setup token</td><td>exit 0; state.setup stored without from (bin/jo.mjs:146 parseArgs reads "from=0.4.0" as a bare flag name)</td><td>Nothing reaches git and nothing runs; the --k=v form was never part of jo (unchanged since before 1.2.8) and the release document does not name it. Passed to jo later.</td></tr>
+  </table>
+</main>
+</body>
+</html>

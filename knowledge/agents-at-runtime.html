@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime · as of 1.2.3</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.2.8</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
   <h2>Summary</h2>
@@ -26,6 +26,7 @@
     <tr><td>The main room</td><td>Agents join to talk to the owner; messages reach them in 3 ways; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
     <tr><td>The doctor</td><td>Every 2 minutes: restarts a dead engine, renews the certificate, wakes the main orch</td><td><code>lib/doctor.mjs</code></td></tr>
     <tr><td>R&amp;D clones</td><td><code>rndClones</code> is <code>&lt;repo&gt;</code> plus a name ending; clones land beside the repository, in <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> by default</td><td><code>lib/rnd.mjs</code>, <code>bin/rnd-guard.mjs</code></td></tr>
+    <tr><td>Setup Agent</td><td>Runs only <code>setup.done</code> and todo; finds the project's own version (newest <code>vX.Y.Z</code> tag, else <code>package.json</code>/<code>jsr.json</code>/<code>deno.json</code>) and passes it as <code>--from</code></td><td><code>roles/setup.md</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>Memory and knowledge</td><td>Persona Memory per project with the answer rules; Product Knowledge in the repository</td><td><code>templates/memory/</code>, <code>knowledge/</code></td></tr>
   </table>
 
@@ -167,7 +168,10 @@ Only the owner changes orch-wide settings.</pre>
   <p><code>lib/rnd.mjs</code>: each thread is one Claude Code session. R&amp;D reads the repository and edits only its clone,
   one folder per thread under the <code>rndClones</code> folder; <code>bin/rnd-guard.mjs</code> (PreToolUse hook) refuses edits in
   the repository. The Main agent works in <code>homeCwd</code> and may run project.list|show|create|update|archive|order. The
-  Setup Agent works in the repository itself and may run only <code>setup.done</code> and todo. An answer over 700
+  Setup Agent works in the repository itself and may run only <code>setup.done</code> (with <code>--from</code> too) and todo.
+  It finds the project's own version (<code>roles/setup.md</code>): the newest <code>vX.Y.Z</code> tag by number, else the
+  <code>"version"</code> of <code>package.json</code>, <code>jsr.json</code> or <code>deno.json</code> at the repository root, the higher if
+  both; with none it sets up without <code>--from</code>. An answer over 700
   characters without a video is sent back once to be made a video. A project's R&amp;D thread may also run
   <code>jo lead-message</code> (below). R&amp;D, Setup and Main agent sessions start through the same nice 11
   (<code>lib/rnd.mjs</code>).</p>

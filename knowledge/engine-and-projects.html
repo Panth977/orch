@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html" class="on">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Engine and projects</h1>
-  <p class="sub">Orch · Engine and projects · as of 1.2.3</p>
+  <p class="sub">Orch · Engine and projects · as of 1.2.8</p>
   <iframe class="video" title="Video: Engine and projects" src="assets/engine-and-projects.html"></iframe>
 
   <h2>Summary</h2>
@@ -30,6 +30,7 @@
     <tr><td>Commit author</td><td><code>commitAuthor</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>: author and committer of every commit the lead makes, unless the repository has its own git email.</td><td><code>lib/git.mjs</code>, <code>ORCH_KEYS</code> in <code>lib/settings.mjs</code></td></tr>
     <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 copies each <code>state.json</code> to <code>state.pre-1.1.0.json</code> and migrates the old actor kind to <code>owner</code> (a second load: 0). 1.2.0 to 1.2.3 migrate nothing.</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
     <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 333 tests.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
+    <tr><td>Setup</td><td>A fresh project opens on the Setup Agent until <code>jo setup done</code>. With <code>--from &lt;x.y.z&gt;</code> a project with a version of its own continues it: first feature x.(y+1).0, first bug the patch x.y.(z+1) at once. No migration: an existing project redoes setup.</td><td><code>setup.done</code> in <code>lib/commands.mjs</code>, <code>state.setup</code></td></tr>
     <tr><td>Secure address</td><td><code>https://&lt;secure name&gt;:4791</code> while the <code>tailscaleCert</code> certificate is valid; carried in every payload as <code>orch.secure</code>.</td><td><code>secureName()</code>, <code>orchPayload()</code> in <code>lib/settings.mjs</code></td></tr>
   </table>
 
@@ -60,7 +61,7 @@
   <code>engine</code>, <code>major</code>, <code>roadmap</code>, <code>chat</code>, <code>releases</code>,
   <code>agents</code>, <code>questions</code>, <code>talks</code>, <code>rnd</code>, <code>escalations</code>,
   <code>spawns</code>, <code>tts</code>, <code>cids</code> (last 500 client ids), <code>events</code> (last 1000),
-  <code>seq</code>, <code>setup</code>, <code>leadMessages</code> (new in 1.2.0, starts empty). A scope's own <code>tts</code> is no longer read: the read-aloud voice is the
+  <code>seq</code>, <code>setup</code> (<code>done</code>, <code>major</code>; with <code>--from</code> also <code>from</code> and <code>fromCommit</code>), <code>leadMessages</code> (new in 1.2.0, starts empty). A scope's own <code>tts</code> is no longer read: the read-aloud voice is the
   orch-wide <code>tts</code> in <code>config.json</code>.</p>
   <p>Every actor field (who wrote, who answered, <code>resolved_by</code>, ...) names the owner as
   <code>{ kind: 'owner' }</code>; <code>lib/commands.mjs</code> and <code>lib/home.mjs</code> build that actor for a
@@ -128,6 +129,35 @@
 
   <p>A <b>fresh</b> project (no release, no roadmap, no finished setup) opens on the <b>Setup Agent</b>
   (<code>roles/setup.md</code>, an R&amp;D thread with role <code>setup</code>) until <code>jo setup done --major N</code>.</p>
+  <h3>A project with a version of its own</h3>
+  <p><code>jo setup done --from &lt;x.y.z&gt;</code> (the owner from a terminal, or the Setup Agent) sets up a project that already
+  has versions, so orch continues them. The form is <code>0.4.0</code> or <code>v0.4.0</code> (stored without the <code>v</code>), each
+  number 0 to 999, no leading zeros, nothing after (no <code>-beta.1</code>, no <code>+build</code>). <code>--major</code> may be left out
+  (taken from <code>--from</code>); given both, they must match. Write <code>--from 0.4.0</code> with a space: the CLI drops the
+  <code>--from=0.4.0</code> form (a known gap).</p>
+  <table>
+    <tr><th>Stored</th><th>Value for <code>--from v0.4.0</code></th></tr>
+    <tr><td><code>state.setup.from</code></td><td><code>"0.4.0"</code></td></tr>
+    <tr><td><code>state.setup.major</code></td><td><code>0</code></td></tr>
+    <tr><td><code>state.setup.fromCommit</code></td><td>The full commit id the tag <code>v0.4.0</code> points to (peeled), if that tag exists; else HEAD at that moment. git runs with no shell, the version as one argument (<code>versionCommit</code> in <code>lib/git.mjs</code>).</td></tr>
+  </table>
+  <p>The <b>first feature</b> opens <code>x.(y+1).0</code> (0.4.0 to 0.5.0, 0.14.3 to 0.15.0, 2.3.9 to 2.4.0), through intake as
+  usual. The <b>first bug</b> before any orch release opens the patch <code>x.y.(z+1)</code> at once (0.4.1, title
+  "Patch of 0.4.0", plain text: there is no release to link to), the bug as its owner failure: no intake, no carried
+  ops, no QAQC bug job. Its QAQC grades against <code>state.setup.fromCommit</code>. A bug after 0.4.1 is achieved and before
+  any minor opens 0.4.2; the next feature still goes to intake and opens 0.5.0 (a first patch is not a product release).
+  Without <code>--from</code> nothing changes: the first release is <code>&lt;major&gt;.0.0</code> and a bug before any release becomes intake.</p>
+  <p>Refused (exit 1 on the CLI, 400 on the API), nothing changes, every refusal before any git call:</p>
+  <table>
+    <tr><th>Case</th><th>Text</th></tr>
+    <tr><td>Bad form, or <code>--from ''</code></td><td>--from needs a version like 0.4.0</td></tr>
+    <tr><td><code>--from 0.4.0 --major 1</code></td><td>--from 0.4.0 has major 0, --major is 1: use the same major</td></tr>
+    <tr><td>The project has any orch release (the newest in creation order is named)</td><td>This project already has release &lt;v&gt;; its versions continue from there.</td></tr>
+    <tr><td>No repository, not a repository, or no commit</td><td>--from needs a commit to continue from; this repository has none.</td></tr>
+  </table>
+  <p>No migration: an existing project redoes setup with <code>jo setup reopen</code>, then <code>jo setup done --from &lt;x.y.z&gt;</code>
+  (the owner was told which 4 projects). The setup gate of 1.2.7 (a feature or bug to the lead refused "Setup isn't
+  done yet" until setup is done) is built, not achieved; the patch 1.2.9 is queued to finish it.</p>
 
   <h3>ORCH_HOME</h3>
   <pre><code>~/.orch/config.json            orch-wide settings and engine settings (override DEFAULTS in lib/config.mjs)

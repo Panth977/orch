@@ -10,21 +10,22 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html" class="on">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Build test and ship</h1>
-  <p class="sub">Orch 1.2.3 · how orch itself is run, tested, released and deployed</p>
+  <p class="sub">Orch 1.2.8 · how orch itself is run, tested, released and deployed</p>
   <iframe class="video" title="Video: Build test and ship" src="assets/build-test-and-ship.html"></iframe>
-  <p class="caption">Build, the 447 tests and their preload, the tests that read the real ps, the version 1.3.1, who signs a commit, the privacy gate, QAQC of 1.2.3 and 1.2.6, the history and tags, the 1.2.6 note O1 and the restart still due.</p>
+  <p class="caption">Build, the 471 tests and their preload, the tests that read the real ps, the version 1.3.1, who signs a commit, the privacy gate, QAQC of 1.2.3, 1.2.6 and 1.2.8, the history and tags, the 1.2.8 note O1 and the restart still due.</p>
 
   <table>
     <tr><th>Area</th><th>What it is now</th><th>Where</th></tr>
     <tr><td>Build</td><td>None: plain Node.js 20+ ESM, no dependencies, no build step. <code>node --check</code> on every changed file.</td><td><code>package.json</code>, <code>CLAUDE.md</code></td></tr>
-    <tr><td>Version</td><td><code>1.3.1</code>, only in <code>package.json</code> <code>"version"</code>. One test asserts it. 1.3.0 and 1.3.1 were built before the 1.2.4 to 1.2.6 patches; a patch of an older minor never lowers the version, so it stays 1.3.1 and the lead tags the build <code>v1.2.6</code>.</td><td><code>package.json</code>, <code>test/answer-rules.test.mjs</code></td></tr>
-    <tr><td>Tests</td><td><code>npm test</code>: 447 tests in 45 files, all pass on the 1.2.6 build <code>fb59d9a</code> (the built 1.3.0 and 1.3.1 tests included). 258 in 1.2.0, 298 in 1.2.1, 314 in 1.2.2, 333 in 1.2.3. Under heavy machine load (load 280 to 300) some engine-timing tests can fail once and pass clean on a rerun, on the build and its parent alike.</td><td><code>test/*.test.mjs</code></td></tr>
+    <tr><td>Version</td><td><code>1.3.1</code>, only in <code>package.json</code> <code>"version"</code>. One test asserts it. 1.3.0 and 1.3.1 were built before the 1.2.4 to 1.2.6 patches; a patch of an older minor never lowers the version, so it stays 1.3.1 through the 1.2.7 and 1.2.8 patches and the lead tags the 1.2.8 build <code>v1.2.8</code>.</td><td><code>package.json</code>, <code>test/answer-rules.test.mjs</code></td></tr>
+    <tr><td>Tests</td><td><code>npm test</code>: 471 tests in 48 files on the 1.2.8 build <code>30fc94c</code> (clean <code>git archive</code>; the built 1.3.0, 1.3.1 and 1.2.7 tests included): 465 pass, 5 skipped, 1 fails, the same case on the parent: <code>test/agent-origin.test.mjs</code> "real ps: the perl setsid chain ..." when <code>npm test</code> runs at nice 11 inside an agent session (1.2.7 later L4, older than 1.2.7). 447 in 45 files at 1.2.6, 258 in 1.2.0, 298 in 1.2.1, 314 in 1.2.2, 333 in 1.2.3. Under heavy machine load (load 280 to 300) some engine-timing tests can fail once and pass clean on a rerun, on the build and its parent alike.</td><td><code>test/*.test.mjs</code></td></tr>
     <tr><td>Never live</td><td><code>test/test-env.mjs</code> is preloaded before every test file and clears every <code>JO_*</code> variable and <code>ORCH_HOME</code>; tests run scratch engines; stand-ins replace <code>claude</code>.</td><td><code>package.json</code> <code>scripts.test</code>, <code>test/test-env.mjs</code>, <code>lib/config.mjs</code></td></tr>
+    <tr><td>QAQC 1.2.8</td><td>All 3 aspects PASS: product expectation 36 of 36, code review and build 19 checks 0 failures, security and privacy (35 hostile <code>--from</code> values refused with 0 git calls, 17 other callers refused, privacy 0 real hits). 1.2.7 (built, not achieved) failed 2 of 4 aspects on F155 and F156; patch 1.2.9 is queued.</td><td><code>knowledge/releases/1.2.8/qaqc/</code></td></tr>
     <tr><td>QAQC 1.2.6</td><td>Product expectation PASS (325 of 334 checks, 0 fail, real touch at 390 x 844), code review PASS (0 failures). 1.2.4 and 1.2.5 each failed product expectation once (F147, F148). 1.2.3: security, expect and review passed.</td><td><code>knowledge/releases/1.2.6/qaqc/</code></td></tr>
     <tr><td>Commit</td><td>The lead commits only the paths tasks own, as <code>Orch &lt;version&gt;: &lt;title&gt;</code> on <code>main</code>, signed <code>orch &lt;orch@noreply.invalid&gt;</code>, and tags <code>v&lt;version&gt;</code>.</td><td><code>lib/git.mjs</code>, local git config</td></tr>
     <tr><td>Privacy</td><td>Public repository: gate P1 over the whole tree, <code>demo/</code>, decoded video packs and pictures included. 1.2.0: 0 hits in 534 files, 82 packs, 275 pictures; 1.2.3: 0 new lines with the old actor kind.</td><td>Every committed file</td></tr>
-    <tr><td>History</td><td>23 commits on <code>main</code>. GitHub at <code>ce34871</code> (1.2.3 Product Knowledge, tag <code>v1.2.3</code>); <code>c178eee</code> (1.3.0), <code>3c78803</code> (1.3.1), <code>cf39ee0</code> (1.2.4), <code>47718f1</code> (1.2.5), <code>fb59d9a</code> (1.2.6) local, pushed with tag <code>v1.2.6</code>.</td><td><code>origin/main..main</code></td></tr>
-    <tr><td>Deploy</td><td>1.2.6 passed QAQC and is deployed: O1 told the owner once to reload every orch tab (no restart for 1.2.4 to 1.2.6, <code>web/</code> only) and that the 1.2.0 to 1.2.3 restart is still due. Only the owner restarts the live engine.</td><td>The owner's machine, the live <code>ORCH_HOME</code></td></tr>
+    <tr><td>History</td><td>26 commits on <code>main</code> (27 with the 1.2.8 Product Knowledge commit). GitHub at <code>ba619a7</code> (1.2.6 Product Knowledge, tags up to <code>v1.2.6</code>); <code>587ae81</code> (1.2.7) and <code>30fc94c</code> (1.2.8) local, pushed with tag <code>v1.2.8</code>.</td><td><code>origin/main..main</code></td></tr>
+    <tr><td>Deploy</td><td>1.2.8 passed QAQC and is deployed: its O1 (with the 1.2.7 O1 text) told the owner once in the main room and the 1.2.8 thread that a restart is due and which 4 projects redo their setup with <code>--from</code>. Only the owner restarts the live engine.</td><td>The owner's machine, the live <code>ORCH_HOME</code></td></tr>
   </table>
 
   <h2>Run it</h2>
@@ -44,7 +45,7 @@ node bin/jo.mjs doctor --fix</code></pre>
   is ignored. Every changed <code>.mjs</code>/<code>.js</code> file is checked with <code>node --check &lt;file&gt;</code>.</p>
 
   <h2>Test</h2>
-  <pre><code>npm test                  # preloads test/test-env.mjs, then every test/*.test.mjs: 447 tests</code></pre>
+  <pre><code>npm test                  # preloads test/test-env.mjs, then every test/*.test.mjs: 471 tests</code></pre>
   <p><code>package.json</code> <code>scripts.test</code> preloads <code>test/test-env.mjs</code> before every test file. It
   clears every <code>JO_*</code> variable and <code>ORCH_HOME</code>, so <code>npm test</code> from an agent's shell (where
   <code>JO_STATE_DIR</code>, <code>JO_MEMORY_DIR</code>, <code>JO_URL</code>, <code>JO_TOKEN</code> point at its live project)
@@ -52,7 +53,8 @@ node bin/jo.mjs doctor --fix</code></pre>
   <code>home</code>, <code>stateDir</code>, <code>memoryDir</code>, <code>repo</code> and <code>commit</code> a caller passes over
   the environment (<code>test/test-env.test.mjs</code>).</p>
   <p>QAQC runs the tests on a clean copy of the build commit (<code>git archive &lt;commit&gt; | tar -x -C &lt;tmp&gt;</code>),
-  never on the working tree, so a file left out of the commit fails there. The 1.2.3 run on <code>git archive c40a68c</code>:
+  never on the working tree, so a file left out of the commit fails there. The 1.2.8 run on <code>git archive 30fc94c</code>:
+  471 tests, 465 pass, 5 skipped, 1 known case (the real-ps perl setsid test at nice 11, failing the same on the parent). The 1.2.3 run on <code>git archive c40a68c</code>:
   333 tests, 333 pass, 0 fail, 72.2 s. With <code>env -i</code> one test is skipped (whisper.cpp not found; 1.2.0: 257 pass,
   1 skipped).</p>
   <table>
@@ -63,6 +65,8 @@ node bin/jo.mjs doctor --fix</code></pre>
     <tr><td>1.2.2</td><td>314</td><td><code>test/frame-limit.test.mjs</code> (6: 70 MB and 1 MB chunked, a wrong size header, offline)</td></tr>
     <tr><td>1.2.3</td><td>333</td><td>None new; <code>test/agent-origin.test.mjs</code> grew to 28 tests (G1d cases 5 to 9, reject and edit, 15 kinds as subtests, 76 cases over http/https and project/root; owner-process and zsh background-job cases; a real-ps test)</td></tr>
     <tr><td>1.2.4 to 1.2.6</td><td>447 (the built 1.3.0 and 1.3.1 tests included)</td><td><code>test/video-chip.test.mjs</code> (1.2.4: agent pages and videos as chips), <code>test/lightbox-steps.test.mjs</code> (1.2.5: one step list per thread, oldest first, equal to the rail reversed), <code>test/lightbox-swipe.test.mjs</code> (1.2.6, 10 tests: 40 px on the head bar or the step bar steps once; 39 px or a more vertical move does not; the step bar only for a page or PDF under 820 px; 8 of 10 fail on the 1.2.5 <code>web/</code>)</td></tr>
+    <tr><td>1.2.7</td><td>Built, not achieved</td><td><code>test/setup-gate.test.mjs</code> (the setup gate)</td></tr>
+    <tr><td>1.2.8</td><td>471 in 48 files (465 pass, 5 skipped, 1 known case)</td><td><code>test/setup-from.test.mjs</code> (13 cases F1 to F6, N1 to N6, "N4 (flow)": <code>jo setup done --from</code>; a fake <code>claude</code> over HTTP with real tokens)</td></tr>
   </table>
   <h3>Tests that read the real ps</h3>
   <p>Most of <code>test/agent-origin.test.mjs</code> feeds <code>originOf</code> (<code>lib/server.mjs</code>) a stand-in process list,
@@ -76,7 +80,7 @@ node bin/jo.mjs doctor --fix</code></pre>
     <tr><td><code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>, <code>test/tts-worker.mjs</code></td><td>Stand in for <code>claude</code> and the voice worker; no test calls the real Claude.</td></tr>
     <tr><td><code>test/e2e.test.mjs</code></td><td>Runs the whole engine as a process on a scratch repository with its own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_STATE_DIR</code>: intake, a question, a crash, a QAQC failure, patches, commits, tags and ship.</td></tr>
     <tr><td><code>test/settings-routing.test.mjs</code></td><td>Starts an engine the same way and calls settings with real agent, R&amp;D and Main tokens on the root and <code>/p/&lt;id&gt;</code>; an agent's <code>settings.set</code> is refused.</td></tr>
-    <tr><td><code>test/answer-rules.test.mjs</code></td><td>The V1 test "the version is 1.2.3": it reads <code>package.json</code>, so each release that bumps the version changes this test too.</td></tr>
+    <tr><td><code>test/answer-rules.test.mjs</code></td><td>The V1 test "the version is 1.3.1": it reads <code>package.json</code>, so each release that bumps the version changes this test too.</td></tr>
     <tr><td><code>test/commit-author.test.mjs</code>, <code>test/git.test.mjs</code></td><td>Who signs a commit (no git email anywhere gives <code>orch &lt;orch@noreply.invalid&gt;</code>; a repository email stays); the commit path list.</td></tr>
     <tr><td><code>test/actor-migration.test.mjs</code>, <code>test/page-render.test.mjs</code></td><td>The one-time migration to actor kind <code>owner</code> (<code>resolved_by</code> included, then 0); "Resolved by You" for both stored values.</td></tr>
     <tr><td><code>test/task-paths.test.mjs</code>, <code>test/file-route.test.mjs</code>, <code>test/jo-flags.test.mjs</code>, <code>test/bad-path.test.mjs</code></td><td>Task path refusals (<code>Path "outlink/" leaves the repository through a link</code>), file links (404 for a symlink, 400 for a malformed name, never 500), a path that does not decode answers 400 "bad path", value flags that need a value.</td></tr>
@@ -90,7 +94,7 @@ node bin/jo.mjs doctor --fix</code></pre>
     CHANGELOG. A release's tasks set it to the release's version, and the same task owns
     <code>test/answer-rules.test.mjs</code>, which asserts it.</li>
     <li>Releases are <code>1.N2.N3</code> on <code>main</code>; remote <code>origin</code> is a public GitHub repository.
-    Commits read <code>Orch 1.2.6: Patch of 1.2.5</code> (a major: <code>Orch 1.2.0: A better-looking page and R&amp;D messages</code>). The lead commits, tags <code>v&lt;version&gt;</code> and
+    Commits read <code>Orch 1.2.8: Patch of 1.2.6</code> (a major: <code>Orch 1.2.0: A better-looking page and R&amp;D messages</code>). The lead commits, tags <code>v&lt;version&gt;</code> and
     pushes; there is no npm publish.</li>
     <li>Every file a release adds, changes or deletes must be owned by a task, by exact path, or it stays out of the
     commit; <code>jo task add</code> refuses a path that matches nothing. QAQC checks every file in the commit is owned
@@ -98,7 +102,7 @@ node bin/jo.mjs doctor --fix</code></pre>
   </ul>
   <table>
     <tr><th>Who signs</th><th>Identity</th></tr>
-    <tr><td>This repository</td><td>Its local git identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>, set by 1.1.1 O2); global config untouched. Every commit since 1.1.0, 1.2.0 to 1.2.6 and 1.3.0, 1.3.1 included, carries it.</td></tr>
+    <tr><td>This repository</td><td>Its local git identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>, set by 1.1.1 O2); global config untouched. Every commit since 1.1.0, 1.2.0 to 1.2.8 and 1.3.0, 1.3.1 included, carries it.</td></tr>
     <tr><td>A project with no git email</td><td>The orch-wide setting <code>commitAuthor</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>, as author and committer; a repository's own git email always stays (<code>test/commit-author.test.mjs</code>).</td></tr>
   </table>
 
@@ -147,23 +151,21 @@ node bin/jo.mjs doctor --fix</code></pre>
   kept); the 1.2.x commits already carry <code>orch &lt;orch@noreply.invalid&gt;</code>.</p>
   <table>
     <tr><th>What</th><th>Now</th></tr>
-    <tr><td>Commits on <code>main</code></td><td>23</td></tr>
-    <tr><td>On GitHub (<code>origin/main</code>)</td><td><code>ce34871</code> (Orch 1.2.3 achieved: Product Knowledge), with tag <code>v1.2.3</code></td></tr>
-    <tr><td>Local, not yet pushed</td><td><code>c178eee</code> (1.3.0), <code>3c78803</code> (1.3.1), <code>cf39ee0</code> (1.2.4), <code>47718f1</code> (1.2.5), <code>fb59d9a</code> (1.2.6); the lead pushes them with the <code>v1.2.6</code> tag</td></tr>
-    <tr><td>Tags</td><td><code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code> (on GitHub); <code>v1.2.6</code> comes with the 1.2.6 Product Knowledge commit. No tag for 1.0.0 to 1.0.2, 1.1.0, 1.2.0 to 1.2.2, 1.2.4, 1.2.5: only an achieved release is tagged. None yet for 1.3.0 and 1.3.1 (built, QAQC failed, patch 1.3.2 queued).</td></tr>
+    <tr><td>Commits on <code>main</code></td><td>26 (27 with the 1.2.8 Product Knowledge commit)</td></tr>
+    <tr><td>On GitHub (<code>origin/main</code>)</td><td><code>ba619a7</code> (Orch 1.2.6 achieved: Product Knowledge), with tags up to <code>v1.2.6</code></td></tr>
+    <tr><td>Local, not yet pushed</td><td><code>587ae81</code> (1.2.7), <code>30fc94c</code> (1.2.8); the lead pushes them with the <code>v1.2.8</code> tag and the 1.2.8 Product Knowledge commit</td></tr>
+    <tr><td>Tags</td><td><code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code> (on GitHub); <code>v1.2.8</code> comes with the 1.2.8 Product Knowledge commit. No tag for 1.0.0 to 1.0.2, 1.1.0, 1.2.0 to 1.2.2, 1.2.4, 1.2.5: only an achieved release is tagged. None for 1.2.7 (built, not achieved, patch 1.2.9 queued) or 1.3.0 and 1.3.1 (built, QAQC failed, patch 1.3.2 queued).</td></tr>
     <tr><td>Backup refs</td><td><code>refs/orch-backup/pre-1.0.3</code>, <code>refs/orch-backup/pre-1.1.0</code></td></tr>
   </table>
   <div class="mocks">
     <div class="desk" style="height:auto;font-family:monospace;font-size:13px">
-      fb59d9a Orch 1.2.6: Patch of 1.2.5 <span style="color:#8a91a3">(local)</span><br>
-      47718f1 Orch 1.2.5: Patch of 1.2.4 <span style="color:#8a91a3">(local)</span><br>
-      cf39ee0 Orch 1.2.4: Patch of 1.2.3 <span style="color:#8a91a3">(local)</span><br>
-      3c78803 Orch 1.3.1: Patch of 1.3.0 <span style="color:#8a91a3">(local)</span><br>
-      c178eee Orch 1.3.0: One Send and live agents <span style="color:#8a91a3">(local)</span><br>
-      ce34871 Orch 1.2.3 achieved: Product Knowledge <span style="color:#3fb950">origin/main, v1.2.3</span>
+      30fc94c Orch 1.2.8: Patch of 1.2.6 <span style="color:#8a91a3">(local, v1.2.8 coming)</span><br>
+      587ae81 Orch 1.2.7: Patch of 1.2.3 <span style="color:#8a91a3">(local)</span><br>
+      ba619a7 Orch 1.2.6 achieved: Product Knowledge <span style="color:#3fb950">origin/main</span><br>
+      fb59d9a Orch 1.2.6: Patch of 1.2.5 <span style="color:#3fb950">v1.2.6</span>
     </div>
   </div>
-  <p class="caption"><code>git log --oneline</code> before the push: five local release commits on top of GitHub.</p>
+  <p class="caption"><code>git log --oneline</code> before the push: two local release commits on top of GitHub.</p>
 
   <h2>QAQC of 1.2.3</h2>
   <p>Build <code>c40a68c</code>, checked on a scratch engine with placeholder projects Alpha and Beta. The 1.2.x chain: 1.2.0
@@ -186,18 +188,33 @@ node bin/jo.mjs doctor --fix</code></pre>
     <tr><td>Code review</td><td class="pass">PASS, 0 failures</td><td>One 40 px <code>swipeStep</code> rule in one pointerup handler for head bar, step bar and stage; step bar CSS only under 820 px; no listener leak; no <code>lib/</code> or <code>roles/</code> file; docs texts exact; the new test fails 8 of 10 on the 1.2.5 files.</td></tr>
   </table>
 
+  <h2>QAQC of 1.2.8</h2>
+  <p>Build <code>30fc94c</code> on a scratch engine with placeholder projects. 1.2.8 lets a project set up with a version of its own
+  continue it (<code>jo setup done --from &lt;x.y.z&gt;</code>, the owner's bug F154). It passed all 3 aspects. 1.2.7, the setup
+  gate under it, is built, not achieved: it failed 2 of 4 aspects (F155, F156) and patch 1.2.9 is queued.</p>
+  <table>
+    <tr><th>Aspect</th><th>Result</th><th>What was checked</th></tr>
+    <tr><td>Product expectation</td><td class="pass">PASS, 36 of 36</td><td>Forms <code>0.4.0</code> and <code>v0.4.0</code>, the first feature x.(y+1).0, the first bug a patch x.y.(z+1) at once, the refusal texts, no change without <code>--from</code>.</td></tr>
+    <tr><td>Code review and build</td><td class="pass">PASS, 19 checks, 0 failures</td><td>The checks and texts in <code>lib/commands.mjs</code>, <code>versionCommit</code> in <code>lib/git.mjs</code> (git with no shell, the version as one argument), <code>node --check</code>, the tests on <code>git archive</code>.</td></tr>
+    <tr><td>Security and privacy</td><td class="pass">PASS</td><td>35 hostile <code>--from</code> values refused with 0 git calls; 17 other callers refused; privacy 0 real hits.</td></tr>
+  </table>
+
   <h2>Deploy</h2>
   <p>Production is the owner's machine: the live engine and its <code>ORCH_HOME</code>. Nothing there changes while a release
-  builds. After QAQC passes, a developer runs the release operations once each. 1.2.3 had one, O1, done; 1.2.6 has one, O1, done (it replaces the O1 rows of 1.2.4 and 1.2.5, which never ran).</p>
+  builds. After QAQC passes, a developer runs the release operations once each. 1.2.3 had one, O1, done; 1.2.6 has one, O1, done; 1.2.8 has one, O1, done (it carries the 1.2.7 O1 text).</p>
   <table>
     <tr><th>Operation</th><th>What</th><th>Result</th></tr>
+    <tr><td>1.2.8 O1 Restart and redo setup</td><td>One message, once in the main room and once in the 1.2.8 thread, with the 1.2.7 O1 text attached: restart orch to load the <code>lib/</code> changes (the 1.2.7 setup gate, 1.2.8 <code>--from</code>), then reload every open orch tab; nothing is migrated by 1.2.8; the 4 projects that had a version of their own redo setup with <code>jo setup reopen</code>, then <code>jo setup done --from &lt;x.y.z&gt;</code>.</td><td>Done; no engine restarted or killed</td></tr>
     <tr><td>1.2.6 O1 Reload the tabs</td><td>Once in the main room and once in the 1.2.6 thread: "1.2.6: on the phone, swipe on the viewer's top bar, or on the strip under a page or PDF, to step through the thread's files. Reload every open orch tab. No restart needed for 1.2.6." plus: the 1.2.0 to 1.2.3 restart is still due, nothing is migrated.</td><td>Done (main room, thread M603); no engine restarted or killed</td></tr>
     <tr><td>O1 Restart due, told once</td><td>One short message to the owner in the main room and one in the release thread: 1.2.0 to 1.2.3 change <code>lib/</code> (R&amp;D messages, counts, the star order, who may approve, how agents are told apart); after the restart agents run at a lower CPU priority than the owner's own apps (nice 11); restart orch, then reload every open orch tab. Nothing is migrated.</td><td>Sent once in each place; it replaces the three O1 rows carried from 1.2.0, 1.2.1 and 1.2.2, which never ran.</td></tr>
   </table>
-  <p>At the owner's restart no stored value changes. From then on every session the engine starts (jobs, R&amp;D and Setup, the
-  Main agent, the main orch) runs through <code>/usr/bin/nice -n 11</code> (<code>SESSION_NICE</code>, <code>lib/runner.mjs</code>),
-  the mark that tells an agent's process from the owner's. Until the restart the live engine runs the older <code>lib/</code>
-  and live agents carry no mark. The restart also loads the built 1.3.0 and 1.3.1 <code>lib/</code> in the tree, which renames the stored talk field to <code>owner_at</code> once.</p>
+  <p>The restart is still due; the owner restarts, the team never does. It loads every <code>lib/</code> change built since the live
+  engine started: 1.2.0 to 1.2.3 (R&amp;D messages, counts, the star order, who may approve, the nice 11 agent mark), 1.3.0 and 1.3.1
+  (renames the stored talk field to <code>owner_at</code> once), 1.2.7 (the setup gate; projects with a release or roadmap are marked
+  set up once, <code>engine.log</code> names each) and 1.2.8 (<code>--from</code>; nothing migrated). Then every open orch tab is reloaded.
+  From then on every session the engine starts runs through <code>/usr/bin/nice -n 11</code> (<code>SESSION_NICE</code>,
+  <code>lib/runner.mjs</code>), the mark that tells an agent's process from the owner's; until then live agents carry no mark.
+  One O1 message (1.2.8 O1, with the 1.2.7 O1 text) told the owner this once in the main room and the 1.2.8 thread, and named the 4 projects whose setup to redo.</p>
   <p>Only the owner restarts the live engine (launchd <code>dev.orch.engine</code>); the team never does (never <code>jo up</code>,
   <code>jo down</code>, <code>launchctl</code> or a kill). <code>lib/</code> changes reach it at that restart; <code>roles/</code>,
   <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read live, so they must be valid at every save.</p>
@@ -210,6 +227,8 @@ node bin/jo.mjs doctor --fix</code></pre>
     <tr><td>1.2.2</td><td><code>test/frame-limit.test.mjs</code>, 314 tests.</td></tr>
     <tr><td>1.2.3</td><td>333 tests with the real-ps test; agents at nice 11; one O1; tag <code>v1.2.3</code>.</td></tr>
     <tr><td>1.2.4 to 1.2.6</td><td>Three new test files (video chip, lightbox steps, lightbox swipe), 447 tests; version stays 1.3.1; <code>web/</code> only, no restart; one O1; tag <code>v1.2.6</code>.</td></tr>
+    <tr><td>1.2.7</td><td>Built, not achieved (F155, F156; patch 1.2.9 queued): <code>test/setup-gate.test.mjs</code>.</td></tr>
+    <tr><td>1.2.8</td><td><code>test/setup-from.test.mjs</code>, 471 tests in 48 files; version stays 1.3.1; <code>lib/</code> change, restart due, nothing migrated; one O1; tag <code>v1.2.8</code>.</td></tr>
   </table>
 
   <h2>Rules for changing it</h2>

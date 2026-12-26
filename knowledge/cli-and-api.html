@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.2.3</p>
+  <p class="sub">Orch · CLI and API · as of 1.2.8</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
@@ -30,6 +30,7 @@
     <tr><td>Bad paths</td><td>A path that does not decode answers 400 <code>bad path</code> on every route; the engine stays up.</td><td><code>lib/engine.mjs</code>, <code>lib/server.mjs</code></td></tr>
     <tr><td>Task paths</td><td><code>jo task add|update --paths</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path, a path that matches nothing and a path that leaves the repository through a link; at commit the lead notes an owned path that matches nothing.</td><td><code>checkPaths</code> in <code>lib/commands.mjs</code>, <code>lib/git.mjs</code>, <code>lib/lead.mjs</code></td></tr>
     <tr><td>Value flags</td><td>A flag that takes a value, given none, exits 1 with <code>--&lt;flag&gt; needs a value (use --&lt;flag&gt; '' to remove it)</code> and sends nothing (<code>--to</code> and <code>--kind</code> of <code>jo lead-message</code> too).</td><td><code>bin/jo.mjs</code></td></tr>
+    <tr><td>Setup from a version</td><td><code>jo setup done --from &lt;x.y.z&gt;</code>: the project continues its own version; four refusals, exit 1 / 400. Write <code>--from 0.4.0</code> with a space.</td><td><code>setup.done</code> in <code>lib/commands.mjs</code>, <code>versionCommit</code> in <code>lib/git.mjs</code></td></tr>
     <tr><td>Answer rules deploy step</td><td><code>bin/answer-rules.mjs</code> appends R1-R5 to every Persona Memory once.</td><td><code>bin/answer-rules.mjs</code></td></tr>
   </table>
 
@@ -40,6 +41,7 @@
     <tr><td>1.2.1</td><td>A tokenless decision from a process the engine started is refused; the X2 text has no full stop.</td></tr>
     <tr><td>1.2.2</td><td>The main orch is named under the same refusal; <code>running</code> counts agents waiting for the owner in the room.</td></tr>
     <tr><td>1.2.3</td><td>"At any depth", also a process that starts a session of its own or drops its environment (the agent mark, see <a href="agents-at-runtime.html">Agents at runtime</a>).</td></tr>
+    <tr><td>1.2.8</td><td><code>jo setup done --from &lt;x.y.z&gt;</code> (<code>setup.done</code> arg <code>from</code>): a project continues its own version (below).</td></tr>
   </table>
 
   <h2>jo</h2>
@@ -54,10 +56,28 @@
     <tr><td>Task manager</td><td><code>task add|update</code>, <code>qaqc plan</code>, <code>ops plan</code>, <code>story facts</code>, <code>release story</code></td></tr>
     <tr><td>Developer</td><td><code>task reject|remark</code>, <code>ops done|fail</code></td></tr>
     <tr><td>QAQC</td><td><code>qaqc verdict</code>, <code>bug confirm</code></td></tr>
-    <tr><td>Setup Agent</td><td><code>setup done --major N --summary</code></td></tr>
+    <tr><td>Setup Agent</td><td><code>setup done [--from &lt;x.y.z&gt;] [--major N] --summary</code> (<code>--major</code> may be left out with <code>--from</code>)</td></tr>
     <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code></td></tr>
-    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>setup reopen</code></td></tr>
+    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code></td></tr>
   </table>
+
+  <h3>Setup with a version of its own</h3>
+  <p><code>jo setup done --from 0.4.0</code> (or <code>v0.4.0</code>, stored without the v) sets a project up to continue
+  0.4.0: first feature 0.5.0, first bug patch 0.4.1 (<a href="release-team-and-flow.html">Release team and flow</a>). Each
+  number 0 to 999, no leading zeros, nothing after (no <code>-beta.1</code>, <code>+build</code>). <code>--major</code> may be
+  left out (taken from <code>--from</code>); given both, they must match. Stored: <code>state.setup.from</code>
+  <code>"0.4.0"</code>, <code>major</code> 0, <code>fromCommit</code> (the commit tag <code>v0.4.0</code> points to, else HEAD;
+  git runs with no shell, the version as one argument). Without <code>--from</code> nothing changes: the first release is
+  <code>&lt;major&gt;.0.0</code>. Every refusal exits 1 (the API answers 400), changes nothing and comes before any git call:</p>
+  <table>
+    <tr><th>Case</th><th>Refusal text</th></tr>
+    <tr><td>Bad form, or <code>--from ''</code></td><td><code>--from needs a version like 0.4.0</code></td></tr>
+    <tr><td><code>--major</code> differs from the major of <code>--from</code></td><td><code>--from 0.4.0 has major 0, --major is 1: use the same major</code></td></tr>
+    <tr><td>The project already has an orch release (the newest made is named)</td><td><code>This project already has release &lt;v&gt;; its versions continue from there.</code></td></tr>
+    <tr><td>No repository, not a git repository, or no commit</td><td><code>--from needs a commit to continue from; this repository has none.</code></td></tr>
+  </table>
+  <p class="note">Known gap: jo drops the <code>--flag=value</code> form, so <code>jo setup done --from=0.4.0</code> sets the
+  project up without a version. Write it with a space: <code>--from 0.4.0</code>. Tests: <code>test/setup-from.test.mjs</code>.</p>
 
   <h3>Settings and addresses</h3>
   <pre><code>$ jo settings                      # every orch-wide setting and its value
@@ -305,6 +325,7 @@ RM3  to projb  bug  sent as C51  18:06  (thread R1)</code></pre>
     <tr><td><code>project.update</code> settings</td><td>Owner, main, Main agent; only major, commit, ship, knowledge</td><td><code>&lt;key&gt; is an orch-wide setting: set it in orch Settings (jo settings set &lt;key&gt; &lt;value&gt;)</code>; major once a release exists is refused</td></tr>
     <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused</td></tr>
     <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main</td><td>Refused</td></tr>
+    <tr><td><code>setup.done</code> (<code>major</code>, <code>from</code>, <code>summary</code>)</td><td>The Setup Agent, the owner</td><td>Refused; a bad <code>from</code> gets one of the four texts above (400)</td></tr>
     <tr><td>Role commands (task.*, qaqc.*, ops.*, roadmap.set, release.*, ...)</td><td>The persona of the role (<code>docs/api.html</code>)</td><td><code>&lt;role&gt; may not do this</code></td></tr>
     <tr><td><code>lead.message</code>, <code>lead.list</code></td><td>A project's R&amp;D thread (its session token)</td><td><code>Only a project's R&amp;D thread sends a message to a Lead room.</code></td></tr>
     <tr><td><code>lead.approve</code>, Edit then approve, <code>lead.reject</code></td><td>The owner only, on the page or with jo from a terminal they opened</td><td>Agents: <code>Only the owner approves a message to a Lead room.</code>; Main agent, main orch, tokenless from an agent's process: <code>Only the owner can decide an R&amp;D message, on the page.</code></td></tr>
