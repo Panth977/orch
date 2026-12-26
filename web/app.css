@@ -420,6 +420,8 @@ a.ref:hover { color: var(--accent); border-color: var(--accent); }
 .docklist { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 6px !important; }
 .dk { display: flex; gap: 11px; align-items: center; min-width: 0; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
 .dk:hover { border-color: var(--line2); } .dk.on { border-color: var(--accent); }
+/* F160 (1.2.10): a paused project's held agents and its finishing count, one grey line each, no warning look. */
+.dkline { font-size: 13px; color: var(--muted); } .dock .dklines { margin-bottom: 6px; }
 .dk.wait { border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: color-mix(in srgb, var(--warn) 5%, transparent); }
 .dkav { position: relative; flex: none; display: grid; } .dkav .av { width: 30px; height: 30px; }
 .dkav .warn { position: absolute; right: -7px; bottom: -5px; width: 18px; height: 18px; background: var(--bg2); border-radius: 6px; padding: 1px; }
@@ -433,6 +435,7 @@ a.ref:hover { color: var(--accent); border-color: var(--accent); }
 .warn { width: 15px; height: 15px; color: var(--warn); flex: none; vertical-align: -3px; }
 .pcell b .warn { margin-left: 6px; }
 .why { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 10px; padding: 6px 10px; }
+.why.paused { color: var(--muted); background: color-mix(in srgb, var(--muted) 7%, transparent); border-color: var(--line); }
 
 /* the session drawer */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(600px, 46vw); z-index: 30; display: flex; flex-direction: column; background: var(--bg2); border-left: 1px solid var(--line2); box-shadow: -24px 0 60px var(--scrim); transform: translateX(105%); visibility: hidden; transition: transform .2s ease, visibility 0s .2s; }

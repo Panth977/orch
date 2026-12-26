@@ -688,7 +688,7 @@ function e3Page(state) {
   const stubs = `const needs = () => []; const leadWaiting = () => []; const fresh = () => false; const rel = () => null;
     const talkOf = () => null; const now = () => Date.now(); const logOf = () => []; const avatar = () => ''; const ONE = {};
     const pname = (x) => x; const shortLine = (x) => x; const href = (...a) => '#/' + a.join('/'); const jobText = () => 'job';`;
-  vm.runInContext(`${stubs}\n${['S', 'esc', 'running', 'ownCounts', 'engineLine', 'engineAgent'].map(pick).join('\n')}
+  vm.runInContext(`${stubs}\n${['S', 'esc', 'running', 'finishing', 'ownCounts', 'engineLine', 'engineAgent'].map(pick).join('\n')}
     this.f = { running, ownCounts, engineLine, engineAgent };`, g);
   return g.f;
 }

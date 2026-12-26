@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.3.3</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.3.3</h1>
+  <p class="sub">1.3.3 "Patch of 1.3.2" · achieved · QAQC 2 of 2 aspects passed, 0 failures · achieves the whole 1.3.0 to 1.3.3 chain · tag v1.3.3 on GitHub</p>
+
+  <iframe class="video" title="Video: what happened in 1.3.3" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about four minutes: both test failures fixed, the 1.3 chain achieved, the cost mostly in the Product Knowledge job.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 of 3 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>8.4 h opened to achieved: planning 2.5 h, tasking 2 min, build 2.8 h, QAQC 1.8 h, deploy 1 min, knowledge 1.2 h</td></tr>
+    <tr><td>Cost</td><td>$63.48: Product Knowledge $40.37, build $10.22 (3 runs), QAQC $6.19 (2 runs), plan $2.11 (9 runs), task manager remarks $1.62, tasking $1.19, product owner remarks $0.89, deploy $0.88</td></tr>
+    <tr><td>QAQC</td><td>Product expectation pass, code review and build pass (17 of 17 checks), 0 failures</td></tr>
+    <tr><td>Thread</td><td>28 items: 3 developer decisions (all accepted), 3 lessons, 4 later items (L1 to L4)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 4 talks (3 to start gate scripts at normal priority, 1 restart due)</td></tr>
+    <tr><td>Persona Memory</td><td>developer +4, QAQC +4, product owner +3, main orch +2, task manager +1</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>F158 and F159 are fixed, with test files only (no change to <code>lib/</code>, <code>web/</code>, <code>bin/</code> or <code>docs/</code>).
+  The stand-ins (<code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>) end with
+  SIGKILL when their engine is gone: 0 of 15 left alive (the 1.3.2 stand-ins: 10 of 15).
+  <code>test/e2e.test.mjs</code> and <code>test/session-delivery.test.mjs</code> retry network errors inside one limit:
+  3 of 3 each at load 295 to 331. The whole npm test ran 7 of 7 at normal priority, 503 tests. Build <code>84f168b</code>;
+  with it 1.3.0, 1.3.1 and 1.3.2 are achieved too.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Tasks</td><td>3 of 3 on the first attempt, none added, none reworked; tasking in 2 minutes</td></tr>
+    <tr><td>Stand-ins</td><td>0 of 15 left alive; the 1.3.2 control left 10 of 15</td></tr>
+    <tr><td>Under load</td><td>e2e and session-delivery 3 of 3 at load about 300; npm test 7 of 7</td></tr>
+    <tr><td>QAQC</td><td>First clean verdict in the 1.3 chain (1.3.0, 1.3.1, 1.3.2 each failed)</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>Cost after the work</td><td>Product Knowledge job $40.37, 64% of the release</td><td>The knowledge job runs only at achieved, so it wrote up 1.3.0 to 1.3.3 at once</td></tr>
+    <tr><td>Network outage</td><td>9 plan runs, 2.5 h planning for one document, $2.11</td><td>Runs ended in seconds with ENOTFOUND and each counted as a crash</td></tr>
+    <tr><td>The owner ran the gate</td><td>3 talks, about 2 h of scripts on the owner's terminal</td><td>Agent sessions run at nice 11 to 20 and cannot run the tests at normal priority</td></tr>
+    <tr><td>Flaky tests outside the release</td><td>4 failed once under load (L1 to L4)</td><td>Each passes alone on this build and on 1.3.2; sent to later, not failures</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New lines</th><th>Fixes</th></tr>
+    <tr><td>Developer</td><td>Prove a fix by running the failing case on the old code first (red), with a preload mark as the start point; stand-ins end by SIGKILL, never process.exit; rerun a whole-suite failure the way QAQC grades</td><td>The 1.3.2 fixes that were never reproduced</td></tr>
+    <tr><td>Product owner</td><td>A "no process outlives" row covers every state of the process; an exit check names its start point; a retry rule names which requests may be retried</td><td>Rows that left the check open</td></tr>
+    <tr><td>Main orch</td><td>A network outage is a wait (NET, netWaitMin in <code>lib/runner.mjs</code>), not a crash</td><td>The outage; works only after the owner's restart, not part of this build</td></tr>
+    <tr><td>QAQC</td><td>One gate script for the owner, asked "without sudo"; a 2 min retry probe without an engine</td><td>The owner's gate runs</td></tr>
+    <tr><td>Task manager</td><td>A test-only patch splits into 3 tasks by the document's table</td><td>Kept the split small</td></tr>
+  </table>
+  <p>Still not fixed: no agent can run npm test at normal priority; the 4 flaky tests (L1 to L4) wait in later; the outage wait needs a restart.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document turned F158 and F159 into rows R1 and R2, the whole-suite gate C3c and V1; it did not change
+  during the build. During the build the product owner set 1.4.0 on the roadmap from the owner's request (jo release drop,
+  jo project update --major). The Product Knowledge now describes 1.3.0 to 1.3.3 as achieved, with 503 tests and the new tag.</p>
+
+  <h2>What is next</h2>
+  <p>For the owner: restart orch, then reload every open orch tab. Next on the roadmap: 1.4.0 (jo release drop, a new major),
+  then 1.5.0 and 1.6.0.</p>
+</main>
+</body>
+</html>

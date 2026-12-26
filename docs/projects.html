@@ -50,6 +50,10 @@ Start engine in the project's Settings &gt; Engine section (or <code>jo start --
 is the first section of the project's <code>#/settings</code>: the engine state, the Pause engine or Start engine button
 (Settings &gt; Engine is its only place; the sidebar has no engine button), and the agents running. Send the intake first (what to build, documents, mockups),
 then start.</p>
+<p>Pause engine stops new jobs at once, but agents with a live process finish their run (1.2.10). Until they end,
+the engine state reads "Pausing · N finishing" (N = agents with a live process; agents waiting for the owner in the
+room are not counted), in Settings &gt; Engine and as the first line of the release thread's dock; their rows stay.
+When the last one ends, both read "Paused" ("No agent is running." in Settings &gt; Engine), without a reload.</p>
 
 <h2 id="fields">Fields</h2>
 <div class="tbl"><table>
@@ -104,6 +108,14 @@ tree, and the selected view on the right.</p>
   is not redrawn); offline it is the saved copy with "Status as of &lt;time&gt;".</li>
   <li><b>Status lines.</b> Off (turned off), Setting up (setup open, the Setup Agent), Paused, "&lt;version&gt; ·
   &lt;stage&gt;" for a release in flight, "Last: &lt;version&gt; achieved", or "No release yet".</li>
+  <li><b>Paused agents</b> (1.2.10). On a paused project the engine starts and resumes nothing, so an agent that waits
+  to start or resume is drawn as paused, not as active: a timed-out agent (status resume) reads
+  "Paused: resumes when the project starts", one waiting for a place (status queued) reads "Paused: starts when the project starts", and
+  its status chip in the release, task and agent views is "paused", grey, never "resume" or "queued".
+  It counts as no work: it is not a row in the release thread's dock, which shows one grey line instead 
+  ("Paused: 1 agent resumes when the project starts", or "Paused: N agents resume when the project starts"), and it adds nothing to the badges.
+  After Start engine the page draws them as on a running project again ("Waits for a free place" while no place is
+  free), within 2 s.</li>
   <li><b>Steady views.</b> A view changes only where something changed: a new message adds its row, a video that
   plays keeps playing, the scroll position and a draft with its cursor stay. A view is drawn anew only when the owner
   opens another route.</li>

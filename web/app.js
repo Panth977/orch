@@ -373,9 +373,19 @@ const agentsOf = (r) => S().agents.filter((a) => a.release === r.id);
 // rule of lib/engine.mjs summary(), so home's card, /api/state projects[].running and this page show one number (F116).
 const running = () => { const open = new Set((S().talks ?? []).filter((t) => t.status === 'open').map((t) => t.id)); return S().agents.filter((a) => a.status === 'running' || !!a.inRoom || (a.status === 'waiting' && !!a.talk && open.has(a.talk))); };
 const isActive = (a) => ['running', 'waiting', 'resume', 'queued'].includes(a.status);
+// F160 (1.2.10): lib/flow.mjs decide() returns on engine.paused before any resume or queued job, so on a paused project
+// an agent with status resume or queued waits for the project, not for a free place: it reads "paused", no dock row,
+// no work. An old lib/ payload without engine.paused draws as 1.2.9 (W1).
+const pausedWait = (a) => !!S().engine?.paused && (a.status === 'resume' || a.status === 'queued');
+const agStatus = (a) => (pausedWait(a) ? 'paused' : a.status);
+const working = (a) => isActive(a) && !pausedWait(a);
+// F1: after Pause, the agents with a live process still end their run (take() already made room waiters 'waiting').
+const finishing = () => (S().engine?.paused ? S().agents.filter((a) => a.status === 'running').length : 0);
+const pausedLine = (n) => `Paused: ${n} agent${n === 1 ? ' resumes' : 's resume'} when the project starts`;
 const agent = (id) => S().agents.find((a) => a.id === id);
 /** Why an agent waits, in words: the owner's answer, or a persona's on a remark. */
 function waitsOn(a) {
+  if (pausedWait(a)) return a.status === 'resume' ? 'Paused: resumes when the project starts' : 'Paused: starts when the project starts';
   if (a.status === 'resume' || a.status === 'queued') return 'Waits for a free place';
   if (a.status !== 'waiting') return '';
   if (a.question) return `Waits for your answer to ${a.question}`;
@@ -399,6 +409,7 @@ const money = (a) => (a.cost_usd ? usd(a.cost_usd) : '');
 /** A task's chip: its status, or the warning when its agent waits. */
 function taskChip(t) {
   const a = t.status === 'doing' && t.agent ? agent(t.agent) : null;
+  if (a && pausedWait(a)) return statusChip('paused');
   return a?.status === 'waiting' ? statusChip('waiting', waitsOn(a)) : statusChip(t.status);
 }
 /** One line an agent wrote: inline Markdown, ids that lead somewhere. Several lines: use mdx. */
@@ -815,7 +826,7 @@ const logoBadge = (p, cls, st, opts) => `<span class="lgw">${plogo(p, cls)}${bad
 /** This project's own counts, from its own live state (the sidebar row and the top bar). */
 function ownCounts() {
   const s = S();
-  return { waiting: needs().length + leadWaiting().length, running: running().length, paused: !!s.engine?.paused, enabled: data.project?.enabled !== false, setup: fresh() };
+  return { waiting: needs().length + leadWaiting().length, running: running().length, paused: !!s.engine?.paused, finishing: finishing(), enabled: data.project?.enabled !== false, setup: fresh() };
 }
 /** Another project's counts, from home's summary of it (I4): waiting ?? asks (an old lib/ has no waiting). */
 const homeCounts = (p) => ({ waiting: p.waiting ?? p.asks ?? 0, running: p.running ?? 0, paused: !!p.paused, enabled: p.enabled !== false, setup: !!p.setup });
@@ -1288,8 +1299,7 @@ function overview() {
     </section>`;
   }
   out += personaStrip();
-  const live = S().agents.filter(isActive);
-  if (live.length) out += `<section><h3 class="h">On it now</h3><div class="agents">${live.map(agentCard).join('')}</div></section>`;
+  out += agentSections(S().agents);
   const recent = s.chat.filter((m) => !['join', 'leave'].includes(m.kind)).slice(-4);
   if (recent.length) out += `<section><h3 class="h">Lead agent room <a class="more" href="#/chat">open</a></h3><div class="mini-chat">${recent.map((m) => bubble(m, true)).join('')}</div></section>`;
   return out + '</div>';
@@ -1325,6 +1335,11 @@ function stepper(r) {
   return `<div class="stepper">${cells.join('')}</div>${tail ? `<div class="row wrap">${tail}</div>` : ''}`;
 }
 
+/** The agents at work ("On it now"), then those a paused project holds ("Paused", F160 P3). */
+function agentSections(l) {
+  const on = l.filter(working), held = l.filter(pausedWait);
+  return `${on.length ? `<section><h3 class="h">On it now</h3><div class="agents">${on.map(agentCard).join('')}</div></section>` : ''}${held.length ? `<section><h3 class="h">Paused</h3><div class="agents">${held.map(agentCard).join('')}</div></section>` : ''}`;
+}
 function releaseView(r) {
   const parent = r.parent && rel(r.parent);
   const ag = agentsOf(r);
@@ -1340,7 +1355,7 @@ function releaseView(r) {
       <a class="tile" href="${href('r', r.id, 'tasks')}">${ic('tasks')}<b>DEV</b><span>${r.tasks.filter((t) => t.status === 'done').length} of ${r.tasks.length} done</span></a>
       <a class="tile" href="${href('r', r.id, 'qaqc')}">${ic('qaqc')}<b>QAQC</b><span>${r.qaqc.filter((q) => q.status === 'done').length} of ${r.qaqcPlan?.length ?? 0} checked</span></a>
       <a class="tile" href="${href('r', r.id, 'deploy')}">${ic('deploy')}<b>DEPLOY</b><span>${deployLine(r)}</span></a>
-    </div>${agentsOf(r).some(isActive) ? `<section><h3 class="h">On it now</h3><div class="agents">${agentsOf(r).filter(isActive).map(agentCard).join('')}</div></section>` : ''}`;
+    </div>${agentSections(agentsOf(r))}`;
   if (r.failures?.length) out += `<section class="card"><h3 class="h">This patch fixes</h3>${failureList(r.failures)}</section>`;
   if (r.story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went <span class="faint">by the task manager · ${ago(r.story.at)}</span></h3><p>${esc(r.story.text)}</p><div class="qvideo">${mediaFrame(mediaUrl(r.story.video), `The story of ${esc(r.id)}`)}</div></section>`;
   else if (['achieved', 'patched'].includes(r.stage) && !r.no_story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went</h3><p class="faint">The task manager is making the release story video.</p></section>`;
@@ -1485,10 +1500,14 @@ function threadView(r) {
     ${dock(r)}</div>`);
 }
 /** Under the chat, where a group chat says who is typing: the agents on this release right now, the waiting ones first. */
+// F160: on a paused project its queued and resume agents are one grey line, never rows; "Pausing · N finishing" comes
+// first while agents with a live process end their run (F1).
 function dock(r) {
-  const l = agentsOf(r).filter(isActive).sort((a, b) => (b.status === 'waiting') - (a.status === 'waiting') || a.started_at.localeCompare(b.started_at));
-  if (!l.length) return `<div class="dock idle"><div class="chatcol faint">No agent is on this release right now.</div></div>`;
-  return `<div class="dock"><div class="chatcol docklist">${l.map((a) => {
+  const l = agentsOf(r).filter(working).sort((a, b) => (b.status === 'waiting') - (a.status === 'waiting') || a.started_at.localeCompare(b.started_at));
+  const fin = finishing(), held = agentsOf(r).filter(pausedWait).length;
+  const lines = [fin ? `Pausing · ${fin} finishing` : '', held ? pausedLine(held) : ''].filter(Boolean).map((t) => `<div class="dkline">${esc(t)}</div>`).join('');
+  if (!l.length) return `<div class="dock idle"><div class="chatcol faint">${lines || 'No agent is on this release right now.'}</div></div>`;
+  return `<div class="dock">${lines ? `<div class="chatcol dklines faint">${lines}</div>` : ''}<div class="chatcol docklist">${l.map((a) => {
     const wait = a.status !== 'running';
     const last = logOf(a).filter((x) => x.kind !== 'run').at(-1);
     return `<a class="dk${wait ? ' wait' : ''}${ui.drawer?.id === a.id ? ' on' : ''}" href="${href('a', a.id)}" title="${esc(`${pname(a.role)} ${a.id}: ${jobText(a)}`)}"><span class="dkav">${avatar(a.role)}${wait ? warn(waitsOn(a)) : '<i class="typing"><i></i><i></i><i></i></i>'}</span><span class="dkt"><b><span class="mono">${esc(a.id)}</span> ${esc(jobText(a))}</b><span>${wait ? esc(waitsOn(a)) : todoNow(a) ? `${todoNow(a).d}/${todoNow(a).n} · ${esc(todoNow(a).cur)}` : last ? esc(shortLine(last)) : 'starting'}</span></span></a>`;
@@ -1568,7 +1587,7 @@ function taskView(r, t) {
         <dt>After</dt><dd>${t.deps.length ? t.deps.map((x) => `<a class="tid" href="${href('r', r.id, 't', x)}">${esc(x)}</a>`).join(' ') : '<span class="faint">nothing, starts at once</span>'}</dd>
         <dt>Unblocks</dt><dd>${after.length ? after.map((x) => `<a class="tid" href="${href('r', r.id, 't', x.id)}">${esc(x.id)}</a>`).join(' ') : '<span class="faint">-</span>'}</dd>
         <dt>Paths</dt><dd>${t.paths.map((p) => `<code>${esc(p)}</code>`).join(' ')}</dd>
-        <dt>Developer</dt><dd>${a ? `<a class="mono" href="${href('a', a.id)}">${esc(a.id)}</a> ${statusChip(a.status, waitsOn(a))}` : '<span class="faint">none yet</span>'}</dd></dl>
+        <dt>Developer</dt><dd>${a ? `<a class="mono" href="${href('a', a.id)}">${esc(a.id)}</a> ${statusChip(agStatus(a), waitsOn(a))}` : '<span class="faint">none yet</span>'}</dd></dl>
       </aside>
     </div></div>`, ' tlpage');
 }
@@ -1895,8 +1914,8 @@ function releaseBars(r) {
 // A1, A2: the rail of an agent (its drawer is open) and of a task. Agent: persona, id, state dot and word; Progress:
 // "Task list d / n" and every step with its state. An agent that left keeps its last task list.
 const AG_STATE = { running: 'running', waiting: 'waiting', resume: 'waiting', queued: 'waiting', done: 'done' };
-const agState = (a) => (a.inRoom ? 'waiting' : AG_STATE[a.status] ?? 'left');
-const AG_DOT = { running: 'running', waiting: 'waiting', done: 'done', left: 'left' };
+const agState = (a) => (a.inRoom ? 'waiting' : pausedWait(a) ? 'paused' : AG_STATE[a.status] ?? 'left');
+const AG_DOT = { running: 'running', waiting: 'waiting', paused: 'left', done: 'done', left: 'left' };
 const railAgent = (a) => `<ul class="ofr-people"><li class="ofr-p" data-key="p-${esc(a.id)}"><span class="ofr-dot ${AG_DOT[agState(a)]}" title="${esc(agState(a))}"></span><span class="ofr-pn">${esc(pname(a.role))}</span><span class="ofr-pid">${esc(a.id)}</span><span class="ofr-ps">${esc(agState(a))}</span></li></ul>`;
 const railSteps = (l) => `<ol class="todo rsteps">${l.map((t) => `<li data-s="${esc(t.status)}"><span class="tdbox">${TDMARK[t.status] ?? ''}</span><span class="grow">${esc(t.text)}</span><span class="rsw">${esc(t.status)}</span></li>`).join('')}</ol>`;
 /** The task's state for a rail with no agent: todo, blocked (waits for a task not done), doing, done, ... */
@@ -2698,7 +2717,7 @@ function projectsView() {
 function engineLine(c) {
   if (c.setup) return 'Setting up';
   if (c.enabled === false) return 'Off';
-  if (c.paused) return 'Paused';
+  if (c.paused) return c.finishing > 0 ? `Pausing · ${c.finishing} finishing` : 'Paused';
   return c.running > 0 ? `Running · ${c.running} agent${c.running === 1 ? '' : 's'}` : 'Running · no agent working';
 }
 /** The button: Pause engine while it runs, Start engine when paused or off, Pausing... until the state changes. */
@@ -2905,8 +2924,9 @@ async function loadKnowledge() {
 function agentCard(a) {
   const last = logOf(a).filter((x) => x.kind !== 'run').at(-1);
   const wait = a.status === 'waiting';
-  return `<a class="acard${ui.drawer?.id === a.id ? ' on' : ''}" data-s="${a.status}" href="${href('a', a.id)}"><div class="row gap8 top">${avatar(a.role)}<div class="grow"><b>${esc(pname(a.role))}</b> <span class="mono faint">${esc(a.id)}</span><div class="faint small two">${esc(jobText(a))}${a.release ? ` · ${esc(a.release)}` : ''}</div></div>${statusChip(a.status, waitsOn(a))}</div>
-    ${isActive(a) ? todoBar(a) : ''}${wait ? `<div class="why">${warn(waitsOn(a))}${esc(waitsOn(a))}</div>` : last ? `<div class="lastline" data-k="${last.kind}">${esc(shortLine(last))}</div>` : ''}
+  const held = pausedWait(a);
+  return `<a class="acard${ui.drawer?.id === a.id ? ' on' : ''}" data-s="${agStatus(a)}" href="${href('a', a.id)}"><div class="row gap8 top">${avatar(a.role)}<div class="grow"><b>${esc(pname(a.role))}</b> <span class="mono faint">${esc(a.id)}</span><div class="faint small two">${esc(jobText(a))}${a.release ? ` · ${esc(a.release)}` : ''}</div></div>${statusChip(agStatus(a), waitsOn(a))}</div>
+    ${isActive(a) ? todoBar(a) : ''}${wait ? `<div class="why">${warn(waitsOn(a))}${esc(waitsOn(a))}</div>` : held ? `<div class="why paused">${esc(waitsOn(a))}</div>` : last ? `<div class="lastline" data-k="${last.kind}">${esc(shortLine(last))}</div>` : ''}
     <div class="row gap12 faint small foot"><span>${spent(a)}</span>${money(a) ? `<span>${money(a)}</span>` : ''}${a.runs > 1 ? `<span>${a.runs} runs</span>` : ''}<span>${a.status === 'running' ? `active ${ago(a.last_output_at)}` : ago(a.ended_at ?? a.last_output_at)}</span></div></a>`;
 }
 function logOf(a) { return a.demo_log ?? ui.logs[a.id]?.lines ?? []; }
@@ -2944,10 +2964,10 @@ function drawer() {
   if (el.style.top !== top) el.style.top = top;
   if (el.style.maxHeight !== max) el.style.maxHeight = max;
   const why = waitsOn(a);
-  const head = `<div class="dhead">${avatar(a.role)}<div class="grow"><div class="row gap8"><b>${esc(pname(a.role))}</b><span class="mono faint">${esc(a.id)}</span>${statusChip(a.status, why)}</div>
+  const head = `<div class="dhead">${avatar(a.role)}<div class="grow"><div class="row gap8"><b>${esc(pname(a.role))}</b><span class="mono faint">${esc(a.id)}</span>${statusChip(agStatus(a), why)}</div>
       <div class="dsub">${a.release ? `<a href="${a.task ? href('r', a.release, 't', a.task) : href('r', a.release, 'thread')}">${esc(a.release)} · ${esc(jobText(a))}</a>` : esc(jobText(a))}</div></div><button class="iconbtn x" data-close aria-label="Close the session"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
     <div class="dfacts"><span>started ${clock(a.started_at)}</span><span>${spent(a)}</span>${money(a) ? `<span>${money(a)}</span>` : ''}${a.runs > 1 ? `<span>${a.runs} runs</span>` : ''}<span>last output ${ago(a.last_output_at)}</span></div>
-    ${why ? `<div class="why">${warn(why)}<span class="grow">${esc(why)}</span>${onYou(a) ? '<a class="btn primary small" href="#/chat">Answer</a>' : ''}</div>` : ''}
+    ${why && pausedWait(a) ? `<div class="why paused"><span class="grow">${esc(why)}</span></div>` : why ? `<div class="why">${warn(why)}<span class="grow">${esc(why)}</span>${onYou(a) ? '<a class="btn primary small" href="#/chat">Answer</a>' : ''}</div>` : ''}
     ${a.todo?.length ? `<div class="dtodo"><div class="row between"><b>Task list</b><span class="faint">${todoNow(a).d} of ${todoNow(a).n}${a.todo_at ? ` · ${ago(a.todo_at)}` : ''}</span></div>${todoList(a.todo)}</div>` : isActive(a) ? '<div class="dtodo faint small">No task list yet.</div>' : ''}
     ${a.summary && a.status !== 'running' ? `<div class="dsum">${clamp(`sum:${a.id}`, mdx(a.summary, a.release && rel(a.release)), a.summary.length > 260)}</div>` : ''}`;
   put($('#dtop'), head);

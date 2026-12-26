@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.10 Patch of 1.2.9</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.2.10 Patch of 1.2.9</h1>
+  <p class="sub">Patch · fixes F160: on a paused project an agent that waits to start or resume reads "Paused", never "Waits for a free place", and a pause with agents still running says "Pausing · N finishing".</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.10 Patch of 1.2.9" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The bug, the states table, the new labels, and how QAQC checks it.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>The owner paused a project. One developer had hit its run time limit, so it waited to be resumed, with no process.
+  The engine starts nothing while a project is paused, but the page drew that agent as active in the release thread's dock
+  and the agent view, amber, "Waits for a free place". The paused project looked like it was still working (F160).
+  The logo badge and the summary were already right (grey, running 0).</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Fixes</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>P Paused agents</td><td>On a paused project an agent with status queued or resume reads as paused everywhere it is drawn, is not drawn as working, and counts as no work.</td><td>P1-P6</td><td>F160</td><td>Gate</td></tr>
+      <tr><td>F Pausing with agents finishing</td><td>After Pause engine, while agents with a live process finish their run, the page says "Pausing · N finishing"; then "Paused".</td><td>F1-F2</td><td>F160 (related, owner's words)</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>Tests with the stand-ins, version, the old lib/, docs, the restart note.</td><td>T1, V1, W1, DOC, O1</td><td></td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <p>All are details inside the owner's bug report (M759: "shows as paused (e.g. 'Paused: resumes when the project starts'),
+  and the project's badges count no work"; "the page should say so (e.g. 'Pausing, 4 finishing')"), so no question went to them.</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Which agents count as "waiting to start or resume"?</td><td>Status queued (a job not started yet) and status resume (time limit, process died, usage limit, any resume due), with no live process. Both behave the same way here.</td></tr>
+      <tr><td>Their words on a paused project</td><td>resume: "Paused: resumes when the project starts". queued: "Paused: starts when the project starts". Status chip in release, task and agent views: "paused", grey (the --muted look of other idle chips), never amber, never "resume" or "queued".</td></tr>
+      <tr><td>The release thread's dock</td><td>A paused queued or resume agent is not drawn as an agent row in the dock. If at least one exists, the dock shows one grey line: "Paused: 1 agent resumes when the project starts" (N agents for more). No amber, no warning mark.</td></tr>
+      <tr><td>Agents that wait for the owner (room, question)</td><td>Unchanged: they really wait for the owner, and the room works while paused.</td></tr>
+      <tr><td>Agents with a live process after Pause</td><td>Unchanged rows (they are finishing). The state line reads "Pausing · N finishing" (N = agents with a live process, not counting room waiters), in Settings &gt; Engine and as the dock's first line. N = 0: "Paused". The badge stays grey paused, as today.</td></tr>
+      <tr><td>Start engine again</td><td>Within 2 s every label goes back to what a running project shows (for example "Waits for a free place" when there is no free place), no reload.</td></tr>
+      <tr><td>Where the change lives</td><td>web/ only: the engine already starts nothing while paused and the payload already carries the pause. No lib/ change, no restart for this patch.</td></tr>
+      <tr><td>Version and tag</td><td>A patch of an older minor: package.json "version" stays as the tree has it (1.3.3), never lower. The lead tags the build v1.2.10.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>States of an agent</h2>
+  <table>
+    <thead><tr><th>Agent status</th><th>Project running</th><th>Project paused</th><th>Counted as work when paused</th></tr></thead>
+    <tbody>
+      <tr><td>queued, no process</td><td>As today ("Waits for a free place" when no place)</td><td>"Paused: starts when the project starts", chip "paused", not a dock row</td><td>No</td></tr>
+      <tr><td>resume, no process</td><td>As today</td><td>"Paused: resumes when the project starts", chip "paused", not a dock row</td><td>No</td></tr>
+      <tr><td>running, live process</td><td>As today</td><td>As today; state line "Pausing · N finishing"</td><td>As today (the badge is grey paused)</td></tr>
+      <tr><td>waiting for the owner (room, question)</td><td>As today</td><td>As today</td><td>As today</td></tr>
+      <tr><td>done, failed, left</td><td>As today</td><td>As today</td><td>No</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row holds on <code>git archive &lt;build commit&gt;</code>, on a scratch engine
+  (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>) with the
+  placeholder projects Alpha, Beta (ids proja, projb) and the stand-ins <code>test/fake-claude.mjs</code>,
+  <code>test/brain.mjs</code>. The seed is F160's probe: Alpha set up, release 1.0.1 in build, engine paused,
+  A27 developer on T2 with status resume and no pid; plus A28 with status queued. Pages at 1440 px and 390 px.</p>
+
+  <h3>P Paused agents</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>#/r/1.0.1/thread: the dock has no row for A27 or A28 and no "Waits for a free place"; it shows one grey line "Paused: 2 agents resume when the project starts" (one agent: "Paused: 1 agent resumes when the project starts").</td><td>Seed; open the thread; read the dock text and colour after 4 s of ticks.</td><td>0 rows, 0 amber, the exact line</td></tr>
+      <tr><td>P2</td><td>#/a/A27 says "Paused: resumes when the project starts" exactly once and its state word is "paused"; #/a/A28 says "Paused: starts when the project starts" once. Neither says "Waits for a free place".</td><td>Open both agent views; count the phrases.</td><td>1 each; 0</td></tr>
+      <tr><td>P3</td><td>The release view (#/r/1.0.1), the task view of T2 and the DEV group list A27 and A28 with the chip "paused", grey; never "resume" or "queued".</td><td>Read every chip that names A27 or A28.</td><td>All "paused"</td></tr>
+      <tr><td>P4</td><td>No work counted: the logo badge is grey paused, Settings &gt; Engine reads "Paused" with "No agent is running.", the switcher row says "Paused", the home card's first pill is Paused, the running count is 0 in all 6 places.</td><td>Read each place.</td><td>All as stated</td></tr>
+      <tr><td>P5</td><td>Start engine: within 2 s, no reload, P1-P3 labels are gone and the page draws A27 and A28 as on 1.2.9 for a running project (dock rows, "Waits for a free place" while no place is free, or running once started). Pause again: P1-P3 hold again within 2 s.</td><td>Press Start engine, then Pause engine; time to the new text.</td><td>2 s each way</td></tr>
+      <tr><td>P6</td><td>Running project, nothing paused: the dock, agent view and chips for queued and resume agents read exactly as on 1.2.9.</td><td>Same seed with the engine running, team size 1, the one place held by a long fake-claude run.</td><td>Unchanged</td></tr>
+    </tbody>
+  </table>
+
+  <h3>F Pausing with agents finishing</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>F1</td><td>Alpha running with 2 stand-in agents mid-run (live process), one more in the room waiting for the owner. Pause engine: Settings &gt; Engine reads "Pausing · 2 finishing" and the dock's first line reads the same, within 2 s; the 2 agents' rows stay, the room waiter is not counted.</td><td>fake-claude runs that take 20 s; press Pause; read both places.</td><td>Exact text; 2 s</td></tr>
+      <tr><td>F2</td><td>When the last finishing agent's process ends, both places read "Paused" (and the dock's line goes, or becomes the P1 line if a resume or queued agent is left) within 2 s, no reload.</td><td>Wait for the runs to end; read both places.</td><td>2 s</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Build and ship</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>T1</td><td>New test/paused-agents.test.mjs with one case per row P1-P6, F1-F2, rendering web/app.js as the page draws it (lifted by name or rendered), never the real claude; waits are limits with no elapsed-time assert. test/releases-group.test.mjs stubs waitsOn, statusChip and other web/app.js helpers by name: keep those names, or the same task owns that test and changes the stub. The whole suite passes at normal priority.</td><td>Read the test; npm test.</td><td>Every row has a case; 0 failures</td></tr>
+      <tr><td>V1</td><td>npm test passes on a clean copy of the build commit; package.json "version" unchanged (1.3.3, never lower). The V1 task owns knowledge/releases/1.2.10/index.html, knowledge/releases/1.2.10/assets/walkthrough.html and knowledge/releases/1.2.10/assets/doc.css so the commit holds them.</td><td>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>W1</td><td>The patched web/ on the OLD lib/ the live engine runs (c40a68c): P1-P4 hold if its payload carries the pause; if a field the new labels need is absent there, the page draws as on 1.2.9; 0 console errors either way.</td><td>Build's web/ served by c40a68c's lib/ on a scratch engine with the P seed.</td><td>As stated; 0 errors</td></tr>
+      <tr><td>DOC</td><td>docs/projects.html, where it lists status lines and Settings &gt; Engine: on a paused project an agent waiting to start or resume reads "Paused: resumes when the project starts" (or "starts"), chip "paused", and counts as no work; after Pause, "Pausing · N finishing" until the running agents end, then "Paused".</td><td>Read the file.</td><td>Both points</td></tr>
+      <tr><td>O1</td><td>No restart for this patch (web/ is read live). After QAQC passes, the developer posts once in the 1.2.10 release thread: "1.2.10 is on the page already: a paused project now shows waiting agents as Paused, and Pausing · N finishing while agents end their run. No restart is needed for it; the restart 1.2.9 asked for is still due." The carried O1 rows from 1.2.9 (restart due) are not run again by this patch: their last text stands for the owner's next restart.</td><td>Read the post.</td><td>Once</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What the owner sees</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><strong>Alpha / 1.0.1 / Thread</strong>   (paused)</p>
+    <p>Lead · 1.0.1 build started</p>
+    <p>Dock: <span style="color:#8a8f98">Paused: 1 agent resumes when the project starts</span></p>
+    <p>Before 1.2.10: A27 T2 Fix the timeline · Waits for a free place (amber)</p>
+  </div>
+  <div class="desk">
+    <p><strong>Alpha / Settings &gt; Engine</strong></p>
+    <p>Engine · Pausing · 2 finishing</p>
+    <p>Developer A31 · T3 · 14 min · Read app.css</p>
+    <p>Developer A32 · T4 · 3 min · Run npm test</p>
+    <p>(both end) → Engine · Paused · No agent is running.</p>
+  </div>
+  <div class="desk">
+    <p><strong>Agent A27</strong> · paused</p>
+    <p>Developer · T2 Fix the timeline</p>
+    <p>Paused: resumes when the project starts</p>
+  </div>
+  <figcaption>Left: the dock on a paused project. Middle: Settings &gt; Engine right after Pause, then once the runs end. Right: the agent view of a timed-out developer on a paused project.</figcaption>
+  </figure>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Any change to lib/: the engine already starts nothing while paused. Uncommitted lib/ edits in the tree belong to no row of this patch.</li>
+    <li>Ending running agents at Pause: they still finish their run.</li>
+    <li>A new label for an engine that is Off (the page is offline then).</li>
+    <li>Other wording in the dock, agent view or chips for a running project.</li>
+  </ul>
+</main>
+</body>
+</html>
