@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.8</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.8</h1>
+  <p class="sub">1.2.8 "Patch of 1.2.6" · achieved · QAQC 3 of 3 aspects passed, 0 failures · F154 fixed · tagged v1.2.8 and pushed</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.8" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in four minutes: versions now continue from the one a project already has; the build went cleanly, the wait before it did not.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, 0 rejected</td></tr>
+    <tr><td>Time</td><td>13.2 h opened to achieved: queued 3.8 h, planning 7.9 h, tasking 3 min, build 26 min, QAQC 18 min, deploy 2 min, knowledge 41 min</td></tr>
+    <tr><td>Cost</td><td>$33.90: QAQC $10.30 (3 runs), Product Knowledge $10.01, build $6.73 (2 runs), plan $2.74, tasking $1.45, remarks $1.66, deploy $1.03</td></tr>
+    <tr><td>QAQC</td><td>Product expectation pass (36 of 36), code review and build pass, security and privacy pass; 0 failures</td></tr>
+    <tr><td>Thread</td><td>29 items: 6 developer decisions (all accepted, no rework), 6 lessons, 2 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk at deploy (restart due, 4 setups to redo)</td></tr>
+    <tr><td>Persona Memory</td><td>product owner +4, QAQC +3, main orch +2, task manager +2, developer 2 lines merged, +1 from this story</td></tr>
+  </table>
+
+  <figure class="mocks">
+  <div class="desk">
+    <p>queued    3.8 h  ######################</p>
+    <p>planning  7.9 h  ##############################################</p>
+    <p>tasking   3 min  .</p>
+    <p>build    26 min  ###</p>
+    <p>QAQC     18 min  ##</p>
+    <p>deploy    2 min  .</p>
+    <p>knowledge 41 min ####</p>
+  </div>
+  <figcaption>Where the 13.2 hours went: 11.7 h waiting before the build, about 1.5 h of work after it.</figcaption>
+  </figure>
+
+  <h2>Outcome</h2>
+  <p>F154 is fixed. <code>jo setup done --from 0.4.0</code> records the version a project already has, with the commit of tag
+  <code>v0.4.0</code> (else HEAD). The first feature opens 0.5.0; a first bug before any orch release opens patch 0.4.1
+  "Patch of 0.4.0" at once, graded against that commit. A bad form, a mismatched major, a project with a release or a repository
+  with no commit is refused before any git call, and nothing changes. Without <code>--from</code> nothing differs.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Plan</td><td>2 tasks side by side (engine; docs and Setup Agent brief), 0 added, both on the first attempt</td></tr>
+    <tr><td>Speed after planning</td><td>About 1.5 h from tasking to achieved</td></tr>
+    <tr><td>Product expectation</td><td>36 of 36 checks, including 0.14.3, 0.1.0 and 2.3.9 continuing</td></tr>
+    <tr><td>Security</td><td>35 hostile <code>--from</code> values refused with 0 git calls; 17 other callers refused; privacy 0 real hits</td></tr>
+    <tr><td>Test</td><td>test/setup-from.test.mjs fails 12 of 13 cases on the 1.2.7 lib</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>Waiting before the build</td><td>11.7 of 13.2 h (queued 3.8 h, planning 7.9 h for a $2.74 job)</td><td>Queued behind 1.2.7; in planning the agents hit the weekly usage limit, and the engine's idle check read only the last 64 KB of the log, where two 54 KB system lines hid the final answer, so sessions sat idle about 2 h per run</td></tr>
+    <tr><td>Choices the document left open</td><td>6 developer decisions, $1.66 of remark jobs, 0 rework</td><td>The row did not say how the version reaches git, what a first patch is as data, its QAQC line, or intake after it</td></tr>
+    <tr><td>Older bugs found outside the rows</td><td>2, sent to jo later</td><td>L1: <code>--from=0.4.0</code> (equals form) is dropped by jo; L2: the sidebar shows "5.6.0 planned" for a major 0 project</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Fix</th><th>Where</th></tr>
+    <tr><td>Idle sessions after the usage limit</td><td>A growing log tail (workTail) so a session that answered is closed at once, with a test; uncommitted, outside 1.2.8, live at the restart</td><td>main orch memory +2; lib/runner.mjs, test/idle-system-lines.test.mjs</td></tr>
+    <tr><td>6 open choices</td><td>A "continue from a recorded version" row says up front how the value reaches git and what a first patch is as data</td><td>product owner memory +4</td></tr>
+    <tr><td>Outside edits in the tree</td><td>Own lib/ files by exact name, never the folder; name the outside files for QAQC</td><td>task manager memory +2</td></tr>
+    <tr><td>Fast, clean grading</td><td>Three 40-minute recipes for expect, review and input-to-git security</td><td>QAQC memory +3</td></tr>
+    <tr><td>Long, cheap stages</td><td>The story checks main orch memory for a limit stall when a stage is long and cheap</td><td>task manager memory +1 (this story)</td></tr>
+  </table>
+  <p>Still not fixed: the engine restart due since 1.2.0, and L1 and L2.</p>
+
+  <h2>How the documents changed</h2>
+  <table>
+    <tr><th>Document</th><th>Change</th></tr>
+    <tr><td>Release document</td><td>F154 became rows F1 to F6 (must hold) and N1 to N6 (must not change), with 4 exact refusal texts; no change during the build</td></tr>
+    <tr><td>Product Knowledge</td><td>New row "A version of its own (1.2.8)"; 1.2.7 marked built, not achieved; versions, tags and history updated</td></tr>
+  </table>
+
+  <h2>What is next</h2>
+  <p>Patch 1.2.9 (the setup gate, F155 and F156) and patch 1.3.2 are queued; the product owner picks the next release.
+  For the owner: restart orch when convenient, then redo setup with <code>--from</code> on the 4 projects named at deploy.</p>
+</main>
+</body>
+</html>

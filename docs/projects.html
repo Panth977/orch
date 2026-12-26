@@ -160,10 +160,22 @@ every decision:</p>
   or achieved release of the project has another major, naming the newest one:
   <code>Major &lt;n&gt; does not match planned release &lt;version&gt;. Use --major &lt;m&gt;.</code> Nothing changes
   (setup stays open). With no release, any major from 0 to 999 is taken.</li>
-  <li><b>Old projects.</b> At the 1.2.7 restart every project with no setup record and a release or a set roadmap was
-  marked set up once (its major unchanged); the engine log has one line for each:
-  <code>setup migration: project &lt;id&gt; marked set up (it had releases or a roadmap)</code>. It runs at every load
-  and changes nothing the second time.</li>
+  <li><b>A new project starts with setup open</b> (1.2.9). <code>jo project create</code> (CLI and API) writes
+  <code>state.setup = { done: false }</code> for the new project before its first load. The home scope has no setup
+  record and gets none. A project brought in with an old <code>state.json</code> (import) goes through the migration
+  below like any state with no record.</li>
+  <li><b>Old projects.</b> At the restart onto 1.2.9 the engine gives every project with no setup record one, once
+  (its major unchanged). A project that already has a release or a set roadmap is marked set up; the engine log says
+  <code>setup migration: project &lt;id&gt; marked set up (it had releases or a roadmap)</code>. Every other project
+  with no record stays open (<code>setup { done: false }</code>); the engine log says
+  <code>setup migration: project &lt;id&gt; left open (no release or roadmap)</code>. A state that has a record, open
+  or done, is never changed: a second load writes no line and changes nothing, with no marker field and no copy of
+  the state.</li>
+  <li><b>Only <code>jo setup done</code> closes setup.</b> A roadmap or a release a project gains later, while setup is
+  open, never marks it set up, at any restart.</li>
+  <li><b>The home card.</b> While setup is open the project's home card says <b>needs setup</b> in place of the
+  release pill, whatever releases exist (a release planned, or releases achieved and then <code>jo setup reopen</code>);
+  the first pill (Paused, Running, ...) is unchanged. Once setup is done the release pill is back, without a reload.</li>
   <li><b>Reopen.</b> The owner can run <code>jo setup reopen</code> to bring the Setup Agent back: setup is open
   again, the lead refuses new features and bugs with the text above until <code>jo setup done</code>; a job that was
   running goes on.</li>

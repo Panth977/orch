@@ -84,6 +84,7 @@ test('live delivery into running sessions: room, R&D, Main agent, Setup, add to 
   createProject(home, { id: 'proja', name: 'Alpha', repo });
   const sdir = path.join(home, 'projects', 'proja', 'state');
   const st = openStore(sdir);
+  st.state.setup = { done: true }; // set up: the owner's feature is taken (1.2.7 G1; createProject leaves it open, 1.2.9 R1)
   Object.assign(st.state.roadmap, { n: 1, set_at: new Date().toISOString() }); // features go to feature jobs
   st.state.engine.paused = false;
   st.save();
@@ -315,6 +316,7 @@ test('A3a: a 64 KB message to a working agent: whole once, or resumed with it on
   createProject(home, { id: 'proja', name: 'Alpha', repo });
   const sdir = path.join(home, 'projects', 'proja', 'state');
   const st = openStore(sdir);
+  st.state.setup = { done: true }; // set up: the owner's feature is taken (1.2.7 G1; createProject leaves it open, 1.2.9 R1)
   Object.assign(st.state.roadmap, { n: 1, set_at: new Date().toISOString() });
   st.state.engine.paused = false;
   st.save();

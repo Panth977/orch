@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.9 Patch of 1.2.7</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.2.9 Patch of 1.2.7</h1>
+  <p class="sub">Patch · fixes F155 and F156: while setup is open the home card says "needs setup", and a project whose Setup Agent never finished stays open across every restart.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.9 Patch of 1.2.7" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The two failures, the fix for each, the states table, and how QAQC checks it.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.2.7 added the setup gate: until a project's setup is done, its lead takes no feature or bug. QAQC failed it on two
+  points. The home card showed the release instead of "needs setup" while setup was open (F155). And a project made on
+  1.2.7 is created with no setup record, which the load migration reads as an old project: if a roadmap or release
+  appears while setup is open, the next restart marks it set up and its Lead room takes features (F156).</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Fixes</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>H Home card</td><td>While setup is open the card's second pill is "needs setup", whatever releases exist; the release pill comes back once setup is done.</td><td>H1-H3</td><td>F155</td><td>Gate</td></tr>
+      <tr><td>R Every project has a setup record</td><td>jo project create writes setup { done: false }; the load migration gives every record-less project a record once; a roadmap or release gained later never marks a project set up.</td><td>R1-R5</td><td>F156</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>Tests with the stand-ins, version, docs, the restart note.</td><td>T1, T2, V1, W1, DOC, O1</td><td></td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <p>Both are details inside the owner's 1.2.7 gate ("until setup is done, a feature or bug never reaches the lead"), so no question went to them. F156's option A was settled in M645.</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>What does the home card show while setup is open and a release exists?</td><td>"needs setup" in the second pill's place; the release pill is not shown. Once setup is done the release pill is back, as in 1.2.6. The first pill (Paused, Running, ...) is unchanged.</td></tr>
+      <tr><td>What does a new project start with?</td><td>jo project create writes state.setup = { done: false } for the new project scope. The home scope has no setup record and gets none.</td></tr>
+      <tr><td>Which states does the load migration touch?</td><td>Only a project state with no setup record (missing or null). With a release or a set roadmap (roadmap.n or roadmap.set_at): marked set up, by 'migration', its major unchanged, the 1.2.7 S2 log line. Every other record-less project: setup { done: false } and one log line. A state that has a record is never changed.</td></tr>
+      <tr><td>A marker that the migration ran?</td><td>None. After the first load every project has a record, so the migration has nothing left to do: it stays idempotent with no marker field, no copy of the state.</td></tr>
+      <tr><td>Projects on the live engine</td><td>The live engine never ran the 1.2.7 lib/, so no record-less project made on 1.2.7 exists there. A live project with no record, no release and no roadmap was "fresh" on 1.2.6 too; it stays open, so nothing the owner sees changes for it.</td></tr>
+      <tr><td>Fixtures</td><td>demo/make.mjs fixtures carry their own setup record (as 1.2.7, M623); test fixtures that need a set-up project mark setup done in their seed.</td></tr>
+      <tr><td>Where the patch starts</td><td>From the tree as it is now (1.2.7 and 1.2.8 built, 1.2.8 achieved). package.json "version" stays as the tree has it (1.3.1), never lower. The lead tags the build v1.2.9; it also achieves 1.2.7.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row holds on <code>git archive &lt;build commit&gt;</code>, on a scratch engine
+  (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>) with the
+  placeholder projects Alpha, Beta (ids proja, projb), and the stand-ins <code>test/fake-claude.mjs</code>,
+  <code>test/brain.mjs</code>. Commands run through the engine with real tokens over HTTP.</p>
+
+  <h3>H Home card</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>H1</td><td>Home &gt; Projects, card of a project with setup open: the second pill reads "needs setup" in all three open states: (a) setup { done: false }, no release; (b) setup { done: false } + release 0.14.4 planned (build stage); (c) set up, releases achieved, then jo setup reopen. No release pill on the card in any of them.</td><td>Seed Alpha in each state; open home at 1440 px and 390 px; read the card's pills.</td><td>3 of 3 read "needs setup"</td></tr>
+      <tr><td>H2</td><td>Setup done: the card shows the release pill exactly as on 1.2.6 (for example "0.14.4 Build", "0.14.4 Achieved"); with no release and setup done, as on 1.2.6. After jo setup done on state (c) the card switches to the release pill within 2 s, no reload.</td><td>Same seeds, then jo setup done; read the card.</td><td>Release pill back; within 2 s</td></tr>
+      <tr><td>H3</td><td>The card, the summary flag (/api/state at home, alpha.setup) and the switcher row ("Setting up") agree in every state of H1 and H2.</td><td>Read all three per state.</td><td>Agree in all 5 states</td></tr>
+    </tbody>
+  </table>
+
+  <h3>R Every project has a setup record</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>jo project create (CLI and API) writes the new project's state.setup = { done: false } before the first load. The home state has no setup record.</td><td>Create proja; read its state.json and the home state.</td><td>Exact</td></tr>
+      <tr><td>R2</td><td>The owner's case (QAQC probe): proja made on the build, setup open, engine on. A product-owner job spawned with jo agent spawn runs jo roadmap set --n 2. Restart the engine twice. state.setup stays { done: false }; engine.log has no "marked set up" line for proja; chat.send "after restart" is refused with Setup isn't done yet (400) and no product-owner or intake job starts on the next tick.</td><td>Through the scratch engine over HTTP; read the state, engine.log, agents[].</td><td>Still open; 0 lines; refused; 0 jobs</td></tr>
+      <tr><td>R3</td><td>Same as R2 with a release in place of the roadmap (a release appears while setup is open), and with an intake that was running across the restart: still open after the restart, feature refused.</td><td>Seed and restart.</td><td>Still open; refused</td></tr>
+      <tr><td>R4</td><td>Load migration on record-less project states: old with a release, old with a roadmap only, and one with neither. The first two are marked set up with the 1.2.7 S2 line setup migration: project &lt;id&gt; marked set up (it had releases or a roadmap); the third gets setup { done: false } and one line setup migration: project &lt;id&gt; left open (no release or roadmap). A state that has a record (open or done) is not changed.</td><td>Seed 4 projects; start the engine; read states and engine.log.</td><td>2 set up, 1 open, 1 untouched; 3 lines</td></tr>
+      <tr><td>R5</td><td>Idempotent: restart the R4 engine; then give the "left open" project a roadmap and restart again. 0 new log lines, 0 state changes beyond the roadmap, no copy of the state, no marker field; the project stays open.</td><td>Diff the states; read engine.log.</td><td>0 changes; 0 lines; still open</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Build and ship</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>T1</td><td>test/setup-gate.test.mjs gains one case per row H1-H3 and R1-R5, through a scratch engine over HTTP with real tokens and the stand-ins, never the real claude. The H rows test web/app.js card() as the page draws it (lifted by name or rendered); waits are limits with no elapsed-time assert. Its existing S2 case ("1 open" fresh project left as it is) changes to expect the "left open" record and line.</td><td>Read the test; npm test.</td><td>Every row has a case; passes</td></tr>
+      <tr><td>T2</td><td>The whole suite passes. Every existing test that creates a project with jo project create and then sends a feature without setup done already expects the 1.2.7 refusal or marks setup done; any test that relied on setup null after create is changed, none deleted. The task manager greps test/ for project create and setup and gives each file found to a task by name.</td><td>npm test on the build.</td><td>0 failures</td></tr>
+      <tr><td>V1</td><td>npm test passes on a clean copy of the build commit; package.json "version" unchanged (never lower). The V1 task owns knowledge/releases/1.2.9/index.html, knowledge/releases/1.2.9/assets/walkthrough.html and knowledge/releases/1.2.9/assets/doc.css so the commit holds them.</td><td>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>W1</td><td>The patched web/ on the OLD lib/ the live engine runs (c40a68c): home cards look as on 1.2.6 (its summary flag is the 1.2.6 guess, which is never true beside a release), 0 console errors.</td><td>Build's web/ served by c40a68c's lib/ on a scratch engine; open home with a fresh project and one with releases.</td><td>As on 1.2.6; 0 errors</td></tr>
+      <tr><td>DOC</td><td>docs/projects.html (The Setup Agent): a new project starts with setup open; at the restart old projects with a release or roadmap are marked set up and every other project without a record stays open (both lines named); a roadmap or release gained later never closes setup; the home card says "needs setup" while setup is open, whatever releases exist. docs/architecture.html: the test/setup-gate.test.mjs row also names the home card and the record on create.</td><td>Read both files.</td><td>Every point</td></tr>
+      <tr><td>O1</td><td>After QAQC passes, the owner is told once in the main room and once in the 1.2.9 release thread, exactly: "1.2.9 finishes 1.2.7: a project's lead takes features and bugs only after its setup is done, and the home card says needs setup until then. This needs a restart: restart orch when convenient, then reload every open orch tab. At the restart every project that already has a release or a roadmap is marked set up once, and every other project without a setup record stays open (engine.log names each one); 1.2.8 lets a project continue its own version; the 1.3.x code already in the tree renames a stored talk field once, and agent sessions run at a lower CPU priority." Then 1.2.8 O1's per-project lines if it has not run. This replaces 1.2.7 O1 and every O1 carried before it. The team never restarts the engine (no jo up, jo down, jo install, launchctl or kill).</td><td>Read both posts.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What the owner sees</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><strong>Home &gt; Projects</strong></p>
+    <p>Alpha · Paused · needs setup   (setup open, release 0.14.4 planned)</p>
+    <p>Beta · Paused · 0.14.4 Achieved   (setup done)</p>
+    <p>Gamma · Paused · needs setup   (reopened, releases achieved)</p>
+  </div>
+  <div class="desk">
+    <p>$ jo project create proja</p>
+    <p>setup: { "done": false }</p>
+    <p>(roadmap set while open, engine restarted twice)</p>
+    <p>$ jo chat 'after restart'</p>
+    <p>Setup isn't done yet</p>
+  </div>
+  <figcaption>Left: home cards in three states, "needs setup" whenever setup is open. Right: a new project stays open across restarts, and its lead refuses features.</figcaption>
+  </figure>
+
+  <h3>States of a project</h3>
+  <table>
+    <thead><tr><th>Stored state</th><th>After load</th><th>Home card second pill</th><th>Feature to the lead</th></tr></thead>
+    <tbody>
+      <tr><td>Made by jo project create</td><td>setup { done: false }</td><td>needs setup</td><td>Refused</td></tr>
+      <tr><td>setup { done: false } + roadmap or release</td><td>Unchanged</td><td>needs setup</td><td>Refused</td></tr>
+      <tr><td>Set up, then reopened, with releases</td><td>Unchanged</td><td>needs setup</td><td>Refused</td></tr>
+      <tr><td>Set up</td><td>Unchanged</td><td>Release pill (as 1.2.6)</td><td>Taken</td></tr>
+      <tr><td>No record + release or roadmap (old)</td><td>Set up, once, log line</td><td>Release pill</td><td>Taken</td></tr>
+      <tr><td>No record, nothing else</td><td>setup { done: false }, once, log line</td><td>needs setup</td><td>Refused</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Interfaces</h2>
+  <table>
+    <thead><tr><th>Interface</th><th>Written by</th><th>Read by</th><th>Shape</th></tr></thead>
+    <tbody>
+      <tr><td>state.setup on create</td><td>lib/projects.mjs createProject</td><td>lib/store.mjs migration and the 1.2.7 setupOpen helper</td><td>{ done: false } for project scopes only</td></tr>
+      <tr><td>Migration log line</td><td>lib/store.mjs</td><td>engine.log, QAQC</td><td>setup migration: project &lt;id&gt; left open (no release or roadmap)</td></tr>
+      <tr><td>Home card pill</td><td>web/app.js card()</td><td>The owner</td><td>Reads the summary's setup flag first, then the release</td></tr>
+    </tbody>
+  </table>
+  <p>The two fixes share no file (F155: web/app.js; F156: lib/projects.mjs, lib/store.mjs), so they build side by side; test/setup-gate.test.mjs is shared and goes to one task.</p>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>Any other change to the gate's texts or routes (1.2.7 G and I rows stay as built).</li>
+    <li>The --from rules of 1.2.8 (stay as achieved).</li>
+    <li>Any web/ change beyond the home card's pill. Known, not 1.2.9 failures: what jo later holds for 1.2.x.</li>
+    <li>Restarting the engine: the owner does it after O1.</li>
+  </ul>
+</main>
+</body>
+</html>

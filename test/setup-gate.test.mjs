@@ -1,16 +1,23 @@
 // 1.2.7 setup gate through a scratch engine: chat.send, jo chat, the API and R&D approve refused while setup is open,
 // decide() starts no intake, the migration, jo setup reopen, the major rule, the jo start note, one intake at a time
-// (G1-G6, S1-S5, I1, M1, J1). One engine on its own ORCH_HOME and ports, the stand-in test/fake-claude.mjs, never the
+// (G1-G6, S1-S5, I1, M1, J1); 1.2.9: the home card says needs setup while setup is open (H1-H3, as web/app.js draws
+// it, lifted by name), every project has a setup record from its creation and a record-less one gets one once (R1-R5). One engine on its own ORCH_HOME and ports, the stand-in test/fake-claude.mjs, never the
 // real claude; every call goes through jo or HTTP with real tokens: the owner tokenless from this machine (the page's
 // Origin on POSTs), the Setup Agent's and an R&D thread's tokens, on /p/<id>/api/cmd and, for a token, /api/cmd.
 // Projects (placeholders):
-//   proja Alpha    fresh (no setup record): G1, G2, G4, J1; its R&D thread R1 writes to Beta (G5)
-//   projb Beta     fresh: the R&D message waits until its setup is done (G5)
+//   proja Alpha    no setup record (as a project made before 1.2.9): left open by the load (S2), G1, G2, G4, J1; its
+//                  R&D thread R1 writes to Beta (G5)
+//   projb Beta     fresh (setup { done: false } from createProject): the R&D message waits until its setup is done (G5)
 //   projg Gamma    no setup record, an owner feature and an R&D bug stored new, running: G3, then G6
 //   proji Iota     set up, no release: I1 (one intake at a time), J1 on a set-up project
 //   projs1a..d     the four F151 states with a setup record (S1); projold1, projold2 old projects with no record (S1, S2)
 //   projm Mu       major 0, 0.14.3 achieved and 0.14.4 planned, setup not finished, its Setup Agent: M1
 //   projn Nu       fresh, no release, its Setup Agent: any major (M1)
+//   projh1a..c     setup open: no release, 0.14.4 in build, set up + 0.14.4 achieved then reopened (H1, H2, H3)
+//   projh2a, h2b   set up: 0.14.4 in build, 0.14.4 achieved (H2, H3)
+//   projr2, r3a    made on the build, setup open, running: a spawned product-owner job sets a roadmap / starts a
+//                  release (R2, R3); projr3b set up, an intake runs across a restart after jo setup reopen (R3)
+// R4 and R5 run on an engine of their own with four seeded projects.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,6 +27,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { createProject } from '../lib/projects.mjs';
 import { makeRelease, openStore } from '../lib/store.mjs';
 import { markOff } from '../lib/runner.mjs';
@@ -39,6 +47,33 @@ const R2 = (name) => `Setup isn't done yet in ${name}. Approve this again once i
 const R3 = 'Major 1 does not match planned release 0.14.4. Use --major 0.';
 const R4 = "Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done.";
 const R5 = (id) => `setup migration: project ${id} marked set up (it had releases or a roadmap)`;
+// 1.2.9 (its release document, typed here): the line for a record-less project with neither, and the card pill.
+const LEFT_OPEN = (id) => `setup migration: project ${id} left open (no release or roadmap)`;
+const NEEDS_SETUP = 'needs setup';
+
+// The home card and the switcher line as the page draws them: projectsView() and projectLine() read out of web/app.js
+// by name into a vm (as test/page-design.test.mjs), fed the engine's own home summary.
+const APP = fs.readFileSync(path.join(HERE, '../web/app.js'), 'utf8');
+function pick(name) {
+  const f = APP.match(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  if (f) return APP.slice(f.index, APP.indexOf('\n}\n', f.index) + 2);
+  const c = APP.match(new RegExp(`^const ${name} = .*;(?: \\/\\/.*)?$`, 'm'));
+  if (c) return c[0];
+  throw new Error(`no ${name} in web/app.js`);
+}
+const PAGE = (() => {
+  const names = ['esc', 'SHORT', 'stageChip', 'cap99', 'agentsWord', 'badgeState', 'homeCounts', 'waitLine', 'projectState', 'projectsView', 'projectLine'];
+  const g = vm.createContext({ Number, String, Set, Map, JSON, Math, Array, Object, encodeURIComponent, crumbs: () => {}, ui: { offline: false }, PLUS: '+', usd: (n) => `$${n}`, logoBadge: () => '', data: { projects: [] } });
+  vm.runInContext(`${names.map(pick).join('\n')}\n${names.map((n) => `this.${n} = ${n};`).join('\n')}`, g);
+  return g;
+})();
+/** The pills of a project's home card, as text, in order (the first is the engine state). */
+function cardPills(summary) {
+  PAGE.data.projects = [summary];
+  const html = PAGE.projectsView();
+  const meta = html.match(/<div class="row gap8 wrap pmeta">([\s\S]*?)<\/div>\n/)[1];
+  return [...meta.matchAll(/<span class="pill[^"]*">([\s\S]*?)<\/span>(?=<span class="pill|$)/g)].map((m) => m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+}
 const ONLY_OWNER_DECIDES = 'Only the owner can decide an R&D message, on the page.';
 
 // A new connection per request: spawnSync (jo) blocks this process, and a kept-alive socket the engine closed
@@ -76,7 +111,7 @@ function scratch() {
     fn?.(st.state);
     st.save();
   };
-  seed('proja', 'Alpha', (s) => { s.rnd.sessions.push(session('R1', 'Check the numbers', 'tok-rnd')); s.rnd.seq.session = 1; });
+  seed('proja', 'Alpha', (s) => { delete s.setup; s.rnd.sessions.push(session('R1', 'Check the numbers', 'tok-rnd')); s.rnd.seq.session = 1; });
   seed('projb', 'Beta');
   seed('projg', 'Gamma', (s) => {
     s.engine.paused = false; // the engine ticks it from the start: nothing may start while setup is open (G3)
@@ -89,8 +124,8 @@ function scratch() {
   seed('projs1b', 'S1 release', (s) => { s.setup = { done: false }; s.releases.push(rel('1.0.0', 'achieved')); });
   seed('projs1c', 'S1 reopened', (s) => { s.setup = { done: false, at: now, by: 'owner', summary: null, reopened_at: now }; s.releases.push(rel('1.0.0', 'achieved')); });
   seed('projs1d', 'S1 set up', (s) => { s.setup = { done: true, at: now, by: 'owner', summary: null }; });
-  seed('projold1', 'Old release', (s) => { s.major = 2; s.releases.push(rel('2.0.0', 'achieved')); }, { major: 2 });
-  seed('projold2', 'Old roadmap', (s) => { s.roadmap = { n: 2, set_at: now, note: null }; });
+  seed('projold1', 'Old release', (s) => { delete s.setup; s.major = 2; s.releases.push(rel('2.0.0', 'achieved')); }, { major: 2 });
+  seed('projold2', 'Old roadmap', (s) => { delete s.setup; s.roadmap = { n: 2, set_at: now, note: null }; });
   seed('projm', 'Mu', (s) => {
     s.major = 0;
     s.setup = { done: false };
@@ -99,12 +134,28 @@ function scratch() {
     s.rnd.seq.session = 1;
   }, { major: 0 });
   seed('projn', 'Nu', (s) => { s.rnd.sessions.push(session('R1', 'Setup', 'tok-nsetup', { role: 'setup' })); s.rnd.seq.session = 1; });
+  const done = { done: true, at: now, by: 'owner', summary: null };
+  seed('projh1a', 'H1 open');
+  seed('projh1b', 'H1 open release', (s) => { s.major = 0; s.releases.push(rel('0.14.4', 'build')); }, { major: 0 });
+  seed('projh1c', 'H1 reopened', (s) => { s.major = 0; s.setup = { ...done }; s.releases.push(rel('0.14.4', 'achieved')); }, { major: 0 });
+  seed('projh2a', 'H2 build', (s) => { s.major = 0; s.setup = { ...done }; s.releases.push(rel('0.14.4', 'build')); }, { major: 0 });
+  seed('projh2b', 'H2 achieved', (s) => { s.major = 0; s.setup = { ...done }; s.releases.push(rel('0.14.4', 'achieved')); }, { major: 0 });
+  seed('projr2', 'R2 roadmap', (s) => { s.engine.paused = false; });
+  seed('projr3a', 'R3 release', (s) => { s.engine.paused = false; });
+  seed('projr3b', 'R3 intake', (s) => { s.setup = { ...done }; s.engine.paused = false; });
   fs.mkdirSync(path.join(dir, 'repos', 'proja-rnd', 'R1'), { recursive: true });
   // The stand-in: proji's and projg's first intake set a roadmap and ask for a release before they end (I1, G6);
   // every other session waits until the test ends (it exits with its engine).
   const plan = path.join(dir, 'plan.json');
   const intake = [['roadmap', 'set', '--n', '1'], ['release', 'start', '--title', 'First', '--goal', 'g']];
-  fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(200).fill('hang'), by: { 'proji-A1': [{ do: 'live', ms: 20_000, jo: intake }], 'projg-A1': [{ do: 'done', jo: intake }] } }));
+  // R2, R3: the spawned product-owner jobs set a roadmap or start a release with their own tokens; projr3b's intake
+  // runs on after jo setup reopen and sets a roadmap and starts a release, then the engine restarts twice.
+  fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(200).fill('hang'), by: {
+    'proji-A1': [{ do: 'live', ms: 20_000, jo: intake }], 'projg-A1': [{ do: 'done', jo: intake }],
+    'projr2-A1': [{ do: 'done', jo: [['roadmap', 'set', '--n', '2']] }],
+    'projr3a-A1': [{ do: 'done', jo: [['release', 'start', '--title', 'First', '--goal', 'g']] }],
+    'projr3b-A1': [{ do: 'live', ms: 6_000, jo: intake }],
+  } }));
   return { dir, home, plan, clone: path.join(dir, 'repos', 'proja-rnd', 'R1') };
 }
 
@@ -180,17 +231,17 @@ test('1.2.7 setup gate: G1-G6, S1-S5, I1, M1, J1 on a scratch engine', { timeout
 
   on(await engineOn(home, plan));
   try {
-    await t.test('S2: the load marks the two old projects set up, majors unchanged, one log line each; the fresh one stays open', async () => {
+    await t.test('S2: the load marks the two old projects set up, majors unchanged, one log line each; the record-less one with neither is left open with its line', async () => {
       for (const [id, major] of [['projold1', 2], ['projold2', 1]]) {
         const s = await state(id);
         assert.equal(s.setup?.done, true, id);
         assert.equal(s.setup.major, undefined, `${id}: the migration sets no major`);
         assert.equal(s.major, major, `${id}: major unchanged`);
       }
-      assert.equal((await state('proja')).setup ?? null, null, 'proja (fresh) is left alone');
+      assert.deepEqual((await state('proja')).setup, { done: false }, 'proja (no record, neither) gets setup { done: false }');
       assert.deepEqual((await state('projm')).setup, { done: false }, 'a project with a setup record is never changed');
-      const lines = await until('2 migration lines', () => { const l = r5Lines(); return l.length >= 2 && l; });
-      assert.deepEqual(lines.map((l) => l.replace(/^.*?setup migration: /, 'setup migration: ')).sort(), [R5('projold1'), R5('projold2')]);
+      const lines = await until('3 migration lines', () => { const l = r5Lines(); return l.length >= 3 && l; });
+      assert.deepEqual(lines.map((l) => l.replace(/^.*?setup migration: /, 'setup migration: ')).sort(), [LEFT_OPEN('proja'), R5('projold1'), R5('projold2')]);
     });
 
     await t.test('S3: a restart migrates nothing again: no change, no new line, no copy, no marker field', async () => {
@@ -223,6 +274,63 @@ test('1.2.7 setup gate: G1-G6, S1-S5, I1, M1, J1 on a scratch engine', { timeout
       assert.equal(a.setupOpen, true);
       assert.equal((await payload('proji')).setupOpen, false);
       assert.equal('setupOpen' in (await (await fetch(`${ROOT}/api/state`)).json()), false, 'home has no setup');
+    });
+
+    // 1.2.9 H: the five states of the home card, from the engine's own home summary drawn by web/app.js.
+    const HIDS = ['projh1a', 'projh1b', 'projh1c', 'projh2a', 'projh2b'];
+    const second = async (id) => cardPills(await homeCard(id))[1];
+    await t.test('H1: the second pill reads needs setup in the three open states, no release pill in any', async () => {
+      assert.equal(jo(['setup', 'reopen'], { id: 'projh1c' }).status, 0);
+      for (const id of ['projh1a', 'projh1b', 'projh1c']) {
+        const pills = cardPills(await homeCard(id));
+        assert.equal(pills[1], NEEDS_SETUP, `${id}: ${JSON.stringify(pills)}`);
+        assert.equal(pills[0], 'Paused', `${id}: the first pill is unchanged`);
+        assert.ok(!pills.some((x) => /0\.14\.4/.test(x)), `${id}: no release pill: ${JSON.stringify(pills)}`);
+      }
+      assert.equal((await homeCard('projh1b')).release?.id, '0.14.4', 'the summary carries the release beside the open setup');
+    });
+
+    await t.test('H2: set up, the release pill as 1.2.6; jo setup done on the reopened one switches its card within 2 s', async () => {
+      assert.equal(await second('projh2a'), '0.14.4 Build');
+      assert.equal(await second('projh2b'), '0.14.4 Achieved');
+      assert.equal(cardPills({ id: 'x', name: 'X', enabled: true, paused: true, setup: false, release: null })[1], 'no release yet');
+      const r = jo(['setup', 'done', '--major', '0', '--summary', 'set up again'], { id: 'projh1c' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(await until('the card shows the release', async () => (await second('projh1c')) === '0.14.4 Achieved', 2000), true);
+      assert.equal(jo(['setup', 'reopen'], { id: 'projh1c' }).status, 0); // back to the third open state for H3
+      assert.equal(await until('needs setup again', async () => (await second('projh1c')) === NEEDS_SETUP, 2000), true);
+    });
+
+    await t.test('H3: card, home summary setup, payload and the switcher line agree in all 5 states', async () => {
+      const want = { projh1a: true, projh1b: true, projh1c: true, projh2a: false, projh2b: false };
+      for (const id of HIDS) {
+        const sum = await homeCard(id);
+        assert.equal(sum.setup, want[id], `${id}: home summary setup`);
+        assert.equal((await payload(id)).setupOpen, want[id], `${id}: payload setupOpen`);
+        assert.equal(cardPills(sum)[1] === NEEDS_SETUP, want[id], `${id}: card`);
+        assert.equal(PAGE.projectLine(sum) === 'Setting up', want[id], `${id}: switcher row`);
+      }
+    });
+
+    await t.test('R1: jo project create and POST project.create write setup { done: false } before any load; home has no setup key', async () => {
+      const mk = (id) => { const r = path.join(dir, 'repos', id); fs.mkdirSync(r, { recursive: true }); return r; };
+      let r = jo(['project', 'create', '--name', 'R1 cli', '--repo', mk('r1cli')]);
+      assert.equal(r.status, 0, r.stderr);
+      const cli = JSON.parse(r.stdout).id;
+      const api = await cmd(ROOT, 'project.create', { name: 'R1 api', repo: mk('r1api') });
+      assert.equal(api.status, 200, JSON.stringify(api.body));
+      for (const id of [cli, api.body.result.id]) {
+        await until(`${id} loaded`, async () => (await fetch(`${P(id)}/api/state`)).ok);
+        const disk = JSON.parse(fs.readFileSync(path.join(home, 'projects', id, 'state', 'state.json'), 'utf8'));
+        assert.deepEqual(disk.setup, { done: false }, id);
+        assert.deepEqual((await state(id)).setup, { done: false }, `${id} as loaded`);
+        assert.equal(r5Lines().filter((l) => l.includes(`project ${id} `)).length, 0, `${id}: the load found its record, no migration line`);
+        assert.equal(fs.readdirSync(path.join(home, 'projects', id, 'state')).filter((f) => /^state\.pre-/.test(f)).length, 0, `${id}: no state copy`);
+      }
+      assert.equal('setup' in JSON.parse(fs.readFileSync(path.join(home, 'home', 'state.json'), 'utf8')), false, 'home state: no setup key');
+      // createProject alone, no engine: the record is on disk at once.
+      const p = createProject(path.join(dir, 'home-r1'), { id: 'r1lib', name: 'R1 lib', repo: mk('r1lib') });
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'home-r1', 'projects', p.id, 'state', 'state.json'), 'utf8')).setup, { done: false });
     });
 
     await t.test('J1: jo start on a fresh project prints the note on its own line; the API result has it; a set-up project has none', async () => {
@@ -361,6 +469,65 @@ test('1.2.7 setup gate: G1-G6, S1-S5, I1, M1, J1 on a scratch engine', { timeout
       assert.equal(r.status, 200, JSON.stringify(r.body));
       assert.equal((await state('projn')).setup.major, 5);
     });
+
+    // 1.2.9 R2, R3: two restarts each; nothing marks a project made on the build set up, the feature stays refused.
+    // On the same port: a session that runs across the restart keeps its JO_URL (R3).
+    const restart = async () => {
+      eng.kill('SIGTERM');
+      await eng.done;
+      const next = engine(home, port, plan);
+      await until('the engine on the same port', async () => (await (await fetch(`${P('proja')}/api/state`)).json()).state.engine.pid === next.pid);
+      on({ eng: next, port });
+    };
+    const markedFor = (id) => r5Lines().filter((l) => l.endsWith(R5(id))).length;
+    const ticks = async (id, n) => { let seen = (await state(id)).engine.heartbeat_at; for (let i = 0; i < n; i++) seen = await until(`${id} tick ${i + 1}`, async () => { const h = (await state(id)).engine.heartbeat_at; return h !== seen && h; }); };
+    const stillOpen = async (id, what) => {
+      assert.equal((await state(id)).setup.done, false, `${id}: ${what}: setup stays open`);
+      assert.equal(markedFor(id), 0, `${id}: no marked set up line`);
+      refusedApi(`${id} chat.send`, await cmd(P(id), 'chat.send', { text: 'after restart', kind: 'feature' }), R1);
+      const before = (await state(id)).agents.length;
+      await ticks(id, 2);
+      const s = await state(id);
+      assert.equal(s.agents.length, before, `${id}: no job starts on the next ticks`);
+      assert.equal(s.agents.filter((a) => a.job === 'intake' && a.chat && s.chat.find((m) => m.id === a.chat)?.text === 'after restart').length, 0);
+    };
+
+    await t.test('R2: a spawned product-owner job sets a roadmap while setup is open; two restarts: still open, feature refused, no job', async () => {
+      const r = jo(['agent', 'spawn', '--role', 'product-owner', '--prompt', 'Plan the roadmap'], { id: 'projr2' });
+      assert.equal(r.status, 0, r.stderr);
+      await until('the roadmap set by A1', async () => { const s = await state('projr2'); return s.roadmap.n === 2 && s.agents.find((a) => a.id === 'A1')?.status === 'done'; });
+      assert.deepEqual((await state('projr2')).setup, { done: false });
+      for (let i = 1; i <= 2; i++) {
+        await restart();
+        assert.deepEqual((await state('projr2')).setup, { done: false }, `restart ${i}`);
+        assert.equal((await state('projr2')).roadmap.n, 2);
+      }
+      await stillOpen('projr2', 'after 2 restarts');
+      const s = await state('projr2');
+      assert.deepEqual(s.agents.map((a) => [a.id, a.role, a.job]), [['A1', 'product-owner', 'fix']], '0 product-owner or intake jobs beside the spawned one');
+    });
+
+    await t.test('R3: a release appears while setup is open, and an intake sets one after reopen, then two restarts: still open, feature refused', async () => {
+      let r = jo(['agent', 'spawn', '--role', 'product-owner', '--prompt', 'Start the first release'], { id: 'projr3a' });
+      assert.equal(r.status, 0, r.stderr);
+      await until('the release started by A1', async () => (await state('projr3a')).releases.length === 1);
+      r = jo(['chat', 'Build me the product'], { id: 'projr3b' });
+      assert.equal(r.status, 0, r.stderr);
+      const a1 = await until('the intake running', async () => (await state('projr3b')).agents.find((a) => a.job === 'intake' && a.status === 'running' && a.pid));
+      assert.equal(jo(['setup', 'reopen'], { id: 'projr3b' }).status, 0);
+      // The intake, still running after the reopen, sets a roadmap and starts a release with its own token; the restart
+      // follows at once, while its session is still in flight.
+      await until('the intake set a roadmap and a release', async () => { const s = await state('projr3b'); return s.roadmap.n === 1 && s.releases.length === 1; }, 60_000);
+      assert.equal((await state('projr3b')).setup.done, false, 'reopened: open while the intake set them');
+      await restart();
+      await restart();
+      for (const id of ['projr3a', 'projr3b']) await stillOpen(id, 'after 2 restarts');
+      const s = await state('projr3b');
+      assert.equal(s.agents.filter((a) => a.job === 'intake').length, 1, 'no second intake');
+      assert.equal(s.agents.find((a) => a.job === 'intake').id, a1.id);
+      assert.equal((await state('projr3a')).setup.done, false);
+      assert.deepEqual((await state('projr3a')).setup, { done: false });
+    });
   } finally {
     eng.kill('SIGTERM');
     await eng.done;
@@ -370,5 +537,94 @@ test('1.2.7 setup gate: G1-G6, S1-S5, I1, M1, J1 on a scratch engine', { timeout
     for (const pid of left) { try { process.kill(pid, 'SIGKILL'); } catch {} }
     fs.rmSync(dir, { recursive: true, force: true });
     assert.deepEqual(left, [], 'no stand-in outlives its engine');
+  }
+});
+
+// 1.2.9 R4, R5 on an engine of their own: four seeded projects, one load gives each record-less one a record once.
+test('1.2.9 R4, R5: every record-less project gets a setup record once, with its line; restarts change nothing', { timeout: 180_000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-setup-rec-'));
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  const now = new Date().toISOString();
+  const sdir = (id) => path.join(home, 'projects', id, 'state');
+  const disk = (id) => JSON.parse(fs.readFileSync(path.join(sdir(id), 'state.json'), 'utf8'));
+  const seed = (id, fn) => {
+    const repo = path.join(dir, 'repos', id);
+    fs.mkdirSync(repo, { recursive: true });
+    createProject(home, { id, name: id, repo });
+    const s = disk(id);
+    fn(s);
+    fs.writeFileSync(path.join(sdir(id), 'state.json'), JSON.stringify(s, null, 2));
+  };
+  seed('r4rel', (s) => { delete s.setup; s.releases.push({ ...makeRelease({ id: '1.0.0', title: 'One' }), stage: 'achieved', stages: { achieved: { started_at: now, ended_at: null } }, story: { video: 'story.html', text: 'done', at: now }, next_asked: true }); });
+  seed('r4road', (s) => { delete s.setup; s.roadmap = { n: 2, set_at: now, note: null }; });
+  seed('r4none', (s) => { delete s.setup; });
+  seed('r4rec', (s) => { s.setup = { done: false }; s.roadmap = { n: 3, set_at: now, note: null }; });
+  const plan = path.join(dir, 'plan.json');
+  fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(20).fill('hang'), by: {} }));
+  const logLines = () => { try { return fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => l.includes('setup migration: ')).map((l) => l.replace(/^.*?setup migration: /, 'setup migration: ')); } catch { return []; } };
+  const IDS = ['r4rel', 'r4road', 'r4none', 'r4rec'];
+  let eng;
+  const start = async () => {
+    for (let i = 0; i < 6; i++) {
+      const port = await freePort();
+      eng = engine(home, port, plan);
+      let gone = false;
+      eng.done.then(() => { gone = true; });
+      const end = Date.now() + 60_000;
+      while (!gone && Date.now() < end) {
+        try { if ((await (await fetch(`http://127.0.0.1:${port}/p/r4rec/api/state`)).json()).state.engine.pid === eng.pid) return; } catch {}
+        await sleep(150);
+      }
+      eng.kill('SIGTERM');
+      await eng.done;
+    }
+    throw new Error('the scratch engine did not start');
+  };
+  const stop = async () => { eng.kill('SIGTERM'); await eng.done; };
+  // What a restart may not change: the setup record, roadmap, releases, the keys and the files of each state.
+  const snap = () => Object.fromEntries(IDS.map((id) => { const s = disk(id); return [id, { setup: s.setup ?? null, roadmap: s.roadmap, releases: s.releases.map((r) => r.id), keys: Object.keys(s).sort(), files: fs.readdirSync(sdir(id)).filter((x) => !x.endsWith('.tmp')).sort() }]; }));
+  try {
+    await start();
+    await t.test('R4: 2 set up with their line, 1 left open with its line, 1 with a record unchanged; exactly 3 lines', async () => {
+      await stop();
+      assert.deepEqual(logLines().sort(), [LEFT_OPEN('r4none'), R5('r4rel'), R5('r4road')]);
+      for (const id of ['r4rel', 'r4road']) {
+        const s = disk(id);
+        assert.equal(s.setup.done, true, id);
+        assert.equal(s.setup.by, 'migration', id);
+        assert.equal(s.major, 1, `${id}: major unchanged`);
+      }
+      assert.deepEqual(disk('r4none').setup, { done: false });
+      assert.deepEqual(disk('r4rec').setup, { done: false }, 'a record is never changed, roadmap or not');
+    });
+
+    await t.test('R5: a restart adds no line and changes nothing; a roadmap on the left-open one changes only the roadmap, it stays open', async () => {
+      let before = snap();
+      let lines = logLines().length;
+      await start();
+      await stop();
+      assert.equal(logLines().length, lines, '0 new lines');
+      assert.deepEqual(snap(), before, '0 state changes');
+      const s = disk('r4none');
+      s.roadmap = { n: 2, set_at: now, note: null };
+      fs.writeFileSync(path.join(sdir('r4none'), 'state.json'), JSON.stringify(s, null, 2));
+      before = snap();
+      lines = logLines().length;
+      await start();
+      await stop();
+      assert.equal(logLines().length, lines, '0 new lines');
+      assert.deepEqual(snap(), before, 'only the roadmap changed (written before the restart)');
+      assert.deepEqual(disk('r4none').setup, { done: false }, 'it stays open');
+      for (const id of IDS) {
+        assert.deepEqual(fs.readdirSync(sdir(id)).filter((f) => /^state\..*\.json$/.test(f) && !/^state\.pre-1\.1\.0\.json$/.test(f)), [], `${id}: no state copy for the setup record`);
+        assert.ok(!JSON.stringify(Object.keys(disk(id))).match(/setup_?migrat/i), `${id}: no marker field`);
+        assert.deepEqual(Object.keys(disk(id).setup).filter((k) => !['done', 'at', 'by', 'summary'].includes(k)), [], `${id}: no marker in the record`);
+      }
+    });
+  } finally {
+    if (eng.exitCode == null && eng.signalCode == null) await stop();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

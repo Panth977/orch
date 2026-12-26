@@ -2660,6 +2660,7 @@ function waitLine(p) {
   return `${w} waiting for you`;
 }
 // N6: home's project list in the switcher's split: "Starred", a divider "Others", the rest; each card has the badge.
+// The second pill: "needs setup" while setup is open wins over the release (1.2.9 H1, F155), then the release.
 function projectsView() {
   crumbs(['Projects']);
   const all = data.projects ?? [];
@@ -2673,7 +2674,7 @@ function projectsView() {
       <a class="pmain" href="${p.archived ? `#/projects/${encodeURIComponent(p.id)}/edit` : `/p/${encodeURIComponent(p.id)}/`}">
         <div class="row gap12">${logoBadge(p, 'lg', p.archived ? null : badgeState(homeCounts(p)), { key: `pc:${p.id}`, asOf })}<div class="grow"><h3 class="ell">${esc(p.name)}</h3><div class="mono faint small ell" title="${esc(p.repo)}">${esc(p.repo)}</div></div></div>
         ${p.desc ? `<p class="pdesc">${esc(p.desc)}</p>` : ''}
-        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : p.setup ? '<span class="pill">needs setup</span>' : '<span class="pill faint">no release yet</span>'}${wl ? `<span class="pill hot">${wl}</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
+        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.setup ? '<span class="pill">needs setup</span>' : p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : '<span class="pill faint">no release yet</span>'}${wl ? `<span class="pill hot">${wl}</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
       </a>
       <div class="pacts"><a class="btn sm" href="#/projects/${encodeURIComponent(p.id)}/edit">Edit</a>${p.archived ? '' : `<a class="btn sm primary" href="/p/${encodeURIComponent(p.id)}/">Open</a>`}</div>
     </div>`;
