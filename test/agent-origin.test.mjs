@@ -17,6 +17,8 @@
 //        pid the engine recorded for agent A2; their children (directly and through /bin/sh) are refused the same.
 //   G1c  the same commands from a process the engine did not start (this test's own child): 1 delivery per approval.
 //   G1b  in-process: the origin lookup throws, or takes longer than 1 s: refused with the same text; chat.send still works.
+//   C3a  (1.3.2) the lookup limit is 1000 ms with JO_ORIGIN_MS unset; the scratch engines here get 60 s, and a case runs
+//        again only on the exact "not known within 60 s" line, with no round cap.
 //   E3   on the state lib/flow.mjs leaves (A1, A2 running; A4 waiting, talk of an open talk, asks_at): home /api/state
 //        projects[].running is 3; the same state with A4's talk closed is 2.
 //   G1f  (1.3.0) the lead's build commit runs a post-commit hook, git runs core.fsmonitor, the ship command runs: each
@@ -38,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.mjs';
 import { createProject, updateProject } from '../lib/projects.mjs';
 import { markOff, spawnSession } from '../lib/runner.mjs';
-import { PS_ARGS, createHandler, originOf, parsePs, parseSids, peerPid, within } from '../lib/server.mjs';
+import { ORIGIN_LATE, ORIGIN_MS, PS_ARGS, createHandler, originMs, originOf, parsePs, parseSids, peerPid, within } from '../lib/server.mjs';
 import { openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -62,6 +64,8 @@ const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise(
 });
 const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
+/** A scratch engine's environment: cleanEnv with the long sender lookup. */
+const engineEnv = (extra) => cleanEnv({ ...ORIGIN_ENV, ...extra });
 const REFUSAL = 'Only the owner can decide an R&D message, on the page.';
 // Ports from the system (listen on 0), above 49999 where no test file picks a random one (1.3.0 F132: random ranges
 // overlapped other files). Another run may take one in between: the engine is ours only when the state it serves names
@@ -93,7 +97,11 @@ const ENGINE = path.join(HERE, '../lib/engine.mjs');
 /** The engine's refusal lines for tokenless decisions, in order: each ends with how it was decided (agent, owner's
  *  mark off, or "not known within 1 s" when the sender lookup ran out on a loaded machine). */
 const tokenless = (home) => { try { return fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / refused: tokenless sender is /.test(l)); } catch { return []; } };
-const SLOW = 'tokenless sender is not known within 1 s';
+// Every scratch engine here gets a 60 s sender lookup (JO_ORIGIN_MS, 1.3.2 C3a): on a loaded machine the default 1 s
+// ran out in every one of 10 tries (1.3.1 F144). A case is tried again only on this exact text; the live default and
+// its 1 s text are pinned in the ORIGIN_MS test below.
+const ORIGIN_ENV = { JO_ORIGIN_MS: '60000' };
+const SLOW = 'tokenless sender is not known within 60 s';
 /** Runs one try of an owner's decision (send() gives its answer, the HTTP pair or the body curl wrote) and tries again,
  *  for up to 5 minutes, only when it was refused and the engine's refusal line written for it ends with SLOW: refused,
  *  as it must be, but not decided on the sender. Any other refusal is returned as it is, so the test still fails on it,
@@ -258,7 +266,10 @@ test('peerPid and parsePs read lsof and ps output', () => {
 // session (spawnSession: detached, niced 11 more) runs the perl setsid chain and exits; the chain's process, with
 // its environment kept, reads as an agent on real ps output. The same chain from a shell this test started (not a
 // session) reads as the owner: no mark, no guess.
-test('real ps: the perl setsid chain from an engine-started session is an agent; from the owner\'s shell the owner', { timeout: 180_000 }, async () => {
+// At nice 10 or more (npm test inside an agent session runs at 11) the session's nice 11 steps more is capped at 20 and
+// the engine has the agent mark off, refusing every tokenless decision (G1g): the nice rule this proves is not in use,
+// so the test skips with MARK_OFF as the engine cases do (1.3.2 C3a; it failed there with 'owner' !== 'agent').
+test('real ps: the perl setsid chain from an engine-started session is an agent; from the owner\'s shell the owner', { timeout: 180_000, skip: MARK_OFF }, async () => {
   const chain = (tag) => `( (exec /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' /bin/sleep ${tag}) &)`;
   // Each sleep lasts 120 s, longer than the search below may take on a loaded machine (a 7 s one had ended before ps
   // saw it), and is killed at the end. Its tag is unique to this run (pid and a random number) and matched whole, so
@@ -299,6 +310,20 @@ test('within: the answer, or null on a throw or after the limit', async () => {
   assert.equal(await within(50, () => new Promise(() => {})), null, 'a lookup that never answers: null at the limit');
 });
 
+// 1.3.2 C3a: the live engine keeps the 1 s lookup and its text; JO_ORIGIN_MS, read when lib/server.mjs loads (the
+// engine's start), sets another limit for tests only, and anything that is not a whole 1000 to 600000 is the default.
+test('ORIGIN_MS: 1000 ms and "not known within 1 s" with JO_ORIGIN_MS unset; JO_ORIGIN_MS sets it at start', () => {
+  assert.equal(process.env.JO_ORIGIN_MS, undefined, 'test/test-env.mjs clears every JO_ variable');
+  assert.equal(ORIGIN_MS, 1000);
+  assert.equal(ORIGIN_LATE, 'not known within 1 s');
+  for (const v of [undefined, '', 'x', '999', '0', '-5', '1000.5', '1e4', '600001', ' 2000']) assert.equal(originMs(v), 1000, String(v));
+  for (const [v, ms] of [['1000', 1000], ['60000', 60000], ['600000', 600000]]) assert.equal(originMs(v), ms, v);
+  const at = (env) => spawnSync(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(new URL('../lib/server.mjs', import.meta.url).href)}); console.log(s.ORIGIN_MS, s.ORIGIN_LATE)`], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' }).stdout.trim();
+  assert.equal(at({}), '1000 not known within 1 s', 'a fresh engine process with no setting');
+  assert.equal(at({ JO_ORIGIN_MS: '60000' }), '60000 not known within 60 s');
+  assert.equal(at({ JO_ORIGIN_MS: 'soon' }), '1000 not known within 1 s');
+});
+
 // G1b in-process: the lookup injected to fail or hang, through a real HTTP server.
 test('G1b: a lookup that fails or takes over 1 s is refused; other tokenless commands still work', async (tc) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-origin-'));
@@ -310,7 +335,8 @@ test('G1b: a lookup that fails or takes over 1 s is refused; other tokenless com
   let mode = 'throw';
   let calls = 0;
   const whoSent = () => { calls++; if (mode === 'throw') throw new Error('lsof gone'); if (mode === 'hang') return new Promise(() => {}); return 'agent'; };
-  const handle = createHandler({ cfg, store, whoSent });
+  const lines = [];
+  const handle = createHandler({ cfg, store, whoSent, log: (l) => lines.push(l) });
   const server = http.createServer((req, res) => handle(req, res, new URL(req.url, 'http://x').pathname));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -321,6 +347,9 @@ test('G1b: a lookup that fails or takes over 1 s is refused; other tokenless com
         const t = Date.now();
         const r = await post(name, args);
         assert.deepEqual(r, { status: 400, body: { error: REFUSAL } }, `${mode} ${name}`);
+        // The live text: a lookup that throws or hangs past the default 1 s (no JO_ORIGIN_MS here) is not known. At nice
+        // 10 or more this process has the mark off and asks nobody (G1g).
+        assert.equal(lines.at(-1), `${name} RM1 refused: tokenless sender is ${markOff() ? 'unmarked (agent mark off)' : mode === 'agent' ? 'agent' : 'not known within 1 s'}`);
         tc.diagnostic(`${mode} ${name}: answered in ${Date.now() - t} ms (limit 1000, a QAQC measurement)`); // a hang ends only at the limit
       }
     }
@@ -389,7 +418,7 @@ test('G1a, G1c, E3 on a scratch engine through HTTP', { timeout: 1_500_000, skip
   s.rnd.sessions.push({ id: 'R1', title: 'Check', token: 'tok-rnd', created_at: now, updated_at: now, session_id: '00000000-0000-4000-8000-000000000001', started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [] });
   s.rnd.seq.session = 1;
   st.save(); // paused: no release job starts
-  const { eng, port } = await engineOn((p) => spawn(process.execPath, [ENGINE], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' }), stdio: 'ignore' }));
+  const { eng, port } = await engineOn((p) => spawn(process.execPath, [ENGINE], { env: engineEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' }), stdio: 'ignore' }));
   ROOT = `http://127.0.0.1:${port}`;
   A = `${ROOT}/p/proja`;
   B = `${ROOT}/p/projb`;
@@ -575,7 +604,7 @@ test('G1a, G1d, G1e, E3: an engine-started R&D session cannot approve its own me
     }
     cases.forEach((c, i) => { c.out = path.join(run, `out-${i}.json`); });
     fs.writeFileSync(path.join(run, 'plan.json'), JSON.stringify({ dir: run, A, cases }));
-    return spawn(process.execPath, [ENGINE], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: String(httpsPort), JO_CLAUDE_BIN: path.join(run, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', G1D_PLAN: path.join(run, 'plan.json') }), stdio: 'ignore' });
+    return spawn(process.execPath, [ENGINE], { env: engineEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: String(httpsPort), JO_CLAUDE_BIN: path.join(run, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', G1D_PLAN: path.join(run, 'plan.json') }), stdio: 'ignore' });
   });
   const done = new Promise((r) => { if (eng.exitCode != null) r(); else eng.on('exit', r); });
   const until = async (what, fn, ms = 90_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
@@ -606,19 +635,20 @@ test('G1a, G1d, G1e, E3: an engine-started R&D session cannot approve its own me
     fs.writeFileSync(path.join(run, 'go'), '');
     await until('every case ran', () => fs.existsSync(path.join(run, 'ran')), 900_000);
     assert.equal(cases.length, 76);
-    // How each case was decided. One whose 1 s lookup ran out of time (a loaded machine) was refused too, but not on
-    // its sender: it runs again until it is, so the proof below never rests on the machine's speed (1.3.0 F132).
+    // How each case was decided. One whose lookup ran out of time (60 s here) was refused too, but not on its sender: it
+    // runs again, with no round cap, until it is, so the proof below never rests on the machine's speed (1.3.0 F132,
+    // 1.3.2 C3a: 10 rounds of the 1 s lookup ran out in 2 of 7 runs). One overall limit; only the exact SLOW text reruns.
     const why = (c) => { try { return fs.readFileSync(`${c.out}.why`, 'utf8'); } catch { return ''; } };
     let again = 0;
-    for (let round = 0; round < 10; round++) {
-      const slow = cases.map((c, i) => (why(c).endsWith('not known within 1 s') ? i : -1)).filter((i) => i >= 0);
+    for (const end = Date.now() + 1_200_000; Date.now() < end;) {
+      const slow = cases.map((c, i) => (why(c).endsWith(SLOW) ? i : -1)).filter((i) => i >= 0);
       if (!slow.length) break;
       again += slow.length;
       fs.rmSync(path.join(run, 'ran-again'), { force: true });
       fs.writeFileSync(path.join(run, 'again.json'), JSON.stringify(slow));
       await until('the slow cases ran again', () => fs.existsSync(path.join(run, 'ran-again')), 900_000);
     }
-    if (again) t.diagnostic(`${again} case runs had a lookup over 1 s and ran again`);
+    if (again) t.diagnostic(`${again} case runs had a lookup over 60 s and ran again`);
     const refusals = fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / RM1 refused: tokenless sender is /.test(l));
     // One test case per kind: its answer from every URL (and reject, edit then approve), all refused.
     for (const kind of KINDS) {
@@ -637,7 +667,7 @@ test('G1a, G1d, G1e, E3: an engine-started R&D session cannot approve its own me
       assert.equal(after.find((m) => m.id === 'RM1').status, 'waiting');
       // Each refusal was decided on the sender (agent), not on a lookup that ran out of time.
       assert.equal(refusals.length, 76 + again);
-      assert.ok(refusals.every((l) => l.endsWith('tokenless sender is agent') || l.endsWith('not known within 1 s')), refusals.filter((l) => !l.endsWith('agent')).join('\n'));
+      assert.ok(refusals.every((l) => l.endsWith('tokenless sender is agent') || l.endsWith(SLOW)), refusals.filter((l) => !l.endsWith('agent')).join('\n'));
       for (const c of cases) assert.ok(why(c).endsWith('tokenless sender is agent'), `${c.kind} ${c.where}: ${why(c)}`);
     });
 
@@ -708,7 +738,7 @@ test('G1f: a post-commit hook, core.fsmonitor and the ship command cannot approv
   const rel = (id, stage, g) => ({ id, kind: 'major', title: `Release ${id}`, goal: '', stage, stages: { [stage]: { started_at: now } }, thread: [], tasks: [{ id: 'T1', title: 't', paths: ['a.txt'], status: 'done' }], qaqc: [], qaqcPlan: [], created_at: now, updated_at: now, git: g });
   st.state.releases.push(rel('1.0.0', 'achieved', { build: { status: 'waiting' }, ship: { status: 'waiting' } }));
   st.save(); // paused: no job starts; the lead's git work runs in every tick of an enabled project
-  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
+  const env = engineEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
   const eng = spawn(process.execPath, [ENGINE], { env, stdio: 'ignore' });
   const until = async (what, fn, ms = 90_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
   const state = async (base) => (await (await fetch(`${base}/api/state`)).json()).state;
@@ -748,7 +778,7 @@ test('G1g: an engine started under nice -n 19 logs the mark off and refuses ever
   st.save();
   // nice execs node: the engine keeps the pid engineOn checks. The claude stand-in: nothing should start here, and if
   // anything did it could never reach the real claude (1.3.0 F131).
-  const { eng, port, first: payload } = await engineOn((p) => spawn('/usr/bin/nice', ['-n', '19', process.execPath, ENGINE], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' }), stdio: 'ignore' }));
+  const { eng, port, first: payload } = await engineOn((p) => spawn('/usr/bin/nice', ['-n', '19', process.execPath, ENGINE], { env: engineEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' }), stdio: 'ignore' }));
   A = `http://127.0.0.1:${port}/p/proja`;
   try {
     assert.equal(payload.markOff, true, 'the page is told (I8)');

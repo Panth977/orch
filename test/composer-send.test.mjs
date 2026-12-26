@@ -159,14 +159,15 @@ test('S1: Send is off from the press until the engine has it; a press in flight 
   const first = p.press('one');
   await wait(100);
   assert.equal(p.ctx.ui.sendBusy, true);
-  assert.match(p.api.composer(), /id="sendBtn" type="button" disabled>Send</, 'drawn off, so a redraw cannot turn it on');
+  assert.match(p.api.composer(), /id="sendBtn" type="button" aria-disabled="true">Send</, 'drawn off, so a redraw cannot turn it on');
+  assert.doesNotMatch(p.api.composer(), /id="sendBtn"[^>]* disabled[ >]/, 'never the disabled attribute: a disabled button gets no mousedown (1.3.2 F146)');
   assert.equal(p.box.value, '', 'the box empties at the press');
   assert.equal(p.ctx.focused, 'chatText', 'and keeps the focus');
   assert.equal(await p.press('one'), false, 'typed again in flight: not sent');
   await wait(1000);
   await first;
   assert.equal(p.ctx.ui.sendBusy, false);
-  assert.doesNotMatch(p.api.composer(), /disabled>Send</);
+  assert.doesNotMatch(p.api.composer(), /disabled="true">Send</);
   assert.equal(count(eng, 'one'), 1);
 });
 
@@ -603,6 +604,60 @@ test('S1c: a mouse press on Send leaves the focus in the box (mousedown default 
   const c = ev(true); handler(c); assert.equal(c.prevented, false, 'from another control: the press works as usual');
 });
 
+// S1c and S1f (1.3.2 F146): a press that lands while a send is still going (the engine's answer held) reaches Send,
+// is caught and does nothing else, and the focus never leaves the box.
+for (const [where, route] of [['Lead room', ['chat']], ['R&D thread', ['rnd', 'R1']]]) {
+  test(`S1c ${where}: presses while the answer is held send nothing twice, change nothing and keep the focus in the box`, async () => {
+    const eng = engine({ delay: 2000 });
+    const p = page(eng, { route });
+    p.box.focus();
+    const first = p.press('held');
+    await wait(100);
+    assert.equal(p.ctx.ui.sendBusy, true, 'the answer is held');
+    const html = p.api.composeBox('x');
+    assert.match(html, /id="sendBtn" type="button" aria-disabled="true">Send</, 'unavailable to a screen reader');
+    assert.doesNotMatch(html, /id="sendBtn"[^>]* disabled[ >]/, 'but pressable, so the mousedown guard runs');
+    p.box.value = 'typed meanwhile';
+    for (let i = 0; i < 5; i++) {
+      const keep = p.ctx.document.activeElement;
+      assert.equal(await p.api.composeSend(), false, `press ${i + 2} while busy: nothing`);
+      assert.equal(p.ctx.document.activeElement, keep, 'the focus did not move');
+      assert.equal(p.ctx.document.activeElement, p.box, 'it is in the box');
+    }
+    assert.equal(p.box.value, 'typed meanwhile', 'an ignored press never changes the text');
+    assert.deepEqual(p.toasts, [], 'no toast');
+    assert.equal(p.api.waiting(() => true).length <= 1, true, 'at most one row waiting');
+    await wait(2500);
+    await first;
+    assert.equal(eng.calls.length, 1, 'one call to the engine');
+    assert.equal(count(eng, 'held'), 1, 'one stored message');
+    assert.equal(count(eng, 'typed meanwhile'), 0);
+    assert.equal(p.ctx.document.activeElement, p.box, 'the focus is in the box after the send');
+  });
+}
+
+test('S1c: Space or Enter on a busy Send does nothing (focus stays on Send); a pointer press goes to composeSend', () => {
+  const line = APP.split('\n').find((l) => l.trim().startsWith("if (t.id === 'sendBtn') return"));
+  assert.ok(line, 'the click route of Send');
+  const calls = [];
+  const g = vm.createContext({ ui: { sendBusy: true }, composeSend: () => { calls.push('send'); return true; } });
+  const route = vm.runInContext(`(t, e) => {\n${line}\n}`, g);
+  assert.equal(route({ id: 'sendBtn' }, { detail: 0 }), false, 'a key while busy: nothing');
+  assert.deepEqual(calls, [], 'composeSend is not called, so boxFocus never moves the focus off Send');
+  route({ id: 'sendBtn' }, { detail: 1 });
+  assert.deepEqual(calls, ['send'], 'a pointer press while busy: composeSend catches it (and keeps the box focused)');
+  g.ui.sendBusy = false;
+  route({ id: 'sendBtn' }, { detail: 0 });
+  assert.deepEqual(calls, ['send', 'send'], 'a key on Send with nothing going sends, as 1.3.0');
+});
+
+test('S1c: busy Send keeps the 1.3.1 disabled look in web/app.css (opacity .6; hover and press as 1.3.1)', () => {
+  const CSS = fs.readFileSync(path.join(WEB, 'app.css'), 'utf8');
+  assert.match(CSS, /#sendBtn\[aria-disabled="true"\] \{ opacity: \.6; cursor: default; \}/);
+  assert.doesNotMatch(CSS, /#sendBtn\[aria-disabled="true"\]:(hover|active)/, '1.3.1 Chrome drew hover and the press shift on the disabled Send too');
+  assert.doesNotMatch(CSS, /#sendBtn\[disabled\]/, 'no rule for an attribute Send never has');
+});
+
 // S1d (F129): one toast per event, with the text of its kind; the fallback is the 1.3.0 S5 default at that moment.
 test('S1d: a press after the picked room agent left: one toast "A187 left the room. Press Send again ...", nothing sent', async () => {
   const talks = [talk('A187', 'developer', '2026-12-25T10:00:00Z')];
@@ -689,7 +744,7 @@ test('S1e: the outbox cannot keep it: toast "Could not keep the message on this 
     assert.equal(p.box.value, 'keep me');
     assert.equal(p.ctx.ui.attach, files);
     assert.equal(p.ctx.ui.sendBusy, false);
-    assert.doesNotMatch(p.api.composeBox('x'), /disabled>Send</);
+    assert.doesNotMatch(p.api.composeBox('x'), /disabled="true">Send</);
     assert.equal(eng.calls.length, 0);
     assert.equal(p.ctx.document.activeElement, p.box);
   }

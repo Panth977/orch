@@ -531,12 +531,17 @@ test('1.2.7 setup gate: G1-G6, S1-S5, I1, M1, J1 on a scratch engine', { timeout
   } finally {
     eng.kill('SIGTERM');
     await eng.done;
-    const end = Date.now() + 30_000;
+    // A limit, not a budget: each stand-in exits within a second of its engine on a quiet machine (test/fake-claude.mjs
+    // watches its parent, also while it waits for its first line); under one burner per core one took over 30 s.
+    const end = Date.now() + 120_000;
     let left = standIns(plan);
     while (left.length && Date.now() < end) { await sleep(200); left = standIns(plan); }
+    // What each one was, for the failure message: its parent, age and the step it ran (what was seen, not a cause).
+    const seen = left.map((pid) => spawnSync('ps', ['-o', 'pid=,ppid=,etime=,stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim());
+    try { seen.push(`calls: ${JSON.stringify(JSON.parse(fs.readFileSync(plan, 'utf8')).calls.map((c) => `${c.who} ${c.step}`))}`); } catch {}
     for (const pid of left) { try { process.kill(pid, 'SIGKILL'); } catch {} }
     fs.rmSync(dir, { recursive: true, force: true });
-    assert.deepEqual(left, [], 'no stand-in outlives its engine');
+    assert.deepEqual(left, [], `no stand-in outlives its engine: ${seen.join(' | ')}`);
   }
 });
 

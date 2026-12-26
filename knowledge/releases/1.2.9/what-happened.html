@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.9</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.9</h1>
+  <p class="sub">1.2.9 "Patch of 1.2.7" · achieved · QAQC 4 of 4 aspects passed, 1 minor · F155 and F156 fixed · tagged v1.2.9 and pushed · 1.2.7 achieved with it</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.9" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: the setup gate now holds; the work took under two hours, the queue before it 9.4.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 1 added while building (blocker T3), 3 of 3 done on the first attempt, 0 rejected</td></tr>
+    <tr><td>Time</td><td>11.3 h opened to achieved: queued 9.4 h, planning 5 min, tasking 5 min, build 38 min, QAQC 35 min, deploy 2 min, knowledge 30 min</td></tr>
+    <tr><td>Cost</td><td>$35.36: QAQC $12.06 (4 runs), Product Knowledge $9.13, build $7.23 (3 runs), task manager remarks $1.69 (2 runs), plan $1.51, product owner remarks $1.41, tasking $1.20, deploy $0.59, lessons $0.53</td></tr>
+    <tr><td>QAQC</td><td>Product expectation pass (53 of 53), UI/UX pass (26 of 26), security pass, code review and build pass with 1 minor (F157)</td></tr>
+    <tr><td>Thread</td><td>39 items: 5 developer decisions (all accepted, no rework), 7 lessons, 3 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk at deploy (restart due)</td></tr>
+    <tr><td>Persona Memory</td><td>QAQC +4, task manager +3, product owner +2, developer +1, +1 from this story</td></tr>
+  </table>
+
+  <figure class="mocks">
+  <div class="desk">
+    <p>queued    9.4 h  ##############################################</p>
+    <p>planning  5 min  .</p>
+    <p>tasking   5 min  .</p>
+    <p>build    38 min  ###</p>
+    <p>QAQC     35 min  ###</p>
+    <p>deploy    2 min  .</p>
+    <p>knowledge 30 min ##</p>
+  </div>
+  <figcaption>Where the 11.3 hours went: 9.4 h queued behind 1.2.8, about 1.9 h of work after it.</figcaption>
+  </figure>
+
+  <h2>Outcome</h2>
+  <p>F155 and F156 are fixed, so the 1.2.7 setup gate holds. While setup is open the home card's second pill reads
+  "needs setup" whatever releases exist (<code>web/app.js</code> card()). <code>jo project create</code> writes every new
+  project with <code>setup { done: false }</code>; at a project's load the migration gives each record-less state a record
+  once (set up with a release or roadmap, else open), and a roadmap or release gained later never closes setup.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Speed</td><td>About 1.9 h from the end of the queue to achieved; build 38 min, QAQC 35 min</td></tr>
+    <tr><td>Tasks</td><td>3 of 3 on the first attempt; 5 developer decisions, all accepted with no rework</td></tr>
+    <tr><td>Product expectation and look</td><td>53 of 53 checks; home card 26 of 26 at 1440 and 390 px, release pill back in under 1 s</td></tr>
+    <tr><td>Security</td><td>15 open projects over 3 loads (one SIGKILL) stayed open; 29 agent-token calls refused; privacy 0 hits</td></tr>
+    <tr><td>Tests</td><td>8 new cases; 9 fail with the 1.2.8 code put back</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>Waiting in the queue</td><td>9.4 of 11.3 h, $0</td><td>One release builds at a time: 1.2.9 waited for 1.2.8 to be achieved</td></tr>
+    <tr><td>A failed release from two missing sentences</td><td>1.2.7 failed QAQC; this whole patch, $35.36</td><td>1.2.7's document read "no record" as an old project while create wrote no record, and never said "needs setup" beats the release pill</td></tr>
+    <tr><td>Tasking misses</td><td>1 blocker task (T3), 2 duplicate posts</td><td>T3 only owned the 1.2.8 video page next to a page T2 already owned; two copies of the remarks job ran at once (M695, M696 repeat M692, M693)</td></tr>
+    <tr><td>Docs line not handed over</td><td>1 minor (F157), moved to jo later L3</td><td>Decision M685 narrowed when <code>state.pre-1.1.0.json</code> is made; nobody gave <code>docs/architecture.html:118</code> to the docs task</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Fix</th><th>Where</th></tr>
+    <tr><td>Two missing sentences</td><td>A migration that reads "no record = old" comes with a row that writes the record at create; a label sharing a slot gets its precedence and one check per combination; a create row lists every first-load rule that reads "no file = old"</td><td>product owner memory +2 (and 1 line merged)</td></tr>
+    <tr><td>Blocker for a missed page</td><td>A done task's <code>--paths</code> can still be updated: no blocker needed; at tasking own every untracked file of the parent folder, assets/ included</td><td>task manager memory</td></tr>
+    <tr><td>Duplicate remark runs</td><td>Before each resolve or confirm, re-run jo show and check the remark is still open</td><td>task manager memory</td></tr>
+    <tr><td>Docs line not handed over</td><td>A decision that changes documented behaviour hands its docs line to the docs task at once</td><td>task manager memory (merged line)</td></tr>
+    <tr><td>Grading speed</td><td>Four recipes: each aspect in under an hour, no or one subagent</td><td>QAQC memory +4</td></tr>
+    <tr><td>Tests across a restart</td><td>Restart on the same port; let a stand-in do its jo work before the restart</td><td>developer memory +1</td></tr>
+  </table>
+  <p>Still not fixed: one release at a time in the queue, the engine restart due since 1.2.0, and later items L1 (a release start while setup is open still gets its plan job), L2 (one bad state.json stops the whole engine) and L3 (the docs sentence).</p>
+
+  <h2>How the documents changed</h2>
+  <table>
+    <tr><th>Document</th><th>Change</th></tr>
+    <tr><td>Release document</td><td>F155 and F156 became gate groups H1 to H3 (home card) and R1 to R5 (setup record) with a states table; no change during the build</td></tr>
+    <tr><td>Product Knowledge</td><td>Setup gate row rewritten (record on create, migration once, card precedence); 1.2.7 achieved through 1.2.9; tags, tests and history updated</td></tr>
+  </table>
+
+  <h2>What is next</h2>
+  <p>Patch 1.3.2 is queued; the product owner picks the next release.
+  For the owner: restart orch when convenient, then reload every open orch tab.</p>
+</main>
+</body>
+</html>

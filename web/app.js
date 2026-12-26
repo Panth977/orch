@@ -2178,7 +2178,9 @@ function composeBox(ph, split = null) {
   const menu = ui.attachMenu ? `<div class="attmenu" role="menu">
       <label role="menuitem">${ATT_IC.file}<span><b>File</b><i>Or paste it, or drop it on the box</i></span><input type="file" id="fileIn" multiple hidden ${DEMO ? 'disabled' : ''}></label>
       <button role="menuitem" data-attnew="drawing">${ATT_IC.drawing}<span><b>Drawing</b><i>Sketch it: shapes, arrows, text</i></span></button></div>` : '';
-  const off = ui.sendBusy ? ' disabled' : '';
+  // S1c (1.3.2 F146): busy Send is aria-disabled, never disabled: a disabled button gets no mousedown, so the guard
+  // below never ran and the browser moved focus to the page body; the press itself is caught in composeSend.
+  const off = ui.sendBusy ? ' aria-disabled="true"' : '';
   const send = split
     ? `<div class="split${ui.sendMenu ? ' open' : ''}"><button class="btn primary sp-send" id="sendBtn" type="button"${off}>Send</button><button class="btn primary sp-to" id="sendTo" type="button" aria-haspopup="menu" aria-expanded="${!!ui.sendMenu}" aria-label="Send to ${esc(split.cur.name)}" title="Send to ${esc(split.cur.name)}"><span class="ell">${esc(split.cur.short)}</span>${UP}</button>${ui.sendMenu ? sendMenu(split.l, split.cur) : ''}</div>`
     : `<button class="btn primary" id="sendBtn" type="button"${off}>Send</button>`;
@@ -2252,7 +2254,7 @@ function boxFocus(v) {
 /** S1 (C65): one press of Send makes one message. Send is off from the press until the engine has the message or it
  *  turns into "Waiting to send" (3 s with no answer, the 1.2.1 X6 timeout): a double click, a double tap or five
  *  presses in a second make one. The box empties at the press and keeps the focus. ui.sendBusy is in the html (the
- *  button's disabled), so a redraw in between cannot turn Send back on. Both composers: the Lead room and R&D,
+ *  button's aria-disabled), so a redraw in between cannot turn Send back on. Both composers: the Lead room and R&D,
  *  Main agent and Setup threads. */
 async function composeSend() {
   if (DEMO) return cmd();
@@ -3149,7 +3151,8 @@ function after() {
 
 // ── input ─────────────────────────────────────────────────────────────────
 // S1c: a press of Send leaves the focus in the box (the button never takes it), so on a phone the keyboard stays open
-// and a second press of a double click finds the box focused.
+// and a second press of a double click finds the box focused. It runs while a send is going too: busy Send is
+// aria-disabled, not disabled, so mouse, touch and pen presses all reach it (1.3.2 F146).
 document.addEventListener('mousedown', (e) => { if (e.target.closest?.('#sendBtn') && document.activeElement?.id === 'chatText') e.preventDefault(); });
 document.addEventListener('click', async (e) => {
   if (ui.attachMenu && !e.target.closest('.attwrap')) { ui.attachMenu = false; render(); }
@@ -3316,7 +3319,7 @@ document.addEventListener('click', async (e) => {
     if (await cmd('rnd.delete', { session: t.dataset.rnddel }) && rndCur()?.id === t.dataset.rnddel) location.hash = '#/rnd';
     return;
   }
-  if (t.id === 'sendBtn') return composeSend();
+  if (t.id === 'sendBtn') return ui.sendBusy && !e.detail ? false : composeSend(); // Space or Enter on a busy Send: nothing, focus stays on Send
   if (t.id === 'sendTo') { ui.sendMenu = !ui.sendMenu; render(); if (ui.sendMenu) $('#sendMenu [aria-checked="true"]')?.focus(); return; }
   if (t.dataset.target) { ui.pick = t.dataset.target; ui.sendMenu = false; render(); return $('#sendTo')?.focus(); }
   if (t.id === 'micBtn') {

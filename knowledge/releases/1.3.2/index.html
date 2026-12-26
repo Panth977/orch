@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3.2 Patch of 1.3.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.3.2 Patch of 1.3.1</h1>
+  <p class="sub">Patch · version <code>1.3.2</code> in <code>package.json</code> · fixes the 3 QAQC findings of 1.3.1 (F144, F145, F146)</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.3.2 Patch of 1.3.1" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The three fixes, what QAQC measures for each, and what stays out.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>1.3.1 as its document meant it. Nothing new to learn on the page. Every row of
+  <code>knowledge/releases/1.3.0/</code> and <code>knowledge/releases/1.3.1/</code> stays as written, except where a
+  row below replaces it (named in the row).</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Findings</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>S Composer focus</td><td>No press on Send ever moves focus out of the text box, also an extra press while a send is still going. On a phone the keyboard stays open.</td><td>S1c, S1f</td><td>F146</td><td>Gate</td></tr>
+      <tr><td>C Tests under load</td><td>npm test passes 7 of 7 runs, also under load and without TMPDIR; G1a no longer rests on the 1 s sender lookup answering in time.</td><td>C3a, C3b</td><td>F144 (and the 1.3.1 security minor on TMPDIR)</td><td>Gate</td></tr>
+      <tr><td>D Docs</td><td>docs/cli.html and docs/api.html name the Main agent's R&amp;D clones and that archived projects are left out.</td><td>DOC</td><td>F145</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>Version, clean build, the page on the old lib/, the restart told once.</td><td>V1, W1, O1</td><td>patch rule</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row on this page holds on <code>git archive &lt;build commit&gt;</code>, on a
+  scratch engine (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>)
+  with the placeholder projects Alpha, Beta, Gamma (ids proja, projb, projc), owner Owner, and the stand-ins
+  <code>test/fake-claude.mjs</code> and <code>test/brain.mjs</code>.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>G0</td><td>Every 1.3.1 Gate row still holds (QAQC re-runs the 1.3.1 checks of its aspects), with S1c and C3 read as the rows below.</td><td>The 1.3.1 checks on this build.</td><td>All rows</td></tr>
+      <tr><td>S1c</td><td>Replaces 1.3.1 S1c. Focus never leaves the text box when Send is pressed: a single press, a double click, 5 presses in 1 s. Presses that land while the first send is still going count too.</td><td>A focusout listener on the box and document.activeElement read 0, 300 ms and 2 s after the last press; 20 runs per press kind, at 1440 and 390 px, in the Lead room, room talk, an R&amp;D thread, the Main agent thread and a Setup thread, at a machine load of 150 or more (as 1.3.1 measured).</td><td>20 of 20 per cell; 0 focusout events; activeElement is the box at every sample</td></tr>
+      <tr><td>S1f</td><td>A press on Send while it cannot send (a send still going, or the box empty) sends nothing and shows nothing new: no second row, no toast, no second stored message.</td><td>The S1c runs: count rows (S1a frame sampler), toasts and stored messages per run.</td><td>1 row, 0 toasts, 1 stored message per run</td></tr>
+      <tr><td>C3a</td><td>Replaces 1.3.1 C3. npm test is steady: no assert rests on a real-time margin a loaded machine can miss. test/agent-origin.test.mjs G1a proves every case is decided on the sender without needing the 1 s sender lookup to answer in time.</td><td>On the clean copy: npm test 5 times in a row, then 2 times while one CPU burner per core runs (yes &gt; /dev/null).</td><td>7 of 7 runs, 0 failures</td></tr>
+      <tr><td>C3b</td><td>npm test passes with TMPDIR unset (as on Linux, or under env -i): test/owner-files.test.mjs makes its fake home outside every temp folder a session may attach from.</td><td>env -i PATH=... HOME=/tmp/x node --import ./test/test-env.mjs --test test/owner-files.test.mjs, then the whole npm test the same way.</td><td>0 failures</td></tr>
+      <tr><td>DOC</td><td>docs/ says what jo attach allows the Main agent, in the wording of the DOC table below.</td><td>Read each named line.</td><td>Every row, word for word</td></tr>
+      <tr><td>V1</td><td>package.json "version" is 1.3.2; test/answer-rules.test.mjs asserts 1.3.2; npm test passes on a clean copy of the build commit.</td><td>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;; npm test there, also with an agent's JO_* and ORCH_HOME set.</td><td>0 failures; at least the 1.3.1 count</td></tr>
+      <tr><td>W1</td><td>The patched page works on the OLD lib/ the live engine runs until the owner restarts, as the 1.3.0 W1 table says.</td><td>The 1.3.1 W1 check, on c40a68c's lib/ with this build's web/; every composer route.</td><td>0 console errors</td></tr>
+      <tr><td>O1</td><td>The owner is told once to restart and reload, with the 1.3.2 text below.</td><td>The Lead room and the 1.3.2 release thread.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S Composer focus (F146)</h2>
+
+  <h3>What the owner meets today</h3>
+  <p>A single press of Send keeps focus in the box (20 of 20 everywhere in 1.3.1). The second press of a double click,
+  or a later press of a burst, can land while Send is still drawn as unavailable. That press reaches nobody, the browser
+  moves focus to the page body, and on a phone the keyboard closes until the send ends. QAQC saw it in 2 to 7 of 20 runs in
+  the Lead room and room talk, at 1440 and 390 px.</p>
+
+  <h3>S1c and S1f: what must be true</h3>
+  <ul>
+    <li>Send keeps its 1.3.0 look in every state: while a send is going it looks busy as today, and with an empty box it looks
+    as today. Its accessible state still says it cannot be pressed right now (screen readers hear "unavailable").</li>
+    <li>But no state of Send lets a press take focus out of the box. A press while it cannot send is caught and does nothing
+    else: no send, no second row, no toast, no change to the text.</li>
+    <li>This holds on every route with the composer: Lead room, room talk (an agent in the room), each R&amp;D thread, the
+    Main agent thread on home, each Setup thread. And for every way to press: mouse, touch, pen.</li>
+    <li>The dropdown part of the split Send button is not changed: it opens its menu as in 1.3.0 (focus goes into the
+    menu, and back to the box when the menu closes, as today).</li>
+    <li>Keyboard: Tab still reaches Send (one Tab stop, as 1.3.0); pressing Space or Enter on it while a send is going does
+    nothing, and focus stays on Send.</li>
+    <li>How (an attribute in place of disabled, a pointerdown guard, ...) is the developer's choice.</li>
+  </ul>
+
+  <figure class="mocks">
+    <div class="phone" aria-label="Mockup: phone composer while a send is going">
+      <p><b>Lead room</b></p>
+      <p>You · Check the 1.1 numbers · <i>Sending...</i></p>
+      <p>[ text box, caret blinking, keyboard open ]</p>
+      <p>[ Send (busy) | v ]</p>
+    </div>
+    <figcaption>Phone at 390 px while a send is going: a second press on Send does nothing; the caret stays in the box and the keyboard stays open.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Send state</th><th>Looks</th><th>A press on Send</th><th>Focus after</th></tr></thead>
+    <tbody>
+      <tr><td>Text in the box, nothing going</td><td>As 1.3.0</td><td>Sends once (1.3.0 S1)</td><td>In the box</td></tr>
+      <tr><td>A send going</td><td>Busy, as 1.3.1</td><td>Nothing</td><td>In the box</td></tr>
+      <tr><td>Box empty</td><td>As 1.3.1</td><td>Nothing</td><td>In the box</td></tr>
+      <tr><td>Chosen target gone (1.3.1 S1d)</td><td>As 1.3.1</td><td>One toast, text stays (1.3.1 S1d)</td><td>In the box</td></tr>
+      <tr><td>Offline</td><td>As 1.3.0</td><td>Into the outbox, as 1.3.0</td><td>In the box</td></tr>
+    </tbody>
+  </table>
+
+  <p>Test: <code>test/composer-send.test.mjs</code> gets a case that presses Send again while a send is going (a held
+  engine answer) and checks that nothing is sent twice and focus stays in the box, in the Lead room and an R&amp;D thread.</p>
+
+  <h2>C Tests under load (F144)</h2>
+  <ul>
+    <li>What failed: in 2 of 7 runs, G1a in <code>test/agent-origin.test.mjs</code> retried a case 10 rounds and the
+    sender lookup still took over 1 s, so the case ended "tokenless sender is not known within 1 s" and the assert that
+    it was decided on the sender failed.</li>
+    <li>The product stays as it is: on the live engine a sender the lookup cannot place within 1 s is refused (fails safe).
+    Making that lookup faster under load is <code>jo later</code> L6, not this patch.</li>
+    <li>The test must not need the lookup to finish in time. How is the developer's choice (for example the test engine
+    gets a longer lookup limit, or the test waits on the engine's own answer with no round cap and one overall limit).
+    A retry happens only on the exact text "tokenless sender is not known within 1 s"; any other refusal fails the case.</li>
+    <li>If the fix needs a way to set the lookup limit, it is an engine setting read at start (an environment variable or the engine's
+    <code>config.json</code>; the developer names it), default 1000 ms, unchanged for the live engine.
+    The same task adds its line to <code>docs/config.html</code>.</li>
+    <li>C3b: <code>test/owner-files.test.mjs</code> builds its fake home folder outside /tmp, /private/tmp and the
+    TMPDIR (or sets TMPDIR itself), so with TMPDIR unset the ~/.zshrc attach is still refused. The product rule (J3) does
+    not change.</li>
+    <li>The gate is the whole npm test. The C task owns <code>test/agent-origin.test.mjs</code> and
+    <code>test/owner-files.test.mjs</code>; any other test file found failing under load is a blocker task (test files only,
+    exact paths, no lib/ change beyond the setting above).</li>
+  </ul>
+
+  <h2>DOC Docs by page (F145)</h2>
+  <table>
+    <thead><tr><th>Page</th><th>Line</th><th>New wording</th></tr></thead>
+    <tbody>
+      <tr><td>docs/cli.html</td><td>jo attach row, the Main agent sentence</td><td>"The Main agent: a temp folder, or the repository or R&amp;D clone of any project orch knows that is not archived; it posts to its home thread wherever the shell is."</td></tr>
+      <tr><td>docs/api.html</td><td>attach command, the Main agent sentence</td><td>"The Main agent: a temp folder, or the repository or R&amp;D clone of any project orch knows that is not archived; it posts to its home thread wherever the shell is (jo sends it to the root <code>/api/cmd</code>, never to <code>/p/&lt;id&gt;/</code>)."</td></tr>
+      <tr><td>docs/config.html</td><td>Only if C3a adds the lookup setting</td><td>Its name, default 1000 ms, "for tests; the live engine keeps the default".</td></tr>
+    </tbody>
+  </table>
+  <p>Every other sentence of those rows stays.</p>
+
+  <h2>Build and ship</h2>
+
+  <h3>V1 Version and clean build</h3>
+  <ul>
+    <li><code>package.json</code> "version" is <code>1.3.2</code>; <code>test/answer-rules.test.mjs</code> asserts 1.3.2.
+    The task that sets the version owns both files.</li>
+    <li><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>, then <code>npm test</code> there: 0 failures,
+    also with an agent's JO_* and ORCH_HOME set.</li>
+    <li>No new file is expected. A task that adds one names it by full path in <code>jo task add --paths</code>.</li>
+  </ul>
+
+  <h3>W1 The page on the old lib/</h3>
+  <p>The S1c change is in web/ and reaches the owner's page at once, while the live engine runs an older lib/ until the
+  restart. It works there as the 1.3.0 W1 table says; no console error on any route.</p>
+
+  <h3>O1 The restart</h3>
+  <p>Replaces the 1.3.1 O1 and the 1.3.0 O1 (neither ran). A developer, after QAQC passes, posts once in the Lead room
+  (jo room join --topic "Restart due" with the text, then jo room leave --text "Told the owner the 1.3.2 restart is due.")
+  and once in the 1.3.2 release thread (jo thread post):</p>
+<pre>orch 1.3.2 passed QAQC. Please restart orch, then reload every open orch tab. After the restart: messages to a working
+agent go into its session at once; the lead answers your feature or bug with a thumbs-up; agents must attach files;
+you can add a message to a running product owner job; git and ship the engine runs carry the agent mark. One stored
+field is renamed: each state.json is copied to state.pre-1.3.0.json first and the log says how many talks moved.
+The team does not restart the engine itself.</pre>
+  <p>Never restart the engine, never run jo up, jo down, jo install, jo doctor --fix, launchctl or a kill.</p>
+
+  <h2>Owned paths</h2>
+  <p>Every file this patch changes needs a task that owns it by exact path, or the lead's commit leaves it out.</p>
+  <table>
+    <thead><tr><th>Path</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>web/app.js, web/app.css</td><td>S1c, S1f</td></tr>
+      <tr><td>test/composer-send.test.mjs</td><td>S1c, S1f</td></tr>
+      <tr><td>test/agent-origin.test.mjs, test/owner-files.test.mjs</td><td>C3a, C3b</td></tr>
+      <tr><td>lib/server.mjs, docs/config.html</td><td>C3a, only if the lookup setting is added</td></tr>
+      <tr><td>docs/cli.html, docs/api.html</td><td>DOC</td></tr>
+      <tr><td>package.json, test/answer-rules.test.mjs</td><td>V1</td></tr>
+      <tr><td>knowledge/releases/1.3.2/index.html, knowledge/releases/1.3.2/assets/walkthrough.html, knowledge/releases/1.3.2/assets/doc.css</td><td>This document (owned by the V1 task)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <ul>
+    <li>Focus is proved by a focusout listener plus samples at 0, 300 ms and 2 s, not one sample: F146 showed focus away for 300 ms and back at the end.</li>
+    <li>Send keeps its busy look; only the press handling changes.</li>
+    <li>The 1 s sender lookup stays as it is on the live engine; only the test stops resting on it (L6 stays later).</li>
+    <li>The 1.3.1 security minor (owner-files with TMPDIR unset) is fixed here as C3b: same file, same gate.</li>
+  </ul>
+
+  <h2>Out of this patch</h2>
+  <ul>
+    <li>L6 (jo later): a faster sender lookup under heavy load.</li>
+    <li>L1 (jo later): the sidebar from the saved copy at cold start.</li>
+    <li>1.4.0 and 1.5.0 items (the roadmap); they start after this patch.</li>
+    <li>Any change to the 1.3.0 or 1.3.1 behaviour not named in a row above.</li>
+  </ul>
+</main>
+</body>
+</html>

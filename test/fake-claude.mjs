@@ -24,20 +24,33 @@ const who = `${process.env.JO_PROJECT || 'home'}-${process.env.JO_AGENT ?? proce
 const record = (kind, text) => fs.appendFileSync(`${plan}.${who}.inputs.jsonl`, `${JSON.stringify({ at: Date.now(), kind, text })}\n`);
 const textOf = (line) => { try { const j = JSON.parse(line); return (j.message?.content ?? []).map((c) => c.text ?? '').join(''); } catch { return line; } };
 
-// The first input line, read before anything else (the engine writes it right after the start).
+// The engine that started it: once the parent changes, it is gone. A parent of 1 at the start is gone too: an engine
+// stopped while node was still starting this stand-in (a loaded machine) leaves it to launchd before it can look.
+const parent = process.ppid;
+const gone = () => process.ppid !== parent || process.ppid === 1;
+const orphanWatch = () => { if (gone()) process.exit(0); return setInterval(() => { if (gone()) process.exit(0); }, 500); };
+// The first input line, read before anything else (the engine writes it right after the start). Read without
+// blocking this thread, with the parent watched meanwhile: its stdin is its own read-write end of a FIFO, so a sync read
+// never ends when the engine is stopped before it writes the line, and that stand-in outlived its engine by more than
+// 30 s under load (1.3.2 C3a, setup-gate 'no stand-in outlives its engine').
 let rest = Buffer.alloc(0);
-function readLineSync() {
+const readLine = () => new Promise((resolve) => {
   const buf = Buffer.alloc(65_536);
-  for (;;) {
+  const watch = orphanWatch();
+  const done = (l) => { clearInterval(watch); resolve(l); };
+  const next = () => {
     const i = rest.indexOf(10);
-    if (i >= 0) { const l = rest.subarray(0, i).toString('utf8'); rest = rest.subarray(i + 1); return l; }
-    let n = 0;
-    try { n = fs.readSync(0, buf, 0, buf.length, null); } catch (e) { if (e.code === 'EAGAIN') continue; return null; }
-    if (!n) return null;
-    rest = Buffer.concat([rest, buf.subarray(0, n)]);
-  }
-}
-const prompt = streamed ? textOf(readLineSync() ?? '') : args[args.indexOf('-p') + 1];
+    if (i >= 0) { const l = rest.subarray(0, i).toString('utf8'); rest = rest.subarray(i + 1); return done(l); }
+    fs.read(0, buf, 0, buf.length, null, (e, n) => {
+      if (e?.code === 'EAGAIN') return setTimeout(next, 50);
+      if (e || !n) return done(null);
+      rest = Buffer.concat([rest, buf.subarray(0, n)]);
+      next();
+    });
+  };
+  next();
+});
+const prompt = streamed ? textOf((await readLine()) ?? '') : args[args.indexOf('-p') + 1];
 if (streamed) record('prompt', prompt);
 
 const st = JSON.parse(fs.readFileSync(plan, 'utf8'));
@@ -49,9 +62,8 @@ fs.writeFileSync(plan, JSON.stringify(st));
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 out({ type: 'assistant', message: { content: [{ type: 'text', text: `fake ${step}` }] } });
 const JO = path.join(path.dirname(fileURLToPath(import.meta.url)), '../bin/jo.mjs');
-const runJo = () => { for (const a of spec.jo ?? []) { try { execFileSync(process.execPath, [JO, ...a], { env: process.env, stdio: 'ignore', timeout: 30_000 }); } catch {} } };
-const parent = process.ppid;
-const orphanWatch = () => setInterval(() => { if (process.ppid !== parent) process.exit(0); }, 500);
+// Each call only while its engine is there: a stand-in whose engine stopped exits instead of waiting on jo.
+const runJo = () => { for (const a of spec.jo ?? []) { if (gone()) process.exit(0); try { execFileSync(process.execPath, [JO, ...a], { env: process.env, stdio: 'ignore', timeout: 30_000 }); } catch {} } };
 const result = (status = spec.status ?? 'done') => runJo() ?? out({ type: 'result', is_error: false, total_cost_usd: 0.5, result: `fake ${status}`, structured_output: { status, summary: `fake ${status}`, ...(status === 'waiting' && spec.question ? { question_id: spec.question } : {}) } });
 
 if (step === 'live' || step === 'livetool') {

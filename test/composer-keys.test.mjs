@@ -104,7 +104,7 @@ test('S2: no key sends anywhere in the code: the 1.2.1 key rule is gone, and Sen
   assert.doesNotMatch(APP, /\$\('#sendBtn'\)\??\.click\(\)/, 'nothing clicks Send for a key');
   // the only callers of composeSend are the Send button's click and a voice note stopped by Send
   const calls = [...APP.matchAll(/composeSend\(\)/g)].map((m) => APP.slice(APP.lastIndexOf('\n', m.index) + 1, APP.indexOf('\n', m.index)).trim()).filter((l) => !l.startsWith('async function'));
-  assert.deepEqual(calls.sort(), ["if (t.id === 'sendBtn') return composeSend();", "return upload(a, blob).then(() => (r.send ? composeSend() : null));", "if (!r.keep || !chunks.length) { render(); return r.send ? composeSend() : null; } // nothing recorded: the text still goes"].sort());
+  assert.deepEqual(calls.sort(), ["if (t.id === 'sendBtn') return ui.sendBusy && !e.detail ? false : composeSend(); // Space or Enter on a busy Send: nothing, focus stays on Send", "return upload(a, blob).then(() => (r.send ? composeSend() : null));", "if (!r.keep || !chunks.length) { render(); return r.send ? composeSend() : null; } // nothing recorded: the text still goes"].sort());
   // web/leadmsg.js (Edit, Reject reason) listens to no key at all: its own buttons send
   assert.doesNotMatch(LEADMSG, /keydown|keyup|keypress/);
 });

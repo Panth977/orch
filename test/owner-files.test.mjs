@@ -237,12 +237,30 @@ test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150
 // 1.3.1 J1 to J3 (F134, F123, F124): no hard links; the Main agent attaches to its home thread wherever its shell is,
 // only from a temp folder or a known project's repository or clone; the Setup Agent attaches like a project R&D
 // session. Real tokens of an R&D, a Main agent and a Setup Agent session, through bin/jo.mjs and raw HTTP. HOME is a
-// fake folder outside every temp folder (the engine's TMPDIR is its own), so ~/.zshrc and ~/.ssh/config are real
+// fake folder outside every temp folder (outsideTemp; the engine's TMPDIR is its own), so ~/.zshrc and ~/.ssh/config are real
 // files that must be refused for where they are.
+// A folder for the fake home outside /tmp, /private/tmp and this process's TMPDIR, every temp folder a session may
+// attach from. With TMPDIR unset (env -i, Linux) os.tmpdir() is /tmp itself, so the fake home landed there and its
+// ~/.zshrc was attachable (1.3.1 security minor, 1.3.2 C3b). The first of these outside them: the user's cache and
+// temp folders getconf names (macOS; never the real home), else this checkout's own folder.
+const TEMPS = [...new Set(['/tmp', '/private/tmp', os.tmpdir()].flatMap((d) => { try { return [d, fs.realpathSync(d)]; } catch { return [d]; } }))];
+const inTemp = (f) => TEMPS.some((d) => f === d || f.startsWith(`${d.replace(/\/+$/, '')}/`));
+function outsideTemp() {
+  const conf = (k) => (fs.existsSync('/usr/bin/getconf') ? spawnSync('/usr/bin/getconf', [k], { encoding: 'utf8' }).stdout?.trim() : '');
+  for (const base of [conf('DARWIN_USER_CACHE_DIR'), conf('DARWIN_USER_TEMP_DIR'), path.join(HERE, '..')]) {
+    if (!base) continue;
+    let real;
+    try { real = fs.realpathSync(base); } catch { continue; }
+    if (!inTemp(real)) return fs.mkdtempSync(path.join(real, '.orch-owner-files-user-'));
+  }
+  throw new Error('no folder outside the temp folders for the fake home');
+}
+
 test('J1 to J3: hard links, the Main agent and the Setup Agent through jo and HTTP', { timeout: 150_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-owner-files-j-'));
   const home = path.join(dir, 'home');
-  const fakeHome = path.join(dir, 'user');
+  const fakeHome = outsideTemp();
+  assert.ok(!inTemp(fakeHome), `the fake home ${fakeHome} is outside ${TEMPS.join(', ')}`);
   const etmp = path.join(dir, 'etmp');
   const repo = path.join(dir, 'repos', 'proja');
   for (const d of [home, path.join(fakeHome, '.ssh'), etmp, repo]) fs.mkdirSync(d, { recursive: true });
@@ -394,6 +412,7 @@ test('J1 to J3: hard links, the Main agent and the Setup Agent through jo and HT
     eng.kill('SIGTERM');
     proxy.close();
     fs.rmSync(t, { recursive: true, force: true });
+    fs.rmSync(fakeHome, { recursive: true, force: true });
   }
   await noneLeft(home);
 });
