@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html" class="on">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Engine and projects</h1>
-  <p class="sub">Orch · Engine and projects · as of 1.2.8</p>
+  <p class="sub">Orch · Engine and projects · as of 1.2.9</p>
   <iframe class="video" title="Video: Engine and projects" src="assets/engine-and-projects.html"></iframe>
 
   <h2>Summary</h2>
@@ -28,9 +28,10 @@
     <tr><td>Project settings</td><td>Only <code>major</code>, <code>ship</code>, <code>commit</code>, <code>knowledge</code>.</td><td><code>ORCH_HOME/projects/&lt;id&gt;/project.json</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
     <tr><td>Applies</td><td>From the next job, tick, bell, read-aloud and voice note; no restart. A running job keeps its values.</td><td><code>lib/engine.mjs</code> reads <code>config.json</code> again when it changes</td></tr>
     <tr><td>Commit author</td><td><code>commitAuthor</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>: author and committer of every commit the lead makes, unless the repository has its own git email.</td><td><code>lib/git.mjs</code>, <code>ORCH_KEYS</code> in <code>lib/settings.mjs</code></td></tr>
-    <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 copies each <code>state.json</code> to <code>state.pre-1.1.0.json</code> and migrates the old actor kind to <code>owner</code> (a second load: 0). 1.2.0 to 1.2.3 migrate nothing.</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
-    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 333 tests.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
-    <tr><td>Setup</td><td>A fresh project opens on the Setup Agent until <code>jo setup done</code>. With <code>--from &lt;x.y.z&gt;</code> a project with a version of its own continues it: first feature x.(y+1).0, first bug the patch x.y.(z+1) at once. No migration: an existing project redoes setup.</td><td><code>setup.done</code> in <code>lib/commands.mjs</code>, <code>state.setup</code></td></tr>
+    <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 migrates the old actor kind to <code>owner</code>, copying <code>state.json</code> to <code>state.pre-1.1.0.json</code> only when a load rewrites one (a second load: 0). 1.2.0 to 1.2.3 migrate nothing. 1.2.7 + 1.2.9 give every record-less project a setup record once.</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
+    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 480 tests in 53 files.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
+    <tr><td>Setup</td><td>A project opens on the Setup Agent until <code>jo setup done</code>. With <code>--from &lt;x.y.z&gt;</code> a project with a version of its own continues it: first feature x.(y+1).0, first bug the patch x.y.(z+1) at once. No migration: an existing project redoes setup.</td><td><code>setup.done</code> in <code>lib/commands.mjs</code>, <code>state.setup</code></td></tr>
+    <tr><td>Setup gate</td><td>Every project has a setup record (<code>jo project create</code> writes <code>{ done: false }</code>; home has none). While setup is open (<code>setupOpen</code>) a feature or bug to the lead is refused, never queued. A record-less project is migrated once at load: marked set up if it has a release or roadmap, else left open; <code>engine.log</code> names each.</td><td><code>setupOpen</code> in <code>lib/store.mjs</code>, <code>decide()</code> in <code>lib/flow.mjs</code>, <code>lib/commands.mjs</code></td></tr>
     <tr><td>Secure address</td><td><code>https://&lt;secure name&gt;:4791</code> while the <code>tailscaleCert</code> certificate is valid; carried in every payload as <code>orch.secure</code>.</td><td><code>secureName()</code>, <code>orchPayload()</code> in <code>lib/settings.mjs</code></td></tr>
   </table>
 
@@ -127,8 +128,9 @@
   </div>
   <p class="caption">Home: Alpha starred, Beta in Others, each with its badge (amber = waiting, green = running). Alpha's Settings: the Engine section first, 3 agents counted, the waiting one included.</p>
 
-  <p>A <b>fresh</b> project (no release, no roadmap, no finished setup) opens on the <b>Setup Agent</b>
-  (<code>roles/setup.md</code>, an R&amp;D thread with role <code>setup</code>) until <code>jo setup done --major N</code>.</p>
+  <p>A project whose setup is open opens on the <b>Setup Agent</b>
+  (<code>roles/setup.md</code>, an R&amp;D thread with role <code>setup</code>) until <code>jo setup done --major N</code>
+  (<a href="#setup-gate">Setup and the setup gate</a>).</p>
   <h3>A project with a version of its own</h3>
   <p><code>jo setup done --from &lt;x.y.z&gt;</code> (the owner from a terminal, or the Setup Agent) sets up a project that already
   has versions, so orch continues them. The form is <code>0.4.0</code> or <code>v0.4.0</code> (stored without the <code>v</code>), each
@@ -156,8 +158,48 @@
     <tr><td>No repository, not a repository, or no commit</td><td>--from needs a commit to continue from; this repository has none.</td></tr>
   </table>
   <p>No migration: an existing project redoes setup with <code>jo setup reopen</code>, then <code>jo setup done --from &lt;x.y.z&gt;</code>
-  (the owner was told which 4 projects). The setup gate of 1.2.7 (a feature or bug to the lead refused "Setup isn't
-  done yet" until setup is done) is built, not achieved; the patch 1.2.9 is queued to finish it.</p>
+  (the owner was told which 4 projects).</p>
+
+  <h3 id="setup-gate">Setup and the setup gate</h3>
+  <p>Every project has a setup record. <code>jo project create</code> (CLI and API, <code>createProject</code> in
+  <code>lib/projects.mjs</code>) writes the new project's <code>state.json</code> with <code>setup { done: false }</code> before its
+  first load. The home scope has no setup record and never gets one. A roadmap or a release gained later never closes setup: only
+  <code>jo setup done</code> does.</p>
+  <p>Setup is <b>open</b> when <code>state.setup</code> is missing or <code>state.setup.done</code> is not <code>true</code>: one helper,
+  <code>setupOpen</code> in <code>lib/store.mjs</code>. The routing follows it (<code>decide()</code> in <code>lib/flow.mjs</code> starts no
+  product-owner job for an owner or R&amp;D chat item while open; a stored status-new item waits and is routed once setup is done), so do
+  the project summary's setup flag, <code>/api/state</code> (<code>setupOpen</code>) and the page (<a href="the-page.html">The page</a>).
+  While open, a feature or bug to the lead is refused, never queued, never stored in the Lead room, and never starts intake, with one
+  text everywhere (page, outbox, <code>jo chat</code>, API <code>chat.send</code> 400): "Setup isn't done yet. Finish it in the Setup
+  thread, then send this again."</p>
+  <p><b>The load migration</b> (<code>lib/store.mjs</code>, project loads only: <code>openStore(dir, { project: true })</code> from the
+  engine). A project state with no setup record and a release or a set roadmap (<code>roadmap.n</code> or <code>roadmap.set_at</code>) is
+  marked set up once (by <code>migration</code>, major unchanged); every other record-less project gets <code>setup { done: false }</code>.
+  <code>lib/engine.mjs</code> writes one line per project to <code>engine.log</code>:</p>
+  <pre><code>setup migration: project &lt;id&gt; marked set up (it had releases or a roadmap)
+setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pre>
+  <p>A state with a record is never changed. No marker, no copy: after the first load every project has a record, so it is
+  idempotent. <code>jo project import</code> overwrites a state with an old one, which then goes through this migration. The 1.1.0 copy
+  <code>state.pre-1.1.0.json</code> is made only when a load actually rewrites an old owner kind, so a new project gets no copy.</p>
+  <table>
+    <tr><th>Stored state</th><th>After load</th><th>Home card</th><th>Feature to the lead</th></tr>
+    <tr><td>New project from <code>jo project create</code></td><td><code>setup { done: false }</code>, unchanged</td><td>"needs setup"</td><td>Refused</td></tr>
+    <tr><td>No record, a release or a set roadmap</td><td>Marked set up by <code>migration</code>, "marked set up" logged</td><td>The release pill</td><td>Taken</td></tr>
+    <tr><td>No record, no release, no roadmap</td><td><code>setup { done: false }</code>, "left open" logged</td><td>"needs setup"</td><td>Refused</td></tr>
+    <tr><td><code>setup.done</code> true</td><td>Unchanged</td><td>The release pill</td><td>Taken</td></tr>
+    <tr><td>Reopened (<code>jo setup reopen</code>)</td><td>Unchanged, open</td><td>"needs setup", whatever releases exist</td><td>Refused</td></tr>
+  </table>
+  <p><code>jo setup reopen</code> (the owner) opens setup again: the Setup Agent is in the Lead room's place, the home card says
+  "needs setup", features are refused; running jobs and open releases go on. <code>jo setup done</code> closes it. <code>jo start</code>
+  on a project with setup open prints <code>{ "paused": false }</code> and "Setup isn't done yet: the Setup Agent runs first, the lead
+  takes features once it is done." (the API gives the same text as <code>note</code>). <code>jo setup done --major N</code> refuses a
+  major that differs from any release in the state, naming the newest: "Major 1 does not match planned release 0.14.4. Use --major 0."
+  (exit 1 / 400, nothing changes); with no releases 0 to 999 is fine. A bug before any release waits for a running intake like a
+  feature (one intake at a time).</p>
+  <p>Known limit (M698): a project made on the 1.2.7 or 1.2.8 <code>lib/</code>, still open, that already has a roadmap before its
+  first 1.2.9 load looks like a pre-setup project and is marked set up; <code>engine.log</code> names each one, so the owner checks it at
+  the restart. The live engine never ran the 1.2.7 <code>lib/</code>, so none exists there. Tests: <code>test/setup-gate.test.mjs</code>
+  (24 cases).</p>
 
   <h3>ORCH_HOME</h3>
   <pre><code>~/.orch/config.json            orch-wide settings and engine settings (override DEFAULTS in lib/config.mjs)
@@ -165,7 +207,7 @@
 ~/.orch/tls/ , tls-ts/          its own certificate; the Tailscale certificate of the secure name
 ~/.orch/home/                   home state, Main agent memory and run logs
 ~/.orch/projects/&lt;id&gt;/          project.json (major, ship, commit, knowledge only), brief.md, logo, memory/&lt;persona&gt;.md, state/
-~/.orch/.../state.pre-1.1.0.json  beside every scope's state.json: the copy made once before the actor kind migration, never overwritten</code></pre>
+~/.orch/.../state.pre-1.1.0.json  beside a state.json: made once, only when a load rewrites an old owner kind, never overwritten</code></pre>
 
   <h2>Settings</h2>
   <p>Defaults in <code>DEFAULTS</code>, <code>lib/config.mjs</code>; then <code>ORCH_HOME/config.json</code>; then
@@ -236,8 +278,9 @@
     <tr><td>A moved setting in a <code>project.json</code> (model, bell, maxDevs, rndClones, ...)</td><td>Removed by <code>dropMoved()</code> before the projects open; the orch-wide value applies.</td><td>One <code>engine.log</code> line per project: <code>projA: dropped model, bell (now orch-wide)</code></td></tr>
     <tr><td>Home's own read-aloud voice</td><td>Becomes the orch-wide <code>tts</code> key in <code>config.json</code>; every scope reads that one.</td><td>-</td></tr>
     <tr><td>An <code>rndClones</code> in <code>config.json</code> that does not fit the rule (a hand edit)</td><td>Never used: R&amp;D threads clone into <code>&lt;repo&gt;-rnd</code>. Home Settings shows the stored value with the refusal under it.</td><td>Once at start: <code>rndClones in config.json does not fit the rule; using &lt;repo&gt;-rnd.</code></td></tr>
-    <tr><td>1.1.0: the old actor kind in any actor field of any scope's <code>state.json</code> (<code>resolved_by</code> included)</td><td><code>migrateOwnerKind</code> (<code>lib/store.mjs</code>) first copies <code>state.json</code> to <code>state.pre-1.1.0.json</code> beside it (only if that file does not exist), then rewrites every such kind to <code>owner</code> and saves. It runs on every load that finds one; message bodies are untouched.</td><td>Per scope, from <code>lib/engine.mjs</code>: <code>actor kind owner: N items migrated</code>; a second restart logs 0</td></tr>
+    <tr><td>1.1.0: the old actor kind in any actor field of any scope's <code>state.json</code> (<code>resolved_by</code> included)</td><td><code>migrateOwnerKind</code> (<code>lib/store.mjs</code>) copies <code>state.json</code> to <code>state.pre-1.1.0.json</code> beside it only when this load actually rewrites an old kind (and only if that file does not exist; a new project gets no copy), then rewrites every such kind to <code>owner</code> and saves. It runs on every load that finds one; message bodies are untouched.</td><td>Per scope, from <code>lib/engine.mjs</code>: <code>actor kind owner: N items migrated</code>; a second restart logs 0</td></tr>
     <tr><td>1.2.0 to 1.2.3: nothing changes in the stored data</td><td><code>leadMessages</code> starts empty. After the restart every agent session runs at nice 11 above the engine, so agents run at a lower CPU priority than the owner's own apps; the owner reloads every open orch tab.</td><td>-</td></tr>
+    <tr><td>1.2.7 + 1.2.9: a project state with no setup record</td><td>Marked set up once (by <code>migration</code>) if it has a release or a set roadmap, else given <code>setup { done: false }</code>. A state with a record is never changed. See <a href="#setup-gate">Setup and the setup gate</a>.</td><td>Per project: <code>setup migration: project &lt;id&gt; marked set up (it had releases or a roadmap)</code> or <code>... left open (no release or roadmap)</code></td></tr>
   </table>
 
   <h2>Who can reach it, and the secure address</h2>

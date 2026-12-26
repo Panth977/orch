@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.9 QAQC: UI/UX home card</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.9 QAQC: UI/UX home card</h1>
+  <p class="sub">Build commit <code>2e745e805</code> (F155) · checked 2026-12-26 on <code>git archive 2e745e805</code>, control <code>git archive fb59d9a</code> (1.2.6)</p>
+
+  <iframe class="video" title="Video: 1.2.9 home card look" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">The card on 1.2.6 and on the build, the measured pill, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>UI/UX: home card (H1, H2 look)</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>26</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="H1 3 of 3 open states read needs setup; H2 release pill as 1.2.6, back in 864 ms">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="180" y="56">H1: needs setup in 3 of 3 open states</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="540" y="56">H2: release pill as 1.2.6, back in 864 ms</text>
+      <text x="360" y="104">Both widths, 1440 x 900 and 390 x 844. Pill 89.6 x 26 px, same as the 1.2.6 needs setup pill.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How</h2>
+  <p>Two scratch engines on their own ORCH_HOME and ports (48930 build, 48932 control 1.2.6), owner "Owner", six projects seeded with the engine stopped: Alpha, Beta, Gamma in H1's three open states, Delta, Epsilon, Zeta set up (release build, release achieved, no release). Headless Chromium at 1440 x 900 and 390 x 844 read every card's pills, boxes (getBoundingClientRect, relative to the card) and computed styles on both engines (/tmp/a341/s/probe.mjs, cmp.mjs). For H2 live, home stayed open while <code>jo setup done</code> ran on Gamma as the owner; a 100 ms sampler read the card (live.mjs).</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Width</th><th>Card</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+<tr><td>H1</td><td>1440</td><td>Alpha: H1a open, no release</td><td>Second pill: needs setup, no release pill; box and style as the 1.2.6 needs setup pill</td><td>Pills "Paused" "needs setup"; pill 2 box 89.56 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 alpha</td><td>Yes</td></tr>
+<tr><td>H1</td><td>1440</td><td>Alpha: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; Only vertical: card 158.5 -> 155.5 px, Edit/Open y 110 -> 107 (pill 29 -> 26 px tall, the 1.2.6 needs setup card is the same)</td><td>Yes</td></tr>
+<tr><td>H1</td><td>1440</td><td>Beta: H1b open + 0.14.4 build</td><td>Second pill: needs setup, no release pill; box and style as the 1.2.6 needs setup pill</td><td>Pills "Paused" "needs setup"; pill 2 box 89.56 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 alpha</td><td>Yes</td></tr>
+<tr><td>H1</td><td>1440</td><td>Beta: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; Only vertical: card 158.5 -> 155.5 px, Edit/Open y 110 -> 107 (pill 29 -> 26 px tall, the 1.2.6 needs setup card is the same)</td><td>Yes</td></tr>
+<tr><td>H1</td><td>1440</td><td>Gamma: H1c reopened + 0.14.4 achieved</td><td>Second pill: needs setup, no release pill; box and style as the 1.2.6 needs setup pill</td><td>Pills "Paused" "needs setup"; pill 2 box 89.56 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 alpha</td><td>Yes</td></tr>
+<tr><td>H1</td><td>1440</td><td>Gamma: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; Only vertical: card 158.5 -> 155.5 px, Edit/Open y 110 -> 107 (pill 29 -> 26 px tall, the 1.2.6 needs setup card is the same)</td><td>Yes</td></tr>
+<tr><td>H2</td><td>1440</td><td>Delta: H2 set up + 0.14.4 build</td><td>Second pill: as 1.2.6: 0.14.4 Build; box and style as the 1.2.6 same pill</td><td>Pills "Paused" "0.14.4 Build"; pill 2 box 135.3 x 29 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 delta</td><td>Yes</td></tr>
+<tr><td>H2</td><td>1440</td><td>Delta: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; No difference to 1.2.6</td><td>Yes</td></tr>
+<tr><td>H2</td><td>1440</td><td>Epsilon: H2 set up + 0.14.4 achieved</td><td>Second pill: as 1.2.6: 0.14.4 Achieved; box and style as the 1.2.6 same pill</td><td>Pills "Paused" "0.14.4 Achieved"; pill 2 box 161.16 x 29 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 epsilon</td><td>Yes</td></tr>
+<tr><td>H2</td><td>1440</td><td>Epsilon: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; No difference to 1.2.6</td><td>Yes</td></tr>
+<tr><td>H2</td><td>1440</td><td>Zeta: H2 set up, no release</td><td>Second pill: as 1.2.6: no release yet; box and style as the 1.2.6 same pill</td><td>Pills "Paused" "no release yet"; pill 2 box 99.25 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 zeta</td><td>Yes</td></tr>
+<tr><td>H2</td><td>1440</td><td>Zeta: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; No difference to 1.2.6</td><td>Yes</td></tr>
+<tr><td>H1</td><td>390</td><td>Alpha: H1a open, no release</td><td>Second pill: needs setup, no release pill; box and style as the 1.2.6 needs setup pill</td><td>Pills "Paused" "needs setup"; pill 2 box 89.56 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 alpha</td><td>Yes</td></tr>
+<tr><td>H1</td><td>390</td><td>Alpha: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; No difference to 1.2.6</td><td>Yes</td></tr>
+<tr><td>H1</td><td>390</td><td>Beta: H1b open + 0.14.4 build</td><td>Second pill: needs setup, no release pill; box and style as the 1.2.6 needs setup pill</td><td>Pills "Paused" "needs setup"; pill 2 box 89.56 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 alpha</td><td>Yes</td></tr>
+<tr><td>H1</td><td>390</td><td>Beta: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; Only vertical: card 171 -> 168 px, Edit/Open y 110 -> 107 (pill 29 -> 26 px tall, the 1.2.6 needs setup card is the same)</td><td>Yes</td></tr>
+<tr><td>H1</td><td>390</td><td>Gamma: H1c reopened + 0.14.4 achieved</td><td>Second pill: needs setup, no release pill; box and style as the 1.2.6 needs setup pill</td><td>Pills "Paused" "needs setup"; pill 2 box 89.56 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 alpha</td><td>Yes</td></tr>
+<tr><td>H1</td><td>390</td><td>Gamma: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; Only vertical: card 171 -> 168 px, Edit/Open y 110 -> 107 (pill 29 -> 26 px tall, the 1.2.6 needs setup card is the same)</td><td>Yes</td></tr>
+<tr><td>H2</td><td>390</td><td>Delta: H2 set up + 0.14.4 build</td><td>Second pill: as 1.2.6: 0.14.4 Build; box and style as the 1.2.6 same pill</td><td>Pills "Paused" "0.14.4 Build"; pill 2 box 135.3 x 29 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 delta</td><td>Yes</td></tr>
+<tr><td>H2</td><td>390</td><td>Delta: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; No difference to 1.2.6</td><td>Yes</td></tr>
+<tr><td>H2</td><td>390</td><td>Epsilon: H2 set up + 0.14.4 achieved</td><td>Second pill: as 1.2.6: 0.14.4 Achieved; box and style as the 1.2.6 same pill</td><td>Pills "Paused" "0.14.4 Achieved"; pill 2 box 161.16 x 29 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 epsilon</td><td>Yes</td></tr>
+<tr><td>H2</td><td>390</td><td>Epsilon: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; No difference to 1.2.6</td><td>Yes</td></tr>
+<tr><td>H2</td><td>390</td><td>Zeta: H2 set up, no release</td><td>Second pill: as 1.2.6: no release yet; box and style as the 1.2.6 same pill</td><td>Pills "Paused" "no release yet"; pill 2 box 99.25 x 26 px at x 101.53, 12px rgb(138, 148, 162), border rgb(54, 62, 74) 1px; equal to 1.2.6 zeta</td><td>Yes</td></tr>
+<tr><td>H2</td><td>390</td><td>Zeta: rest of the card</td><td>First pill, logo, title, path, Edit/Open as 1.2.6</td><td>First pill "Paused" same box and style; logo, title, path same box; No difference to 1.2.6</td><td>Yes</td></tr>
+<tr><td>H2</td><td>1440 + 390</td><td>Gamma: jo setup done with home open</td><td>Release pill back within 2 s, no reload</td><td>"0.14.4 Achieved" after 864 ms (100 ms sampler), card 158.5 / 171 px, pill 161.16 px wide = Epsilon</td><td>Yes</td></tr>
+<tr><td>All</td><td>1440 + 390</td><td>Console and overflow</td><td>0 errors, no sideways scroll</td><td>0 page or console errors on build and control; scrollWidth 1440 and 390</td><td>Yes</td></tr>  </table>
+
+  <h2>Screens</h2>
+  <p>Build at 1440: Alpha, Beta, Gamma read "needs setup"; Delta, Epsilon, Zeta as on 1.2.6.</p>
+  <img src="shots/uiux-build-d-home.png" alt="Home on the build at 1440 px" width="720">
+  <p>Control 1.2.6 at 1440, same seed: Beta and Gamma show the release pill.</p>
+  <img src="shots/uiux-ctl-d-home.png" alt="Home on 1.2.6 at 1440 px" width="720">
+  <p>Build at 390: home, Beta's card, Gamma's card, and Gamma after setup done (1440 and 390).</p>
+  <img src="shots/uiux-build-m-home.png" alt="Home on the build at 390 px" width="260">
+  <img src="shots/uiux-build-m-beta.png" alt="Beta card at 390 px" width="362">
+  <img src="shots/uiux-build-m-gamma.png" alt="Gamma card at 390 px" width="362">
+  <img src="shots/uiux-build-d-gamma-after-done.png" alt="Gamma card after setup done at 1440 px" width="343">
+  <img src="shots/uiux-build-m-gamma-after-done.png" alt="Gamma card after setup done at 390 px" width="362">
+
+  <h2>Notes, not failures</h2>
+  <table>
+    <tr><th>What</th><th>Why it is not a failure</th></tr>
+    <tr><td>H1 cards are 3 px shorter than with a release pill (171 to 168 px at 390), Edit/Open move up 3 px</td><td>The release pill with its stage chip is 29 px tall, "needs setup" 26 px. The 1.2.6 needs setup card (control Alpha) has the same 168 px and Edit/Open at y 107. Nothing moves sideways.</td></tr>
+    <tr><td>Beta and Gamma show no grey Paused badge on the logo</td><td>web/app.js:792 badgeState hides Paused while setup is open, unchanged by this build; 1.2.6 Alpha (needs setup) has no badge either.</td></tr>
+  </table>
+</main>
+</body>
+</html>

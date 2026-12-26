@@ -10,9 +10,9 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.2.3</p>
+  <p class="sub">Orch · The page · as of 1.2.9</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
-  <p class="caption">The page in one chapter per section: the files, the look, the top bar and routes, the sidebar, the badge and switcher, Settings &gt; Engine and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card and composer, motion and reach, home, install and offline.</p>
+  <p class="caption">The page in one chapter per section: the files, the look, the top bar and routes, the sidebar, the badge and switcher, Settings &gt; Engine and the running count, threads and the right rail, file chips and the lightbox, the setup gate, the R&amp;D approval card, the form card and composer, motion and reach, home, install and offline.</p>
 
   <h2>Summary</h2>
   <table>
@@ -31,6 +31,7 @@
     <tr><td>Form card and composer</td><td>A video chip in the head, option pills, Recommended marked, one Send; Sending..., waiting, sent, withdrawn. Enter sends on a desktop, makes a new line on a phone (the built 1.3.x <code>web/</code> in the tree changes the composer; written here once 1.3.x is achieved).</td><td><code>web/app.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1.</td><td><code>web/app.css</code></td></tr>
     <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (18 orch-wide settings); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Setup gate</td><td>While a project's setup is open: the Setup Agent row in the Lead room's place, <code>#/chat</code> opens <code>#/setup</code>, the home card's second pill "needs setup", the switcher "Setting up"; a feature or bug to the lead is refused with one text.</td><td><code>fresh()</code> and <code>card()</code> in <code>web/app.js</code>, <code>setupOpen</code> in <code>/api/state</code></td></tr>
   </table>
 
   <h3>What 1.2.x added</h3>
@@ -43,6 +44,7 @@
     <tr><td>1.2.4</td><td>An agent's page or video in a message is a chip, never a frame (the owner's bug F142); counted in Files N; a form's video is a chip in the card head.</td></tr>
     <tr><td>1.2.5</td><td>The lightbox steps through the whole thread's file list (the rail's list, oldest first), not one message's.</td></tr>
     <tr><td>1.2.6</td><td>A swipe steps on every file kind on a phone: head bar, a 48 px step bar under a page or PDF, the stage of a picture, text or Download box; one 40 px rule at every width.</td></tr>
+    <tr><td>1.2.7 + 1.2.9</td><td>The setup gate: the page follows <code>setupOpen</code> from <code>/api/state</code>; "needs setup" on the home card beats the release pill; the outbox's refused row; R&amp;D Approve refused for a target whose setup is open.</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -129,8 +131,8 @@
     <tr><td>Home</td><td><code>#/projects/new</code>, <code>#/projects/&lt;id&gt;/edit</code></td><td>The project form</td><td>No</td></tr>
     <tr><td>Home</td><td><code>#/rnd/&lt;thread&gt;</code></td><td>Main agent threads</td><td>No</td></tr>
     <tr><td>Home</td><td><code>#/settings</code>, <code>#/settings/&lt;section&gt;</code></td><td>Settings for every project</td><td>No</td></tr>
-    <tr><td>Project <code>/p/&lt;id&gt;/</code></td><td><code>#/setup</code></td><td>The Setup Agent room, while the project is fresh</td><td>Yes</td></tr>
-    <tr><td>Project</td><td><code>#/chat</code>, <code>#/chat/&lt;C&gt;</code></td><td>The Lead room; <code>#/chat/&lt;C&gt;</code> scrolls to that message and flashes it, also during setup (bare <code>#/chat</code> goes to the Setup Agent room until setup is done)</td><td>Yes</td></tr>
+    <tr><td>Project <code>/p/&lt;id&gt;/</code></td><td><code>#/setup</code></td><td>The Setup Agent room, while setup is open</td><td>Yes</td></tr>
+    <tr><td>Project</td><td><code>#/chat</code>, <code>#/chat/&lt;C&gt;</code></td><td>The Lead room; <code>#/chat/&lt;C&gt;</code> scrolls to that message and flashes it, also during setup (bare <code>#/chat</code> opens <code>#/setup</code> while setup is open)</td><td>Yes</td></tr>
     <tr><td>Project</td><td><code>#/rnd/&lt;thread&gt;</code></td><td>An R&amp;D thread</td><td>Yes</td></tr>
     <tr><td>Project</td><td><code>#/r/&lt;v&gt;/thread</code></td><td>A release thread</td><td>Yes</td></tr>
     <tr><td>Project</td><td><code>#/r/&lt;v&gt;/t/&lt;T&gt;</code></td><td>A task view</td><td>Yes</td></tr>
@@ -153,7 +155,7 @@
     <tr><th>#</th><th>Part</th><th>Rows and target</th><th>Counts and states</th></tr>
     <tr><td>1</td><td>Project row</td><td>Logo with its badge, name, chevron: opens the switcher</td><td>Chevron up while the switcher is open; the row's tip shows the waiting and running counts</td></tr>
     <tr><td>2</td><td>Lead room</td><td><code>#/chat</code></td><td>Unread: Lead room messages from anyone but the owner newer than the newest the owner saw on this device (<code>localStorage</code> <code>orch.seen.&lt;project&gt;</code>, no server state); 0 on first visit, reset on opening, "99+" over 99, a muted chip; join and leave lines not counted. The warn mark while an agent waits stays. Open questions are in the logo badge, not here.</td></tr>
-    <tr><td>2</td><td>Setup Agent row</td><td><code>#/setup</code>, in the Lead room's place while the project is not set up</td><td>Same unread rule; becomes Lead room once set up</td></tr>
+    <tr><td>2</td><td>Setup Agent row</td><td><code>#/setup</code>, in the Lead room's place while setup is open</td><td>Same unread rule; becomes the Lead room once setup is done, back after <code>jo setup reopen</code></td></tr>
     <tr><td>3</td><td>R&amp;D group</td><td>One row per R&amp;D thread (<code>#/rnd/&lt;thread&gt;</code>), starred first; last row "New R&amp;D thread"</td><td>Amber count of the thread's waiting R&amp;D messages; a starred row's star sits at its right end, the title cut with an ellipsis before it</td></tr>
     <tr><td>4</td><td>Releases group</td><td>Roadmap bar (cells by stage), then each release newest first: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, QAQC, DEPLOY</td><td>Thread count; the open release expanded, the others collapsed; none: "No release yet"</td></tr>
     <tr><td>4a</td><td>DEV group</td><td>One row per task, <code>/t/&lt;T&gt;</code></td><td>done / total; open while building</td></tr>
@@ -184,7 +186,7 @@
 
   <h3>The switcher, in home's order</h3>
   <p>The logo and name at the top of a project's sidebar open every project that is not archived, in exactly home's
-  <code>#/projects</code> order. A row is a real link to that project's <code>#/chat</code> (<code>#/setup</code> while fresh); Cmd or Ctrl
+  <code>#/projects</code> order. A row is a real link to that project's <code>#/chat</code> (<code>#/setup</code> while setup is open); Cmd or Ctrl
   click opens a new tab. The list is home's <code>/api/state</code>, live from home's stream while open.</p>
   <table>
     <tr><th>Case</th><th>What shows</th></tr>
@@ -218,6 +220,42 @@
         <div style="border-top:1px solid #2a313c;margin-top:6px;padding-top:4px">All projects<br>New project</div>
       </div>
       <figcaption>The switcher: Starred, the Others divider, badges green, amber and grey.</figcaption>
+    </figure>
+  </div>
+
+  <h2 id="setup-gate">The setup gate on the page</h2>
+  <p>Setup is open while a project's <code>state.setup</code> is missing or not done (<a href="engine-and-projects.html#setup-gate">Engine
+  and projects</a>). <code>/api/state</code> of a project carries <code>setupOpen</code>; the page reads it through one helper,
+  <code>fresh()</code> in <code>web/app.js</code>. On an older <code>lib/</code> that sends no <code>setupOpen</code> the page keeps the 1.2.6
+  guess (no release, no roadmap, no finished setup).</p>
+  <table>
+    <tr><th>Place</th><th>While setup is open</th><th>Once setup is done</th></tr>
+    <tr><td>Sidebar row 2</td><td>Setup Agent (<code>#/setup</code>) in the Lead room's place</td><td>Lead room (<code>#/chat</code>)</td></tr>
+    <tr><td>Bare <code>#/chat</code></td><td>Opens <code>#/setup</code> (<code>#/chat/&lt;C&gt;</code> still opens that message)</td><td>The Lead room</td></tr>
+    <tr><td>Home card, second pill</td><td>"needs setup", whatever releases exist: it beats the release pill</td><td>The release pill is back within 2 s, no reload (measured 181 ms)</td></tr>
+    <tr><td>Switcher row</td><td>"Setting up", no badge</td><td>The release status line</td></tr>
+    <tr><td>Settings &gt; Engine</td><td>"Setting up"</td><td>"Running · N agents" and the rest</td></tr>
+    <tr><td>A feature or bug to the lead</td><td>Refused, never queued: "Setup isn't done yet. Finish it in the Setup thread, then send this again."</td><td>Taken</td></tr>
+    <tr><td>An outbox message sent offline</td><td>When orch is back the engine refuses it: a refused row with that text and a Discard at least 44 x 44 px</td><td>Sent as usual</td></tr>
+  </table>
+  <p><code>jo setup reopen</code> brings every open row back (Setup Agent row, "needs setup", refusals); running jobs and open releases go on.</p>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:300px;background:#0e1116;font-size:12px">
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:8px;margin-bottom:6px"><b>Delta</b> <span style="float:right;background:rgba(242,193,78,.15);color:#f2c14e;border-radius:6px;padding:0 8px">needs setup</span><div style="color:#8a94a2">New project, no release yet</div></div>
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:8px;margin-bottom:6px"><b>Gamma</b> <span style="float:right;background:rgba(242,193,78,.15);color:#f2c14e;border-radius:6px;padding:0 8px">needs setup</span><div style="color:#8a94a2">Release 0.2.0 planned, setup open</div></div>
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:8px"><b>Beta</b> <span style="float:right;background:rgba(242,193,78,.15);color:#f2c14e;border-radius:6px;padding:0 8px">needs setup</span><div style="color:#8a94a2">Reopened, 1.1.1 achieved, 2 agents working</div></div>
+      </div>
+      <figcaption>Home cards in the 3 open states: new, with a release, reopened. Each reads "needs setup" over the release pill.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:360px;background:#0e1116;font-size:12px">
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:8px;display:flex;align-items:center;gap:8px">
+          <div style="flex:1"><div>Feature: add a dark logo</div><div style="color:#ef6f6c">Setup isn't done yet. Finish it in the Setup thread, then send this again.</div></div>
+          <span style="border:1px solid #363e4a;border-radius:6px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 6px">Discard</span>
+        </div>
+      </div>
+      <figcaption>The outbox's refused row: the text and a 44 x 44 px Discard.</figcaption>
     </figure>
   </div>
 
@@ -273,7 +311,7 @@
   </table>
   <table>
     <tr><th>Route</th><th>Files</th><th>People / Agent</th><th>Progress</th></tr>
-    <tr><td>Rooms: Lead room <code>#/chat</code> (Setup Agent room while fresh)</td><td>Every file in the room, newest first</td><td>Lead, you, agents now in the room (dot: running, waiting, left)</td><td>The current release: DEV, QAQC, DEPLOY done / total bars; none: "No release building"</td></tr>
+    <tr><td>Rooms: Lead room <code>#/chat</code> (Setup Agent room while setup is open)</td><td>Every file in the room, newest first</td><td>Lead, you, agents now in the room (dot: running, waiting, left)</td><td>The current release: DEV, QAQC, DEPLOY done / total bars; none: "No release building"</td></tr>
     <tr><td>R&amp;D thread <code>#/rnd/&lt;thread&gt;</code></td><td>Files of the thread</td><td>The R&amp;D agent and you</td><td>Its R&amp;D messages with status, by display name ("RM1 to Beta")</td></tr>
     <tr><td>Release thread <code>#/r/&lt;v&gt;/thread</code></td><td>Files of the thread</td><td>Personas who wrote in it</td><td>The release bars</td></tr>
     <tr><td>Agent view <code>#/a/&lt;agent&gt;</code></td><td>Its files, newest first</td><td>Agent: persona name and id, a state dot and word (running, waiting, done, left)</td><td>"Task list d / n" with every todo step (todo, doing, done, skipped)</td></tr>
@@ -410,6 +448,7 @@
     <tr><td>Delivered edited</td><td>"Sent to Beta · 18:07 · edited by You", "Show what R&amp;D wrote"</td><td>Same</td></tr>
     <tr><td>Rejected</td><td>Grey chip "Rejected · 18:08", the reason under it</td><td>Same</td></tr>
     <tr><td>Already decided</td><td>"RM3 is already sent (18:06)." / "RM3 is already rejected (18:08)."</td><td>Same</td></tr>
+    <tr><td>Target's setup is open</td><td>The message can be written and waits; Approve is refused with "Setup isn't done yet in Beta. Approve this again once it is." and the card stays waiting</td><td>Same</td></tr>
     <tr><td>Target archived or deleted</td><td>"Beta is archived; the message cannot be delivered.", only Reject left</td><td>Same</td></tr>
     <tr><td>Offline</td><td>Buttons disabled, "Needs orch to be running" (not queued)</td><td>Same</td></tr>
   </table>
@@ -536,7 +575,7 @@
   <h2>Home (<code>/</code>) and home Settings</h2>
   <p>Home <code>#/projects</code> shows every project in the switcher's order: "Starred", a divider "Others", the rest; star and drag to
   order (dragging stays within its part). Each card has the logo badge, "3 agents working" when agents run, and what waits for the
-  owner. <code>#/projects/new</code> and <code>#/projects/&lt;id&gt;/edit</code> are the project form: name, repository, description, logo
+  owner; while a project's setup is open its second pill reads "needs setup" (<a href="#setup-gate">The setup gate on the page</a>). <code>#/projects/new</code> and <code>#/projects/&lt;id&gt;/edit</code> are the project form: name, repository, description, logo
   (Upload picture), colour, enabled, and the four project settings. <code>#/rnd/&lt;thread&gt;</code> are the Main agent threads.</p>
   <p><code>web/settings.js</code> draws home Settings (<code>#/settings</code>, <code>#/settings/&lt;section&gt;</code>), sections in this
   order, each with an anchor. A field saves when it loses focus, on Enter, or at once for a switch or a choice; "Saved" shows beside it

@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.2.8</p>
+  <p class="sub">Orch · CLI and API · as of 1.2.9</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
@@ -31,6 +31,7 @@
     <tr><td>Task paths</td><td><code>jo task add|update --paths</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path, a path that matches nothing and a path that leaves the repository through a link; at commit the lead notes an owned path that matches nothing.</td><td><code>checkPaths</code> in <code>lib/commands.mjs</code>, <code>lib/git.mjs</code>, <code>lib/lead.mjs</code></td></tr>
     <tr><td>Value flags</td><td>A flag that takes a value, given none, exits 1 with <code>--&lt;flag&gt; needs a value (use --&lt;flag&gt; '' to remove it)</code> and sends nothing (<code>--to</code> and <code>--kind</code> of <code>jo lead-message</code> too).</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Setup from a version</td><td><code>jo setup done --from &lt;x.y.z&gt;</code>: the project continues its own version; four refusals, exit 1 / 400. Write <code>--from 0.4.0</code> with a space.</td><td><code>setup.done</code> in <code>lib/commands.mjs</code>, <code>versionCommit</code> in <code>lib/git.mjs</code></td></tr>
+    <tr><td>Setup gate</td><td>While a project's setup is open, <code>jo chat</code> / <code>chat.send</code> of a feature or bug is refused (exit 1 / 400, nothing stored); <code>jo start</code> adds a note; R&amp;D Approve to it waits. <code>jo project create</code> writes <code>setup { done: false }</code>; <code>jo setup done</code> closes it, <code>jo setup reopen</code> opens it again.</td><td><code>setupOpen</code> in <code>lib/store.mjs</code>, <code>lib/commands.mjs</code>, <code>createProject</code> in <code>lib/projects.mjs</code></td></tr>
     <tr><td>Answer rules deploy step</td><td><code>bin/answer-rules.mjs</code> appends R1-R5 to every Persona Memory once.</td><td><code>bin/answer-rules.mjs</code></td></tr>
   </table>
 
@@ -42,6 +43,7 @@
     <tr><td>1.2.2</td><td>The main orch is named under the same refusal; <code>running</code> counts agents waiting for the owner in the room.</td></tr>
     <tr><td>1.2.3</td><td>"At any depth", also a process that starts a session of its own or drops its environment (the agent mark, see <a href="agents-at-runtime.html">Agents at runtime</a>).</td></tr>
     <tr><td>1.2.8</td><td><code>jo setup done --from &lt;x.y.z&gt;</code> (<code>setup.done</code> arg <code>from</code>): a project continues its own version (below).</td></tr>
+    <tr><td>1.2.7, 1.2.9</td><td>The setup gate: <code>jo chat</code> / <code>chat.send</code> refuse a feature or bug while setup is open; the <code>jo start</code> note; <code>jo setup done --major</code> must match the releases; <code>jo project create</code> writes <code>setup { done: false }</code>; R&amp;D Approve to a setup-open target refused (below).</td></tr>
   </table>
 
   <h2>jo</h2>
@@ -78,6 +80,22 @@
   </table>
   <p class="note">Known gap: jo drops the <code>--flag=value</code> form, so <code>jo setup done --from=0.4.0</code> sets the
   project up without a version. Write it with a space: <code>--from 0.4.0</code>. Tests: <code>test/setup-from.test.mjs</code>.</p>
+
+  <h3>While setup is open</h3>
+  <p>A project's setup is open while <code>state.setup</code> is missing or <code>state.setup.done</code> is not true
+  (<code>setupOpen</code> in <code>lib/store.mjs</code>, the one rule the engine, the API and the page follow;
+  <code>/api/state</code> of a project carries <code>setupOpen</code>). The home scope has no setup record. A roadmap or
+  release gained later never closes setup: only <code>jo setup done</code> does. Tests: <code>test/setup-gate.test.mjs</code>.</p>
+  <table>
+    <tr><th>Command</th><th>While setup is open</th><th>Text</th></tr>
+    <tr><td><code>jo chat</code> / <code>chat.send</code>, a feature or bug to the lead</td><td>Refused, never queued: exit 1 / 400, nothing stored in the Lead room, no intake starts. The page's outbox shows the same text on a refused row with Discard.</td><td><code>Setup isn't done yet. Finish it in the Setup thread, then send this again.</code></td></tr>
+    <tr><td><code>jo start</code> / <code>engine.start</code></td><td>Starts; prints <code>{ "paused": false }</code> and one extra line (the API: the same text as <code>note</code>).</td><td><code>Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done.</code></td></tr>
+    <tr><td><code>jo setup done --major N</code></td><td>A major that differs from any release in the state is refused, naming the newest (exit 1 / 400, nothing changes). No releases: 0 to 999 accepted.</td><td><code>Major 1 does not match planned release 0.14.4. Use --major 0.</code></td></tr>
+    <tr><td><code>jo setup reopen</code> / <code>setup.reopen</code></td><td>The owner only. Opens setup again: the Setup Agent takes the Lead room's place, the home card reads "needs setup", features are refused; running jobs and open releases go on.</td><td>-</td></tr>
+    <tr><td><code>jo project create</code> / <code>project.create</code></td><td>Writes the new project's <code>state.json</code> with <code>setup { done: false }</code> before its first load, so every new project starts open.</td><td>-</td></tr>
+    <tr><td>R&amp;D <code>lead.approve</code> to a setup-open target</td><td>The message can be written and waits; Approve is refused and the card stays waiting.</td><td><code>Setup isn't done yet in &lt;target name&gt;. Approve this again once it is.</code></td></tr>
+    <tr><td><code>jo release start</code> / <code>release.start</code></td><td>Still accepted (an owner-spawned product owner can start one; it gets its plan job). Known gap, 1.2.9 later L1; features and bugs stay refused.</td><td>-</td></tr>
+  </table>
 
   <h3>Settings and addresses</h3>
   <pre><code>$ jo settings                      # every orch-wide setting and its value

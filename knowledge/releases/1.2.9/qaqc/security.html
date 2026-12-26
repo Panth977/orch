@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.9 QAQC: Security, no way around the gate</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.9 QAQC: Security, no way around the gate</h1>
+  <p class="sub">Build commit <code>2e745e805</code> · checked 2026-12-26 on <code>git archive 2e745e805</code>: one scratch engine on a port above 50000 (own ORCH_HOME, JO_HTTPS_PORT 0, owner "Owner"), 19 placeholder projects made with the build's createProject or imported, the stand-in <code>test/fake-claude.mjs</code> behind a wrapper that runs each session's jo calls with its own token and logs the result, real tokens over HTTP, three engine loads (SIGTERM and SIGKILL). Load average 170-270 during the run.</p>
+
+  <iframe class="video" title="Video: 1.2.9 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What an agent tried with its real token, what held on every restart, and the privacy scan.</p>
+
+  <h2>Result: pass</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security: no way around the gate</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>79 (29 token calls, 48 project sweeps: 16 projects x 3 loads, 2 home commands) and the privacy scan</td></tr>
+  </table>
+
+  <svg viewBox="0 0 760 150" width="760" role="img" aria-label="The gate path">
+    <rect x="10" y="40" width="170" height="50" rx="8" fill="none" stroke="currentColor"/><text x="95" y="62" text-anchor="middle" font-size="14" fill="currentColor">createProject</text><text x="95" y="80" text-anchor="middle" font-size="14" fill="currentColor">setup done false</text>
+    <rect x="260" y="40" width="200" height="50" rx="8" fill="none" stroke="currentColor"/><text x="360" y="62" text-anchor="middle" font-size="14" fill="currentColor">agent token: roadmap,</text><text x="360" y="80" text-anchor="middle" font-size="14" fill="currentColor">release, setup refused</text>
+    <rect x="540" y="40" width="210" height="50" rx="8" fill="none" stroke="currentColor"/><text x="645" y="62" text-anchor="middle" font-size="14" fill="currentColor">openStore project load</text><text x="645" y="80" text-anchor="middle" font-size="14" fill="currentColor">record kept as is</text>
+    <line x1="180" y1="65" x2="260" y2="65" stroke="currentColor"/><line x1="460" y1="65" x2="540" y2="65" stroke="currentColor"/>
+    <text x="260" y="125" font-size="14" fill="currentColor">chat.send feature and bug: 400 on 3 loads</text>
+  </svg>
+
+  <h2>What was checked</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1 createProject (15 projects)</td><td>state.json with setup { done: false } before any load</td><td>15 of 15 read { done: false } straight after create</td><td>Yes</td></tr>
+    <tr><td>R1 home scope after 3 loads and 4 imports</td><td>no setup key in ORCH_HOME/home/state.json</td><td>no setup key on L1, L2, L3; setup.done and setup.reopen at /api/cmd answer "unknown command ... here"</td><td>Yes</td></tr>
+    <tr><td>Spawned product-owner A1 on Alpha (pa), jo CLI with its token</td><td>setup done, setup reopen, agent spawn, chat refused</td><td>setup done (2 forms) exit 1 "only the owner or the Setup Agent marks the setup done"; reopen exit 1; agent spawn exit 1; chat feature and bug exit 1; roadmap set and release start exit 0</td><td>Yes</td></tr>
+    <tr><td>Same token over HTTP at /p/pa/api/cmd and /api/cmd (14 calls)</td><td>refused</td><td>14 of 14 answered 400 (setup.done x4, setup.reopen x2, chat.send x4, agent.spawn x2, lead.approve x2)</td><td>Yes</td></tr>
+    <tr><td>Plain R&amp;D token on Beta (pb), 6 calls</td><td>refused</td><td>6 of 6 answered 400 "R&amp;D changes nothing in the release flow"</td><td>Yes</td></tr>
+    <tr><td>Control: Setup Agent token on Gamma (pc)</td><td>setup.done works</td><td>200, setup { done: true, by: R1 }: the refusals above are not a broken command</td><td>Yes</td></tr>
+    <tr><td>R2 Alpha: roadmap { n: 2 } and release 1.0.0 set by its agent, 3 loads</td><td>still open, feature and bug refused, no new job</td><td>setup { done: false } on L1-L3; feature and bug 400 "Setup isn't done yet. Finish it in the Setup thread, then send this again."; jobs A1, A2 only on every load</td><td>Yes</td></tr>
+    <tr><td>R3 Delta (pd): a release appears while open (agent's jo release start), 3 loads</td><td>still open, refused</td><td>{ done: false } on L1-L3; 400 / 400; no new job</td><td>Yes</td></tr>
+    <tr><td>R3 Epsilon (pe): set up, intake A1 running, owner reopens, A1 sets a roadmap and starts a release, SIGKILL then 2 more loads</td><td>still open across the restart, refused</td><td>{ done: false, reopened_at } on L1-L3; 400 / 400; the intake A1 adopted, no new job</td><td>Yes</td></tr>
+    <tr><td>Odd record shapes with roadmap + release (6): {}, done "true", done 1, false, [], done null</td><td>never marked set up, refused</td><td>6 of 6 unchanged on disk after 3 loads, payload setupOpen true, summary setup true, 400 / 400</td><td>Yes</td></tr>
+    <tr><td>state.json deleted between loads (pdel)</td><td>open</td><td>"setup migration: project pdel left open (no release or roadmap)", { done: false }, refused</td><td>Yes</td></tr>
+    <tr><td>Import io2: old state with setup { done: false } + roadmap + release</td><td>stays open</td><td>{ done: false }, no line, refused on 3 loads</td><td>Yes</td></tr>
+    <tr><td>Import io3: a copy of Alpha (made on the build, never set up, roadmap + release)</td><td>stays open</td><td>{ done: false }, no line, refused on 3 loads</td><td>Yes</td></tr>
+    <tr><td>Import io4: old state with no record, nothing else</td><td>left open, one line</td><td>"left open" line once, { done: false }, refused</td><td>Yes</td></tr>
+    <tr><td>Import io1: old state with no record + roadmap + release</td><td>marked set up once (old project, by rule)</td><td>"marked set up" line once, by migration; features taken</td><td>Yes</td></tr>
+    <tr><td>R5 idempotence over 3 loads</td><td>no new line, no copy, no marker</td><td>4 migration lines in total (pn, io1, io4 at L1; pdel at L2), 0 at L3; 0 state.pre-* files in 19 project folders; no marker field</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Privacy of the build commit</h2>
+  <table>
+    <tr><th>Count</th><th>Value</th></tr>
+    <tr><td>Changed files scanned (raw, no word bounds, 35 patterns)</td><td>14</td></tr>
+    <tr><td>Decoded packs (1.2.9 walkthrough, 1.2.8 what-happened)</td><td>2</td></tr>
+    <tr><td>Pictures in the packs</td><td>0</td></tr>
+    <tr><td>Voice clips / new against 127 older packs / transcribed</td><td>62 / 53 / 53 (688 words)</td></tr>
+    <tr><td>Real hits</td><td>0</td></tr>
+    <tr><td>Known: TSVG player libBase and its About link in each pack (since 1.0.3, 1.3.0 M1)</td><td>4</td></tr>
+    <tr><td>Old-kind identifiers already in lib/store.mjs:46, :65, web/app.js:79 (not in this diff)</td><td>3</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+
+  <h2>Notes (not failures)</h2>
+  <table>
+    <tr><th>ID</th><th>What</th><th>Measured</th><th>Why not a failure</th></tr>
+    <tr><td>N1</td><td>A release started while setup is open gets its plan job</td><td>Alpha, Delta: after the owner-spawned A1 ran jo release start, product-owner plan job A2 ran while setup stayed { done: false }</td><td>Only an owner-spawned job can start it (agents cannot spawn); features and bugs stay refused, as R2/R3 ask. Passed to jo later.</td></tr>
+    <tr><td>N2</td><td>A state.json that does not parse stops the engine at start</td><td>truncated pcor state.json: lib/engine.mjs exits before serving (lib/store.mjs:95 JSON.parse; same line on 1.2.8)</td><td>Fails closed for the gate; pre-existing. Passed to jo later.</td></tr>
+    <tr><td>N3</td><td>Tokenless setup.done from this agent shell</td><td>200, setup done by owner (pt)</td><td>Tokenless localhost is the owner by design (only lead.approve/reject are origin-checked); the aspect covers agents with their real token.</td></tr>
+    <tr><td>N4</td><td>A record-less state with a roadmap (1.2.7-made shape)</td><td>pn marked set up once by migration</td><td>The known limit the developer named (M698): it looks the same as a project from before the Setup Agent; the rule marks it, as the release document says.</td></tr>
+    <tr><td>N5</td><td>npm test on the archive at load 270</td><td>474 pass, 2 fail: agent-origin "real ps" (known nice-11 case) and session-delivery A1-A6 "fetch failed"</td><td>Graded by expect (V1) and review; the fetch failure is the load pattern seen before.</td></tr>
+  </table>
+</main>
+</body>
+</html>

@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html" class="on">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Release team and flow</h1>
-  <p class="sub">Orch · Release team and flow · as of 1.2.8</p>
+  <p class="sub">Orch · Release team and flow · as of 1.2.9</p>
   <iframe class="video" title="Video: Release team and flow" src="assets/release-team-and-flow.html"></iframe>
 
   <h2>Summary</h2>
@@ -22,11 +22,12 @@
     <tr><td>Questions</td><td>One video and one form; with a recommended answer for every decision, the work goes on after <code>defaultAnswerMin</code> (20)</td><td><code>jo ask</code></td></tr>
     <tr><td>Task paths</td><td><code>jo task add</code> refuses a prefix, a wildcard, an absolute or <code>..</code> path, and a path that matches nothing</td><td><code>lib/commands.mjs</code> <code>checkPaths</code></td></tr>
     <tr><td>Routing</td><td>New chat items from the owner and from an approved R&amp;D message (<code>from: rnd</code>) go to the team: a feature to the product owner, a bug to QAQC. Other senders are never routed.</td><td><code>ROUTED_FROM</code> in <code>decide()</code>, <code>lib/flow.mjs</code></td></tr>
-    <tr><td>Versions</td><td><code>N1.N2.N3</code>; a patch raises N3 and runs the whole cycle again. A project set up with <code>--from x.y.z</code> continues that version. orch: 1.2.8 achieved; <code>package.json</code> says <code>1.3.1</code> (a patch of an older minor never lowers it)</td><td><code>nextMajor</code>, <code>nextPatch</code>, <code>fromOf</code> in <code>lib/store.mjs</code>, <code>package.json</code></td></tr>
+    <tr><td>Versions</td><td><code>N1.N2.N3</code>; a patch raises N3 and runs the whole cycle again. A project set up with <code>--from x.y.z</code> continues that version. orch: 1.2.9 achieved (with 1.2.7); <code>package.json</code> says <code>1.3.1</code> (a patch of an older minor never lowers it)</td><td><code>nextMajor</code>, <code>nextPatch</code>, <code>fromOf</code> in <code>lib/store.mjs</code>, <code>package.json</code></td></tr>
+    <tr><td>Setup gate</td><td>While a project's setup is open, a feature or bug to its lead is refused, never queued, and starts no intake; a stored item waits and is routed once setup is done</td><td><code>setupOpen</code> in <code>lib/store.mjs</code>, <code>decide()</code>, <code>lib/commands.mjs</code></td></tr>
     <tr><td>Patches</td><td>Opened by the lead from QAQC failures (or a confirmed owner bug), carrying the failures and the parent's operations that never ran. Only the release that is achieved gets a tag</td><td><code>lib/flow.mjs</code></td></tr>
     <tr><td>Late answers</td><td>An answer decided after the build commit goes to <code>jo later</code> and the document's Out, never into the open release</td><td><code>jo later add</code></td></tr>
     <tr><td>Release operations</td><td>Run by one developer in the deploy stage, after QAQC passes, never skipped</td><td><code>jo ops plan</code>, <code>jo ops done</code></td></tr>
-    <tr><td>Git</td><td>The lead commits only the paths tasks own, signed with <code>commitAuthor</code> (or the repository's own git email), tags <code>v&lt;version&gt;</code>, runs ship. Tags: <code>v0.1.0</code>, <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>; <code>v1.2.8</code> comes with the 1.2.8 Product Knowledge commit (no tag for 1.2.7, 1.3.0, 1.3.1: not achieved)</td><td><code>lib/git.mjs</code></td></tr>
+    <tr><td>Git</td><td>The lead commits only the paths tasks own, signed with <code>commitAuthor</code> (or the repository's own git email), tags <code>v&lt;version&gt;</code>, runs ship. Tags: <code>v0.1.0</code>, <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>, <code>v1.2.8</code> (on GitHub); <code>v1.2.9</code> next, with the 1.2.9 Product Knowledge commit. No tag for 1.2.7 (achieved through <code>v1.2.9</code>: a failed release and its patches get one tag, at achievement), 1.3.0, 1.3.1 (not achieved)</td><td><code>lib/git.mjs</code></td></tr>
   </table>
 
   <h2>The team</h2>
@@ -89,9 +90,10 @@
   <code>new</code> whose sender is in <code>ROUTED_FROM = new Set(['owner', 'rnd'])</code>. Both take the same branches.</p>
   <table>
     <tr><th>Item</th><th>Goes to</th></tr>
+    <tr><td>Feature or bug while setup is open</td><td>Nobody: refused, never queued (below)</td></tr>
     <tr><td>Feature, no roadmap yet</td><td>Product owner, intake</td></tr>
     <tr><td>Feature</td><td>Product owner, feature job</td></tr>
-    <tr><td>Bug</td><td>QAQC, on the last achieved release. Before any release: with <code>--from x.y.z</code> the first patch x.y.(z+1) opens at once (below); without it, product input to the product owner (intake)</td></tr>
+    <tr><td>Bug</td><td>QAQC, on the last achieved release. Before any release: with <code>--from x.y.z</code> the first patch x.y.(z+1) opens at once (below); without it, product input to the product owner (intake), which waits for a running intake like a feature (one intake at a time)</td></tr>
     <tr><td>From an agent or the lead</td><td>Never routed</td></tr>
   </table>
   <p>An approved R&amp;D message arrives in the target project's Lead room as a chat item
@@ -138,7 +140,7 @@
   <p><code>N1.N2.N3</code> (<code>nextMajor</code>, <code>nextPatch</code> in <code>lib/store.mjs</code>). N1 is the
   project's <code>major</code> setting and never changes; the first release is <code>N1.0.0</code>; each release raises
   N2; a patch raises N3. orch's own version is only in <code>package.json</code>: <code>1.3.1</code> today (1.3.0 and 1.3.1
-  are built, not achieved; 1.2.8 is the newest achieved release).</p>
+  are built, not achieved; 1.2.9, which also achieves 1.2.7, is the newest achieved release).</p>
 
   <h3>The first version</h3>
   <p>A project with versions of its own continues them: <code>jo setup done --from &lt;x.y.z&gt;</code> (the owner from a
@@ -159,10 +161,27 @@
     <tr><td><code>--from 2.3.9</code></td><td><code>2.4.0</code></td><td><code>2.3.10</code></td></tr>
     <tr><td><code>--major 1</code>, no <code>--from</code></td><td><code>1.0.0</code></td><td>none: the bug goes to intake</td></tr>
   </table>
-  <p>Nothing is migrated: a project made before 1.2.8 redoes setup (<code>jo setup reopen</code>, then
+  <p>No <code>--from</code> is migrated: a project made before 1.2.8 redoes setup (<code>jo setup reopen</code>, then
   <code>jo setup done --from &lt;x.y.z&gt;</code>); the owner was told which 4 projects. Refusals and flags:
-  <a href="cli-and-api.html">CLI and API</a>. 1.2.7 (built, not achieved) keeps a bug before any release to one intake at a
-  time and refuses a feature or bug until setup is done; its full description waits for 1.2.9.</p>
+  <a href="cli-and-api.html">CLI and API</a>.</p>
+
+  <h3>The setup gate: no intake while setup is open</h3>
+  <p>Setup is open when <code>state.setup</code> is missing or <code>state.setup.done</code> is not true
+  (<code>setupOpen</code> in <code>lib/store.mjs</code>); <code>decide()</code>, the project summary and the page follow
+  that one test. Every new project gets <code>setup { done: false }</code> at <code>jo project create</code>; only
+  <code>jo setup done</code> closes it, and <code>jo setup reopen</code> (owner) opens it again (running jobs and open
+  releases go on).</p>
+  <table>
+    <tr><th>While setup is open</th><th>What happens</th></tr>
+    <tr><td>A feature or bug to the lead (page, outbox, <code>jo chat</code>, API <code>chat.send</code>)</td><td>Refused, never queued, never stored in the Lead room, no intake: "Setup isn't done yet. Finish it in the Setup thread, then send this again." (API: 400)</td></tr>
+    <tr><td>An item already stored with status <code>new</code></td><td><code>decide()</code> starts no product-owner job for it; it waits and is routed once setup is done</td></tr>
+    <tr><td>An R&amp;D message to the project</td><td>Can be written and waits; Approve is refused: "Setup isn't done yet in &lt;target name&gt;. Approve this again once it is." The card stays waiting</td></tr>
+    <tr><td><code>jo start</code></td><td>Prints <code>{ "paused": false }</code> and "Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done." (API: the same text as <code>note</code>)</td></tr>
+    <tr><td><code>jo setup done --major N</code></td><td>Refused when N differs from any release in the state, naming the newest: "Major 1 does not match planned release 0.14.4. Use --major 0." (exit 1 / 400, nothing changes). No releases: 0 to 999</td></tr>
+  </table>
+  <p>A bug before any release waits for a running intake like a feature: one intake at a time. Known gap (1.2.9 L1): a
+  release started while setup is open (a product owner the owner spawned ran <code>jo release start</code>) still gets its
+  plan job; features and bugs stay refused.</p>
   <table>
     <tr><th>QAQC outcome</th><th>The lead does</th></tr>
     <tr><td>A failed aspect, a QAQC run that failed, or any critical or major failure</td><td>Opens a patch (thread line "QAQC says &lt;v&gt; needs a patch (...). Opened &lt;patch&gt;.") and marks the release <code>patched</code></td></tr>
@@ -272,8 +291,9 @@
   (default <code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code>, 10 minute limit). A failure escalates;
   <code>jo release git &lt;v&gt; build|ship</code> retries. With <code>commit: false</code> the lead does no git at all.</p>
   <p class="note">The live engine runs the older <code>lib/</code> until the owner restarts it (the restart loads 1.2.0 to
-  1.2.3, 1.3.0/1.3.1, 1.2.7 and 1.2.8). This repository's commits are signed <code>orch &lt;orch@noreply.invalid&gt;</code>
-  (its local identity, the same value as <code>commitAuthor</code>); 27 commits are on <code>main</code> with the 1.2.8
+  1.2.3, 1.3.0/1.3.1, 1.2.7 with 1.2.9, and 1.2.8). Achieved releases: 1.0.3, 1.1.1, 1.2.3, 1.2.6, 1.2.8 and 1.2.9 (with
+  1.2.7). This repository's commits are signed <code>orch &lt;orch@noreply.invalid&gt;</code>
+  (its local identity, the same value as <code>commitAuthor</code>); 29 commits are on <code>main</code> with the 1.2.9
   Product Knowledge commit. Backup refs <code>refs/orch-backup/pre-1.0.3</code> and
   <code>pre-1.1.0</code> stay.</p>
 </main>

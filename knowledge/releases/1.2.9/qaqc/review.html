@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.9 QAQC: Code review and build</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.9 QAQC: Code review and build</h1>
+  <p class="sub">Build commit <code>2e745e805</code> (T1, T2, T3) · checked 2026-12-26 on <code>git archive 2e745e805</code>, parent <code>4637702</code> (1.2.8 <code>30fc94c</code> plus its Product Knowledge commit) · machine load 236 to 308</p>
+
+  <iframe class="video" title="Video: 1.2.9 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What the commit changes, the migration probed on 10 states, the test run and the mutation, and the one minor.</p>
+
+  <h2>Result: pass, 1 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review and build (T1, T2, V1, DOC)</td><td>Pass</td><td>0</td><td>0</td><td>1</td><td>20</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="npm test 472 pass on the build; with the 1.2.8 code put back 9 of 22 setup-gate cases fail">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">npm test on build: 472 pass, 3 fail</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">1.2.8 code back: 9 of 22 fail</text>
+      <text x="360" y="104">Rerun alone: 1 of the 3 passes, 2 fail the same way on the parent: not from 1.2.9.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Scope</td><td>Only T1, T2, T3 paths changed</td><td>every file owned by a task</td><td>14 files in <code>git show --stat 2e745e805</code>: lib/engine, projects, store, web/app.js, 2 tests (T1); docs/projects, docs/architecture, 1.2.9 index + assets, 1.2.8 index, what-happened (T2); 1.2.8 assets/what-happened.html (T2, T3)</td><td>Yes</td></tr>
+    <tr><td>Scope</td><td>Nothing of 1.2.9 left untracked</td><td>git status shows only main orch's work</td><td>only <code>M lib/runner.mjs</code>, <code>?? test/idle-system-lines.test.mjs</code> (known, not 1.2.9)</td><td>Yes</td></tr>
+    <tr><td>R4</td><td>Record-less old release / old roadmap</td><td>done by migration, 'done'</td><td>units probe on build lib/store.mjs openStore(dir, {project:true}): both <code>{done:true, by:'migration'}</code>, setupMigrated 'done'</td><td>Yes</td></tr>
+    <tr><td>R4</td><td>Record-less with neither, setup null, no file</td><td><code>{ done: false }</code>, 'open'</td><td>3 of 3: <code>{"done":false}</code>, 'open'</td><td>Yes</td></tr>
+    <tr><td>R4</td><td>A state with a record (open + roadmap, done)</td><td>never changed</td><td>2 of 2: record identical, setupMigrated null</td><td>Yes</td></tr>
+    <tr><td>R5</td><td>Second load</td><td>nothing to do</td><td>7 of 7: setupMigrated null, file byte-identical to load 1</td><td>Yes</td></tr>
+    <tr><td>R5</td><td>No marker field, no state copy</td><td>setup keys only, state.json only</td><td>setup keys <code>done</code> or <code>done,at,by,summary</code>; folder holds only state.json in all 10 cases</td><td>Yes</td></tr>
+    <tr><td>F156</td><td>Roadmap and release gained after the open record</td><td>still open</td><td>load 2: null, <code>{"done":false}</code></td><td>Yes</td></tr>
+    <tr><td>R1</td><td>createProject writes the record before any load</td><td><code>setup {done:false}</code>, version 2</td><td>probe: setup <code>{"done":false}</code>, version 2, major 1; first load null, no copy file</td><td>Yes</td></tr>
+    <tr><td>R1</td><td>Home scope gets no record</td><td>no setup</td><td>lib/home.mjs:18 calls openStore(dir) without project; probe: setup null, setupMigrated null</td><td>Yes</td></tr>
+    <tr><td>R4</td><td>Engine log lines</td><td>1.2.7 line for 'done', new line for 'open'</td><td>lib/engine.mjs:162-163, the only openStore with {project:true} (engine.mjs:159)</td><td>Yes</td></tr>
+    <tr><td>H1</td><td>web/app.js card: setup before release</td><td>needs setup wins</td><td>web/app.js:2677 <code>p.setup ? needs setup : p.release ? ... : no release yet</code></td><td>Yes</td></tr>
+    <tr><td>T1</td><td>One case per row H1-H3, R1-R5</td><td>8 cases</td><td>test/setup-gate.test.mjs subtests H1, H2, H3, R1, R2, R3 (test 1) and R4, R5 (test 2, line 544); S2 now expects the left-open line (line 234-244)</td><td>Yes</td></tr>
+    <tr><td>T1</td><td>Stand-ins, limits, no elapsed-time assert</td><td>fake claude; Date.now only in limits</td><td>JO_CLAUDE_BIN test/fake-claude.mjs (line 163); Date.now only in a 60 s loop limit (line 333); jo calls with timeout 30 s; test timeouts 420 s and 180 s</td><td>Yes</td></tr>
+    <tr><td>T1</td><td>The new cases catch the old code</td><td>fail with 1.2.8 code</td><td>build copy with parent web/app.js, lib/store, projects, engine: test/setup-gate 9 fail (S2, H1, H2, H3, R1, R2, R3, both parents), 12 pass</td><td>Yes</td></tr>
+    <tr><td>T2</td><td>No test deleted</td><td>same names, plus new</td><td>53 test files on both; every parent test and subtest name still present; session-delivery 2 lines added (setup done in both seeds)</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>npm test on git archive</td><td>0 failures not from load or known</td><td>480 tests: 472 pass, 3 fail, 5 skipped. Rerun each failing file alone on build and parent: session-delivery 4/4 both (load flake); owner-files J1-J3 and agent-origin real ps fail the same way on parent</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>node --check</td><td>every changed .mjs/.js</td><td>6 of 6 ok (lib/engine, projects, store, web/app.js, 2 tests)</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>package.json version</td><td>1.3.1, unchanged</td><td>1.3.1 on build and parent; not in the commit</td><td>Yes</td></tr>
+    <tr><td>DOC</td><td>Docs moved with behaviour</td><td>every changed behaviour described</td><td>docs/projects.html: all 4 points, both log lines word for word; docs/architecture.html test row. But the narrowed state.pre-1.1.0.json rule (M685) is not in docs/architecture.html:118-119</td><td>Minor</td></tr>
+  </table>
+
+  <h2>Failure F1 (minor): docs/architecture.html still says every scope keeps a 1.1.0 copy</h2>
+  <table>
+    <tr><th>Where</th><td><code>docs/architecture.html:118-119</code> (State section)</td></tr>
+    <tr><th>Proof</th><td>The page says "at its first load after 1.1.0 each scope keeps a copy of its old file in state.pre-1.1.0.json". lib/store.mjs:103 now copies only when <code>migrateOwnerKind(structuredClone(state)) &gt; 0</code>. Probe: 10 states with no old owner kind, folder holds only state.json after load. CLAUDE.md: "Docs move with behaviour".</td></tr>
+    <tr><th>Expected</th><td>The architecture page says the copy is made only when a load has an old owner kind to rewrite (decision M685).</td></tr>
+    <tr><th>Actual</th><td>It still describes the copy as made for every scope at its first load.</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <ul>
+    <li><code>git archive 2e745e805</code> and <code>4637702</code> to /tmp; npm test as its own session (perl setsid, env -i, no JO_*, no ORCH_HOME).</li>
+    <li>A units probe loaded the build's lib/store.mjs and lib/projects.mjs on 10 hand-made states (old release, old roadmap, neither, null, open record, done record, no file, home scope, open then roadmap and release, createProject) and loaded each twice.</li>
+    <li>Mutation: a copy of the build with the parent's web/app.js, lib/store.mjs, lib/projects.mjs and lib/engine.mjs, running only test/setup-gate.test.mjs.</li>
+  </ul>
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>The 1.1.0 copy rule narrowed (M685) is a decided change, the product owner was asked to confirm (M692).</li>
+    <li>Known limit (M698): a project made on the 1.2.7 or 1.2.8 lib, still open, with a roadmap before its first 1.2.9 load, is still marked set up. The live engine never ran those libs, so no such project exists there.</li>
+    <li>The openStore header comment in lib/store.mjs:83-84 breaks a line mid-sentence ("Then the talk / field"): cosmetic.</li>
+  </ul>
+</main>
+</body>
+</html>

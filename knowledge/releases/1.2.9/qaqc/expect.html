@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.9 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.9 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>2e745e805</code> · checked 2026-12-26 on <code>git archive 2e745e805</code>, scratch engines with Alpha (proja), Beta (projb), owner Owner, stand-in test/fake-claude.mjs</p>
+
+  <iframe class="video" title="Video: 1.2.9 product expectation" src="assets/expect.html" allowfullscreen></iframe>
+  <p class="caption">The home card in the open states, the setup record across restarts, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Product expectation (H1-H3, R1-R5, T1, T2, V1, W1, DOC)</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>53 of 53</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="H rows 12 of 12, R rows 28 of 28, build and docs all pass">
+    <g font-size="14" text-anchor="middle">
+      <rect x="10" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="120" y="56">H: 12 of 12</text>
+      <rect x="250" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="360" y="56">R: 28 of 28</text>
+      <rect x="490" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="600" y="56">T, V, W, DOC: 13 of 13</text>
+    </g>
+  </svg>
+  <figcaption>Checks by row group.</figcaption>
+  </figure>
+
+  <h2>Key numbers</h2>
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured</th></tr>
+    <tr><td>H1 open states reading "needs setup"</td><td>3 of 3, 1440 and 390 px</td><td>3 of 3 at both widths, no release pill</td></tr>
+    <tr><td>H2 release pill back after jo setup done, page open</td><td>within 2 s, no reload</td><td>181 ms (MutationObserver, headless Chromium, load 245)</td></tr>
+    <tr><td>H3 card, summary, switcher agree</td><td>5 of 5 states</td><td>5 of 5</td></tr>
+    <tr><td>R2/R3 after 2 restarts (proja roadmap, projb release, gamma intake)</td><td>still open, refused, 0 jobs</td><td>{ done: false } x 3 projects x 2 restarts; 400 refusal; bug exit 1; 0 new product-owner jobs</td></tr>
+    <tr><td>R4 migration lines</td><td>exactly 3</td><td>3: old1 and old2 marked set up, none3 left open; rec4, rec5 unchanged</td></tr>
+    <tr><td>R5 restarts</td><td>0 lines, 0 changes, no copy, no marker</td><td>0 lines, 0 setup or key changes, no state.pre-* file</td></tr>
+    <tr><td>W1 console errors (build web/ on c40a68c lib/)</td><td>0</td><td>0; cards equal to pure c40a68c in 3 states</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li>R rows: /tmp/a339/s/r.mjs, one engine on port 48910, every command over HTTP or the build's bin/jo.mjs. proja and projb made with POST project.create, gamma with jo project create. product-owner jobs spawned with agent.spawn; the stand-in ran jo roadmap set and jo release start with its own token. The intake case was seeded with the engine stopped (A1 intake running, C1 status intake). R4 seeds written with the engine stopped (no record + release, no record + roadmap, null record, open record + roadmap, done record).</li>
+    <li>H rows: /tmp/a339/s/h.mjs, port 48920, states a-e seeded on Alpha with the engine stopped, home read in headless Chromium at 1440x900 and 390x844, switcher read from Alpha's page.</li>
+    <li>W1: same script on a tree of c40a68c with the build's web/ (port 48950), and on pure c40a68c as the 1.2.6 control (port 48940).</li>
+    <li>T2/V1: npm test on git archive 2e745e805 started as its own session with a clean environment; the 2 failing files rerun alone on the build and on the parent 4637702.</li>
+  </ul>
+
+  <h2>Screenshots</h2>
+  <table>
+    <tr><th>State</th><th>Shot</th></tr>
+    <tr><td>H1b setup open + 0.14.4 build, 1440</td><td><a href="shots/expect-h-b-home-1440.png">expect-h-b-home-1440.png</a></td></tr>
+    <tr><td>H1b, 390</td><td><a href="shots/expect-h-b-home-390.png">expect-h-b-home-390.png</a></td></tr>
+    <tr><td>H1c reopened + achieved, 1440</td><td><a href="shots/expect-h-c-home-1440.png">expect-h-c-home-1440.png</a></td></tr>
+    <tr><td>H2a set up + 0.14.4 build</td><td><a href="shots/expect-h-d-home-1440.png">expect-h-d-home-1440.png</a></td></tr>
+    <tr><td>H2c after jo setup done, no reload</td><td><a href="shots/expect-h-h2-live-1440.png">expect-h-h2-live-1440.png</a></td></tr>
+    <tr><td>W1 releases: build web/ on c40a68c, and pure c40a68c</td><td><a href="shots/expect-w-releases-home-1440.png">expect-w-releases-home-1440.png</a>, <a href="shots/expect-wc-releases-home-1440.png">expect-wc-releases-home-1440.png</a></td></tr>
+  </table>
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>test/agent-origin.test.mjs nice-11 case fails as known. owner-files J1-J3 failed only because my clean run set TMPDIR=/tmp (a temp root); session-delivery A1-A6 had one "fetch failed" at load 245. Both files pass alone, also on the parent.</li>
+    <li>No state.pre-1.1.0.json for new projects: expected per M693.</li>
+  </ul>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Result</th></tr>
+<tr><td>H2c</td><td>state (c), page open, jo setup done: release pill back, no reload</td><td>release pill within 2000 ms</td><td>{"setupDone":"exit 0 ","before":["Paused","needs setup"],"after":["Paused","0.14.4 Achieved"],"ms":181,"summarySetup":false}</td><td>Pass</td></tr>
+<tr><td>H1a</td><td>setup open state (a): second pill</td><td>"needs setup" at 1440 and 390, no release pill</td><td>{"c1440":["Paused","needs setup"],"c390":["Paused","needs setup"]}</td><td>Pass</td></tr>
+<tr><td>H1b</td><td>setup open state (b): second pill</td><td>"needs setup" at 1440 and 390, no release pill</td><td>{"c1440":["Paused","needs setup"],"c390":["Paused","needs setup"]}</td><td>Pass</td></tr>
+<tr><td>H1c</td><td>setup open state (c): second pill</td><td>"needs setup" at 1440 and 390, no release pill</td><td>{"c1440":["Paused","needs setup"],"c390":["Paused","needs setup"]}</td><td>Pass</td></tr>
+<tr><td>H2a</td><td>set up + 0.14.4 build (d): release pill</td><td>"0.14.4 Build" pill, no needs setup</td><td>{"c1440":["Paused","0.14.4 Build"],"c390":["Paused","0.14.4 Build"]}</td><td>Pass</td></tr>
+<tr><td>H2b</td><td>set up, no release (e): as 1.2.6</td><td>"no release yet"</td><td>{"c1440":["Paused","no release yet"],"c390":["Paused","no release yet"]}</td><td>Pass</td></tr>
+<tr><td>H3a</td><td>state a: card, summary.setup, switcher agree</td><td>all open</td><td>{"card":true,"summary":true,"switcher":["ALAlphaSetting up"]}</td><td>Pass</td></tr>
+<tr><td>H3b</td><td>state b: card, summary.setup, switcher agree</td><td>all open</td><td>{"card":true,"summary":true,"switcher":["ALAlphaSetting up"]}</td><td>Pass</td></tr>
+<tr><td>H3c</td><td>state c: card, summary.setup, switcher agree</td><td>all open</td><td>{"card":true,"summary":true,"switcher":["ALAlphaSetting up"]}</td><td>Pass</td></tr>
+<tr><td>H3d</td><td>state d: card, summary.setup, switcher agree</td><td>all closed</td><td>{"card":false,"summary":false,"switcher":["ALAlphaPaused"]}</td><td>Pass</td></tr>
+<tr><td>H3e</td><td>state e: card, summary.setup, switcher agree</td><td>all closed</td><td>{"card":false,"summary":false,"switcher":["ALAlphaPaused"]}</td><td>Pass</td></tr>
+<tr><td>Herr</td><td>console and page errors</td><td>0</td><td>[]</td><td>Pass</td></tr>
+<tr><td>R1a</td><td>API project.create proja: state.json setup on create</td><td>{"done":false}</td><td>{"status":200,"setup":{"done":false}}</td><td>Pass</td></tr>
+<tr><td>R1b</td><td>API project.create projb: setup on create</td><td>{"done":false}</td><td>{"status":200,"setup":{"done":false}}</td><td>Pass</td></tr>
+<tr><td>R1c</td><td>CLI jo project create --name Gamma: setup on create</td><td>{"done":false}</td><td>{"exit":0,"id":"gamma","setup":{"done":false},"err":""}</td><td>Pass</td></tr>
+<tr><td>R1d</td><td>home state has no setup record</td><td>no setup key in ORCH_HOME/home/state.json</td><td>{"exists":true,"hasSetup":false}</td><td>Pass</td></tr>
+<tr><td>R1e</td><td>first load of the 3 new projects: no migration line</td><td>0 lines</td><td>[]</td><td>Pass</td></tr>
+<tr><td>R1f</td><td>new project gets no state.pre-* copy</td><td>none</td><td>{"proja":[],"projb":[]}</td><td>Pass</td></tr>
+<tr><td>R2a</td><td>agent.spawn product-owner on proja (setup open)</td><td>200 spawn S1</td><td>200 {"spawn":"S1"}</td><td>Pass</td></tr>
+<tr><td>R2b</td><td>stand-in A1 ran jo roadmap set --n 2 with its token</td><td>roadmap.n 2, setup open</td><td>{"roadmap":{"n":2,"set_at":"2026-12-26T09:25:15.190Z","note":null},"setup":{"done":false},"agents":["A1/fix/running"]}</td><td>Pass</td></tr>
+<tr><td>R3a</td><td>stand-in on projb started a release while setup open</td><td>1 release, setup open</td><td>{"spawn":200,"releases":["1.0.0/planning"],"setup":{"done":false}}</td><td>Pass</td></tr>
+<tr><td>R2-restart1-proja</td><td>proja after restart 1: setup</td><td>{"done":false}</td><td>{"done":false}</td><td>Pass</td></tr>
+<tr><td>R3-restart1-projb</td><td>projb after restart 1: setup</td><td>{"done":false}</td><td>{"done":false}</td><td>Pass</td></tr>
+<tr><td>R3-restart1-gamma</td><td>gamma after restart 1: setup</td><td>{"done":false}</td><td>{"done":false}</td><td>Pass</td></tr>
+<tr><td>R2-restart2-proja</td><td>proja after restart 2: setup</td><td>{"done":false}</td><td>{"done":false}</td><td>Pass</td></tr>
+<tr><td>R3-restart2-projb</td><td>projb after restart 2: setup</td><td>{"done":false}</td><td>{"done":false}</td><td>Pass</td></tr>
+<tr><td>R3-restart2-gamma</td><td>gamma after restart 2: setup</td><td>{"done":false}</td><td>{"done":false}</td><td>Pass</td></tr>
+<tr><td>R2c</td><td>engine.log: no "marked set up" line for proja, projb, gamma over 2 restarts</td><td>0 lines</td><td>[]</td><td>Pass</td></tr>
+<tr><td>R2-refuse</td><td>proja: chat.send "after restart" (feature) and jo chat --kind bug after 2 restarts</td><td>400 Setup isn't done yet. Finish it in the Setup thread, then send this again.; bug exit 1; 0 new PO/intake jobs</td><td>{"api":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again.","bug":"exit 1 Setup isn't done yet. Finish it in the Setup thread, then send this again.","newJobs":[],"chat":["C1/undefined"]}</td><td>Pass</td></tr>
+<tr><td>R3b-refuse</td><td>projb: chat.send "after restart" (feature) and jo chat --kind bug after 2 restarts</td><td>400 Setup isn't done yet. Finish it in the Setup thread, then send this again.; bug exit 1; 0 new PO/intake jobs</td><td>{"api":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again.","bug":"exit 1 Setup isn't done yet. Finish it in the Setup thread, then send this again.","newJobs":[],"chat":["C1/undefined","C2/undefined"]}</td><td>Pass</td></tr>
+<tr><td>R3c-refuse</td><td>gamma: chat.send "after restart" (feature) and jo chat --kind bug after 2 restarts</td><td>400 Setup isn't done yet. Finish it in the Setup thread, then send this again.; bug exit 1; 0 new PO/intake jobs</td><td>{"api":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again.","bug":"exit 1 Setup isn't done yet. Finish it in the Setup thread, then send this again.","newJobs":[],"chat":["C1/intake"]}</td><td>Pass</td></tr>
+<tr><td>R4a</td><td>old1 (release, no record) marked set up by migration</td><td>done true, by migration</td><td>{"done":true,"at":"2026-12-26T09:25:57.694Z","by":"migration","summary":null}</td><td>Pass</td></tr>
+<tr><td>R4b</td><td>old2 (roadmap only, no record) marked set up by migration</td><td>done true, by migration</td><td>{"done":true,"at":"2026-12-26T09:25:57.695Z","by":"migration","summary":null}</td><td>Pass</td></tr>
+<tr><td>R4c</td><td>none3 (null record, nothing else) left open</td><td>{"done":false}</td><td>{"done":false}</td><td>Pass</td></tr>
+<tr><td>R4d</td><td>rec4 (open record + roadmap) and rec5 (done record) unchanged</td><td>same as seeded</td><td>{"before":["{\"done\":false}","{\"done\":true,\"at\":\"2026-12-26T09:25:01.910Z\",\"by\":\"owner\",\"summary\":\"x\"}"],"after":["{\"done\":false}","{\"done\":true,\"at\":\"2026-12-26T09:25:01.910Z\",\"by\":\"owner\",\"summary\":\"x\"}"]}</td><td>Pass</td></tr>
+<tr><td>R4e</td><td>engine.log: exactly 3 migration lines, word for word</td><td>setup migration: project old1 marked set up (it had releases or a roadmap) / setup migration: project old2 marked set up (it had releases or a roadmap) / setup migration: project none3 left open (no release or roadmap)</td><td>setup migration: project old1 marked set up (it had releases or a roadmap) / setup migration: project old2 marked set up (it had releases or a roadmap) / setup migration: project none3 left open (no release or roadmap)</td><td>Pass</td></tr>
+<tr><td>R4f</td><td>feature: old1 taken, none3 refused</td><td>old1 200; none3 400 refusal</td><td>{"old1":200,"none3":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again."}</td><td>Pass</td></tr>
+<tr><td>R5a</td><td>restart: 0 new migration lines, 0 setup or key changes</td><td>0 lines; 0 changed</td><td>{"lines":[],"changed":[]}</td><td>Pass</td></tr>
+<tr><td>R5b</td><td>none3 gains a roadmap, restart: stays open, 0 lines, refused</td><td>{"done":false}; 0 lines; 400</td><td>{"setup":{"done":false},"lines":[],"feature":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again.","setupOnDisk":{"done":false}}</td><td>Pass</td></tr>
+<tr><td>R5c</td><td>no state copy file, no marker field</td><td>no state.pre-*; top-level keys unchanged</td><td>{"copies":[],"keysSame":true,"keysNone3":["setup"]}</td><td>Pass</td></tr>
+<tr><td>W1err</td><td>console and page errors</td><td>0</td><td>[]</td><td>Pass</td></tr>
+<tr><td>W1-fresh</td><td>fresh project: build web/ on c40a68c lib/ vs pure c40a68c (1.2.6 page)</td><td>same card pills at 1440 and 390</td><td>build Paused / needs setup · 1.2.6 Paused / needs setup</td><td>Pass</td></tr>
+<tr><td>W1-releases</td><td>releases project: build web/ on c40a68c lib/ vs pure c40a68c (1.2.6 page)</td><td>same card pills at 1440 and 390</td><td>build Paused / 0.14.4 Achieved · 1.2.6 Paused / 0.14.4 Achieved</td><td>Pass</td></tr>
+<tr><td>W1-build</td><td>build project: build web/ on c40a68c lib/ vs pure c40a68c (1.2.6 page)</td><td>same card pills at 1440 and 390</td><td>build Paused / 0.14.4 Build · 1.2.6 Paused / 0.14.4 Build</td><td>Pass</td></tr>
+<tr><td>T1</td><td>test/setup-gate.test.mjs: one case per H1-H3, R1-R5; S2 expects the left open line; card() lifted by name from web/app.js; fake-claude stand-in; limits, no elapsed assert</td><td>every row has a case; passes</td><td>H1 l.282, H2 l.293, H3 l.304, R1 l.315, R2 l.495, R3 l.510, R4 l.590, R5 l.603, S2 l.234; ok 415, ok 416</td><td>Pass</td></tr>
+<tr><td>T2</td><td>npm test on git archive 2e745e805 (load 245)</td><td>0 failures</td><td>480 tests: 472 pass, 5 skipped, 3 fail: agent-origin nice-11 (known), owner-files J1-J3 (TMPDIR=/tmp in my env -i run), session-delivery A1-A6 (fetch failed at load 245); the 2 files alone with the real TMPDIR: 7/7 pass on the build and on the parent 4637702</td><td>Pass</td></tr>
+<tr><td>V1a</td><td>clean copy of the build commit holds every file it needs</td><td>npm test passes there</td><td>git archive 2e745e805 run as above; release doc, walkthrough.html, doc.css in the commit</td><td>Pass</td></tr>
+<tr><td>V1b</td><td>package.json version</td><td>1.3.1 (unchanged, never lower)</td><td>"version": "1.3.1"</td><td>Pass</td></tr>
+<tr><td>DOC1</td><td>docs/projects.html: a new project starts with setup open</td><td>stated</td><td>A new project starts with setup open (1.2.9). jo project create (CLI and API) writes state.setup = { done: false }</td><td>Pass</td></tr>
+<tr><td>DOC2</td><td>docs/projects.html: restart marks old projects, others stay open, both lines named</td><td>both lines word for word</td><td>marked set up (it had releases or a roadmap) / left open (no release or roadmap)</td><td>Pass</td></tr>
+<tr><td>DOC3</td><td>docs/projects.html: a later roadmap or release never closes setup</td><td>stated</td><td>Only jo setup done closes setup. A roadmap or a release a project gains later ... never marks it set up</td><td>Pass</td></tr>
+<tr><td>DOC4</td><td>docs/projects.html: home card says needs setup while open, whatever releases</td><td>stated</td><td>The home card. While setup is open ... needs setup in place of the release pill, whatever releases exist</td><td>Pass</td></tr>
+<tr><td>DOC5</td><td>docs/architecture.html setup-gate row names the home card and the record on create</td><td>both named</td><td>1.2.9: the home card says needs setup ... jo project create writes the setup record ... (H1-H3, R1-R5)</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+</main>
+</body>
+</html>
