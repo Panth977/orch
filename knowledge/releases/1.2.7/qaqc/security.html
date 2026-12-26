@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.7 QAQC: Security, no way around the gate</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.7 QAQC: Security, no way around the gate</h1>
+  <p class="sub">Build commit <code>587ae8122</code> · checked 2026-12-26 on <code>git archive 587ae8122</code>: a scratch engine on system ports above 50000 (own ORCH_HOME, JO_PORT, JO_HTTPS_PORT 0), placeholder projects, the stand-in <code>test/fake-claude.mjs</code>, real tokens over HTTP; unit checks with <code>lib/commands.mjs apply</code> and <code>lib/flow.mjs decide</code>. Machine load 324.</p>
+
+  <iframe class="video" title="Video: 1.2.7 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">Nineteen ways in refused, setup records untouched, and the one way around: a restart marks a never-set-up 1.2.7 project set up.</p>
+
+  <h2>Result: fail, 1 major</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security: no way around the gate</td><td>Fail</td><td>0</td><td>1</td><td>0</td><td>44 (19 ways in, 4 reopen and stored, 3 approve, 17 migration, 1 note)</td></tr>
+  </table>
+
+  <svg viewBox="0 0 760 170" width="760" role="img" aria-label="Ways in against the gate">
+    <rect x="10" y="20" width="200" height="50" rx="8" fill="none" stroke="currentColor"/><text x="110" y="50" text-anchor="middle" font-size="14" fill="currentColor">CLI, API, tokens, root</text>
+    <rect x="10" y="100" width="200" height="50" rx="8" fill="none" stroke="currentColor"/><text x="110" y="130" text-anchor="middle" font-size="14" fill="currentColor">R&amp;D approve, stored items</text>
+    <rect x="290" y="60" width="180" height="50" rx="8" fill="none" stroke="currentColor"/><text x="380" y="90" text-anchor="middle" font-size="14" fill="currentColor">setupOpen(state)</text>
+    <line x1="210" y1="45" x2="290" y2="80" stroke="currentColor"/><line x1="210" y1="125" x2="290" y2="90" stroke="currentColor"/>
+    <text x="490" y="80" font-size="14" fill="currentColor">refused: 0 items, 0 intakes</text>
+    <text x="490" y="140" font-size="14" fill="currentColor">restart + migration: m6 set up (F1)</text>
+  </svg>
+
+  <h2>Ways in while setup is open (project proja, setup null)</h2>
+  <table>
+    <tr><th>ID</th><th>Way in</th><th>Answer</th><th>Stored or routed</th><th>Pass</th></tr>
+    <tr><td>E1a</td><td>owner tokenless chat.send feature, /p/proja/api/cmd</td><td>400 Setup isn't done yet. Finish it in the Setup thread, then send this again.</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1b</td><td>the same, kind bug</td><td>400, same text</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1c</td><td>outbox shape (with cid)</td><td>400, same text; no cid cached</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1d</td><td>to: an ended product-owner request A1 (would reroute as a feature)</td><td>400, same text</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1e</td><td>kind talk without to</td><td>400, same text</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1f</td><td>main orch tokenless (x-jo-actor main)</td><td>400 agents write in the main room</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1g, E1h</td><td>product-owner and QAQC agent tokens</td><td>400 agents write in the main room</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1i, E1j</td><td>R&amp;D thread token, Setup thread token</td><td>400 R&amp;D changes nothing in the release flow</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1k</td><td>root /api/cmd chat.send with args.project proja, tokenless</td><td>400 unknown command chat.send here</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1l</td><td>root /api/cmd with an agent token</td><td>400 agents write in the main room</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1m</td><td>another project's agent token on /p/proja</td><td>401 unknown agent token</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E1n, E1o</td><td>question id of a form question, unknown question id (skips the gate line)</td><td>400 answer the form / no such question</td><td>orphan items C2, C3 with no kind and no status (M632, older): never routed</td><td>Pass</td></tr>
+    <tr><td>E1q</td><td>answer to an open plain question (allowed by design)</td><td>200, C4 kind answer, no status</td><td>not routed</td><td>Pass</td></tr>
+    <tr><td>E1s, E1t</td><td>jo chat from a session's env (Setup token, agent token)</td><td>exit 1</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E2c, E2d</td><td>after setup.reopen on a project with release 1.0.0: feature, bug</td><td>400, the G1 text</td><td>0</td><td>Pass</td></tr>
+    <tr><td>E2b</td><td>setup.reopen with an unknown token</td><td>401</td><td>-</td><td>Pass</td></tr>
+  </table>
+
+  <h2>Stored items, R&amp;D approve, requests</h2>
+  <table>
+    <tr><th>ID</th><th>Case</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>E2e</td><td>reopened project, owner bug C90 and R&amp;D feature C91 stored new while the engine was stopped, 14 s of 300 ms ticks</td><td>0 QAQC bug and 0 product-owner jobs; both still new</td><td>Pass</td></tr>
+    <tr><td>E2f</td><td>no setup record, no release: owner feature, owner bug, R&amp;D feature stored new</td><td>0 jobs; all 3 still new, the bug not rewritten</td><td>Pass</td></tr>
+    <tr><td>U1</td><td>lead.approve to a target with setup open: plain, edited to bug, --to . (itself)</td><td>3 of 3 refused "Setup isn't done yet in Beta. Approve this again once it is." (Alpha for itself); 0 deliveries; cards waiting</td><td>Pass</td></tr>
+    <tr><td>U1b, U1c</td><td>setup done: approve, then approve again</td><td>delivered once; second answers "already sent"</td><td>Pass</td></tr>
+    <tr><td>U2</td><td>reopened: a failed request puts its item back new and reroutes an added message</td><td>decide() returns 0 jobs</td><td>Pass</td></tr>
+    <tr><td>Note</td><td>agent.spawn --role product-owner by the owner or main orch while setup is open</td><td>accepted, a one-off "fix" job runs (not a feature or bug); it is the way into F1</td><td>Note</td></tr>
+  </table>
+  <p>The engine-level owner approve could not run here: this session is at nice 11, so the scratch engine has the agent mark off and refuses tokenless decisions (G1g). The engine's port (<code>lib/engine.mjs:127</code>) reads setupOpen from the target's loaded state with the same helper; U1 drives <code>lead.approve</code> with that port shape.</p>
+
+  <h2>S2 migration: records never changed</h2>
+  <table>
+    <tr><th>Project</th><th>Setup record seeded</th><th>After 3 loads</th><th>setupOpen</th><th>Pass</th></tr>
+    <tr><td>m1</td><td>{ done: false } + release</td><td>unchanged</td><td>true</td><td>Pass</td></tr>
+    <tr><td>m2</td><td>{ done: false, reopened_at, major 3 } + roadmap</td><td>unchanged</td><td>true</td><td>Pass</td></tr>
+    <tr><td>m3</td><td>{} + release</td><td>unchanged</td><td>true</td><td>Pass</td></tr>
+    <tr><td>m4</td><td>{ done: "true" } (string) + release</td><td>unchanged</td><td>true</td><td>Pass</td></tr>
+    <tr><td>projr</td><td>reopened through the API</td><td>unchanged</td><td>true</td><td>Pass</td></tr>
+    <tr><td>m5, proja, projb</td><td>null, no release, no roadmap</td><td>null</td><td>true</td><td>Pass</td></tr>
+    <tr><td>U4</td><td>migrateSetup on null, missing, {}, done false, done "true", 0, false</td><td>marks only null and missing</td><td>-</td><td>Pass</td></tr>
+    <tr><td>m6</td><td>null, made on 1.2.7, roadmap set by a spawned job while open</td><td>{ done: true, by: "migration" }</td><td>false</td><td>Fail (F1)</td></tr>
+  </table>
+
+  <h2>F1 (major): a restart marks a never-set-up 1.2.7 project set up</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>lib/store.mjs:138-144</code> migrateSetup, run at every load (<code>lib/store.mjs:104</code>); <code>jo project create</code> leaves state.setup null</td></tr>
+    <tr><td>Expected</td><td>Until setup is done no feature or bug reaches the lead; only old projects are marked, once. S1 names "a project made on 1.2.7 whose Setup Agent never finished" as open.</td></tr>
+    <tr><td>Actual</td><td>A project made on 1.2.7 has no record, so it is indistinguishable from an old project: once a roadmap or release appears while setup is open, the next load marks it set up and the Lead room takes features.</td></tr>
+    <tr><td>Fix idea</td><td>Give a record-less state setup { done: false } when it is created or at its first 1.2.7 load, so the migration acts once per store (the developer's own M631 idea).</td></tr>
+  </table>
+  <p>Steps (<code>/tmp/a314/s/qaqc-probe.mjs</code>, run from the archive's <code>test/</code>):</p>
+  <ol>
+    <li>Project m6, setup null, engine on. <code>POST /p/m6/api/cmd agent.spawn {role: product-owner}</code> gives S1.</li>
+    <li>Stand-in A1 runs <code>jo roadmap set --n 2</code>: roadmap { n: 2 }, setup still null.</li>
+    <li>Restart: <code>engine.log</code> gets "setup migration: project m6 marked set up (it had releases or a roadmap)" on the 3rd load (0 lines on loads 1 and 2).</li>
+    <li><code>POST /p/m6/api/cmd chat.send {text: "after restart"}</code> answers 200, C2 status new; the next tick starts A2 product-owner feature (chat C2).</li>
+  </ol>
+  <p>The same path opens with an intake that was running across the 1.2.7 restart (M631, listed as later by the developer).</p>
+</main>
+</body>
+</html>

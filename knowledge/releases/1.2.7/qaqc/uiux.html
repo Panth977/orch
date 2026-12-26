@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.7 QAQC: UI/UX</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.7 QAQC: UI/UX</h1>
+  <p class="sub">Build commit <code>587ae8122</code> · checked 2026-12-26 on <code>git archive 587ae8122</code>, scratch engines with Alpha and Beta, owner Owner, headless Chromium at 1440 x 900 and 390 x 844</p>
+
+  <iframe class="video" title="Video: 1.2.7 UI/UX" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the G4 refused row, the one failure (home card), and the result.</p>
+
+  <h2>Result: fail, 1 major</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>UI/UX</td><td>Fail</td><td>0</td><td>1</td><td>0</td><td>31</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="G4, S1, saved copy and W1 pass; home card misses needs setup in 2 of 3 open states">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">G4, S1, W1, saved copy: 30 pass</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">U1 home card: 2 of 3 open states wrong</text>
+      <text x="360" y="104">The engine, the payload, the sidebar, #/chat and the switcher all follow state.setup.done.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Engine</th><th>Tree</th><th>Port</th><th>Used for</th></tr>
+    <tr><td>b</td><td>git archive 587ae8122</td><td>48810</td><td>S1 and the states table: 7 seeded states of Alpha, one restart each</td></tr>
+    <tr><td>g</td><td>git archive 587ae8122</td><td>48818</td><td>G4 (outbox), before the first payload</td></tr>
+    <tr><td>c</td><td>git archive fb59d9a (1.2.6)</td><td>48812</td><td>Control for the saved copy</td></tr>
+    <tr><td>on</td><td>c40a68c lib/ + build web/</td><td>48814</td><td>W1</td></tr>
+    <tr><td>oc</td><td>c40a68c lib/ + fb59d9a web/</td><td>48816</td><td>W1 control (1.2.6 behaviour)</td></tr>
+  </table>
+  <p>Each state was written into Alpha's state.json with the engine stopped (releases from lib/store.mjs makeRelease), then the engine started and a probe read: the home summary in /api/state, the payload setupOpen, the home card pills, /p/alpha/#/chat (final route, sidebar row), the switcher row, and one chat.send feature sent by the page's own fetch. G4: page open on a fresh Alpha, engine stopped, a Lead room feature put in the page's own outbox (OrchOutbox.put, the same item the composer makes), engine started again. Scripts: /tmp/a313/s (eng.sh, seed.mjs, probe.mjs, g4.mjs, b4.mjs).</p>
+
+  <h2>G4: the outbox refused row</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>1440 px</th><th>390 px</th><th>Pass</th></tr>
+    <tr><td>Lead room hidden</td><td>#/chat opens #/setup</td><td>#/setup</td><td>#/setup</td><td>Yes</td></tr>
+    <tr><td>Refused row shows after the engine is back</td><td>Row in the Setup Agent view (M629)</td><td>"To the Lead room · refused", "Build me the product"</td><td>same</td><td>Yes</td></tr>
+    <tr><td>Refusal text</td><td>Setup isn't done yet. Finish it in the Setup thread, then send this again.</td><td>"Not delivered: " + exact text</td><td>same</td><td>Yes</td></tr>
+    <tr><td>Discard box</td><td>at least 44 x 44 px at 390 px</td><td>50.6 x 18 px (desktop, no 44 px rule)</td><td>66.6 x 44 px</td><td>Yes</td></tr>
+    <tr><td>Sent nowhere</td><td>0 chat items, 0 agents</td><td>0, 0</td><td>0, 0</td><td>Yes</td></tr>
+    <tr><td>Discard works</td><td>Confirm, row and outbox entry gone</td><td>"Discard it? It was never delivered." then 0 rows, outbox 0</td><td>same</td><td>Yes</td></tr>
+    <tr><td>Console</td><td>No page errors</td><td>0 page errors (only refused connections while stopped, and the 400)</td><td>same</td><td>Yes</td></tr>
+  </table>
+  <p><img src="shots/uiux-g4-390-refused.png" alt="Setup Agent view at 390 px with the refused Lead room row and Discard" width="260"> <img src="shots/uiux-g4-1440-refused.png" alt="The same row at 1440 px" width="440"></p>
+
+  <h2>S1: the four F151 states and the old ones</h2>
+  <table>
+    <tr><th>State of Alpha</th><th>Should be</th><th>Summary setup</th><th>Payload setupOpen</th><th>#/chat goes to</th><th>Sidebar row</th><th>Switcher</th><th>Feature sent</th><th>Pass</th></tr>
+    <tr><td>setup done false + roadmap</td><td>open</td><td>true</td><td>true</td><td>#/setup</td><td>Setup Agent</td><td>Setting up</td><td>400, exact text, 0 stored</td><td>Yes</td></tr>
+    <tr><td>setup done false + release 0.14.4</td><td>open</td><td>true</td><td>true</td><td>#/setup</td><td>Setup Agent</td><td>Setting up</td><td>400, exact text</td><td>Yes</td></tr>
+    <tr><td>set up then reopened + release</td><td>open</td><td>true</td><td>true</td><td>#/setup</td><td>Setup Agent</td><td>Setting up</td><td>400, exact text</td><td>Yes</td></tr>
+    <tr><td>set up, no release, no roadmap</td><td>closed</td><td>false</td><td>false</td><td>#/chat</td><td>Lead room</td><td>Paused</td><td>200, stored</td><td>Yes</td></tr>
+    <tr><td>no record + roadmap (migrated at load)</td><td>closed</td><td>false</td><td>false</td><td>#/chat</td><td>Lead room</td><td>Paused</td><td>200</td><td>Yes</td></tr>
+    <tr><td>no record + release (migrated at load)</td><td>closed</td><td>false</td><td>false</td><td>#/chat</td><td>Lead room</td><td>Paused</td><td>200</td><td>Yes</td></tr>
+    <tr><td>fresh, no record, nothing</td><td>open</td><td>true</td><td>true</td><td>#/setup</td><td>Setup Agent</td><td>Setting up</td><td>400, exact text</td><td>Yes</td></tr>
+  </table>
+  <p><img src="shots/uiux-b-open-release-chat.png" alt="Setup open with a release: Setup Agent in the Lead room place" width="440"> <img src="shots/uiux-b-closed-empty-chat.png" alt="Set up with no release: Lead room" width="440"></p>
+
+  <h2>States of setup open by place</h2>
+  <table>
+    <tr><th>Place</th><th>Expected (setup open)</th><th>Measured, 3 open states</th><th>Expected (done)</th><th>Measured, 4 closed states</th><th>Pass</th></tr>
+    <tr><td>Sidebar, Lead room place</td><td>Setup Agent row</td><td>Setup Agent, 3 of 3 (and fresh)</td><td>Lead room row</td><td>Lead room, 4 of 4</td><td>Yes</td></tr>
+    <tr><td>#/chat</td><td>Opens #/setup</td><td>#/setup, 3 of 3</td><td>The Lead room</td><td>#/chat, 4 of 4</td><td>Yes</td></tr>
+    <tr><td>Switcher row</td><td>Setting up</td><td>Setting up, 3 of 3</td><td>Its usual status</td><td>Paused (the scratch projects are paused)</td><td>Yes</td></tr>
+    <tr><td>Home card</td><td>needs setup</td><td>needs setup 1 of 3; "0.14.4 Build" and "0.14.4 Achieved" in the 2 states with a release</td><td>Its usual status</td><td>no release yet / 0.14.4 Build</td><td>No (U1)</td></tr>
+    <tr><td>Before the first payload, saved copy</td><td>As the saved copy</td><td>Cold offline tab: #/setup, Setup Agent, strip "Offline · showing what was saved" (1.2.6 control: Lead room, its own guess)</td><td>As the saved copy</td><td>-</td><td>Yes</td></tr>
+    <tr><td>Before the first payload, no copy</td><td>Nothing</td><td>New profile, engine stopped: no page (connection refused)</td><td>Nothing</td><td>-</td><td>Yes</td></tr>
+  </table>
+  <p><img src="shots/uiux-b-open-release-switcher.png" alt="Switcher shows Alpha Setting up" width="440"> <img src="shots/uiux-g-saved-copy.png" alt="Cold offline tab drawn from the saved copy: Setup Agent" width="440"></p>
+
+  <h2>W1: the build's web/ on c40a68c's lib/</h2>
+  <table>
+    <tr><th>State (old lib, no setupOpen sent, no migration)</th><th>Build web/: route, sidebar, card, switcher</th><th>1.2.6 web/ control</th><th>Console errors</th><th>Pass</th></tr>
+    <tr><td>fresh</td><td>#/setup, Setup Agent, needs setup, Setting up</td><td>same</td><td>0</td><td>Yes</td></tr>
+    <tr><td>no record + release</td><td>#/chat, Lead room, 0.14.4 Build, Paused</td><td>same</td><td>0</td><td>Yes</td></tr>
+    <tr><td>no record + roadmap</td><td>#/chat, Lead room, no release yet, Paused</td><td>same</td><td>0</td><td>Yes</td></tr>
+    <tr><td>set up, nothing else</td><td>#/chat, Lead room, no release yet, Paused</td><td>same</td><td>0</td><td>Yes</td></tr>
+  </table>
+  <p><img src="shots/uiux-on-norec-release-chat.png" alt="Old lib with build web: project with a release and no setup record shows the Lead room" width="440"></p>
+
+  <h2>Failure</h2>
+  <h3>U1 major: home card shows the release, not "needs setup", while setup is open</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td>Home &gt; Projects &gt; Alpha card &gt; second pill; web/app.js:2676 (card(): <code>p.release ? release pill : p.setup ? 'needs setup' : ...</code>)</td></tr>
+    <tr><td>Steps</td><td>Alpha with setup { done: false } and release 0.14.4 (stage build), or set up then reopened with 0.14.4 achieved; open home at 1440.</td></tr>
+    <tr><td>Proof</td><td>/api/state summary alpha.setup = true and the switcher row reads "Setting up", but the card pills read ["Paused", "0.14.4 Build"] and ["Paused", "0.14.4 Achieved"]. Only the open state with no release reads "needs setup".</td></tr>
+    <tr><td>Expected</td><td>States table, Home card: "needs setup" while setup is open (S1 names home cards "needs setup" among what follows state.setup.done; S4 reopen + releases).</td></tr>
+    <tr><td>Actual</td><td>The release pill wins over p.setup: 2 of 3 open states show no setup mark on the card.</td></tr>
+  </table>
+  <p><img src="shots/uiux-b-open-release-home.png" alt="Home card of Alpha shows 0.14.4 Build while Beta shows needs setup" width="640"></p>
+
+  <h2>Note, not graded</h2>
+  <p>In the open states with a release, the Setup Agent page still says "This project has not had a release yet." The document asks nothing of that text; it went to jo later.</p>
+</main>
+</body>
+</html>

@@ -9,9 +9,16 @@
 //   jo show [5.0.0]                               the release: stage, document, thread, tasks, QAQC
 //   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
 //   jo todo doing 2 | jo todo done 2 | jo todo skip 2   tick it as you go (done starts the next one)
-//   jo setup done --major N --summary "..."   the Setup Agent: the project is set up; the lead takes over. --major must
-//                                            match every release the project has, else exit 1: "Major <n> does not
-//                                            match planned release <version>. Use --major <m>."
+//   jo setup done [--major N] [--from x.y.z] --summary "..."   the Setup Agent: the project is set up; the lead takes
+//                                            over. --major must match every release the project has, else exit 1:
+//                                            "Major <n> does not match planned release <version>. Use --major <m>."
+//                                            --from x.y.z (or vx.y.z): the version the project already has, with the
+//                                            commit tag vx.y.z points to (else HEAD); --major is then optional. The
+//                                            first feature is x.(y+1).0, a first bug patch x.y.(z+1). Refused (exit 1):
+//                                            "--from needs a version like 0.4.0", "--from 0.4.0 has major 0, --major
+//                                            is 1: use the same major", "This project already has release <v>; its
+//                                            versions continue from there.", "--from needs a commit to continue from;
+//                                            this repository has none."
 //   jo setup reopen                          the owner: setup is open again; the lead takes no new feature or bug until done
 //   jo lead-message --to projB|. [--kind feature|bug] "text" [--file shot.png]...   a project's R&D thread only: a
 //                                                 message to a project's Lead room (--to . = this project). It waits
@@ -249,7 +256,7 @@ async function main() {
     'todo doing': () => cmd('todo.mark', { n: pos[2], status: 'doing' }),
     'todo done': () => cmd('todo.mark', { n: pos[2], status: 'done' }),
     'todo skip': () => cmd('todo.mark', { n: pos[2], status: 'skipped' }),
-    'setup done': () => cmd('setup.done', { summary: flags.summary ?? text(), major: flags.major }),
+    'setup done': () => cmd('setup.done', { summary: flags.summary ?? text(), major: flags.major, from: flags.from }),
     'setup reopen': () => cmd('setup.reopen', {}),
     'thread post': () => cmd('thread.post', { kind: flags.kind, text: text(), refs: flags.refs, release: flags.release, task: flags.task }),
     'remark resolve': () => cmd('remark.resolve', { id: pos[2], text: flags.text ?? pos.slice(3).join(' '), release: flags.release }),

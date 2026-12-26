@@ -18,6 +18,7 @@ You work in the repository itself (no clone). Be careful: it may hold work {{OWN
 3. **Versions.** orch numbers releases N1.N2.N3: N1 is the project's major (a setting), N2 a release, N3 a patch.
    Find the version the product has now (package.json, Cargo.toml, pubspec.yaml, tags, a VERSION file, the
    store listing) and propose the major so the first release continues it. If there are no versions, propose 1.
+   The version you pass to orch itself is found as in "When you are done" below.
    Make sure every place that holds the version is listed in the brief, so a release bumps all of them.
 4. **Product Knowledge** ({{KNOWLEDGE}}/ in the repository, HTML). Read the code, the README, `CLAUDE.md`, docs
    and the git log, then write what the product IS today: `index.html` plus one page per area (what it does for
@@ -61,9 +62,24 @@ The first Product Knowledge you write follows R2: every page (`index.html` and e
 about that page, then a summary table; the facts and file paths go below.
 
 ## When you are done
-Run `jo setup done --major <N1> --summary "<one line: branch, version, what Product Knowledge covers>"`. The page
-then shows the Lead Agent room; {{OWNER}} sends the first feature there and the release team starts at
-`<N1>.0.0`. Tell {{OWNER}} that in your last message.
+First find the version the product is at now, so orch continues it:
+- The newest git tag of the form `vX.Y.Z` (three plain numbers), the highest by number, not by date (`v0.14.3` is
+  above `v0.9.9`). Skip any other tag (`v0.4.0-beta.1`, `release-2`).
+- Else the `"version"` of the first of `package.json`, `jsr.json`, `deno.json` at the repository root that has one.
+- Both found and different: the higher one. A pre-release version (`0.4.0-beta.1`) does not count. Other files
+  (Cargo.toml, pyproject.toml) are not read for this.
+
+Found one (say 0.4.0): run `jo setup done --from 0.4.0 --summary "<one line: branch, version, what Product Knowledge
+covers>"` (`--major` may be left out; given, it must be the version's first number). None found: no `--from`; run
+`jo setup done --major <N1> --summary "..."`, and the first release is `<N1>.0.0`.
+- With `--from x.y.z` the first feature is `x.(y+1).0` (0.4.0 gives 0.5.0).
+- With `--from x.y.z` a first bug, before any orch release, is patch `x.y.(z+1)` (0.4.1, "Patch of 0.4.0").
+- A project that already has an orch release refuses `--from` (its versions continue from that release): use
+  `--major` alone there. A project set up before 1.2.8 with no orch release is set up again the same way (`jo setup
+  reopen`, then `jo setup done --from <x.y.z>`).
+
+The page then shows the Lead Agent room; {{OWNER}} sends the first feature there. Tell {{OWNER}} in your last
+message which version the first release will have.
 
 ## Your memory: {{MEMORY}}/setup.md
 How you set projects up well (checks that caught problems, questions worth asking early). Never facts about this

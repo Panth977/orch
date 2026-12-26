@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.7 QAQC: Code review</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.7 QAQC: Code review</h1>
+  <p class="sub">Build commit <code>587ae8122</code> (T1, T2, T3) · checked 2026-12-26 on <code>git archive 587ae8122</code>, parent <code>ba619a7</code></p>
+
+  <iframe class="video" title="Video: 1.2.7 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">The one setup-open helper, the rules probed on the build, the test numbers, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>17</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="npm test 451 pass on the build; the new cases fail 7 times with the 1.2.6 flow.mjs and app.js put back">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">npm test on build: 451 / 457 pass</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">1.2.6 flow.mjs + app.js back: 7 fail</text>
+      <text x="360" y="104">The 2 build fails are identical on the parent (load, nice 11); the new tests catch the old code.</text>
+    </g>
+  </svg>
+  <figcaption>The patch in two numbers.</figcaption>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Id</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>H1</td><td>One setup-open helper in <code>lib/</code> used by every reader (Interfaces table)</td><td>One rule, every reader calls it</td><td><code>setupOpen = (state) =&gt; state?.setup?.done !== true</code> (lib/store.mjs:133). Callers: chat.send (lib/commands.mjs:197, 213), engine.start (242), lead.approve via <code>ctx.lead.project().setupOpen</code> (lib/engine.mjs:127, lib/commands.mjs:649), decide() (lib/flow.mjs:127), summary (lib/engine.mjs:205), payload (lib/server.mjs:343). grep of <code>setup.done</code> / <code>roadmap.set_at</code> in lib/: no other setup guess left</td><td>Yes</td></tr>
+    <tr><td>H2</td><td>One helper in <code>web/app.js</code></td><td>fresh() reads payload setupOpen, 1.2.6 guess only when absent</td><td><code>fresh()</code> (web/app.js:2462) is the only place the guess is written; its callers readHash (631), counts (818), sidebar (1173). Note: web/app.js:2584 reads <code>S().setup?.done</code> for the Setup Agent head's subtitle (pre-existing line, the source of truth itself, not a guess)</td><td>Yes</td></tr>
+    <tr><td>P1</td><td><code>lib/flow.mjs</code> stays pure</td><td>No I/O added</td><td>Diff adds only <code>setupOpen</code> (pure) and <code>intakeBusy</code> over state and the tick's jobs; no fs, no clock read added</td><td>Yes</td></tr>
+    <tr><td>I1</td><td>Bug branch uses the same one-intake check</td><td>Same busy(intake) as a feature</td><td>lib/flow.mjs:126-137: the bug-turned-feature falls through to the shared <code>if (!intakeBusy())</code>; probe: feature + bug in one tick give 1 intake job; with A1 intake running, 0 jobs over 2 ticks; the "Nothing is released yet" ack posted once</td><td>Yes</td></tr>
+    <tr><td>G</td><td>Gate in the command, exact texts</td><td>Refused, nothing stored</td><td>Probe on the build's apply(): chat.send feature and bug throw R1 word for word, 0 chat items; decide() with setup open and 2 stored new items (owner, rnd): 0 jobs, both stay new; lead.approve with target setupOpen throws the G5 text, card stays waiting, delivers once when closed</td><td>Yes</td></tr>
+    <tr><td>M1</td><td>Major rule</td><td>Refuse a clash, change nothing</td><td>major 1 vs 0.14.4: "Major 1 does not match planned release 0.14.4. Use --major 0." for owner and Setup Agent, setup stays null, major 0; --major 0 accepted; --major 5 with no release accepted; no --major accepted</td><td>Yes</td></tr>
+    <tr><td>J1</td><td>engine.start note</td><td>Note only while open</td><td>Open: <code>{ paused: false, note: "Setup isn't done yet: the Setup Agent runs first, ..." }</code>; done: <code>{ paused: false }</code>; bin/jo.mjs:308-314 prints the rest as JSON and the note on its own line</td><td>Yes</td></tr>
+    <tr><td>S3</td><td>Migration idempotent, no marker field</td><td>Second load changes nothing</td><td>migrateSetup on 4 states: true, true, false, false; second pass false x4, JSON identical. openStore twice on disk: setupMigrated true then false, state.json byte-identical, no new file (state.pre-1.1.0.json is the 1.1.0 copy, made by the parent too). Record keys: done, at, by, summary; <code>store.setupMigrated</code> lives in memory only</td><td>Yes</td></tr>
+    <tr><td>T2</td><td>No existing test deleted</td><td>0 removed cases</td><td>Removed lines in test/: 10, all rewritten helpers or fixture lines (fake-claude orphan watch, setup marked done in seeds); test() counts per changed file equal or higher (flow 25 to 27; new page-setup 9, setup-gate 1 with 14 sub-cases)</td><td>Yes</td></tr>
+    <tr><td>T3</td><td>New tests catch the bug (mutation)</td><td>Fail on the old code</td><td>Build copy with the parent's lib/flow.mjs and web/app.js: flow.test 1 of 27 fails (G3, I1 case), page-setup 6 of 9 fail</td><td>Yes</td></tr>
+    <tr><td>T4</td><td>setup-gate.test.mjs: every row a case, stand-ins only</td><td>G1-G6, S1-S5, I1, M1, J1</td><td>14 sub-cases, JO_CLAUDE_BIN = test/fake-claude.mjs; 13 pass, G5 skipped at nice 11 by design (MARK_OFF: the agent mark refuses tokenless approvals); G5's rule is covered by the probe in G above. Run at nice 0 by expect</td><td>Yes</td></tr>
+    <tr><td>V</td><td>npm test on <code>git archive 587ae8122</code></td><td>No failure from the change</td><td>457 tests at load 330-380, nice 11: 451 pass, 4 skip, 1 fail (agent-origin "real ps: perl setsid chain"), 1 cancelled (e2e 180 s limit). Rerun alone on build and parent: the same 2 fail on both (agent-origin 10/11, e2e 0/1): load and priority, M634; not judgeable here, not the patch</td><td>Yes</td></tr>
+    <tr><td>C1</td><td><code>node --check</code> lib/*.mjs, bin/jo.mjs, web/app.js, demo/make.mjs</td><td>OK</td><td>OK</td><td>Yes</td></tr>
+    <tr><td>B1</td><td>bin/jo.mjs header current</td><td>Names the new texts and commands</td><td>Header lines 12-15, 92-94, 99-101: setup done major rule text, jo setup reopen, jo chat refusal, jo start note, each word for word with lib/commands.mjs</td><td>Yes</td></tr>
+    <tr><td>O1</td><td>Only owned paths changed</td><td>Every file in a task's paths or the release document</td><td>29 files: T1 web/app.js, test/page-setup; T2 docs x4, README, 1.2.6 records x3; T3 lib x5, bin/jo.mjs, demo/make.mjs, 9 test files; knowledge/releases/1.2.7/* is the release document. Working tree clean before this review; package.json "1.3.1" unchanged</td><td>Yes</td></tr>
+    <tr><td>D1</td><td>Docs carry the texts</td><td>cli, api, architecture, projects</td><td>R1, J1 note, M1 text in api, cli, projects; setupOpen in api, architecture; migration line in projects; G5 text in api</td><td>Yes</td></tr>
+    <tr><td>N1</td><td>No names, paths or hosts added, decoded packs included</td><td>0 hits</td><td>6,007 added lines in 29 files against a names file (login, computer, local host and tailscale names, full name, email local part, home folder, 45 project names) plus email, IPv4, /Users/, .ts.net, .local patterns: 0 real hits. Login 4 times only in the TSVG player template lines 83 and 2461 of the 2 new packs (same in 49 of 51 parent packs, open 1.3.0 note M1); IPv4: 127.0.0.1, 0.0.0.0, SVG numbers; 86 pure-base64 chance hits. Both packs decoded (1,822 text lines, 0 pictures, 40 of 74 voice clips heard by whisper-cli): 0 names. The two pages are separate videos (main.tsvg sha1 f771f67 vs 05337fc)</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Notes (not 1.2.7 failures)</h2>
+  <table>
+    <tr><th>Note</th><th>Where</th><th>Why not a failure</th></tr>
+    <tr><td>A project left with setup null on 1.2.7 that later gets a roadmap (an intake running from before the restart) is marked set up at the next load</td><td>lib/store.mjs:138-145</td><td>The S2 rule as the release document defines it; in jo later (M631)</td></tr>
+    <tr><td>With releases of two majors, every --major is refused</td><td>lib/commands.mjs:476-477</td><td>M1 as written; in jo later (M633)</td></tr>
+    <tr><td>Two features in one tick with a roadmap set still start two product-owner feature jobs</td><td>lib/flow.mjs:135-137 (intakeBusy counts job intake only)</td><td>Unchanged from 1.2.6; I1 covers intake only</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <p>Scripts in <code>/tmp/a315</code>: <code>build</code> and <code>parent</code> archives; <code>s/units.mjs</code> (apply, migrateSetup, openStore, decide probes on the build); <code>mut</code> (build with the parent's flow.mjs and app.js); <code>s/rerun.sh</code> (agent-origin and e2e alone on build and parent, own session); privacy report <code>priv/report.json</code>.</p>
+</main>
+</body>
+</html>

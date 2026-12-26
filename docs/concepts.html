@@ -70,9 +70,20 @@ developers. R&amp;D, the Main agent and the main orch do not count.</p>
 
 <h2 id="releases">Releases and versions</h2>
 <p>Versions are <code>N1.N2.N3</code>. <code>N1</code> is the project's <code>major</code> setting (default 1) and never
-changes. The first release is <code>N1.0.0</code>; every new release raises <code>N2</code> (1.0.0, 1.1.0, 1.2.0).
+changes. Every new release raises <code>N2</code> (1.0.0, 1.1.0, 1.2.0).
 A <b>patch</b> raises <code>N3</code> within the same <code>N2</code> (1.0.1, 1.0.2) and runs the whole cycle again
 until the release is right (<code>lib/store.mjs</code> <code>nextMajor</code>, <code>nextPatch</code>).</p>
+<p><b>The first version</b> (1.2.8) continues the version the project has when it is set up. Without
+<code>--from</code> (<code>jo setup done --major N1</code>) the first release is <code>N1.0.0</code>, and a bug sent
+before any release becomes the product owner's intake. With <code>jo setup done --from x.y.z</code> (the Setup Agent
+reads it from the newest <code>vX.Y.Z</code> tag, else <code>package.json</code>, <code>jsr.json</code> or
+<code>deno.json</code>) the project's major is <code>x</code>, the first feature is <code>x.(y+1).0</code> (0.4.0 gives
+0.5.0), and a first bug is patch <code>x.y.(z+1)</code> (0.4.1, "Patch of 0.4.0") with the bug as its failure.
+QAQC grades that first patch against the set-up commit: the commit the tag <code>vx.y.z</code> points to if it exists,
+else HEAD when setup was done (<code>state.setup.from</code>, <code>state.setup.fromCommit</code>). After that the
+numbers run as for any release. A project set up before 1.2.8 keeps its numbers until the owner sets it up again
+(<code>jo setup reopen</code>, then <code>jo setup done --from x.y.z</code>); a project with an orch release cannot take
+<code>--from</code>.</p>
 <p>A patch opens when QAQC fails a release, or when QAQC confirms a bug the owner reported. It carries the failures to fix
 and the parent's release operations that never ran. Queued patches start before queued releases. Only one release is in
 flight at a time.</p>

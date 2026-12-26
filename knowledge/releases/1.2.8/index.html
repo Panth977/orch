@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.8 Patch of 1.2.6</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.2.8 Patch of 1.2.6</h1>
+  <p class="sub">Patch · fixes F154: a project set up with a version of its own now continues it. Set up at 0.4.0, its first feature is 0.5.0 and its first bug is patch 0.4.1, never 0.0.0.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.2.8 Patch of 1.2.6" src="assets/walkthrough.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What went wrong, where the version comes from, the first feature and the first bug, the refusals, and how QAQC checks it.</p>
+
+  <h2>What this patch delivers</h2>
+  <p>The owner found it while setting up projects that already had versions: the engine numbers the first orch release
+  <code>&lt;major&gt;.0.0</code>, whatever the code already is. A project at v0.4.0 would get 0.0.0; a project at
+  v0.14.3 gets 0.0.0 or 1.0.0, never 0.15.0; and a first bug can never become a patch (0.4.1), because a patch needs an
+  orch release to patch. Package registries refuse a lower version and the tags would run backwards. QAQC reproduced it
+  on the 1.2.6 build (F154): <code>setup.done</code> drops the version it is given.</p>
+
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Fixes</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>F Setup records the version</td><td><code>jo setup done --from &lt;x.y.z&gt;</code> stores the project's current version and the commit it stands on; bad forms and conflicts are refused with exact texts.</td><td>F1-F6</td><td>F154</td><td>Gate</td></tr>
+      <tr><td>N The first numbers continue it</td><td>First feature = next minor (0.5.0); first bug = patch of the set-up version (0.4.1), graded against the set-up commit. Without --from, everything is as today.</td><td>N1-N6</td><td>F154</td><td>Gate</td></tr>
+      <tr><td>A The Setup Agent passes it</td><td>The Setup Agent reads the newest version tag or the package file and passes --from.</td><td>A1</td><td>F154</td><td>Gate</td></tr>
+      <tr><td>Build and ship</td><td>Tests with the fake claude, version, the docs, one note to the owner naming the projects to redo.</td><td>T1, T2, V1, DOC, O1</td><td></td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner</h2>
+  <p>The owner's words, when they opened the patch: "Setup records where the version is now (for example
+  <code>jo setup done --major 0 --from 0.4.0</code>, or read from the brief or the newest tag). The first release continues
+  from it: the next minor (0.5.0), or a patch (0.4.1) when the first request is a bug fix. A test with the fake claude for
+  a project set up at 0.4.0: the first feature is 0.5.0 and the first bug patch is 0.4.1. The docs (concepts, cli) say how
+  the first version is chosen. Take your recommended option on open choices. Ask me only if you really need me."</p>
+
+  <h2>Decided by the product owner</h2>
+  <p>Each detail sits inside what the owner said, so no question went to them.</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>How is the version given?</td><td>A new flag on the existing command: <code>jo setup done --from &lt;x.y.z&gt;</code>. No new command. Accepted forms: <code>0.4.0</code> and <code>v0.4.0</code> (stored without the v). Each number 0 to 999, no leading zeros, nothing after (no <code>-beta.1</code>, no <code>+build</code>).</td></tr>
+      <tr><td>Is --major still needed?</td><td>No: with --from, --major may be left out and is taken from --from's first number. Given both, they must match (F3).</td></tr>
+      <tr><td>Where does the Setup Agent find the version?</td><td>The newest tag of the form vX.Y.Z (highest by number, not by date); else the <code>"version"</code> of the first of <code>package.json</code>, <code>jsr.json</code>, <code>deno.json</code> at the repository root. Both found and different: the higher one. None found: no --from, and the first release is <code>&lt;major&gt;.0.0</code> as today.</td></tr>
+      <tr><td>What commit does the version stand on?</td><td>The commit the tag vX.Y.Z points to, if that tag exists; else the repository's HEAD at the moment setup done runs. Stored beside the version. A repository with no commit at all is refused (F5).</td></tr>
+      <tr><td>First feature</td><td><code>&lt;major&gt;.&lt;N2+1&gt;.0</code>: 0.4.0 gives 0.5.0, 0.14.3 gives 0.15.0, 0.1.0 gives 0.2.0. Then 0.6.0 and on, as today.</td></tr>
+      <tr><td>First bug</td><td>A bug sent before any orch release, on a project set up with --from, opens patch <code>&lt;major&gt;.&lt;N2&gt;.&lt;N3+1&gt;</code> (0.4.1) at once, the bug as its failure, like any owner bug after an achieved release. Its parent is the set-up version: "Patch of 0.4.0". It does not go through intake.</td></tr>
+      <tr><td>Bugs after that</td><td>As any patch chain today: a bug while 0.4.1 is open joins it as the engine does for an open patch; a bug after 0.4.1 is achieved and before any minor opens 0.4.2.</td></tr>
+      <tr><td>What does QAQC grade a first patch against?</td><td>The set-up commit, where a patch of an orch release uses its parent's commit.</td></tr>
+      <tr><td>A project set up without --from</td><td>Exactly as today: first release <code>&lt;major&gt;.0.0</code>; a bug before any release becomes intake (1.2.7 I1, one intake at a time).</td></tr>
+      <tr><td>A project that already has an orch release</td><td>--from is refused (F4); its versions continue from its own releases. Nothing is renumbered.</td></tr>
+      <tr><td>Existing projects set up before 1.2.8</td><td>No migration. The owner redoes setup for the ones that need it: <code>jo setup reopen</code>, then <code>jo setup done --from &lt;x.y.z&gt;</code> from their terminal. O1 names each such project for them.</td></tr>
+      <tr><td>The page</td><td>No change to <code>web/</code>. The page shows 0.4.1 as any patch; its "Patch of 0.4.0" names a version that has no orch release and is plain text, not a link.</td></tr>
+      <tr><td>Version of orch</td><td><code>package.json</code> "version" stays as the tree has it (1.3.1 or later), never lower. The lead tags the build v1.2.8. 1.2.8 starts from the 1.2.7 tree; the --from checks sit beside 1.2.7's major check (M1).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Gates</h2>
+  <p>QAQC passes the patch when every Gate row holds on <code>git archive &lt;build commit&gt;</code>, on a scratch engine
+  (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>) with the
+  placeholder projects Alpha, Beta (ids proja, projb), each a scratch git repository, and the stand-ins
+  <code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>. Every command runs through the engine with real tokens over
+  HTTP: as the owner (tokenless terminal) and as the Setup Agent's token, on <code>/api/cmd</code> and
+  <code>/p/&lt;id&gt;/api/cmd</code>.</p>
+
+  <h3>F Setup records the version</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>F1</td><td><code>jo setup done --from 0.4.0 --summary "..."</code> on proja (setup open, no release, repository with tag v0.4.0 on its second commit and one commit after it) closes setup and stores <code>state.setup.from</code> = "0.4.0", <code>state.setup.major</code> = 0 and <code>state.setup.fromCommit</code> = the full commit id the tag points to (not HEAD).</td><td>Run as the Setup Agent and, on a second fresh project, as the owner; read the state.</td><td>Values exact; setup done</td></tr>
+      <tr><td>F2</td><td>Same on projb with no tag v0.4.0: <code>fromCommit</code> = HEAD at that moment. <code>--from v0.4.0</code> stores "0.4.0".</td><td>Read the state; compare with <code>git rev-parse HEAD</code>.</td><td>Exact</td></tr>
+      <tr><td>F3</td><td>Bad forms exit 1 with <code>--from needs a version like 0.4.0</code> and change nothing: <code>0.4</code>, <code>0.4.0-beta.1</code>, <code>04.0.0</code>, <code>1000.0.0</code>, <code>abc</code>, <code>--from ''</code>. <code>--from 0.4.0 --major 1</code> exits 1 with <code>--from 0.4.0 has major 0, --major is 1: use the same major</code>. API: 400 with the same text.</td><td>Each call on the CLI and the API; diff the state.</td><td>Exact texts; 0 changes</td></tr>
+      <tr><td>F4</td><td>A project that has any orch release (any stage): <code>--from</code> exits 1 with <code>This project already has release &lt;v&gt;; its versions continue from there.</code>, &lt;v&gt; the newest release in <code>state.releases</code> creation order. Nothing changes.</td><td>Seed proja with release 1.0.0; call with --from 0.4.0.</td><td>Exact text; 0 changes</td></tr>
+      <tr><td>F5</td><td>A repository with no commit: <code>--from</code> exits 1 with <code>--from needs a commit to continue from; this repository has none.</code></td><td>Fresh <code>git init</code> repository, no commit.</td><td>Exact text; 0 changes</td></tr>
+      <tr><td>F6</td><td>The 1.2.7 checks still hold beside it: <code>--major</code> alone works as in 1.2.7 (M1 refusal text unchanged); without --from nothing new is stored.</td><td>The 1.2.7 M1 cases in <code>test/setup-gate.test.mjs</code> pass unchanged.</td><td>Pass</td></tr>
+    </tbody>
+  </table>
+
+  <h3>N The first numbers continue it</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>N1</td><td>The owner's test: proja set up with --from 0.4.0; <code>jo chat 'Build me the product'</code>; intake runs (fake claude) and the first release it starts is 0.5.0, tagged v0.5.0 when achieved.</td><td>Read <code>state.releases</code> and the tags.</td><td>0.5.0; never 0.0.0</td></tr>
+      <tr><td>N2</td><td>The owner's test: projb set up with --from 0.4.0; <code>jo chat 'The splash is wrong' --kind bug</code> before any release; the engine opens patch 0.4.1 "Patch of 0.4.0" with the bug as its failure, and no intake job starts.</td><td>Read <code>state.releases</code>, the failure, <code>agents[]</code>.</td><td>0.4.1; 0 intake jobs</td></tr>
+      <tr><td>N3</td><td>0.4.1's QAQC base is <code>state.setup.fromCommit</code>: the QAQC job is told that commit as what it grades against.</td><td>Read the prompt the fake claude received for the 0.4.1 QAQC job.</td><td>The exact commit id</td></tr>
+      <tr><td>N4</td><td>After N2, a feature opens 0.5.0; after 0.4.1 is achieved and before any minor, a second bug opens 0.4.2.</td><td>Continue N2 with the fake claude.</td><td>0.5.0, 0.4.2</td></tr>
+      <tr><td>N5</td><td>The other set-up versions: 0.14.3 gives first feature 0.15.0 and first bug 0.14.4; 0.1.0 gives 0.2.0 and 0.1.1; 2.3.9 gives 2.4.0 and 2.3.10.</td><td>Three more fresh projects.</td><td>Exact</td></tr>
+      <tr><td>N6</td><td>Without --from, nothing changes: <code>--major 1</code> gives first release 1.0.0; a bug before any release becomes intake (1.2.7 I1 and G6 hold).</td><td>The existing tests pass; one new case pins it.</td><td>1.0.0; intake</td></tr>
+    </tbody>
+  </table>
+
+  <h3>A The Setup Agent passes it</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>A1</td><td><code>roles/setup.md</code> tells the Setup Agent to find the version (newest vX.Y.Z tag by number; else the version in <code>package.json</code>, <code>jsr.json</code>, <code>deno.json</code>; the higher if both) and to pass <code>--from</code> with it; none found = no --from. It says the first feature and the first bug numbers in one line each.</td><td>Read the file; it stays valid (read live).</td><td>Present</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Build and ship</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>T1</td><td>New test file <code>test/setup-from.test.mjs</code> pins F1-F6 and N1-N6, each as its own case, through a scratch engine over HTTP with real tokens and the stand-ins, never the real claude. Waits are limits with no elapsed-time assert.</td><td>Read the test; npm test.</td><td>Every row has a case; passes</td></tr>
+      <tr><td>T2</td><td>The whole suite passes. Every existing test that pins "first release is &lt;major&gt;.0.0" or "a bug before any release becomes intake" keeps passing unchanged (no --from in its seed); no test is deleted. The task manager lists by name every test file the change touches and gives each to a task.</td><td>npm test on the build.</td><td>0 failures</td></tr>
+      <tr><td>V1</td><td>npm test passes on a clean copy of the build commit; <code>package.json</code> "version" is unchanged from the starting tree (never lower); <code>test/setup-from.test.mjs</code> is in the commit.</td><td><code>git archive &lt;build commit&gt; | tar -x -C &lt;tmp&gt;</code>; npm test there.</td><td>0 failures</td></tr>
+      <tr><td>DOC</td><td>The docs say how the first version is chosen (table below).</td><td>Read each named file.</td><td>Every row</td></tr>
+      <tr><td>O1</td><td>After QAQC passes, the owner is told once in the main room and once in the 1.2.8 release thread: "1.2.8: a project set up with a version of its own now continues it (set up at 0.4.0: first feature 0.5.0, first bug 0.4.1). This needs a restart: restart orch when convenient, then reload every open orch tab. Nothing is migrated." Then one line per project that has setup done, no orch release, and a version tag or package version above &lt;major&gt;.0.0: "&lt;project name&gt;: run jo setup reopen, then jo setup done --from &lt;version found&gt;." And one line per project whose orch releases already started lower than its own version: "&lt;project name&gt; already has release &lt;v&gt;; it keeps its numbers." The developer finds the projects with <code>jo</code> commands only (read, never write). If 1.2.7's O1 has not run yet, its text goes in the same message. The team never restarts the engine (no jo up, jo down, launchctl or kill).</td><td>Read both posts.</td><td>Once each</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What the owner sees</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p>$ jo setup done --from 0.4.0 --summary "v0.4.0"</p>
+    <p>{ "done": true, "major": 0, "from": "0.4.0" }</p>
+    <p>$ jo chat 'Build me the product'</p>
+    <p>Releases: 0.5.0 planning</p>
+    <p>$ jo chat 'The splash is wrong' --kind bug   (instead, on a fresh one)</p>
+    <p>Releases: 0.4.1 Patch of 0.4.0 · planning</p>
+  </div>
+  <div class="desk">
+    <p>$ jo setup done --from 0.4</p>
+    <p>--from needs a version like 0.4.0</p>
+    <p>$ jo setup done --from 0.4.0 --major 1</p>
+    <p>--from 0.4.0 has major 0, --major is 1: use the same major</p>
+    <p>$ jo setup done --from 0.4.0   (project with release 1.0.0)</p>
+    <p>This project already has release 1.0.0; its versions continue from there.</p>
+    <p>$ jo setup done --from 0.4.0   (repository with no commit)</p>
+    <p>--from needs a commit to continue from; this repository has none.</p>
+  </div>
+  <figcaption>Left: a project set up at 0.4.0, and what its first feature or first bug opens. Right: the four refusals, word for word.</figcaption>
+  </figure>
+
+  <h3>First numbers by set-up version</h3>
+  <table>
+    <thead><tr><th>Set up with</th><th>First feature</th><th>First bug</th><th>First bug graded against</th></tr></thead>
+    <tbody>
+      <tr><td>--from 0.4.0 (tag v0.4.0)</td><td>0.5.0</td><td>0.4.1</td><td>The commit of tag v0.4.0</td></tr>
+      <tr><td>--from 0.14.3 (no tag)</td><td>0.15.0</td><td>0.14.4</td><td>HEAD at setup done</td></tr>
+      <tr><td>--from 0.1.0</td><td>0.2.0</td><td>0.1.1</td><td>The tag's commit, else HEAD at setup</td></tr>
+      <tr><td>--major 1, no --from</td><td>1.0.0</td><td>Intake (becomes a feature), as today</td><td>n/a</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Interfaces</h2>
+  <table>
+    <thead><tr><th>Interface</th><th>Written by</th><th>Read by</th><th>Shape</th></tr></thead>
+    <tbody>
+      <tr><td><code>state.setup.from</code>, <code>state.setup.fromCommit</code></td><td><code>lib/commands.mjs</code> setup.done</td><td>The release numbering (<code>lib/store.mjs</code>), the bug routing (<code>lib/flow.mjs</code>), the lead opening releases (<code>lib/lead.mjs</code>), the QAQC prompt (<code>lib/prompts.mjs</code>)</td><td>"x.y.z" without v; full commit id. Absent = set up without --from (today's behaviour).</td></tr>
+      <tr><td><code>--from</code> flag</td><td><code>bin/jo.mjs</code> (a value flag: alone is refused with the 1.1.0 S6 text)</td><td>setup.done params <code>from</code></td><td>String; form checked in the command, not the CLI</td></tr>
+      <tr><td>Refusal texts</td><td><code>lib/commands.mjs</code></td><td><code>bin/jo.mjs</code> (exit 1), API (400)</td><td>The exact texts in F3-F5</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Docs</h2>
+  <table>
+    <thead><tr><th>File</th><th>What it must say</th></tr></thead>
+    <tbody>
+      <tr><td><code>docs/concepts.html</code></td><td>The first-version paragraph: without --from the first release is &lt;major&gt;.0.0; with --from x.y.z the first feature is x.(y+1).0 and a first bug is patch x.y.(z+1), graded against the set-up commit.</td></tr>
+      <tr><td><code>docs/cli.html</code></td><td>The <code>jo setup done</code> row: <code>--from &lt;x.y.z&gt;</code>, --major optional with it, the four refusal texts.</td></tr>
+      <tr><td><code>docs/api.html</code></td><td>setup.done's <code>from</code> parameter.</td></tr>
+      <tr><td><code>bin/jo.mjs</code> header</td><td>The <code>jo setup done</code> line with <code>--from</code> (jo help).</td></tr>
+      <tr><td><code>docs/architecture.html</code></td><td>The test table row for <code>test/setup-from.test.mjs</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Renumbering or migrating any existing release or project: the owner redoes setup where O1 says.</li>
+    <li>Reading versions from other package files (Cargo.toml, pyproject.toml): later, if a project needs it.</li>
+    <li>Pre-release versions (0.4.0-beta.1) as a set-up version.</li>
+    <li>Any change to <code>web/</code>.</li>
+  </ul>
+</main>
+</body>
+</html>

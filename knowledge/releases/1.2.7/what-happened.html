@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.7</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.7</h1>
+  <p class="sub">1.2.7 "Patch of 1.2.3" · patched · QAQC 2 of 4 aspects passed · F149 to F153 fixed · F155, F156 go to patch 1.2.9</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.7" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in five minutes: the setup gate holds on every way in; two places still read setup from something other than its record.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 of 3 done on the first attempt, 0 rejected</td></tr>
+    <tr><td>Time</td><td>4.6 h opened to patched: queued 0.7 h, planning 11 min, tasking 5 min, build 2.4 h, QAQC 1.2 h</td></tr>
+    <tr><td>Cost</td><td>$34.29: QAQC $14.87 (4 runs), developers $13.05 (3 runs), product owner $3.55, task manager $2.83</td></tr>
+    <tr><td>QAQC</td><td>Product expectation pass (52 of 52), code review pass, UI/UX fail (F155), security fail (F156)</td></tr>
+    <tr><td>Thread</td><td>27 items: 4 developer decisions (accepted), 4 lessons, 2 non-blocking confirms, 5 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 talks (the owner said: take the recommended option)</td></tr>
+    <tr><td>Persona Memory</td><td>QAQC +5, product owner +4 (1 merged), developer +3, task manager +3 (1 merged), +2 from this story</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>F149 to F153 are fixed. Until setup is done, a feature or bug to the lead is refused with "Setup isn't done yet. Finish it in the
+  Setup thread, then send this again." from the page, jo chat and the API alike; it never starts intake. One helper reads
+  <code>state.setup.done</code> for the engine, the summary and the page; a bug before any release waits for the running intake;
+  <code>jo setup done</code> refuses a major that does not match a planned release; <code>jo start</code> says setup comes first.
+  QAQC found two places that still guess, so 1.2.9 is queued.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Plan</td><td>3 tasks, 0 added, all on the first attempt; planning and tasking 16 minutes</td></tr>
+    <tr><td>Owner time</td><td>0 questions: every open choice took the recommended option</td></tr>
+    <tr><td>Gate</td><td>Holds on 19 ways in: tokens, root API, main orch, reopen, stored items, R&amp;D approve</td></tr>
+    <tr><td>Tests</td><td>Expect 52 of 52; 7 new tests fail on the 1.2.6 code, so they guard the fix</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>A gap found in the build, parked</td><td>1 later item that became F156; costs patch 1.2.9</td><td>The developer noted the migration can mark a never-set-up project set up on a later restart (L1). It went to the later list, not to a task; security failed on it 2 h later. The tasking decision said "no record = old project", but a project made on 1.2.7 writes no record (M619).</td></tr>
+    <tr><td>A reader the row did not list</td><td>1 major UI/UX failure (F155)</td><td>The "one source of truth" row named engine, summary and page; the home card still shows the release before "needs setup" (web/app.js:2676).</td></tr>
+    <tr><td>Machine load 330 to 900</td><td>3 false test failures per run; build 2.4 h</td><td>Engine-timing tests fail under load and at nice 11; the developer could not get two green runs and compared with the parent instead.</td></tr>
+  </table>
+
+  <h2>How each is fixed next time</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>Migration on every load</td><td>QAQC: seed a fresh project, make the keyed thing appear, restart, then send a feature. Product owner: a state table checked after a migration seeds each state and is checked against every migration row.</td></tr>
+    <tr><td>Gap parked in the build</td><td>Task manager (this story): read every later item a developer adds during the build against the rows; one that breaks a row becomes a blocker task or a product question at once.</td></tr>
+    <tr><td>Unlisted reader</td><td>QAQC: seed states with mixed signals (setup open and a release). Task manager (this story): for a "one source of truth" row, grep every reader of the old guess and own each.</td></tr>
+    <tr><td>Load-time failures</td><td>Developer: check node version and priority first; run a failing file on git archive of the parent before calling it yours.</td></tr>
+  </table>
+  <p>Not fixed yet: the restart for lib/ changes since 1.2.0.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document turned F149 to F153 into gate, state, migration, major and start rows with exact texts. It changed once, during
+  the build: the state table seeds a project whose setup never finished with <code>setup { done: false }</code> (M619). Two built choices
+  were confirmed without stopping the build, such as the refused outbox row showing in the Setup Agent view (M628). The Product Knowledge
+  did not change: the release is patched, not achieved.</p>
+
+  <h2>What is next</h2>
+  <p>Patch 1.2.8 (versions continue from the code, now planning), then patch 1.2.9 for F155 and F156. The restart is still due.</p>
+</main>
+</body>
+</html>

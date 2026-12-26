@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.7 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.7 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>587ae8122</code> · checked 2026-12-26 on <code>git archive 587ae8122</code> in /tmp, on scratch engines (own ORCH_HOME, JO_PORT 49340 to 49342, JO_HTTPS_PORT 0), placeholder projects Alpha and Beta (proja, projb) and seeded test projects, owner Owner, stand-in <code>test/fake-claude.mjs</code>. Machine load 330 to 430 all run.</p>
+
+  <iframe class="video" title="Video: 1.2.7 product expectation" src="assets/expect.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How it was checked, the setup gate on every way in, the result and the verdict.</p>
+
+  <h2>Result: pass (0 failures)</h2>
+  <p>52 of 52 checks pass. While setup is open, jo chat and POST chat.send (feature and bug) refuse with the exact text, store nothing and start no intake; stored items stay new over 10+ ticks; R&amp;D Approve to Beta is refused with the G5 text and delivers once after setup done; the migration marks the 2 old projects once and nothing on restart; the major rule, the jo start note and one intake at a time hold word for word.</p>
+
+  <table>
+    <tr><th>Area</th><th>How</th><th>Verdict</th></tr>
+    <tr><td>G1-G3, G6, S1-S5, I1, M1, J1</td><td>/tmp/a312/s/run.mjs on the pristine build: tokenless owner from this machine, Setup Agent tokens, /p/&lt;id&gt;/api/cmd and root /api/cmd</td><td>pass</td></tr>
+    <tr><td>G5 R&amp;D approve</td><td>Same harness on a copy where only the tokenless sender lookup answers "owner" (lib/server.mjs:340, 537): every shell here runs at nice 11 or more, so the build's engine refuses every tokenless approve (1.3.0 G1g). The gate is in lib/commands.mjs lead.approve, unchanged in the copy.</td><td>pass</td></tr>
+    <tr><td>T1, T2, V1</td><td>npm test on the archive; the 2 failing files rerun alone on the build and on its parent ba619a7</td><td>pass (load)</td></tr>
+    <tr><td>DOC</td><td>Read each named file in the archive</td><td>pass</td></tr>
+  </table>
+
+  <h2>I1: one intake at a time (proji, sampled every second)</h2>
+  <svg viewBox="0 0 720 150" width="720" role="img" aria-label="I1 timeline: A1 intake runs 0 to 27 s alone; A3 feature for C2 starts when A1 ends">
+    <line x1="60" y1="120" x2="700" y2="120" stroke="currentColor" stroke-width="1"/>
+    <text x="60" y="140" font-size="12" fill="currentColor">0 s</text><text x="330" y="140" font-size="12" fill="currentColor">27 s</text><text x="660" y="140" font-size="12" fill="currentColor">45 s</text>
+    <text x="4" y="34" font-size="12" fill="currentColor">A1</text><rect x="60" y="22" width="276" height="18" fill="#d9a441"/><text x="70" y="35" font-size="12">intake, C1</text>
+    <text x="4" y="64" font-size="12" fill="currentColor">A2</text><rect x="336" y="52" width="364" height="18" fill="#7a8aa0"/><text x="346" y="65" font-size="12">plan, release</text>
+    <text x="4" y="94" font-size="12" fill="currentColor">A3</text><rect x="336" y="82" width="364" height="18" fill="#5aa06a"/><text x="346" y="95" font-size="12">feature, C2 (the bug sent 1.5 s after C1)</text>
+    <line x1="336" y1="16" x2="336" y2="120" stroke="currentColor" stroke-dasharray="3 3"/>
+  </svg>
+  <p class="caption">Never 2 intakes: C2 waits as a feature and goes to A3 when A1 ends.</p>
+
+  <h2>Not graded here</h2>
+  <table>
+    <tr><th>Row</th><th>Why</th></tr>
+    <tr><td>G4, W1, S1 page half</td><td>QAQC uiux grades them (QAQC plan). Here: the payload's setupOpen that web/app.js fresh() reads is right in all 6 S1 states.</td></tr>
+    <tr><td>O1</td><td>A release operation: runs in the deploy stage.</td></tr>
+    <tr><td>F123-F141, jo attach in a Setup thread</td><td>Known cases (1.3.x, queued 1.3.2) and Out.</td></tr>
+  </table>
+
+  <h2>By row</h2>
+  <table>
+    <tr><th>Row</th><th>Checks</th><th>Pass</th><th>Fail</th><th>Verdict</th></tr>
+<tr><td>G1</td><td>3</td><td>3</td><td>0</td><td>pass</td></tr>
+<tr><td>G2</td><td>1</td><td>1</td><td>0</td><td>pass</td></tr>
+<tr><td>G3</td><td>1</td><td>1</td><td>0</td><td>pass</td></tr>
+<tr><td>G5</td><td>7</td><td>7</td><td>0</td><td>pass</td></tr>
+<tr><td>G6</td><td>2</td><td>2</td><td>0</td><td>pass</td></tr>
+<tr><td>S1</td><td>6</td><td>6</td><td>0</td><td>pass</td></tr>
+<tr><td>S2</td><td>4</td><td>4</td><td>0</td><td>pass</td></tr>
+<tr><td>S3</td><td>1</td><td>1</td><td>0</td><td>pass</td></tr>
+<tr><td>S4</td><td>2</td><td>2</td><td>0</td><td>pass</td></tr>
+<tr><td>S5</td><td>1</td><td>1</td><td>0</td><td>pass</td></tr>
+<tr><td>I1</td><td>2</td><td>2</td><td>0</td><td>pass</td></tr>
+<tr><td>M1</td><td>6</td><td>6</td><td>0</td><td>pass</td></tr>
+<tr><td>J1</td><td>3</td><td>3</td><td>0</td><td>pass</td></tr>
+<tr><td>T1</td><td>2</td><td>2</td><td>0</td><td>pass</td></tr>
+<tr><td>T2</td><td>2</td><td>2</td><td>0</td><td>pass</td></tr>
+<tr><td>V1</td><td>3</td><td>3</td><td>0</td><td>pass</td></tr>
+<tr><td>DOC</td><td>6</td><td>6</td><td>0</td><td>pass</td></tr>
+  </table>
+
+  <h2>Notes</h2>
+  <table>
+    <tr><th>Note</th><th>Detail</th></tr>
+    <tr><td>I1 first run</td><td>My stand-in's intake did only jo roadmap set, so the engine reopened A1 (lib/flow.mjs:334, by design) and C2 never got its turn in 45 s. Rerun with roadmap set plus release start: max 1 intake, A3 (feature, C2) started 1 ms after A1 ended; A2 is the release plan job.</td></tr>
+    <tr><td>npm test</td><td>457 tests, 451 pass, 4 skipped (nice 16: tokenless approve cases incl. setup-gate G5), 2 fail: agent-origin "real ps: perl setsid chain" (L4, known, same on the parent) and e2e 180 s limit at load 400. See V1 rows.</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Result</th></tr>
+<tr><td>S2a</td><td>old1 (release, no record) marked set up, major unchanged</td><td>setup.done true, major 2</td><td>{"setup":{"done":true,"at":"2026-12-25T22:01:22.931Z","by":"migration","summary":null},"major":2}</td><td>pass</td></tr>
+<tr><td>S2b</td><td>old2 (roadmap only, no record) marked set up</td><td>setup.done true</td><td>{"done":true,"at":"2026-12-25T22:01:22.931Z","by":"migration","summary":null}</td><td>pass</td></tr>
+<tr><td>S2c</td><td>fresh proja left alone; projects with a record unchanged</td><td>proja null; projm {done:false}; s1a {done:false}</td><td>{"proja":null,"projm":{"done":false},"s1a":{"done":false}}</td><td>pass</td></tr>
+<tr><td>S2d</td><td>engine.log one line per marked project, exact</td><td>setup migration: project old1 marked set up (it had releases or a roadmap) / setup migration: project old2 marked set up (it had releases or a roadmap)</td><td>setup migration: project old1 marked set up (it had releases or a roadmap) / setup migration: project old2 marked set up (it had releases or a roadmap)</td><td>pass</td></tr>
+<tr><td>S1-s1a</td><td>summary setup, payload setupOpen, feature refused (s1a)</td><td>all open</td><td>{"summary":true,"setupOpen":true,"feature":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again."}</td><td>pass</td></tr>
+<tr><td>S1-s1b</td><td>summary setup, payload setupOpen, feature refused (s1b)</td><td>all open</td><td>{"summary":true,"setupOpen":true,"feature":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again."}</td><td>pass</td></tr>
+<tr><td>S1-s1c</td><td>summary setup, payload setupOpen, feature refused (s1c)</td><td>all open</td><td>{"summary":true,"setupOpen":true,"feature":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again."}</td><td>pass</td></tr>
+<tr><td>S1-s1d</td><td>summary setup, payload setupOpen, feature refused (s1d)</td><td>all closed</td><td>{"summary":false,"setupOpen":false,"feature":"200 C1"}</td><td>pass</td></tr>
+<tr><td>S1-old1</td><td>summary setup, payload setupOpen, feature refused (old1)</td><td>all closed</td><td>{"summary":false,"setupOpen":false,"feature":"200 C1"}</td><td>pass</td></tr>
+<tr><td>S1-old2</td><td>summary setup, payload setupOpen, feature refused (old2)</td><td>all closed</td><td>{"summary":false,"setupOpen":false,"feature":"200 C1"}</td><td>pass</td></tr>
+<tr><td>S5</td><td>payload setupOpen is a boolean, right in both states</td><td>proja true, proji false</td><td>{"proja":true,"proji":false}</td><td>pass</td></tr>
+<tr><td>J1a</td><td>jo start, setup open</td><td>{ "paused": false } then Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done.</td><td>"{\n  \"paused\": false\n}\nSetup isn't done yet: the Setup Agent runs first, the lead takes features once it is done.\n"</td><td>pass</td></tr>
+<tr><td>J1b</td><td>API engine.start result note, setup open</td><td>note = Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done.</td><td>{"paused":false,"note":"Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done."}</td><td>pass</td></tr>
+<tr><td>J1c</td><td>jo start and API on a set-up project</td><td>no extra line, no note</td><td>{"cli":"{\n  \"paused\": false\n}\n","api":{"paused":false}}</td><td>pass</td></tr>
+<tr><td>G1a</td><td>jo chat feature, setup open</td><td>exit 1, Setup isn't done yet. Finish it in the Setup thread, then send this again.</td><td>exit 1 err="Setup isn't done yet. Finish it in the Setup thread, then send this again.\n" out=""</td><td>pass</td></tr>
+<tr><td>G1b</td><td>jo chat --kind bug, setup open</td><td>exit 1, Setup isn't done yet. Finish it in the Setup thread, then send this again.</td><td>exit 1 err="Setup isn't done yet. Finish it in the Setup thread, then send this again.\n"</td><td>pass</td></tr>
+<tr><td>G2</td><td>POST /p/proja/api/cmd chat.send feature + bug</td><td>400 {error: R1} twice</td><td>[400,{"error":"Setup isn't done yet. Finish it in the Setup thread, then send this again.","exact":true},400,{"error":"Setup isn't done yet. Finish it in the Setup thread, then send this again.","exact":true}]</td><td>pass</td></tr>
+<tr><td>G1c</td><td>nothing stored, no agent started (proja, engine on)</td><td>0 chat items added, 0 agents</td><td>{"chatAdded":0,"agents":0}</td><td>pass</td></tr>
+<tr><td>G3</td><td>stored owner feature + R&amp;D bug, setup open, engine ticking 10+ ticks</td><td>0 product-owner jobs, both items new</td><td>{"agents":[],"items":[["C1","feature","new"],["C2","bug","new"]],"paused":false}</td><td>pass</td></tr>
+<tr><td>M1a</td><td>owner jo setup done --major 1 (0.14.4 planned)</td><td>exit 1, Major 1 does not match planned release 0.14.4. Use --major 0.</td><td>exit 1 "Major 1 does not match planned release 0.14.4. Use --major 0.\n"</td><td>pass</td></tr>
+<tr><td>M1b</td><td>Setup Agent token jo setup done --major 1</td><td>exit 1, Major 1 does not match planned release 0.14.4. Use --major 0.</td><td>exit 1 "Major 1 does not match planned release 0.14.4. Use --major 0.\n"</td><td>pass</td></tr>
+<tr><td>M1c</td><td>API owner and Setup token, /p/projm and root /api/cmd</td><td>400 Major 1 does not match planned release 0.14.4. Use --major 0. x3</td><td>[400,"Major 1 does not match planned release 0.14.4. Use --major 0.",400,"Major 1 does not match planned release 0.14.4. Use --major 0.",400,"Major 1 does not match planned release 0.14.4. Use --major 0."]</td><td>pass</td></tr>
+<tr><td>M1d</td><td>state unchanged on refusal</td><td>setup {done:false}, major 0</td><td>{"setup":{"done":false},"major":0}</td><td>pass</td></tr>
+<tr><td>M1e</td><td>--major 0 accepted</td><td>exit 0, setup done, major 0</td><td>{"exit":0,"setup":{"done":true,"at":"2026-12-25T22:01:48.510Z","by":"R1","summary":"x","major":0},"major":0}</td><td>pass</td></tr>
+<tr><td>M1f</td><td>no releases: --major 5 accepted</td><td>exit 0, major 5</td><td>{"exit":0,"err":"","major":5,"setup":{"done":true,"at":"2026-12-25T22:01:51.005Z","by":"R1","summary":"x","major":5}}</td><td>pass</td></tr>
+<tr><td>G6a</td><td>projg: after setup done the stored owner feature starts intake; the R&amp;D bug waits as a feature</td><td>1 intake (C1); C2 kind feature, waits</td><td>{"exit":0,"agents":[["A1","product-owner","intake","C1","running"]],"items":[["C1","feature","working"],["C2","feature","new"]]}</td><td>pass</td></tr>
+<tr><td>G6b</td><td>proja: after setup done jo chat feature + bug accepted; 1 intake; bug becomes feature</td><td>exit 0 x2, 1 intake, item routed</td><td>{"setupDone":0,"f1":0,"f2":0,"agents":[["A1","intake","C1","running"]],"items":[["C1","feature","working"],["C2","feature","new"]]}</td><td>pass</td></tr>
+<tr><td>S4a</td><td>reopen: summary needs setup, payload open, feature refused R1 (CLI, API), running job goes on</td><td>setup true, setupOpen true, R1 x2, job running</td><td>{"reopen":0,"summary":true,"setupOpen":true,"cli":"1 Setup isn't done yet. Finish it in the Setup thread, then send this again.","api":"400 Setup isn't done yet. Finish it in the Setup thread, then send this again.","job":["A1","feature"],"now":"running"}</td><td>pass</td></tr>
+<tr><td>S4b</td><td>setup done closes it again</td><td>exit 0, setup false, setupOpen false, feature accepted</td><td>{"done":"0 ","summary":false,"setupOpen":false,"chat":"0 "}</td><td>pass</td></tr>
+<tr><td>S3</td><td>restart: no change to setup/major/keys/files, no new log line, no marker field</td><td>0 diffs, 0 lines</td><td>{"diffs":[],"newLines":0,"marker":[]}</td><td>pass</td></tr>
+<tr><td>I1a</td><td>never 2 product-owner INTAKE jobs at once (45 s, 1/s)</td><td>max 1 intake (A2 plan and A3 feature are other jobs)</td><td>{"maxIntakes":1,"maxPo":2,"c1":0,"c2":0}</td><td>pass</td></tr>
+<tr><td>I1b</td><td>C2 routed only after A1 ended</td><td>A2 for C2 started after A1 ended</td><td>{"A1":["A1","intake","done","2026-12-25T22:05:29.262Z"],"A2":["A3","feature","running","2026-12-25T22:05:29.263Z"],"C2":"feature"}</td><td>pass</td></tr>
+<tr><td>G5a</td><td>jo lead-message to Beta (setup open) from Alpha R&amp;D</td><td>exit 0, an RM waits</td><td>exit 0 {
+  "id": "RM1",
+  "status": "waiting",
+  "to": "projb",
+  "note": "Waits for the owner to approve it on the page. You are told the outcome."
+} </td><td>pass</td></tr>
+<tr><td>G5b</td><td>the RM waits on its card</td><td>status waiting</td><td>waiting</td><td>pass</td></tr>
+<tr><td>G5c</td><td>Approve while Beta setup open (/p/proja/api/cmd, owner)</td><td>400 Setup isn't done yet in Beta. Approve this again once it is.</td><td>400 Setup isn't done yet in Beta. Approve this again once it is.</td><td>pass</td></tr>
+<tr><td>G5d</td><td>card stays waiting, nothing in Beta</td><td>waiting; Beta chat 0</td><td>waiting; Beta chat 0</td><td>pass</td></tr>
+<tr><td>G5e</td><td>jo setup done --major 1 on Beta</td><td>exit 0</td><td>exit 0 </td><td>pass</td></tr>
+<tr><td>G5f</td><td>Approve again after setup done</td><td>200 status sent</td><td>200 {"id":"RM1","status":"sent","to":"projb","deliveredAs":"C1","edited":false}</td><td>pass</td></tr>
+<tr><td>G5g</td><td>delivered once (third Approve repeats nothing)</td><td>1 rnd chat item in Beta</td><td>1 (third approve: 400 RM1 is already sent (03:31).)</td><td>pass</td></tr>
+<tr><td>T1a</td><td>test/setup-gate.test.mjs has one case per row G1-G6, S1-S5, I1, M1, J1 (scratch engine over HTTP, fake-claude)</td><td>every row a case</td><td>14 subtests: S2, S3, S1, S5, J1, G1, G2, G4 (engine half), G3, G6, I1, G5, S4, M1; stand-in test/fake-claude.mjs via JO_CLAUDE_BIN; waits are until() limits, no elapsed-time assert</td><td>pass</td></tr>
+<tr><td>T1b</td><td>setup-gate passes in npm test on the archive</td><td>pass</td><td>ok 413 - 1.2.7 setup gate; 13 subtests ok, G5 skipped at nice 16 (agent mark off); G5 behaviour graded in G5a-G5g</td><td>pass</td></tr>
+<tr><td>T2a</td><td>no test deleted</td><td>0 removed test() calls, no file removed</td><td>git show 587ae8122 -- test: 0 removed test( lines; files 45 -&gt; 47 (+setup-gate, +page-setup); 457 tests vs 447 in 1.2.6</td><td>pass</td></tr>
+<tr><td>T2b</td><td>whole suite</td><td>0 failures from 1.2.7</td><td>451 pass, 4 skip, 2 fail (e2e 180 s limit, agent-origin real ps perl setsid); both files rerun alone fail the same on parent ba619a7: load/nice, not 1.2.7</td><td>pass</td></tr>
+<tr><td>V1a</td><td>npm test on a clean git archive of 587ae8122</td><td>0 failures from the build</td><td>same 2 fails on build and parent rerun alone (e2e not ok 1 both; agent-origin 10 pass 1 fail both) at load 400-460, nice 16</td><td>pass</td></tr>
+<tr><td>V1b</td><td>package.json version unchanged, never lower</td><td>1.3.1 as the parent</td><td>build 1.3.1, parent ba619a7 1.3.1</td><td>pass</td></tr>
+<tr><td>V1c</td><td>test/setup-gate.test.mjs is in the commit</td><td>in git archive</td><td>A test/setup-gate.test.mjs (374 lines) in 587ae8122</td><td>pass</td></tr>
+<tr><td>DOC-projects</td><td>docs/projects.html: setup open, refusal, migration, reopen, major rule, status lines</td><td>every item</td><td>lines 105 (Setting up (setup open)), 146-162: R1 text, R2 text, J1 line, R3 rule and text, migration line R5, reopen refuses; 0 uses of 'fresh'</td><td>pass</td></tr>
+<tr><td>DOC-cli</td><td>docs/cli.html jo chat, jo start, jo setup done, jo setup reopen</td><td>every item</td><td>lines 75 (R1, exit 1), 80 (J1 line), 81 (major rule + text), 82 (reopen refuses until done)</td><td>pass</td></tr>
+<tr><td>DOC-api</td><td>docs/api.html chat.send, lead.approve, setup.done refusals, engine.start note, setupOpen</td><td>every item</td><td>chat.send 400 R1; lead.approve R2 'card stays waiting'; setup.done 400 R3; engine.start note; setupOpen top level beside openRequests (line 84)</td><td>pass</td></tr>
+<tr><td>DOC-arch</td><td>docs/architecture.html test row</td><td>test/setup-gate.test.mjs row</td><td>line 250</td><td>pass</td></tr>
+<tr><td>DOC-readme</td><td>README.md line 31</td><td>A project opens on a Setup Agent until its setup is done; the lead takes no work before that.</td><td>line 31 has the sentence word for word</td><td>pass</td></tr>
+<tr><td>DOC-jo</td><td>bin/jo.mjs header jo start and jo setup done</td><td>note and major rule</td><td>header lines 12-15 (setup done major rule, reopen), 92-94 (jo chat R1), 100-102 (jo start note)</td><td>pass</td></tr>
+  </table>
+</main>
+</body>
+</html>
