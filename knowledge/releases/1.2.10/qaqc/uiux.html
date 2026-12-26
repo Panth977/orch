@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.10 QAQC: UI and look of paused agents</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.10 QAQC: UI and look of paused agents</h1>
+  <p class="sub">Build commit <code>7112fac94</code> (F160) · checked 2026-12-27 on <code>git archive 7112fac94</code>, control <code>git archive f73fa0c</code> (the page before the patch)</p>
+
+  <iframe class="video" title="Video: 1.2.10 UI and look of paused agents" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">The amber dock before, the grey Paused cards and chips on the build, the pausing dock on a phone, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>UI and look (P1-P3, F1 look; nothing else moved)</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>12</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Amber colours in the dock: control 20, build 0. Lowest contrast 5.18 to 1, budget 4.5.">
+    <text x="0" y="18" font-size="13" fill="currentColor">Amber colours in the paused dock (thread, 1440 px)</text>
+    <rect x="0" y="28" width="600" height="22" fill="#f2c14e"/><text x="610" y="44" font-size="13" fill="currentColor">control 20</text>
+    <rect x="0" y="56" width="2" height="22" fill="#8a94a2"/><text x="12" y="72" font-size="13" fill="currentColor">build 0</text>
+    <text x="0" y="104" font-size="13" fill="currentColor">Lowest contrast of any grey paused text: 5.18 : 1 (budget 4.5 : 1)</text>
+  </svg>
+  <figcaption>The detector is proven on the control: it finds the old amber rows and warning marks, and finds none on the build.</figcaption>
+  </figure>
+
+  <h2>How</h2>
+  <p>Two scratch engines on their own <code>ORCH_HOME</code> and ports (49210-49213), owner "Owner", project Alpha, run from <code>git archive</code> of the build and of its parent. Each got one seeded state with the engine stopped (F160's probe): release 1.0.1 in build, A27 developer on T2 with status resume and no pid, A28 on T1 queued, T3 todo. Three states:</p>
+  <table>
+    <tr><th>State</th><th>Seed</th><th>What it checks</th></tr>
+    <tr><td>paused</td><td>engine paused, A27 resume, A28 queued</td><td>P1-P3 look</td></tr>
+    <tr><td>pausing</td><td>paused plus A31, A32 status running with a live process</td><td>F1 look: dock lines and rows, Settings > Engine</td></tr>
+    <tr><td>running</td><td>engine running, same agents</td><td>nothing else moved (P6 look): build against control</td></tr>
+  </table>
+  <p>Headless Chromium opened 8 views (overview, release, thread, T2 task, DEV list, A27, A28, Settings) at 1440 x 900, 820 x 900, 819 x 844 and 390 x 844 after 4 s of engine ticks, read computed colours, boxes (getBoundingClientRect), warning marks (<code>.warn</code>) and contrast (text colour composited over every ancestor background, WCAG ratio), and took screenshots (/tmp/a396/s/probe.mjs, diff.mjs). Amber = any colour, background, border, fill or stroke close to <code>--warn</code> #f2c14e, mixes included.</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>P1</td><td>Paused dock line colour</td><td>grey (--muted), no amber</td><td>.dkline 13 px rgb(138, 148, 162) = --muted, at all 4 widths; dock amber 0 (control: 20), warning marks 0 (control: 2)</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>Dock rows for A27, A28</td><td>no row drawn</td><td>0 .dk rows naming A27/A28 in 64 paused views (control: 2 amber .dk.wait rows)</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>Dock line contrast</td><td>at least 4.5 : 1</td><td>5.69 : 1 on the dock background</td><td>Yes</td></tr>
+    <tr><td>P2</td><td>Agent view (A27, A28 drawer) line</td><td>grey, no warning mark</td><td>.why.paused rgb(138, 148, 162) on a 7% muted tint, border --line, 0 .warn; contrast 5.18 : 1 (control: amber rgb(242, 193, 78) with 1 warning mark)</td><td>Yes</td></tr>
+    <tr><td>P3</td><td>Chips naming A27, A28 (release, task, DEV, sidebar DEV, cards, drawer)</td><td>"paused", grey like other idle chips</td><td>240 chips read "paused"; colour, background and border equal to the "todo" chip of T3 (color(srgb 0.615 0.635 0.691), --queued 9% / 38%); 0 read resume or queued; 0 warning marks</td><td>Yes</td></tr>
+    <tr><td>P3</td><td>Chip contrast</td><td>at least 4.5 : 1</td><td>6.25 : 1 (sidebar) to 6.83 : 1 (content)</td><td>Yes</td></tr>
+    <tr><td>P3</td><td>Paused cards (release view, overview)</td><td>not drawn as working</td><td>under a "Paused" heading, data-s paused, border --line rgb(42, 49, 60) (the idle border), 0 amber, 0 warning marks; rail dot grey rgb(138, 148, 162)</td><td>Yes</td></tr>
+    <tr><td>F1</td><td>Pausing dock</td><td>grey line first, rows of finishing agents stay</td><td>"Pausing · 2 finishing" then the Paused line, both rgb(138, 148, 162), 5.69 : 1; A31, A32 rows drawn as running rows (no wait class, 0 warning marks)</td><td>Yes</td></tr>
+    <tr><td>F1</td><td>Settings > Engine state</td><td>grey, readable</td><td>span.estate "Pausing · 2 finishing" rgb(138, 148, 162), 6.16 : 1; "Paused" the same</td><td>Yes</td></tr>
+    <tr><td>Layout</td><td>1440, 820, 819, 390 px</td><td>no overflow, nothing cut</td><td>horizontal overflow 0 px in all 96 build views; under 820 px the dock lines span the width (366 px at 390) above the row strip, as the control's strip</td><td>Yes</td></tr>
+    <tr><td>Layout</td><td>Paused state: top bar, sidebar, main</td><td>same boxes as the control</td><td>0 box differences over 32 views</td><td>Yes</td></tr>
+    <tr><td>Out</td><td>Running project: nothing else moved</td><td>same as the page before the patch</td><td>256 compared fields (chips, cards, dock rows, why lines, rail, boxes): 0 differences; pixel diffs only in elapsed times ("2 h" vs "2 h 1 min") and the blinking running dot</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Screens</h2>
+  <p>Release view, paused, 1440 px: A27 and A28 under Paused, grey chips equal to the todo chip.</p>
+  <img src="shots/uiux-b-paused-release-1440.png" alt="Release view of a paused project at 1440 px with grey paused cards and chips" width="720">
+  <p>Thread, paused, 1440 px: build (one grey line) and control (two amber rows).</p>
+  <img src="shots/uiux-b-paused-thread-1440.png" alt="Build thread dock with one grey Paused line" width="720">
+  <img src="shots/uiux-c-paused-thread-1440.png" alt="Control thread dock with two amber Waits for a free place rows" width="720">
+  <p>Thread at 820 px, DEV list at 819 px, agent view at 390 px, pausing dock at 390 px, Settings > Engine while pausing.</p>
+  <img src="shots/uiux-b-paused-thread-820.png" alt="Thread at 820 px, paused" width="410">
+  <img src="shots/uiux-b-paused-dev-819.png" alt="DEV list at 819 px with paused chips" width="410">
+  <img src="shots/uiux-b-paused-a27-390.png" alt="Agent A27 at 390 px with the grey paused line" width="195">
+  <img src="shots/uiux-b-pausing-thread-390.png" alt="Pausing dock at 390 px with two grey lines above two rows" width="195">
+  <img src="shots/uiux-b-pausing-settings-1440.png" alt="Settings Engine reading Pausing, 2 finishing" width="720">
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>The sidebar Settings row keeps its amber "The engine is paused" dot (web/app.js:1205, unchanged since 1.2.x). It marks the project, not a paused agent, so it is outside "0 amber for paused queued/resume agents".</li>
+    <li>While 2 agents finish after Pause the logo badge shows green 2 on the build and on the control alike (the badge code did not change); badge counts are graded by expect (P4, F1).</li>
+  </ul>
+</main>
+</body>
+</html>

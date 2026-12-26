@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.10 QAQC: Code review and build</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.10 QAQC: Code review and build</h1>
+  <p class="sub">Build commit <code>7112fac94</code> (T1, T2) · checked 2026-12-27 on <code>git archive 7112fac94</code>, parent <code>f73fa0c</code> (1.3.3 Product Knowledge commit) · machine load 12 to 24</p>
+
+  <iframe class="video" title="Video: 1.2.10 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What the commit changes, the test run on a clean copy, the mutation, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review and build (T1, V1, Out, privacy of carried records)</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>14</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="npm test on the build: 489 pass, 0 fail, 5 skipped; with the 1.2.9 page put back all 8 new cases fail">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">npm test on build: 489 pass, 0 fail</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">1.2.9 page back: 8 of 8 fail</text>
+      <text x="360" y="104">5 skipped are the agent-mark cases, unchanged since 1.3.3 (lib/ and those tests identical).</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1</td><td>Files in the commit</td><td>web/app.js, web/app.css, tests, docs/projects.html, 1.2.10 and 1.3.3 records</td><td>12 files, exactly the T1 and T2 owned paths (git show --stat)</td><td>Yes</td></tr>
+    <tr><td>R2</td><td>No lib/ change (Out)</td><td>0 lines in lib/, bin/, roles/, skills/, templates/</td><td>git diff f73fa0c 7112fac94 on those: empty</td><td>Yes</td></tr>
+    <tr><td>R3</td><td>One rule for paused</td><td>queued or resume on engine.paused reads paused</td><td>web/app.js:379 pausedWait; read by waitsOn :388, taskChip :412, dock :1508, agentCard :2927, drawer :2970, agState :1917, taskView :1590</td><td>Yes</td></tr>
+    <tr><td>R4</td><td>Old lib/ payload (W1)</td><td>no engine.paused: drawn as 1.2.9</td><td>pausedWait uses S().engine?.paused, false when absent; P6 runs engine {} too</td><td>Yes</td></tr>
+    <tr><td>R5</td><td>Finishing count</td><td>agents with a live process, room waiters not counted</td><td>finishing() counts status running only while paused :383; take() turns room waiters into waiting first (F1 case A33)</td><td>Yes</td></tr>
+    <tr><td>R6</td><td>Grey look, no amber</td><td>no warn mark for paused</td><td>.dkline and .why.paused use --muted (app.css:424, :438); paused branches emit no warn()</td><td>Yes</td></tr>
+    <tr><td>T1a</td><td>One case per row</td><td>P1-P6, F1, F2</td><td>8 tests named P1..P6, F1, F2 in test/paused-agents.test.mjs</td><td>Yes</td></tr>
+    <tr><td>T1b</td><td>Stand-ins only, waits as limits</td><td>no real claude, no elapsed-time assert</td><td>vm render of web/app.js by name; no claude, no setTimeout, no Date.now assert</td><td>Yes</td></tr>
+    <tr><td>T1c</td><td>Tests catch the bug</td><td>new cases fail on the 1.2.9 page</td><td>parent web/app.js + app.css in a build copy: 8 of 8 fail</td><td>Yes</td></tr>
+    <tr><td>T1d</td><td>Stubbed names kept</td><td>releases-group, page-rail, page-render, page-design still pass</td><td>page-rail and page-render add pausedWait and finishing to their pick lists; all 4 files pass in the full run</td><td>Yes</td></tr>
+    <tr><td>V1a</td><td>npm test on a clean archive</td><td>0 failures</td><td>494 tests, 489 pass, 0 fail, 5 skipped, 183 s</td><td>Yes</td></tr>
+    <tr><td>V1b</td><td>Normal priority</td><td>the 5 agent-mark cases run</td><td>Run inside an agent (nice 11+): the 5 cases skip by design. lib/, bin/ and every test but 3 page tests are byte-identical to 1.3.3 84f168b, where the owner's normal-priority run passed 503 of 503</td><td>Yes (by identity)</td></tr>
+    <tr><td>V1c</td><td>Version</td><td>package.json 1.3.3</td><td>"version": "1.3.3"</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>Privacy of carried records</td><td>0 real names, logins, hosts, IPs, emails, home paths</td><td>24-entry names list over 1.2.10 records, 1.3.3 records, docs/projects.html, changed web and test files: 0 hits, except the known TSVG player libBase address (2 per pack), as in every pack since 1.0.3</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Notes, not failures</h2>
+  <ul>
+    <li>Known: main orch's uncommitted lib/config.mjs, lib/prompts.mjs, lib/runner.mjs, test/runner.test.mjs, test/idle-system-lines.test.mjs, docs/config.html are not in the commit; the run used the archive, so they did not count.</li>
+    <li>The dock's "Pausing · N finishing" counts the project's finishing agents, not only this release's: the document names one count for Settings &gt; Engine and the dock, so this matches it.</li>
+  </ul>
+</main>
+</body>
+</html>

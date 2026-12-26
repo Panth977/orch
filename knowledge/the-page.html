@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.3.3</p>
+  <p class="sub">Orch · The page · as of 1.3.3 and 1.2.10</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
   <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, Settings &gt; Engine and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings, install and offline, the drawing editor; then in short.</p>
 
@@ -49,6 +49,7 @@
     <tr><td>1.2.5</td><td>The lightbox steps through the whole thread's file list (the rail's list, oldest first), not one message's.</td></tr>
     <tr><td>1.2.6</td><td>A swipe steps on every file kind on a phone: head bar, a 48 px step bar under a page or PDF, the stage of a picture, text or Download box; one 40 px rule at every width.</td></tr>
     <tr><td>1.2.7 + 1.2.9</td><td>The setup gate: the page follows <code>setupOpen</code> from <code>/api/state</code>; "needs setup" on the home card beats the release pill; the outbox's refused row; R&amp;D Approve refused for a target whose setup is open.</td></tr>
+    <tr><td>1.2.10</td><td>Paused agents: on a paused project an agent waiting to start or resume reads "Paused" (grey chip "paused", one grey dock line, a "Paused" heading in release and overview lists), and "Pausing &middot; N finishing" while agents end their run after Pause (the owner's bug F160).</td></tr>
     <tr><td>1.3.0 to 1.3.3</td><td>"One Send and live agents" with its patches, achieved at 1.3.3: the one-row composer with the split Send and its dropdown, no key sends, the growing box, the lead's thumbs-up, the Releases group by minor, no autofill pop-up, the tick colour, the inert closed drawer, 13 px heads, the agent-mark-off toast. 1.3.1 made the dropdown a sheet under 820 px and tied each row to its send; 1.3.2 kept focus in the box on a busy Send; 1.3.3 changed tests only.</td></tr>
   </table>
 
@@ -248,7 +249,7 @@
     <tr><th>State (first that holds wins)</th><th>Badge</th><th>Tooltip</th><th>Sidebar row</th><th>Top bar (under 820 px)</th><th>Switcher row</th><th>Home card</th></tr>
     <tr><td>Something waits for the owner</td><td>Amber, the waiting number</td><td>"3 waiting for you · 2 agents running"</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
     <tr><td>Agents running</td><td>Green, the running number</td><td>"2 agents running"</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-    <tr><td>Paused</td><td>Grey, a pause mark</td><td>"Paused"</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Paused (no agent running; while agents finish after Pause the row above wins: green with their number)</td><td>Grey, a pause mark</td><td>"Paused"</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
     <tr><td>Running with 0 agents, off, setting up</td><td>None</td><td>-</td><td colspan="4">No badge</td></tr>
     <tr><td>Offline</td><td>Last known state, greyed</td><td>Ends "as of 17:42"</td><td colspan="4">Same everywhere</td></tr>
   </table>
@@ -337,7 +338,7 @@
   field returns to its default; Major is fixed once a release exists.</p>
   <table>
     <tr><th>Part</th><th>Rule</th></tr>
-    <tr><td>State line</td><td>"Running · 3 agents", "Running · no agent working", "Paused", "Off", "Setting up"</td></tr>
+    <tr><td>State line</td><td>"Running · 3 agents", "Running · no agent working", "Pausing · 2 finishing" (after Pause, while agents with a live process end their run; room waiters not counted), "Paused", "Off", "Setting up"</td></tr>
     <tr><td>Button</td><td><b>Pause engine</b> (<code>engine.pause</code>) while running; <b>Start engine</b> (<code>engine.start</code>) when paused or off. "Pausing..." until the state changes. No confirm. Offline: disabled, "Needs orch to be running".</td></tr>
     <tr><td>Running N agents list</td><td>One row per counted agent: persona and id, what it works on (task, aspect or room), minutes running, current tool call; the row opens <code>#/a/&lt;agent&gt;</code>. An agent waiting in the room says "waiting for you in the room". None: "No agent is running."</td></tr>
   </table>
@@ -373,6 +374,49 @@
     <tr><td>5</td><td>Home card and home badge</td><td>"3 agents working" and the badge</td></tr>
     <tr><td>6</td><td><code>/api/state</code></td><td><code>projects[].running</code></td></tr>
   </table>
+
+  <h3 id="paused-agents">Paused agents (1.2.10)</h3>
+  <p>The engine starts no job while a project is paused. An agent that waits to start (queued) or to resume (resume: time limit,
+  usage limit, process gone) has no process then, so the page draws it as paused, not as work. One helper decides it
+  (<code>pausedWait</code> in <code>web/app.js</code>: the project is paused and the status is queued or resume); every other
+  reader of the old "active" rule (session lists, log fetches) keeps its meaning.</p>
+  <table>
+    <tr><th>Agent status</th><th>Project running</th><th>Project paused</th><th>Counted as work when paused</th></tr>
+    <tr><td>queued, no process</td><td>As before ("Waits for a free place" when no place is free)</td><td>"Paused: starts when the project starts", chip "paused", not a dock row</td><td>No</td></tr>
+    <tr><td>resume, no process</td><td>As before</td><td>"Paused: resumes when the project starts", chip "paused", not a dock row</td><td>No</td></tr>
+    <tr><td>running, live process</td><td>As before</td><td>Row stays (it finishes its run); state line "Pausing &middot; N finishing"</td><td>Yes, until its run ends</td></tr>
+    <tr><td>waiting for the owner (room, question)</td><td>As before</td><td>As before: the room works while paused</td><td>As before</td></tr>
+    <tr><td>done, failed, left</td><td>As before</td><td>As before</td><td>No</td></tr>
+  </table>
+  <table>
+    <tr><th>Place</th><th>On a paused project</th></tr>
+    <tr><td>Release thread dock</td><td>Grey lines above the rows: first "Pausing &middot; 2 finishing" while agents finish, then "Paused: 2 agents resume when the project starts" ("1 agent resumes" for one). With no rows they replace "No agent is on this release right now." No amber, no warning mark.</td></tr>
+    <tr><td>Agent view <code>#/a/&lt;agent&gt;</code></td><td>State word "paused" and its line once: "Paused: resumes when the project starts" or "Paused: starts when the project starts".</td></tr>
+    <tr><td>Release view, task view, DEV group, project overview</td><td>Chip "paused" in the grey of other idle chips, never "resume" or "queued"; release view and overview list these cards under a "Paused" heading below "On it now".</td></tr>
+    <tr><td>Settings &gt; Engine</td><td>"Pausing &middot; N finishing" with the finishing agents listed, then "Paused" with "No agent is running."</td></tr>
+    <tr><td>Badge, running count</td><td>Paused agents count as no work: green with N while N agents finish, then grey paused at 0 in all 6 places.</td></tr>
+    <tr><td>After Start engine</td><td>Within 2 s, no reload (measured 479 ms), every label is what a running project shows; Pause again brings the paused labels back (326 ms).</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:420px;background:#0e1116;font-size:12px">
+        <div><b>Alpha / 1.0.1 / Thread</b> <span style="color:#8a94a2">paused</span></div><br>
+        <div style="color:#8a94a2">Lead &middot; 1.0.1 build started</div><br>
+        <div style="border-top:1px solid #2a313c;padding-top:6px;color:#8a94a2">Pausing &middot; 1 finishing</div>
+        <div style="color:#8a94a2">Paused: 1 agent resumes when the project starts</div>
+        <div style="padding:4px 0">Developer A31 &middot; T3 &middot; Run npm test</div>
+      </div>
+      <figcaption>The dock on a paused project: grey lines above the one agent still finishing; the timed-out agent has no row.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone" style="height:auto;font-size:12px;background:#0e1116">
+        <div><b>Agent A27</b> <span style="background:#2a313c;color:#c9d1d9;border-radius:6px;padding:0 6px">paused</span></div><br>
+        <div>Developer &middot; T2 Fix the timeline</div><br>
+        <div style="color:#8a94a2">Paused: resumes when the project starts</div>
+      </div>
+      <figcaption>The agent view of a timed-out developer on a paused project, at 390 px.</figcaption>
+    </figure>
+  </div>
 
   <h2>Threads and the right rail</h2>
   <table>

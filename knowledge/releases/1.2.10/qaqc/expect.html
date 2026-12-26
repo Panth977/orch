@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2.10 QAQC: Product expectation</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.2.10 QAQC: Product expectation</h1>
+  <p class="sub">Build commit <code>7112fac94</code> · checked 2026-12-27 on <code>git archive 7112fac94</code>, scratch engines (own ORCH_HOME and ports 49511-49516), project Alpha (id alpha), owner Owner, stand-in test/fake-claude.mjs, headless Chromium at 1440x900 and 390x844, load 12-25</p>
+
+  <iframe class="video" title="Video: 1.2.10 product expectation" src="assets/expect.html" allowfullscreen></iframe>
+  <p class="caption">The paused dock, the Start and Pause timings, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Rows</th></tr>
+    <tr><td>Product expectation (P1-P6, F1-F2, W1, DOC, O1)</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>10 of 10 graded rows pass, O1 runs at deploy</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="P rows 6 of 6, F rows 2 of 2, W1 and DOC pass, O1 at deploy">
+    <g font-size="14" text-anchor="middle">
+      <rect x="10" y="20" width="160" height="60" rx="8" fill="none" stroke="currentColor"/><text x="90" y="56">P: 6 of 6</text>
+      <rect x="190" y="20" width="160" height="60" rx="8" fill="none" stroke="currentColor"/><text x="270" y="56">F: 2 of 2</text>
+      <rect x="370" y="20" width="160" height="60" rx="8" fill="none" stroke="currentColor"/><text x="450" y="56">W1, DOC: 2 of 2</text>
+      <rect x="550" y="20" width="160" height="60" rx="8" fill="none" stroke="currentColor"/><text x="630" y="56">O1: at deploy</text>
+    </g>
+  </svg>
+  <figcaption>Rows by group.</figcaption>
+  </figure>
+
+  <h2>Key numbers</h2>
+  <table>
+    <tr><th>Row</th><th>Budget</th><th>Measured</th></tr>
+    <tr><td>P5 Start engine: Paused labels gone, 1.2.9 labels back</td><td>2 s, no reload</td><td>479 ms (thread, A27 and A28 views), dock "A27 ... starting / A28 ... Waits for a free place"</td></tr>
+    <tr><td>P5 Pause again: P1-P3 labels back</td><td>2 s</td><td>326 ms (thread dock, A28 view), Settings 284 ms</td></tr>
+    <tr><td>F1 "Pausing · 2 finishing" after Pause</td><td>2 s, exact text</td><td>Settings 227 ms, dock first line 265 ms</td></tr>
+    <tr><td>F2 "Paused" after the last process ends</td><td>2 s</td><td>Settings 341 ms, dock 313 ms (from the API status change, 150 ms poll)</td></tr>
+    <tr><td>P6 running project vs 1.2.9 page (f73fa0c)</td><td>unchanged</td><td>0 differences in 20 readings (10 views x 2 widths)</td></tr>
+    <tr><td>W1 build web/ on c40a68c lib/</td><td>P1-P4 hold, 0 errors</td><td>all hold, Start 411 ms, Pause 185 ms, 0 console errors</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured (1440 and 390 px)</th><th>Pass</th></tr>
+    <tr><td>Seed</td><td>F160 seed after 4 s of ticks</td><td>A27 resume, A28 queued, no pid, paused</td><td>A27 resume pid null, A28 queued pid null, engine.paused true</td><td>yes</td></tr>
+    <tr><td>P1</td><td>#/r/1.0.1/thread dock</td><td>0 rows, 0 "Waits for a free place", line "Paused: 2 agents resume when the project starts"</td><td>0 .dk rows, 0 free-place, 0 warning marks, .dkline exactly that text, both widths</td><td>yes</td></tr>
+    <tr><td>P1</td><td>One agent left (after P5 pause, A27 running)</td><td>"Paused: 1 agent resumes when the project starts"</td><td>exactly that line, below "Pausing · 1 finishing"</td><td>yes</td></tr>
+    <tr><td>P2</td><td>#/a/A27</td><td>"Paused: resumes when the project starts" once, state "paused", 0 free-place</td><td>1, chip "paused", 0</td><td>yes</td></tr>
+    <tr><td>P2</td><td>#/a/A28</td><td>"Paused: starts when the project starts" once, 0 free-place</td><td>1, chip "paused", 0</td><td>yes</td></tr>
+    <tr><td>P3</td><td>Release view #/r/1.0.1</td><td>A27, A28 chip "paused", never resume/queued</td><td>2 cards under "Paused", data-s paused, 0 words resume/queued on the page</td><td>yes</td></tr>
+    <tr><td>P3</td><td>Task views T2, T3</td><td>chip "paused"</td><td>paused, 0 resume/queued</td><td>yes</td></tr>
+    <tr><td>P3</td><td>DEV view and sidebar DEV group</td><td>chip "paused"</td><td>T2 paused, T3 paused (cards, list, sidebar)</td><td>yes</td></tr>
+    <tr><td>P4</td><td>Logo badge (sidebar, phone top bar)</td><td>grey paused</td><td>data-s paused, title "Paused"</td><td>yes</td></tr>
+    <tr><td>P4</td><td>Settings &gt; Engine</td><td>"Paused", "No agent is running."</td><td>"Paused", "No agent is running."</td><td>yes</td></tr>
+    <tr><td>P4</td><td>Switcher row</td><td>"Paused"</td><td>"AL Alpha Paused", badge paused</td><td>yes</td></tr>
+    <tr><td>P4</td><td>Home card, home sidebar, /api/state</td><td>first pill Paused, running 0</td><td>pills "Paused", "1.0.1 Build"; badge paused; projects[].running 0, waiting 0</td><td>yes</td></tr>
+    <tr><td>P5</td><td>Start engine, then Pause engine (team size 1)</td><td>2 s each way, no reload</td><td>479 ms / 326 ms; after Start A28 "Waits for a free place" row, A27 running</td><td>yes</td></tr>
+    <tr><td>P6</td><td>Running, A26 holds the one place, A27 resume, A28 queued</td><td>same as 1.2.9</td><td>dock rows A26 A27 A28, "Waits for a free place" x2, chips resume/queued; identical to f73fa0c</td><td>yes</td></tr>
+    <tr><td>F1</td><td>2 live stand-ins (40 s, 46 s runs) + A33 waiting in the room, press Pause</td><td>"Pausing · 2 finishing" in Settings and dock first line, rows stay, room waiter not counted</td><td>both exact; dock rows A33 A31 A32; control 1.2.9 shows only "Paused" (probe proven)</td><td>yes</td></tr>
+    <tr><td>F2</td><td>A31 ends, then A32 ends</td><td>"Paused" within 2 s, no reload</td><td>"Pausing · 1 finishing" at A31's end, "Paused" 341 ms after A32's end; dock line gone</td><td>yes</td></tr>
+    <tr><td>W1</td><td>Build web/ on c40a68c lib/, same P seed</td><td>P1-P4 hold, 0 console errors</td><td>all readings as on the build, 0 pageerror, 0 console errors</td><td>yes</td></tr>
+    <tr><td>DOC</td><td>docs/projects.html</td><td>both points</td><td>Settings &gt; Engine paragraph (Pausing · N finishing, then Paused) and "Paused agents" item (both texts, chip paused, no work)</td><td>yes</td></tr>
+    <tr><td>O1</td><td>Release thread post</td><td>once, after QAQC passes</td><td>not posted yet (deploy stage); checked by the operation's own check</td><td>at deploy</td></tr>
+    <tr><td>Errors</td><td>pageerror and console errors, every run</td><td>0</td><td>0 in all 6 runs</td><td>yes</td></tr>
+  </table>
+
+  <h2>Note for the product owner (not a failure)</h2>
+  <p>The decision table says "The badge stays grey paused, as today" for agents finishing after Pause. Today (1.2.9 control and the build alike) the badge is green "3 agents running" while they finish. The build keeps today's badge, which is what "as today" asks; the words "grey paused" do not match today. Filed as <code>jo later</code>.</p>
+
+  <h2>Screenshots</h2>
+  <table>
+    <tr><th>Row</th><th>Shot</th></tr>
+    <tr><td>P1</td><td><code>shots/expect-bP-thread-1440.png</code>, <code>shots/expect-bP-thread-390.png</code></td></tr>
+    <tr><td>P2</td><td><code>shots/expect-bP-a27-1440.png</code>, <code>shots/expect-bP-a28-390.png</code></td></tr>
+    <tr><td>P3</td><td><code>shots/expect-bP-release-1440.png</code>, <code>shots/expect-bP-dev-1440.png</code></td></tr>
+    <tr><td>P4</td><td><code>shots/expect-bP-settings-1440.png</code>, <code>shots/expect-bP-switcher-1440.png</code>, <code>shots/expect-bP-home-390.png</code></td></tr>
+    <tr><td>P5</td><td><code>shots/expect-bP-p5-started-thread-1440.png</code>, <code>shots/expect-bP-p5-paused-again-thread-1440.png</code></td></tr>
+    <tr><td>P6</td><td><code>shots/expect-bP6-thread-1440.png</code></td></tr>
+    <tr><td>F1, F2</td><td><code>shots/expect-bF-f1-settings-1440.png</code>, <code>shots/expect-bF-f1-thread-1440.png</code>, <code>shots/expect-bF-f2-settings-1440.png</code></td></tr>
+    <tr><td>W1</td><td><code>shots/expect-wP-thread-1440.png</code></td></tr>
+  </table>
+
+  <h2>How</h2>
+  <p>One harness (<code>h.mjs &lt;tree&gt; &lt;port&gt; P|P6|F</code>) creates Alpha with the tree's own <code>jo project create</code>, stops the engine, writes the seed into state.json (release 1.0.1 in build, tasks doing, agents as above, maxAgents 1 for P and P6, 8 for F), starts it again, checks the port listener is its own engine, reads every view in a fresh tab at both widths, and for P5/F presses the Settings &gt; Engine button while a 40 ms sampler in the thread, agent and Settings tabs stamps every text change. Six runs in parallel: build P, W1 P, build P6, control P6, build F, control F. Control = f73fa0c (the page before this commit); W1 = git archive c40a68c with the build's web/. Screenshots checked by eye and by OCR: placeholders only.</p>
+</main>
+</body>
+</html>
