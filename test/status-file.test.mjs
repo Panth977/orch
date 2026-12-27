@@ -158,7 +158,7 @@ test('N1, N3: needsOf kinds, one entry per agent, oldest first; restart due unti
   st.releases.push(rel);
   st.agents.push({ id: 'A9', role: 'task-manager', job: 'tasking', release: '1.0.0', status: 'running' });
   const tm = { kind: 'agent', id: 'A9', role: 'task-manager' };
-  assert.throws(() => apply(st, 'ops.plan', { ops: [{ title: 'Restart', what: 'tell the owner', verify: 'the owner says so', restart: 'yes' }] }, tm), { message: 'operation 1: restart is true or false' });
+  assert.throws(() => apply(st, 'ops.plan', { ops: [{ title: 'Restart', what: 'tell the owner', verify: 'the owner says so', restart: 'yes' }] }, tm), { message: 'operation 1: restart is true or false.' });
   apply(st, 'ops.plan', { ops: [{ title: 'Restart orch to load 1.0.0', what: 'tell the owner', verify: 'the owner says so', restart: true }] }, tm);
   assert.equal(rel.ops[0].restart, true);
 });
@@ -364,4 +364,49 @@ test('S5: an engine before 1.7.0 (no status route): the old output, then the res
     assert.equal(r.code, 0);
     assert.deepEqual(r.out.trim().split('\n'), ['No projects yet: jo project create --name "X" --repo /path/to/repo', 'Restart orch to get the status file.']);
   } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// 1.7.1 S2 (F192): status.md lists each group in home order, starred first, as the switcher, whatever order an API
+// project.order stored. Three idle projects; Pi is starred, then project.order puts it last: Pi still leads its group.
+test('S2: status.md follows home order (starred first) after an API project.order', { timeout: 120_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-status-s2-'));
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  for (const [id, name] of [['theta', 'Theta'], ['mu', 'Mu'], ['pi', 'Pi']]) {
+    const repo = path.join(dir, id);
+    fs.mkdirSync(repo);
+    spawnSync('git', ['init', '-q', repo]);
+    createProject(home, { id, name, repo });
+    const st = openStore(path.join(home, 'projects', id, 'state'));
+    st.state.setup = { done: true };
+    st.save();
+  }
+  const post = (port, body) => new Promise((ok, bad) => {
+    const r = http.request(`http://127.0.0.1:${port}/api/cmd`, { method: 'POST', agent: false, headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` } }, (res) => { const parts = []; res.on('data', (d) => parts.push(d)); res.on('end', () => ok({ status: res.statusCode, text: Buffer.concat(parts).toString('utf8') })); });
+    r.on('error', bad);
+    r.end(JSON.stringify(body));
+  });
+  const { eng, port, done } = await engineOn(home);
+  const md = path.join(home, 'status.md');
+  const idle = async (want) => {
+    const end = Date.now() + 10_000;
+    let s = '';
+    while (Date.now() < end) { try { s = fs.readFileSync(md, 'utf8'); const m = s.match(/\nIdle: (.*)\n?/); if (m && m[1].split(', ').map((x) => x.split(' (')[0]).join(',') === want) return; } catch {} await sleep(50); }
+    throw new Error(`status.md Idle line is not ${want} within 10 s:\n${s}`);
+  };
+  try {
+    await idle('Theta,Mu,Pi');
+    let r = await post(port, { name: 'project.update', args: { id: 'pi', starred: true } });
+    assert.equal(r.status, 200, r.text);
+    r = await post(port, { name: 'project.order', args: { ids: ['theta', 'mu', 'pi'] } });
+    assert.equal(r.status, 200, r.text);
+    const order = JSON.parse((await fetch(`http://127.0.0.1:${port}/api/state`)).text).projects.map((p) => [p.id, p.order, p.starred]);
+    assert.deepEqual(order.find((x) => x[0] === 'pi'), ['pi', 2, true], 'stored last, starred');
+    await idle('Pi,Theta,Mu');
+  } finally {
+    eng.kill('SIGTERM');
+    await done;
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
 });

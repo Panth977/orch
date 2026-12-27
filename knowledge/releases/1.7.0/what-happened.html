@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.7.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="modes.html">Modes</a><a href="quick.html">Quick</a><a href="status.html">Status</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.7.0</h1>
+  <p class="sub">1.7.0 "QAQC modes and a status file" · patched: QAQC failed both aspects with 5 real failures, 1.7.1 is open · 2.7 h, $91.38</p>
+
+  <iframe class="video" title="Video: what happened in 1.7.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about four and a half minutes: a fast, clean build, then 5 real failures in 3 patterns that cost a patch.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 1 blocker added while building (T5), all 5 done on the first attempt, 0 rework</td></tr>
+    <tr><td>Time</td><td>2.7 h opened to patched: planning 0.3 h, tasking 0.3 h, build 1.4 h, QAQC 0.6 h</td></tr>
+    <tr><td>Cost</td><td>$91.38: build $42.97 (5 runs), QAQC $28.48 (2 runs), plan $11.29, tasking $3.05, task manager remarks $2.86, product owner remarks $2.08, developer remarks $0.65</td></tr>
+    <tr><td>QAQC</td><td>Behaviour fail (3 real: F188, F189, F190; 5 minors F191 to F195), security fail (2 real: F186, F187)</td></tr>
+    <tr><td>Thread</td><td>40 items: 9 developer decisions (all accepted), 0 rejected, 11 lessons, 1 later item (L1)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 3 talks, each a normal-priority gate run by hand (K29, K30, K31)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.7.0 set out to make QAQC fit the risk: three modes (Quick, Normal, Full), a status file ORCH_HOME/status.md that says what needs the owner, and the ten later items carried from 1.6.x. It was built in 1.4 h with no rework. QAQC failed both aspects with 5 real failures, so patch 1.7.1 is open and the release is not tagged.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Planning</td><td>20 min, no question round, 40+ rows (M, Q, S, N, P, B, C, T)</td></tr>
+    <tr><td>Build</td><td>5 tasks, 0 rework, 9 of 9 developer decisions accepted as built</td></tr>
+    <tr><td>Status file</td><td>each change shown in 157 to 210 ms, gate 10 s</td></tr>
+    <tr><td>Tests</td><td>engine task: 674 tests, 0 fail (agent session)</td></tr>
+    <tr><td>Security</td><td>owner rules, status file, privacy pass; owner-test runs leave nothing 30 of 30</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Failures</th><th>Why</th></tr>
+    <tr><td>A second door</td><td>F186 project.import sets qaqcMode without the owner; F190 the release story still posts to the Lead room as unread</td><td>The rule was checked where the change was made, not at every writer of the key or every lead line.</td></tr>
+    <tr><td>Stopping a run</td><td>F187 a setsid child outlives the Quick test limit; F188 an engine stop counts the try as failed</td><td>The new Quick test runner kills only its process group; the owner-test runner's sweep was not reused.</td></tr>
+    <tr><td>The old engine</td><td>F189 before the restart, jo setup done drops --qaqc-mode and --test silently</td><td>The brief's fallback assumed the old engine refuses unknown flags; it ignores them.</td></tr>
+    <tr><td>Names left open</td><td>9 decision posts, 1 blocker task (T5)</td><td>The document did not name payload fields and routes, and a test pinned the old bell text.</td></tr>
+  </table>
+  <p>The price is a whole patch release, 1.7.1.</p>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New lines</th><th>Fixes</th></tr>
+    <tr><td>QAQC</td><td>Try every way an owner-only setting is written (import too); start a setsid child in kill-at-limit tests; test SIGTERM and SIGKILL; run each old-engine fallback flag on the old engine; grep every lead line</td><td>All three patterns</td></tr>
+    <tr><td>Product owner</td><td>Name every payload field and route, every test pinning a changed text, every new log line, a refusal per case</td><td>Names left open</td></tr>
+    <tr><td>Task manager</td><td>Grep tests for every text a row changes; at tasking list every writer of a new owner-only key, every lead line, and make a new runner reuse the owner-test sweep</td><td>Second door, stopping a run, the blocker</td></tr>
+    <tr><td>Developer</td><td>Rerun other tasks' failing tests on the last build before blaming them; stub payload flags to draw every page state</td><td>Time lost on false alarms</td></tr>
+  </table>
+  <p>Still not fixed: no developer rule yet says a new runner must reuse the owner-test sweep, and the live engine still waits for its restart (1.5.0 to 1.7.0 lib/ not loaded), so the owner ran three gates by hand.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document did not change during the build. Refusal 10b, which a developer added to jo release mode, was kept and filed as later L1 for the next document. The Product Knowledge did not change: it is written when 1.7.1 is achieved. QAQC added its two pages under qaqc/.</p>
+
+  <h2>What is next</h2>
+  <p>1.7.1 fixes F186 to F190 and the minors. The owner restarts orch when they can: it loads 1.5.0, 1.6.x and 1.7.0.</p>
+</main>
+</body>
+</html>

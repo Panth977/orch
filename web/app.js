@@ -1780,7 +1780,7 @@ function openQmode(v) {
   if (locks[mode]) mode = 'full';
   const d = dlgOpen(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
     <h2 id="dlgT">QAQC mode for ${esc(v)}</h2>
-    ${qmodeCards('dlg', mode, locks)}
+    ${qmodeCards('dlg', mode, locks, { plain: true })}
     <label class="dlgfield"><span>Why</span><textarea id="dlgQwhy" rows="2" placeholder="Why this mode" name="search-qmodewhy" ${NOFILL}></textarea></label>
     <div class="dlgrow"><p class="dlgmsg" id="dlgMsg" aria-live="polite"></p><span class="dlgcount" id="dlgCount">0 / 300</span></div>
     <div class="dlgbtns"><button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="button" class="btn primary" data-dlg="qsave" aria-disabled="true">Save</button></div></div>`, 'qmode', () => $('#qmodeBtn'), { v, mode });

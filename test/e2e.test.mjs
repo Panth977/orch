@@ -148,7 +148,9 @@ test('engine end to end', { timeout: BUDGET_MS + 60_000 }, async (t) => {
     const builders = s.agents.filter((x) => x.job === 'build');
     assert.ok(builders.length && builders.every((x) => x.todo?.length === 3 && x.todo.every((t) => t.status === 'done')), JSON.stringify(builders.map((x) => [x.id, x.todo]))); // MGR-57: each agent's own task list
     assert.ok(r.story?.video && p.story?.video, 'every ended release has its story video'); // MGR-57: the task manager tells each release's story
-    assert.match(chat, /How 5\.0\.0 went: 5\.0\.0: /);
+    // 1.7.1 K4: the story is in the release thread only, with its video; never a Lead room message
+    assert.ok(r.thread.some((m) => /^The story of 5\.0\.0: 5\.0\.0: /.test(m.text) && m.video === r.story.video), 'the story and its video in the release thread');
+    assert.ok(!s.chat.some((m) => m.kind === 'story' || /^How 5\.0\.\d went/.test(m.text)), 'no story message in the Lead room');
     assert.match(r.story.text, /next: 5\.0\.1/);
     // MGR-57: production changes only after QAQC passed: 5.0.0 failed, so its operations never ran; 5.0.1 planned them again and ran them
     assert.ok(r.ops.length && r.ops.every((o) => o.status === 'todo'), JSON.stringify(r.ops));
@@ -178,5 +180,54 @@ test('engine end to end', { timeout: BUDGET_MS + 60_000 }, async (t) => {
   } finally {
     eng.kill('SIGTERM');
     if (eng.exitCode == null && eng.signalCode == null) await new Promise((r) => eng.once('exit', r)); // gone before its folder is
+  }
+});
+
+// 1.7.1 K4 (F190): release.story with the task manager's token puts the story and its video in the release thread
+// only: the Lead room (state.chat, which the page counts unread) is unchanged, no bell, and status.md's Last line names
+// the release. A paused project: nothing spawns.
+test('K4: release.story goes to the release thread only (no Lead room message, no bell)', { timeout: 120_000 }, async () => {
+  caseEnd = Infinity;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-k4-'));
+  const repo = path.join(dir, 'repo');
+  fs.mkdirSync(repo);
+  execFileSync('git', ['init', '-q', repo]);
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  createProject(home, { id: 'proja', name: 'Alpha', repo, settings: { ship: false, commit: false } });
+  const sf = path.join(home, 'projects', 'proja', 'state', 'state.json');
+  const s0 = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  const at = new Date().toISOString();
+  s0.setup = { done: true };
+  s0.engine = { ...s0.engine, paused: true };
+  s0.releases.push({ id: '1.0.0', title: 'Small', kind: 'feature', stage: 'achieved', stages: { achieved: { started_at: at, ended_at: null } }, tasks: [], thread: [], qaqc: [], no_story: true });
+  s0.agents.push({ id: 'A1', role: 'task-manager', job: 'story', release: '1.0.0', status: 'running', token: 'tok-tm-k4', runs: 1 });
+  s0.chat.push({ id: 'C1', at, from: 'owner', text: 'hello' });
+  fs.writeFileSync(sf, JSON.stringify(s0));
+  const bell = path.join(dir, 'bell.txt');
+  const { eng, port } = await engineOn((p, hp) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('JO_'))), ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: String(hp), JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${bell}'` }, stdio: 'ignore' }));
+  const base = `http://127.0.0.1:${port}/p/proja`;
+  try {
+    const before = (await (await fetch(`${base}/api/state`)).json()).state;
+    const bellBefore = fs.existsSync(bell) ? fs.readFileSync(bell, 'utf8') : '';
+    const res = await fetch(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer tok-tm-k4' }, body: JSON.stringify({ name: 'release.story', args: { release: '1.0.0', text: 'It went fine', video_html: '<html><body>tsvg player</body></html>' } }) });
+    assert.equal(res.status, 200, await res.text());
+    const after = (await (await fetch(`${base}/api/state`)).json()).state;
+    assert.deepEqual(after.chat, before.chat, 'the Lead room is unchanged: no message, so no unread');
+    const r = after.releases.find((x) => x.id === '1.0.0');
+    const m = r.thread.find((x) => x.text === 'The story of 1.0.0: It went fine');
+    assert.ok(m, 'the story in the release thread');
+    assert.ok(m.video && m.video === r.story.video, 'with its video (the chip)');
+    assert.equal((await fetch(`${base}/media/${m.video}`)).status, 200, 'the video is served');
+    const md = path.join(home, 'status.md');
+    const end = Date.now() + 10_000;
+    while (Date.now() < end && !(fs.existsSync(md) && /\n {2}Last: 1\.0\.0 achieved |\nIdle: Alpha \(1\.0\.0 achieved /.test(fs.readFileSync(md, 'utf8')))) await sleep(100);
+    assert.match(fs.readFileSync(md, 'utf8'), /\n {2}Last: 1\.0\.0 achieved |\nIdle: Alpha \(1\.0\.0 achieved /, 'the status Last line names the release');
+    await sleep(1500); // a ring would come within a tick
+    assert.equal(fs.existsSync(bell) ? fs.readFileSync(bell, 'utf8') : '', bellBefore, 'no bell');
+  } finally {
+    eng.kill('SIGTERM');
+    if (eng.exitCode == null && eng.signalCode == null) await new Promise((r) => eng.once('exit', r));
   }
 });

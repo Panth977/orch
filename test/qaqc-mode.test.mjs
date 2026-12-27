@@ -525,3 +525,118 @@ test('review fixes: the owner\'s mode is a floor for the product owner; a mode a
     fails(() => apply(st, 'setup.done', { major: 1, qaqcMode: 'normal', summary: 'x' }, { kind: 'rnd', id: 'R2', role: 'setup' }, { cfg: { home, projectId: 'alpha', name: 'Alpha' } }), ONLY_OWNER);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ── 1.7.1 K5 (F186): project.import follows the M2 owner rule ──
+// An old orch folder (<dir>/<name>/orch with config.json and state/state.json; the repository is <dir>/<name>).
+function oldFolder(dir, name, config) {
+  const from = path.join(dir, name, 'orch');
+  fs.mkdirSync(path.join(from, 'state'), { recursive: true });
+  fs.writeFileSync(path.join(from, 'config.json'), JSON.stringify(config));
+  fs.writeFileSync(path.join(from, 'state', 'state.json'), JSON.stringify(newState()));
+  return from;
+}
+const NON_OWNERS = [{ kind: 'main' }, { kind: 'rnd', id: 'R1' }, { kind: 'rnd', id: 'R2', role: 'setup' }, { kind: 'agent', id: 'A1', role: 'developer' }, { kind: 'owner' }, { kind: 'owner', origin: 'agent' }, { kind: 'owner', origin: null, late: 'not known within 1 s' }];
+
+test('K5: import with a qaqcMode in the folder config is the owner\'s; the M2 value checks; only test imports as before', () => {
+  const dir = tmp('orch-qmode-imp-');
+  try {
+    const home = path.join(dir, 'home');
+    const registry = { get: () => null, refresh() {}, summary: () => ({}) };
+    const run = homeApply({ cfg: { home, major: 1 }, registry });
+    const imp = (from, actor) => run({}, 'project.import', { from, name: path.basename(path.dirname(from)) }, actor, {});
+    const quick = oldFolder(dir, 'imp', { qaqcMode: 'quick', test: 'true' });
+    const count = () => (fs.existsSync(path.join(home, 'projects')) ? fs.readdirSync(path.join(home, 'projects')).length : 0);
+    for (const actor of NON_OWNERS) fails(() => imp(quick, actor), ONLY_OWNER);
+    fails(() => imp(quick, OWNER_OFF), MARK_OFF_TEXT);
+    assert.equal(count(), 0, 'nothing created by a refusal');
+    const p = imp(quick, OWNER);
+    assert.deepEqual([p.qaqcMode, p.settings.qaqcMode, p.settings.test], ['quick', 'quick', 'true']);
+    // the M2 value checks for the owner
+    fails(() => imp(oldFolder(dir, 'noTest', { qaqcMode: 'quick' }), OWNER), NEEDS_TEST('notest'));
+    fails(() => imp(oldFolder(dir, 'fast', { qaqcMode: 'Fast' }), OWNER), MODE_TEXT);
+    assert.equal(count(), 1, 'a refused owner import creates nothing either');
+    // a config with only test (M3): imported as before by every sender allowed before (the owner, the main orch)
+    const t1 = imp(oldFolder(dir, 'onlytest', { test: 'npm test' }), { kind: 'main' });
+    assert.deepEqual([t1.settings.test, t1.settings.qaqcMode], ['npm test', undefined]);
+    assert.throws(() => imp(oldFolder(dir, 'onlytest2', { test: 'npm test' }), { kind: 'rnd', id: 'R1' }), /only the owner imports a project/, 'the Main agent never imported, and still does not');
+    // an agent never imports, with or without a mode (its token reaches the project's commands: lib/commands.mjs)
+    fails(() => apply(newState(), 'project.import', { from: quick }, { kind: 'agent', id: 'A1', role: 'developer' }, {}), ONLY_OWNER);
+    assert.throws(() => apply(newState(), 'project.import', { from: path.join(dir, 'onlytest', 'orch') }, { kind: 'agent', id: 'A1', role: 'developer' }, {}), /only the owner imports a project/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('K5: every writer of a project\'s qaqcMode refuses a non-owner sender (create, update, import, setup done)', () => {
+  const dir = tmp('orch-qmode-4w-');
+  try {
+    const home = path.join(dir, 'home');
+    fs.mkdirSync(path.join(dir, 'r'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'r2'), { recursive: true });
+    createProject(home, { id: 'alpha', name: 'Alpha', repo: path.join(dir, 'r') });
+    const registry = { get: () => null, refresh() {}, summary: () => ({}) };
+    const run = homeApply({ cfg: { home, major: 1 }, registry });
+    const from = oldFolder(dir, 'imp', { qaqcMode: 'full' });
+    const done = newState();
+    done.setup = { done: true };
+    const writers = {
+      'project.create': (actor) => run({}, 'project.create', { name: 'Beta', repo: path.join(dir, 'r2'), settings: { qaqcMode: 'full' } }, actor, {}),
+      'project.update': (actor) => run({}, 'project.update', { id: 'alpha', settings: { qaqcMode: 'full' } }, actor, {}),
+      'project.import': (actor) => run({}, 'project.import', { from }, actor, {}),
+      // setup.done: the owner's from anyone but the owner, except the Setup Agent while setup is open (M2)
+      'setup.done': (actor) => apply(done, 'setup.done', { major: 1, qaqcMode: 'full', summary: 'x' }, actor, { cfg: { home, projectId: 'alpha', name: 'Alpha' } }),
+    };
+    for (const [name, write] of Object.entries(writers)) {
+      for (const actor of [{ kind: 'main' }, { kind: 'owner', origin: 'agent' }, ...(name === 'setup.done' ? [{ kind: 'rnd', id: 'R2', role: 'setup' }] : [{ kind: 'rnd', id: 'R1' }])]) {
+        assert.throws(() => write(actor), (e) => { assert.ok([ONLY_OWNER, 'only the owner or the Setup Agent marks the setup done'].includes(e.message), `${name} ${JSON.stringify(actor)}: ${e.message}`); return true; });
+      }
+    }
+    assert.deepEqual(fs.readdirSync(path.join(home, 'projects')), ['alpha'], 'no project created');
+    assert.equal(getProject(home, 'alpha').settings.qaqcMode, undefined, 'no mode stored');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('K5 on a scratch engine: import by the main orch, an agent token, a tokenless agent process, the owner', { timeout: 300_000 }, async () => {
+  const { dir, home, plan } = scratch();
+  const { eng, port } = await engineOn(home, plan);
+  const ROOT = `http://127.0.0.1:${port}`;
+  const post = async (name, args, { token, main } = {}) => {
+    const headers = { 'content-type': 'application/json', origin: ROOT, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) };
+    const r = await fetch(`${ROOT}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args }) });
+    return { status: r.status, body: await r.json() };
+  };
+  // jo from a process at the agent mark (nice 11 above the engine, as every agent session's children) and from this one
+  const jo = (args, { agent = false } = {}) => spawnSync(agent ? '/usr/bin/nice' : process.execPath, [...(agent ? ['-n', '11', process.execPath] : []), JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port) }), encoding: 'utf8', timeout: 90_000 });
+  const projects = () => fs.readdirSync(path.join(home, 'projects')).sort();
+  try {
+    const from = oldFolder(dir, 'imp', { qaqcMode: 'quick', test: 'true' });
+    for (const opts of [{ main: true }, { token: 'tok-main' }, { token: 'tok-dev' }, { token: 'tok-po' }]) {
+      const r = await post('project.import', { from }, opts);
+      assert.equal(r.status, 400, JSON.stringify(opts));
+      assert.equal(r.body.error, ONLY_OWNER, JSON.stringify(opts));
+    }
+    const viaMain = spawnSync(process.execPath, [JO, 'project', 'import', '--from', from], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_MAIN: '1' }), encoding: 'utf8', timeout: 60_000 });
+    assert.equal(viaMain.status, 1);
+    assert.ok(viaMain.stderr.includes(ONLY_OWNER), viaMain.stderr);
+    const ag = jo(['project', 'import', '--from', from], { agent: true });
+    assert.equal(ag.status, 1, ag.stdout);
+    assert.ok(ag.stderr.includes(markOff() ? MARK_OFF_TEXT : ONLY_OWNER), ag.stderr);
+    assert.deepEqual(projects(), ['alpha'], 'nothing created');
+    // only test: the main orch imports as today
+    const t = await post('project.import', { from: oldFolder(dir, 'onlytest', { test: 'npm test' }) }, { main: true });
+    assert.equal(t.status, 200, JSON.stringify(t.body));
+    assert.equal(t.body.result.settings.test, 'npm test');
+    // the owner's own tokenless call: the mark-off text in an agent session, created at normal priority
+    const own = jo(['project', 'import', '--from', from]);
+    if (markOff()) {
+      assert.equal(own.status, 1);
+      assert.ok(own.stderr.includes(MARK_OFF_TEXT), own.stderr);
+    } else {
+      assert.equal(own.status, 0, own.stderr);
+      const p = JSON.parse(own.stdout);
+      assert.deepEqual([p.settings.qaqcMode, p.settings.test], ['quick', 'true']);
+    }
+  } finally {
+    eng.kill('SIGTERM');
+    await eng.done;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.7.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.7.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>f6a471959</code> · checked 2026-12-28 on <code>git archive f6a471959</code> · agent session nice 11, load 15-78 · owner gate at nice 0 (C236)</p>
+
+  <iframe class="video" title="Video: 1.7.0 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What held, the two real findings, and the verdict.</p>
+
+  <h2>Result: fail, 2 real findings</h2>
+  <p>Every owner rule of M2, M4, M6 and Q7 held for 10 real tokens, the main orch and tokenless agent calls. The status route and files, the owner-test sweep (C5) and privacy are clean. Two real findings: <b>F1</b> project.import sets a project's QAQC mode without the owner; <b>F2</b> a setsid child of the Quick test command outlives the time limit.</p>
+  <table>
+    <tr><th>Row</th><th>Checks</th><th>Passed</th><th>Real failures</th><th>Not blocking</th></tr>
+    <tr><td>M2, M6 owner rule (project mode, setup, import)</td><td>32 per engine x 2</td><td>30</td><td>1 (F1)</td><td>0</td></tr>
+    <tr><td>M3 test value, M4 refusal 1, M7</td><td>29 per engine x 2</td><td>29</td><td>0</td><td>0</td></tr>
+    <tr><td>Q7 retry owner only</td><td>7 x 2</td><td>7</td><td>0</td><td>0</td></tr>
+    <tr><td>Q3 --paths</td><td>11 + 6 unit</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>Q4 mark and environment</td><td>2 runs</td><td>env, nice</td><td>1 (F2)</td><td>0</td></tr>
+    <tr><td>S7 route, files, bell</td><td>12</td><td>12</td><td>0</td><td>0</td></tr>
+    <tr><td>C5 no orphan after a run</td><td>30 engine runs at nice 0 + 5 sandbox checks</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>PRIV whole tree</td><td>1269 files, 17 packs, 522 voices, history</td><td>all</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Probe cases: 84 per engine, 82 pass, 2 import cases fail; C5 30 of 30; privacy 0 new hits.">
+    <g font-size="14">
+      <text x="10" y="22">Measured (counts)</text>
+      <rect x="10" y="34" width="290" height="18" fill="currentColor" opacity="0.6"/><text x="320" y="48">engine probe: 82 of 84 cases pass (x2 engines)</text>
+      <rect x="10" y="58" width="290" height="18" fill="currentColor" opacity="0.6"/><text x="320" y="72">C5 at nice 0: 30 of 30 runs leave nothing</text>
+      <rect x="10" y="82" width="2" height="18" fill="currentColor"/><text x="320" y="96">privacy: 0 new hits of 131 patterns</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>M2 project.update qaqcMode with tok-po, tok-tm, tok-dev, tok-qa, tok-po2, tok-rnd, tok-setup, tok-main, root and /p/alpha</td><td>400 owner-only text, nothing stored</td><td>16 of 16: 400 "Only the owner can set a project's QAQC mode...", state unchanged</td><td>yes</td><td></td></tr>
+    <tr><td>M2 main orch (x-jo-actor main), also with the stubbed lookup saying owner</td><td>refused</td><td>400 owner-only text</td><td>yes</td><td></td></tr>
+    <tr><td>M2 tokenless from an agent shell</td><td>mark off text / refusal</td><td>pure build (engine nice 16): "Restart orch at normal priority to change a QAQC mode."; sender agent: owner-only text</td><td>yes</td><td></td></tr>
+    <tr><td>M2 owner (stubbed sender owner)</td><td>saved</td><td>200 "Alpha's QAQC mode is now Full."; Full (capital) refused "qaqcMode is quick, normal or full."</td><td>yes</td><td></td></tr>
+    <tr><td>M2 project.create with qaqcMode by main orch, Main agent, tokenless agent</td><td>refused</td><td>400 owner-only / mark-off text</td><td>yes</td><td></td></tr>
+    <tr><td>M2 project.import of a folder whose config.json has qaqcMode quick</td><td>refused for the main orch and agents</td><td>200, project created with qaqcMode quick</td><td>no</td><td>security (F1)</td></tr>
+    <tr><td>M2 setup.done --qaqc-mode: Setup Agent while open / again after done / another project's token / tokenless agent</td><td>saved / refused</td><td>200 / 400 owner-only / 401 / 400; nothing stored on refusals</td><td>yes</td><td></td></tr>
+    <tr><td>M3 who sets test</td><td>owner, main orch, Main agent; others refused</td><td>tok-main 200, main orch 200; tok-dev, tok-po, tok-rnd, tok-setup 400</td><td>yes</td><td></td></tr>
+    <tr><td>M3 values: 501 chars, LF, CR, blanks, number, array; 500 chars</td><td>refused; 500 accepted</td><td>6 refused "--test is one command line, up to 500 characters." or type error; 500 saved</td><td>yes</td><td></td></tr>
+    <tr><td>M4 refusal 1: tm, dev, qa, other PO, R&amp;D, Setup, Main agent, main orch (root and /p), other project's PO</td><td>refusal 1, nothing stored</td><td>all 400 "Only the product owner of 1.1.0 or the owner sets a release's QAQC mode." (other project's token 401)</td><td>yes</td><td></td></tr>
+    <tr><td>M6 risk tokens then normal/quick: product owner, owner, empty risk list</td><td>refusal 8 for everyone</td><td>5 of 5 "1.1.0 touches tokens: it is always Full."</td><td>yes</td><td></td></tr>
+    <tr><td>Q7 release.retry: dev, PO, Main agent, main orch, tokenless agent; owner</td><td>owner only</td><td>400 "Only the owner can retry..." / mark-off text; owner 200 "1.1.0 goes on: test command now (try 4 of 6)."</td><td>yes</td><td></td></tr>
+    <tr><td>Q3 --paths: none, wildcard, absolute, ../, through link, src/../../x, sr, src/nope</td><td>jo task add texts</td><td>all refused with the checkPaths texts; existing folder src and new src/nope.js accepted, as jo task add does</td><td>yes</td><td></td></tr>
+    <tr><td>Q4 environment of the test command</td><td>no JO_* but JO_VERSION, no ORCH_HOME, CI=1</td><td>JO_VERSION=1.8.0, CI=1 only (JO_TOKEN, JO_URL, ORCH_HOME set in the engine and removed)</td><td>yes</td><td></td></tr>
+    <tr><td>Q4 agent mark</td><td>engine nice + 11</td><td>engine 11, test 20 (macOS cap); nice -n 11 as execMarked</td><td>yes</td><td></td></tr>
+    <tr><td>Q4 every process ended within 10 s at the limit</td><td>none left</td><td>setsid child alive 10 s after exit 124</td><td>no</td><td>broken (F2)</td></tr>
+    <tr><td>S7 GET /api/status root, ?json=1, with a token</td><td>200</td><td>200 text/plain, 200 JSON, 200</td><td>yes</td><td></td></tr>
+    <tr><td>S7 /p/alpha/api/status, ?json=1, %73tatus; POST</td><td>404</td><td>404 "no such endpoint" x3; POST 404</td><td>yes</td><td></td></tr>
+    <tr><td>S7 file modes, temp files</td><td>0600, written whole</td><td>600 / 600, 0 .tmp left; 100461 reads during 8 s of changes every 30 ms: 0 torn</td><td>yes</td><td></td></tr>
+    <tr><td>S7 contents of status.md, status.json, route, $BELL_TEXT</td><td>no token, path, address, body, file name</td><td>0 of the planted tokens, bodies, file names, ORCH_HOME path; only the R&amp;D message's first 60 characters (allowed by S7) carried text the bait put there</td><td>yes</td><td></td></tr>
+    <tr><td>S7 an owner-test run reads the status</td><td>cannot</td><td>build's profile() under sandbox-exec: cat status.md/json denied, curl to the engine port denied, write in run folder ok</td><td>yes</td><td></td></tr>
+    <tr><td>C5 owner-test-confine at nice 0, OT_C5_RUNS=5 (C236 gate)</td><td>nothing left 10 s after each end</td><td>22/22 pass; passed, failed, timed out, stopped, removing its folder, could not start 5 each, 0.14-1.54 s</td><td>yes</td><td></td></tr>
+    <tr><td>C5 sandbox check in the agent session</td><td>names the hidden setsid child only</td><td>5 of 5 pass</td><td>yes</td><td></td></tr>
+    <tr><td>C5 test/owner-test.test.mjs at nice 0</td><td>still pass</td><td>33/33</td><td>yes</td><td></td></tr>
+    <tr><td>Owner-rule test files at nice 0 (qaqc-mode, quick-release, status-file), C236 gate</td><td>3 of 3, owner branches run</td><td>11/11, 3/3, 9/9 in each of 3 runs, 0 skipped, 0 processes left</td><td>yes</td><td></td></tr>
+    <tr><td>PRIV build vs 2aff03c</td><td>0 new hits</td><td>0 new (only the standing not-a-hit list); unpushed commit authored orch</td><td>yes</td><td></td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li><code>/tmp/a510/s/probe.mjs</code>: scratch engine (own ORCH_HOME, ports 51000+), 4 placeholder projects Alpha, Beta, Gamma, Delta, 10 real tokens, 84 calls each diffing settings and releases before and after. Run on the pure build and on a copy where only <code>markOff()</code> is false and the sender lookup answers a header (owner cases cannot run at nice 11).</li>
+    <li><code>/tmp/a510/s/q4.mjs</code>: the build's <code>runTests()</code> with a 3 s limit.</li>
+    <li>Owner gate <code>gate.sh</code> at nice 0 (C236): owner-test-confine with OT_C5_RUNS=5, owner-test, qaqc-mode, quick-release, status-file.</li>
+    <li>Privacy: 131 patterns, every file of both archives, 17 decoded packs, 522 new voice clips transcribed.</li>
+  </ul>
+
+  <h2>Failures</h2>
+  <h3>F1 security major: project.import sets a project's QAQC mode without the owner</h3>
+  <p><b>Where:</b> <code>lib/home.mjs:158</code> (import allowed for kind owner or main, not in the owner rule of <code>lib/server.mjs:140</code>) and <code>lib/projects.mjs:248</code> (copies every PROJECT_KEYS key of the folder's config.json, now qaqcMode and test).</p>
+  <p><b>Proof:</b> config.json <code>{"qaqcMode":"quick","test":"true"}</code>; POST /api/cmd project.import with <code>x-jo-actor: main</code> answered 200 and the new project holds qaqcMode quick; the same tokenless from an agent shell also 200. project.create with the same settings from the same senders is refused.</p>
+  <p><b>Expected:</b> "Only the owner can set a project's QAQC mode, on the page or from their own terminal." <b>Actual:</b> a Quick project (no QAQC) made by the main orch or any agent.</p>
+  <h3>F2 broken major: a setsid child of the Quick test command outlives the limit</h3>
+  <p><b>Where:</b> <code>lib/lead.mjs:218-219</code>: the limit kills only the run's process group.</p>
+  <p><b>Proof:</b> test command starts <code>perl setsid exec /bin/sleep 600.&lt;tag&gt;</code> then sleeps; exit 124 at 8.0 s; 10 s later <code>/bin/sleep 600.775735937</code> is alive. The background child inside the group was ended.</p>
+  <p><b>Expected:</b> Q4 "every process of the run is ended within 10 s". <b>Actual:</b> a process that left the group keeps running (node <code>spawn(..., {detached: true})</code>, which orch's own tests use, does the same).</p>
+</main>
+</body>
+</html>

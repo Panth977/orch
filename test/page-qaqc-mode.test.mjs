@@ -395,6 +395,26 @@ test('P3 dialog: title, three cards, Why with counter, Cancel focused first; loc
   assert.match(CSS, /@media \(max-width: 819\.98px\) \{\n {2}\.dlg-scrim \{ align-items: flex-end; padding: 8px; \}\n {2}\.dlg \{ width: 100%;/);
 });
 
+test('P3 dialog cards are plain (F193): the name, and the lock line when locked; no description', () => {
+  const g = page({ releases: [release('1.8.0', 'planning', { qaqcMode: { mode: 'full', why: 'x', risks: ['logins'], by: 'product-owner' } })] });
+  g.openQmode('1.8.0');
+  const d = g.ctx.ui.dlg.el;
+  const txt = (el, m) => el.querySelector(`[data-qcard="${m}"]`).textContent;
+  assert.equal(txt(d, 'quick'), 'QuickTouches logins: always Full');
+  assert.equal(txt(d, 'normal'), 'NormalTouches logins: always Full');
+  assert.equal(txt(d, 'full'), 'Full');
+  assert.equal(d.querySelector('.qdesc'), null);
+  for (const m of ['quick', 'normal', 'full']) assert.doesNotMatch(txt(d, m), /·|one developer|no QAQC/, m);
+  // no risk, no test command: only Quick carries its lock line
+  const h = page();
+  h.openQmode('1.8.0');
+  const e = h.ctx.ui.dlg.el;
+  assert.deepEqual(['quick', 'normal', 'full'].map((m) => txt(e, m)), ['QuickNeeds a test command', 'Normal', 'Full']);
+  assert.equal(e.querySelector('.qdesc'), null);
+  // Settings keeps its descriptions (only the dialog changes)
+  assert.match(h.qmodeCards('set', 'normal', {}), /class="qdesc"/);
+});
+
 test('P3 Send: release.mode { version, mode, why } once, "Saving...", toast "1.8.0 QAQC: Quick", the chip from the page copy', async () => {
   const g = page({ settings: { test: 'npm test' } });
   g.openQmode('1.8.0');

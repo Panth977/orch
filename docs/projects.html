@@ -88,9 +88,9 @@ effect on the next tick. Unknown keys are refused.</p>
 <tr><td><code>test</code></td><td>text</td><td>The project's test command (1.7.0; absent = none): one line, 1 to 500 characters, run with <code>/bin/sh -c</code> in the repository. Set like <code>ship</code> (the owner, the main orch, the Main agent; the Setup Agent at <code>jo setup done --test</code>). A Quick release runs it after T1; Normal and Full do not run it, they tell developers in their prompt ("The project's test command: npm test"). Removing it while the mode is quick: "Alpha's QAQC mode is Quick, which needs the test command: choose another mode first."</td></tr>
 </table></div>
 <p>The page shows them in two places: a project's own <b>Settings</b> (<code>/p/&lt;id&gt;/#/settings</code>), whose
-sections come in this order: <b>Engine</b>, <b>Major</b>, <b>QAQC</b>, <b>Commit</b>, <b>Ship</b>, <b>Knowledge</b>,
-then the line "Model, team size, voice and bell are set for all projects in orch Settings." with a link to home
-Settings; and the project form on home (these six, "QAQC mode" as a select Quick, Normal, Full with Normal first chosen
+sections come in this order: <b>Engine</b>, <b>Major</b>, <b>QAQC</b>, <b>Ship</b>, <b>Knowledge</b>, <b>Commit</b>,
+then the line "Model, voice, bell and the other orch-wide settings are in orch Settings: open orch Settings", whose
+link opens home Settings; and the project form on home (these six, "QAQC mode" as a select Quick, Normal, Full with Normal first chosen
 and "Test command" beside Ship, plus the project's own fields: name, repository, description, logo, colour, enabled).
 The CLI sets them with <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code>,
 <code>--qaqc-mode</code> and <code>--test</code>; the API with <code>project.update</code> and <code>settings: {...}</code>
@@ -215,8 +215,9 @@ every decision:</p>
   in <code>package.json</code>, a Makefile <code>test</code> target, <code>tasks.test</code> in <code>deno.json</code>;
   none: asks) and a mode (Normal; Full when the product has money, customer data or logins; Quick for a side project
   with a fast test command), asks the owner and passes both with <code>jo setup done --qaqc-mode &lt;mode&gt; --test
-  "&lt;command&gt;"</code>. An engine before 1.7.0 refuses those flags: the Setup Agent finishes without them and tells
-  the owner to set both in Settings &gt; QAQC after the restart.</li>
+  "&lt;command&gt;"</code>. With an engine before 1.7.0 (its <code>/api/state</code> has no <code>qaqcModes</code>) jo
+  refuses the two flags before sending (1.7.1 K3; exit 1, nothing stored, setup stays open): <code>--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings &gt; QAQC after the restart.</code>
+  The Setup Agent then runs <code>jo setup done</code> again without them and says in the Setup thread "After the restart, set the QAQC mode and the test command in Settings &gt; QAQC: I propose &lt;mode&gt; and &lt;command&gt;."</li>
 </ol>
 <p>It ends with <code>jo setup done --from &lt;x.y.z&gt; --summary "..."</code> when the project already has a version
 (the newest <code>vX.Y.Z</code> tag by number, else the <code>version</code> in <code>package.json</code>,

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.7.1 Patch of 1.7.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<main class="doc">
+  <h1>1.7.1 Patch of 1.7.0</h1>
+  <p class="sub">Fixes the 5 real failures QAQC found in 1.7.0 (build f6a4719): a Quick test try lost when orch stops (F188), a test process that outlives its run (F187), the new setup flags silently lost on the old engine (F189), the story post still in the Lead room (F190), and project.import setting a QAQC mode without the owner (F186). The 5 minor findings (F191 to F195) are small text and docs fixes done in the same patch, not gates. Every other 1.7.0 row stands as graded. The owner's restart is still due.</p>
+
+  <p><strong>QAQC: Full. Why: F186 changes who may set a project's QAQC mode (the owner check), and F187/F188 change how test processes run and end under the agent mark. Risk: owner-check.</strong></p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.7.1 Patch of 1.7.0" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The five real failures, what must be true after each fix, how QAQC checks it, the small fixes, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Fixes</th><th>What must be true after the fix</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>K1</td><td>F188</td><td>orch stopping during a Quick test run (SIGTERM, SIGINT, launchd stop, SIGKILL) never counts the try: no stored result, no failure line, no remark; at the next start the same try runs again from the beginning.</td><td>Gate</td></tr>
+      <tr><td>K2</td><td>F187</td><td>When a test run ends in any way (exit, time limit, orch stops), every process it started is ended within 10 s, including one that left the process group (setsid, a detached spawn).</td><td>Gate</td></tr>
+      <tr><td>K3</td><td>F189</td><td>Against an engine that has not loaded 1.7.x, jo refuses the 1.7.0 flags before sending anything; the Setup Agent then finishes without them and tells the owner.</td><td>Gate</td></tr>
+      <tr><td>K4</td><td>F190</td><td>The release story post goes to the release thread only: no Lead room message, no unread, no bell.</td><td>Gate</td></tr>
+      <tr><td>K5</td><td>F186</td><td>project.import follows the M2 owner rule: only the owner may bring in a qaqcMode; every other sender is refused and nothing is created.</td><td>Gate</td></tr>
+      <tr><td>S1 to S5</td><td>F191 to F195</td><td>Full stop on the restart refusal; status.md starred first; plain Change dialog cards; Settings order in docs/projects.html; every tests-only variable in docs/config.html #env.</td><td>Fix, not a gate: a miss goes to jo later</td></tr>
+      <tr><td>T1, V1, DOC, W1, O1</td><td>-</td><td>Tests, version 1.7.1, docs, the old engine until the restart, the restart note (replaces 1.7.0 O1, which never ran).</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead><tr><th>Detail</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>What 1.7.0 left standing</td><td>Every 1.7.0 row QAQC did not fail stands as graded and is not graded again. QAQC grades K1 to K5, S1 to S5 (as non-gates), T1, V1, DOC, W1 and the privacy scan of new or changed files.</td></tr>
+      <tr><td>K1: stop is not a failure</td><td>A try is a result only when the test command itself ended (exit code or the 30 min limit). orch stopping is never a result of the test, whatever signal. No retry cap applies to stops: 3, or 30, restarts during runs never stop the release.</td></tr>
+      <tr><td>K2: what "every process of the run" means</td><td>Every process seen as started by the run at any depth while the run lives, also after it left the process group or its parent ended, tracked by pid and start time (a reused pid is never ended). orch looks at least once a second while the run lives. This applies at every end, not only at the limit: a test command should leave nothing behind, so leftovers after a normal exit 0 are ended too (and do not change the result). Known limit, by what orch can see: a process whose whole chain of parents up to the run ended before orch's next look (a double fork inside 1 s) is not seen; same limit as the owner-test runner (1.6.0 M899). The mechanism is the developer's.</td></tr>
+      <tr><td>K3: how jo knows the engine is old</td><td>By what the engine sends, never by package.json of the tree (the tree is already 1.7.x): the project /api/state field qaqcModes, which only a 1.7.x engine sends (the page already uses it for W1). Checked before any command is sent, so nothing is stored, setup stays open.</td></tr>
+      <tr><td>K5: test command on import</td><td>test keeps the M3 rule (like ship: owner, main orch, Main agent). Only qaqcMode needs the owner. An import by the owner also applies the M2 value checks (lower case quick, normal, full; quick needs a test command in the same folder config).</td></tr>
+      <tr><td>Minors in a patch</td><td>F191 to F195 would go to jo later under the 1.5.0 rule, but they are one-line fixes in files this patch already touches. They are built here and graded as non-gates: a miss is filed to jo later, never a 1.7.2.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>K1 A stop is not a failed try (F188)</h2>
+  <p>QAQC sent SIGTERM to a scratch engine while try 1 ran: engine.log said "down (SIGTERM)" then "test 1.0.0 try 1 exit 137"; release.tests got <code>{ n: 1, exit: 137 }</code>, the thread said "Test command failed on 1.0.0 (try 1 of 3)", T1 went back to a developer, and after the restart the command never ran again. With SIGKILL the same try reran (correct).</p>
+  <ul>
+    <li>orch stopping while a test try runs (SIGTERM, SIGINT, the launchd stop, SIGKILL) stores nothing in release.tests for that try, posts no "Test command failed" line, sends no lead remark, and T1 stays done.</li>
+    <li>The run's processes are ended (K2) before orch exits when the signal allows it (SIGTERM, SIGINT).</li>
+    <li>engine.log gets one line at the stop: <code>&lt;project&gt; test &lt;v&gt; try &lt;n&gt; stopped: orch stopped; it runs again at the next start</code>.</li>
+    <li>At the next start, first any process of the old run still alive (after SIGKILL) is ended, by pid and start time; then the same try n runs again from the beginning, with its usual start line in the release thread, and its log <code>run-&lt;n&gt;.log</code> is written anew.</li>
+    <li>A try that ended on its own (exit or limit) before the stop keeps its stored result; only a try still running is rerun.</li>
+  </ul>
+  <figure>
+    <svg viewBox="0 0 760 120" width="760" role="img" aria-label="Try 1 runs, orch stops, nothing stored, at the next start try 1 runs again">
+      <rect x="10" y="30" width="150" height="56" rx="10" fill="none" stroke="currentColor"/><text x="85" y="63" text-anchor="middle" font-size="15" fill="currentColor">Try 1 runs</text>
+      <line x1="160" y1="58" x2="210" y2="58" stroke="currentColor"/>
+      <rect x="210" y="30" width="150" height="56" rx="10" fill="none" stroke="currentColor"/><text x="285" y="63" text-anchor="middle" font-size="15" fill="currentColor">orch stops</text>
+      <line x1="360" y1="58" x2="410" y2="58" stroke="currentColor"/>
+      <rect x="410" y="30" width="150" height="56" rx="10" fill="none" stroke="currentColor"/><text x="485" y="55" text-anchor="middle" font-size="15" fill="currentColor">nothing stored</text><text x="485" y="75" text-anchor="middle" font-size="12" fill="currentColor">no line, no remark</text>
+      <line x1="560" y1="58" x2="610" y2="58" stroke="currentColor"/>
+      <rect x="610" y="30" width="140" height="56" rx="10" fill="none" stroke="currentColor"/><text x="680" y="55" text-anchor="middle" font-size="15" fill="currentColor">next start</text><text x="680" y="75" text-anchor="middle" font-size="12" fill="currentColor">try 1 again</text>
+    </svg>
+    <figcaption>K1: a stop is never a result; the same try runs again from the beginning at the next start.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>Scratch engine, Quick release, test command sleeps 8 s; SIGTERM while try 1 runs; restart</td><td>release.tests empty after the stop; no failure line, no remark; the stop line in engine.log; after restart the command starts again (2 starts in the starts file), try 1, then its real result stored once. 5 of 5</td></tr>
+      <tr><td>The same with SIGINT, and with SIGKILL</td><td>The same result; after SIGKILL the old run's processes are gone before the rerun starts</td></tr>
+      <tr><td>3 SIGTERM stops during runs, then a passing run</td><td>The release is not stopped; it passes on try 1</td></tr>
+    </tbody>
+  </table>
+
+  <h2>K2 Nothing outlives a test run (F187)</h2>
+  <p>QAQC's test command started <code>perl -e 'setsid; exec /bin/sleep 600'</code> and then slept 60; at a 3 s limit the run ended exit 124 at 8 s, and 10 s later the sleep was still alive. A plain background child in the group was ended. The same leftover stayed after a normal exit.</p>
+  <ul>
+    <li>At the 30 min limit: exit 124, "timed out after 30 min", and every process of the run (K2 decision above) ended within 10 s.</li>
+    <li>At a normal exit of the command (0 or not): the same ending of leftovers within 10 s; the result stays the command's exit.</li>
+    <li>When orch stops: K1.</li>
+    <li>Ending them never ends a process that is not of the run (the engine, agents, the owner's programs), and never stops the engine if a process is already gone.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>runTests with a 3 s limit (tests-only, as QAQC did); command starts perl setsid exec /bin/sleep 600.&lt;tag&gt;, then sleeps 60</td><td>exit 124; 10 s after the end no process with that command line. 5 of 5</td></tr>
+      <tr><td>The same with a node child spawned detached</td><td>Gone within 10 s. 5 of 5</td></tr>
+      <tr><td>Command starts the setsid sleep, then exits 0 at once (sh stays alive 1 s first so orch can see the child)</td><td>Result passed (exit 0); the sleep gone within 10 s</td></tr>
+      <tr><td>An unrelated sleep started outside the run with the same command line</td><td>Still alive after the run ends</td></tr>
+    </tbody>
+  </table>
+
+  <h2>K3 New flags on the old engine are refused (F189)</h2>
+  <p>On a scratch engine of the old lib/ (2aff03c) with the 1.7.0 jo, the Setup Agent's <code>jo setup done --major 1 --qaqc-mode normal --test 'npm test'</code> exited 0: setup was marked done and both values were lost without a word, so the brief's fallback never ran and the owner was never told.</p>
+  <ul>
+    <li>jo checks the scope's /api/state before sending. <code>jo setup done</code> with <code>--qaqc-mode</code> or <code>--test</code> on a scope whose /api/state has no <code>qaqcModes: true</code>: exit 1, no request sent, exactly one line (whichever of the two flags were given; decided M1067):<pre>--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings &gt; QAQC after the restart.</pre></li>
+    <li><code>jo project update</code> with <code>--qaqc-mode</code> or <code>--test</code> on such a scope: exit 1, no request sent, exactly:<pre>--qaqc-mode and --test need the restarted orch. Set them in project Settings &gt; QAQC after the restart.</pre></li>
+    <li>Setup stays open; nothing is stored.</li>
+    <li>On a 1.7.x engine nothing changes (M2, M3 as built).</li>
+    <li>If the engine cannot be reached, jo answers as it does today for any command.</li>
+    <li>The Setup Agent's brief (roles/setup.md, templates/memory/setup.md) names this exact text: on it, run <code>jo setup done</code> again without the two flags, then say in the Setup thread "After the restart, set the QAQC mode and the test command in Settings &gt; QAQC: I propose &lt;mode&gt; and &lt;command&gt;."</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>Scratch engine of 2aff03c lib/ with the build's bin/jo.mjs, Setup Agent token: setup done --major 1 --qaqc-mode normal --test 'npm test' --summary x</td><td>Exit 1, the jo setup done text, no request reached the engine, setup still { done: false }, project settings unchanged</td></tr>
+      <tr><td>Then setup done --major 1 --summary x</td><td>Exit 0, setup done</td></tr>
+      <tr><td>Owner terminal on the same engine: project update alpha --qaqc-mode full; --test 'npm test'</td><td>Exit 1, the jo project update text, settings unchanged</td></tr>
+      <tr><td>The same commands on the 1.7.1 engine</td><td>Stored as 1.7.0 M2, M3</td></tr>
+    </tbody>
+  </table>
+
+  <h2>K4 The story post goes to the release thread only (F190)</h2>
+  <ul>
+    <li><code>jo release story</code> (API release.story) posts the story with its video in the release thread only, as 1.7.0 N4 says, and sets the status Last line. It adds nothing to the Lead room (no lead chat message "How 1.0.0 went: ..."), so no unread and no bell.</li>
+    <li>The release view's story card "How &lt;v&gt; went" stays as it is (M547).</li>
+    <li>Story messages already stored in a Lead room stay; nothing migrates.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>release.story { release: '1.0.0', text, video } with the task manager token on a 1.7.1 scratch engine</td><td>state.chat unchanged; Lead room unread unchanged; the release thread has the story with its video chip; status.md Last line names it; no bell</td></tr>
+      <tr><td>test/e2e.test.mjs story check</td><td>Reads the story from the release thread, not the Lead room chat</td></tr>
+    </tbody>
+  </table>
+
+  <h2>K5 Import follows the owner rule (F186)</h2>
+  <p>A folder with <code>config.json</code> <code>{"qaqcMode":"quick","test":"true"}</code> imported by the main orch (and by a tokenless agent process) made a Quick project: 200, while project.create with the same settings was refused.</p>
+  <ul>
+    <li>project.import whose folder config holds qaqcMode: from the owner (the page or their own terminal) it is imported with the M2 value checks; from any other sender (the main orch, the Main agent, any agent, R&amp;D, the Setup Agent, any process an agent session started) it is refused 400 / exit 1, nothing is created, with exactly:<pre>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</pre></li>
+    <li>A folder config without qaqcMode imports as today for every sender allowed today.</li>
+    <li>Every command that can store a project's qaqcMode (project.create, project.update, project.import, setup.done) applies M2: the owner, or the Setup Agent through setup done only. A test lists each of the four with a non-owner sender.</li>
+    <li>Agent mark off: the M2 text "Restart orch at normal priority to change a QAQC mode." as for project.update.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>Import of that folder with x-jo-actor: main; tokenless from an agent shell; with a project agent token</td><td>400, the text, no project created</td></tr>
+      <tr><td>The same import from the owner (test origin as the owner rule tests do)</td><td>Created with qaqcMode quick, test true</td></tr>
+      <tr><td>Owner import of a folder with qaqcMode quick and no test; with qaqcMode "Fast"</td><td>The M2 refusals "Quick needs the project's test command: ..." and "qaqcMode is quick, normal or full."</td></tr>
+      <tr><td>Main orch import of a folder with only test</td><td>Created, as today</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S1 to S5 Small fixes (F191 to F195, not gates)</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Fixes</th><th>After the fix</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>F191</td><td>The ops plan refusal reads <code>operation 1: restart is true or false.</code> (with the full stop) in lib/commands.mjs, docs/cli.html, docs/api.html and test/status-file.test.mjs:161</td><td>jo ops plan with restart "yes": that exact text</td></tr>
+      <tr><td>S2</td><td>F192</td><td>status.md (and status.json) list each group in home order: starred first in their stored order, then the rest, the same order the switcher shows, whatever order project.order stored</td><td>Star Pi, then project.order with Pi last: Pi first in its status.md group, as in the switcher</td></tr>
+      <tr><td>S3</td><td>F193</td><td>The Change dialog cards show only the mode name, plus the lock line when locked, as the 1.7.0 P3 picture: "Quick" / "Touches logins: always Full"; no description line</td><td>#/r/&lt;v&gt;/doc &gt; Change at 1440 and 390: card text is the name and the lock line only</td></tr>
+      <tr><td>S4</td><td>F194</td><td>docs/projects.html gives the project Settings order the page draws: Engine, Major, QAQC, Ship, Knowledge, Commit, then the last line. The page does not change (decided M1067)</td><td>The docs line matches the page at 1440</td></tr>
+      <tr><td>S5</td><td>F195</td><td>docs/config.html #env lists every environment variable name read anywhere in test/ (process.env.X or env.X in test/*.mjs and the stand-ins: FAKE_PLAN, OT_E1_RUNS, OT_G5_STARTS and the others the grep finds), each with what it does, except system names (HOME, PATH, TMPDIR, USER, SHELL, CI, NODE_*, LANG, TZ) (decided M1067)</td><td>A grep of test/ for env names minus that system list: every name found in docs/config.html #env, 0 missing</td></tr>
+    </tbody>
+  </table>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <thead><tr><th>File</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>test/quick-release.test.mjs</td><td>K1 (SIGTERM, SIGINT, SIGKILL, 3 stops), K2 (setsid, detached, exit 0 leftovers, unrelated process kept)</td></tr>
+      <tr><td>test/setup-gate.test.mjs or test/jo-flags.test.mjs (the developer picks one, owns it)</td><td>K3 (a stand-in /api/state without qaqcModes: exit 1, the text, no request sent; with qaqcModes: true: sent)</td></tr>
+      <tr><td>test/e2e.test.mjs (lines 150-152)</td><td>K4: the story is read from the release thread; state.chat has no story message</td></tr>
+      <tr><td>test/video-chip.test.mjs</td><td>Only if the story card's code changes: same task as K4 (the story card must stay)</td></tr>
+      <tr><td>test/qaqc-mode.test.mjs</td><td>K5 (import by main, tokenless agent, agent token, owner; the four writers with a non-owner sender)</td></tr>
+      <tr><td>test/status-file.test.mjs</td><td>S1 (line 161 text), S2 (starred first after project.order)</td></tr>
+      <tr><td>test/page-qaqc-mode.test.mjs</td><td>S3 (plain cards)</td></tr>
+      <tr><td>test/answer-rules.test.mjs</td><td>V1 (version 1.7.1)</td></tr>
+    </tbody>
+  </table>
+  <p>The gate is the whole <code>npm test</code> on a clean git archive of the build commit, graded at normal priority (nice 0, not inside an agent session), 3 runs. An agent-session run is not the gate. A failure blamed on load is re-run under the same conditions before it is called flaky. No test reaches ~/.orch or ports 4790 and 4791. 0 stand-ins (test/fake-claude.mjs, test/brain.mjs, test/rnd-brain.mjs) and 0 test-run processes (K2) alive after npm test.</p>
+
+  <h2>V1 Version and files</h2>
+  <ul>
+    <li><code>package.json</code> version 1.7.1, the only place; test/answer-rules.test.mjs checks it.</li>
+    <li>The build commit holds this document by full path: knowledge/releases/1.7.1/index.html, knowledge/releases/1.7.1/assets/doc.css, knowledge/releases/1.7.1/assets/index.html; the 1.7.0 QAQC record knowledge/releases/1.7.0/qaqc/ (every file in it); and knowledge/releases/1.7.0/what-happened.html with knowledge/releases/1.7.0/assets/what-happened.html (added when the story job makes them).</li>
+    <li>Check: <code>git archive</code> of the build commit into an empty folder, <code>npm test</code> there passes.</li>
+  </ul>
+
+  <h2>Privacy</h2>
+  <p>Every new or changed file of the build, video packs decoded (text, say lines, captions, pictures), 0 hits against every earlier QAQC names file. Not a hit, standing list, word for word, for developers and QAQC: the TSVG player's library address, About/libBase link and font name in every packed video page, and its offline hint line (1.0.2, 1.3.1 P1a, 1.6.2 G6). QAQC does not count these, not even as a repeat.</p>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>docs/cli.html</td><td>K3 text under jo setup done and jo project update; S1 full stop; K1 stop rule and K2 ending in the Quick section</td></tr>
+      <tr><td>docs/api.html</td><td>K5 refusal under project.import; S1 full stop; K4: release.story posts in the release thread only</td></tr>
+      <tr><td>docs/config.html #env</td><td>S5 rows; any tests-only variable this patch adds (for example a test-limit knob for K2) by the task that adds it</td></tr>
+      <tr><td>docs/projects.html</td><td>S4 Settings order</td></tr>
+      <tr><td>docs/concepts.html or docs/release-flow.html, wherever the Quick test run is described</td><td>K1 (a stop is not a try), K2 (nothing outlives a run), the K1 engine.log line</td></tr>
+      <tr><td>roles/setup.md, templates/memory/setup.md</td><td>K3 exact text and what the Setup Agent does on it (read live: keep valid at every save)</td></tr>
+    </tbody>
+  </table>
+  <p>Any engine.log line, refusal text or tests-only variable a task adds is documented by that task in its own docs lines.</p>
+
+  <h2>W1 Until the owner's restart</h2>
+  <p>The live engine has not loaded 1.7.0 (its O1 never ran). roles/, templates/ and bin/jo.mjs are read live or per call, so K3 works at once against the old engine: that is its point. K1, K2, K4, K5, S1, S2 are lib/ and apply only after the restart; S3 (web/) is live at once and the Change button shows only with qaqcModes, so on the old engine it does not show. QAQC grades lib/ rows on scratch engines of the build, and K3 on a scratch engine of 2aff03c lib/ with the build's bin/ and roles/.</p>
+
+  <h2>O1 Restart note, told once (replaces 1.7.0 O1)</h2>
+  <p>After QAQC passes: one message in the main room (jo room join, then jo room leave) and one in the 1.7.1 thread (jo thread post):</p>
+  <pre>Restart orch to load 1.7.1: QAQC modes (every project is Normal unless you choose Quick or Full in
+project Settings &gt; QAQC; a Quick project also needs its test command there) and the status file
+(jo status). This also loads 1.6.x (the owner-test runner, off until you turn it on in home
+Settings) and 1.5.0 if orch was not restarted since it shipped. Nothing migrates. Reload every
+open orch tab after the restart.</pre>
+  <p>1.7.0 O1 is not run (this replaces it). It carries <code>restart: true</code>. No other operation: no migration, no data change, no deploy. The owner restarts; no one on the team does.</p>
+
+  <h2>Out of 1.7.1</h2>
+  <ul>
+    <li>Any 1.7.0 row not failed by QAQC; new features; later items of 1.7.0 not named here (next release).</li>
+    <li>Moving old story messages out of Lead rooms (they stay).</li>
+    <li>The K2 known limit (a double fork inside 1 s) and the owner-test runner limits E3a and M899: unchanged.</li>
+    <li>Changes to the 1.7.0 document text (kept as the record; its qaqc/ folder only enters git as it is).</li>
+    <li>Known flaky load tests (setup-from N4-N6, the 1 s sender lookup approve, frame-limit F1, settings-routing:65 in agent sessions): not 1.7.1 failures unless one fails alone 3 of 3.</li>
+  </ul>
+</main>
+</body>
+</html>

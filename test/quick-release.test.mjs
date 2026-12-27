@@ -21,6 +21,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { apply, RETRY_MARK_OFF, RETRY_ONLY_OWNER } from '../lib/commands.mjs';
+import * as lead from '../lib/lead.mjs';
 import { createProject } from '../lib/projects.mjs';
 import { markOff } from '../lib/runner.mjs';
 import { makeRelease, newState, openStore } from '../lib/store.mjs';
@@ -312,4 +313,183 @@ test('jo task done while the test command runs is refused; a second done replace
   r.testRun = null;
   apply(s, 'task.done', { task: 'T1', paths: 'src/b.js,src/c.js' }, dev, { cfg });
   assert.deepEqual(r.tasks[0].paths, ['src/b.js', 'src/c.js'], 'the list is replaced');
+});
+
+// 1.7.1 K1: orch stopping during a try is never a result. One project, a test command that sleeps about 8 s and starts
+// a setsid child (K2); the engine is stopped while the try runs by SIGTERM three times, then SIGINT, then SIGKILL, and
+// started again each time: nothing is stored, no failure line, no remark, the K1 log line (not after SIGKILL, which no
+// process can catch), the same try 1 starts again, and at its start nothing of the old run is alive. Then it passes on
+// try 1 and nothing of it is left 10 s later.
+test('K1: a stop is not a failed try; the same try runs again at the next start (SIGTERM x3, SIGINT, SIGKILL)', { timeout: 300_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-k1-'));
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  const starts = path.join(dir, 'starts.txt');
+  const tag = `${process.pid % 1000}${Date.now() % 100000}`; // unique to this run, compared whole (1.2.3 F121)
+  const mine = `[s]leep [0-9]*\\.${tag}$`;
+  // At its start the command counts what of an earlier run is still alive, then starts a setsid child and sleeps.
+  const cmd = `n=$(ps -A -o command= | grep -c '${mine}'); echo "start $n" >> '${starts}'; perl -e 'use POSIX; setsid(); exec "/bin/sleep", "600.${tag}"' & sleep 8.${tag}; true`; // the sh line itself must not end with the tag
+  const repo = makeRepo(dir, 'kilo');
+  createProject(home, { id: 'kilo', name: 'Kilo', repo, settings: { ship: false, commit: false, qaqcMode: 'quick', test: cmd } });
+  const st = openStore(path.join(home, 'projects', 'kilo', 'state'), { project: true });
+  st.state.setup = { done: true };
+  st.state.engine.paused = false;
+  const r0 = makeRelease({ id: '1.0.0', title: 'Small' });
+  Object.assign(r0, { stage: 'build', doc: 'knowledge/releases/1.0.0/index.html', qaqcMode: QUICK(), testMax: 3, planned_tasks: 1 });
+  r0.stages.build = { started_at: new Date().toISOString(), ended_at: null };
+  r0.tasks.push(T1('done', { paths: ['src/a.js'], done_at: new Date().toISOString() }));
+  st.state.releases.push(r0);
+  st.save();
+  const plan = path.join(dir, 'plan.json');
+  fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(50).fill({ do: 'done' }) }));
+  const stateFile = path.join(home, 'projects', 'kilo', 'state', 'state.json');
+  const disk = () => JSON.parse(fs.readFileSync(stateFile, 'utf8')).releases.find((r) => r.id === '1.0.0');
+  const startLines = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').split('\n').filter(Boolean) : []);
+  const engineLog = () => fs.readFileSync(path.join(home, 'engine.log'), 'utf8');
+  const leftovers = () => spawnSync('/bin/sh', ['-c', `ps -A -o command= | grep -c '${mine}'`], { encoding: 'utf8' }).stdout.trim();
+  const until = async (what, fn, ms = 90_000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error(`timed out: ${what}`); };
+  const start = () => engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', FAKE_PLAN: plan }), stdio: 'ignore' }));
+  const K1 = 'kilo test 1.0.0 try 1 stopped: orch stopped; it runs again at the next start';
+  let eng = null;
+  try {
+    const stops = ['SIGTERM', 'SIGTERM', 'SIGTERM', 'SIGINT', 'SIGKILL'];
+    for (const [i, sig] of stops.entries()) {
+      ({ eng } = await start());
+      await until(`start ${i + 1} of the try`, () => startLines().length === i + 1);
+      assert.equal(startLines()[i], 'start 0', `nothing of the earlier run alive at start ${i + 1}`);
+      await sleep(1200); // the setsid child is seen (looks every 500 ms)
+      const before = engineLog().split('\n').filter((l) => l.endsWith(K1)).length;
+      const exited = new Promise((ok) => eng.on('exit', ok));
+      eng.kill(sig);
+      await exited;
+      eng = null;
+      const r = disk();
+      assert.equal(r.tests ?? undefined, undefined, `${sig}: nothing stored for the try`);
+      assert.ok(!r.thread.some((m) => /^Test command failed/.test(m.text)), `${sig}: no failure line`);
+      assert.ok(!r.thread.some((m) => m.to === 'developer' || /^Test command failed \(exit/.test(m.text)), `${sig}: no remark`);
+      assert.equal(r.tasks[0].status, 'done', `${sig}: T1 stays done`);
+      assert.ok(!r.stopped, `${sig}: the release is not stopped`);
+      assert.equal(r.testRun?.n, 1, `${sig}: the same try is still due`);
+      const after = engineLog().split('\n').filter((l) => l.endsWith(K1)).length;
+      if (sig === 'SIGKILL') {
+        assert.equal(after, before, 'SIGKILL: no line (nothing can catch it)');
+        assert.notEqual(leftovers(), '0', 'SIGKILL: the old run is still going until the next start');
+      } else {
+        assert.equal(after, before + 1, `${sig}: the K1 line once`);
+        await until(`${sig}: the run's processes ended`, () => leftovers() === '0', 10_000);
+      }
+    }
+    ({ eng } = await start());
+    const r = await until('the try passes after the stops', () => { const x = disk(); return x.tests?.length ? x : null; }, 120_000);
+    assert.deepEqual(startLines(), Array(6).fill('start 0'), 'six starts, each with nothing of an earlier run alive');
+    assert.deepEqual(r.tests.map((x) => [x.n, x.exit]), [[1, 0]], 'try 1 passed, stored once');
+    assert.equal(r.thread.filter((m) => /^Test command for 1\.0\.0 started \(try 1 of 3\)/.test(m.text)).length, 6, 'the usual start line at each start');
+    assert.ok(r.thread.some((m) => /^Test command passed on 1\.0\.0 \(try 1 of 3\)/.test(m.text)));
+    await until('K2: nothing of the run 10 s after its end', () => leftovers() === '0', 10_000);
+  } finally {
+    if (eng) { const gone = new Promise((ok) => (eng.exitCode != null ? ok() : eng.on('exit', ok))); eng.kill('SIGTERM'); await gone; }
+    spawnSync('/usr/bin/pkill', ['-KILL', '-f', `\\.${tag}$`]);
+  }
+});
+
+// 1.7.1 K2: nothing outlives a test run. runTests with a 3 s limit (tests only, as QAQC drove it): a process that left
+// the run's group (perl setsid, a detached node spawn) is ended within 10 s of the end, at the limit and at a normal
+// exit 0, and the result stays the command's exit; an unrelated process with the same command line, started outside
+// the run, stays alive. Each case 5 times (K2 check: 5 of 5).
+test('K2: every process of a run ends within 10 s of its end (setsid, detached, exit 0); others stay', { timeout: 600_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-k2-'));
+  const tagBase = `${process.pid % 1000}${Date.now() % 100000}`;
+  const count = (tag) => spawnSync('/bin/sh', ['-c', `ps -A -o command= | grep -c '^/bin/sleep 600\\.${tag}$'`], { encoding: 'utf8' }).stdout.trim();
+  const setsid = (tag) => `perl -e 'use POSIX; setsid(); exec "/bin/sleep", "600.${tag}"' &`;
+  const cases = {
+    'setsid, limit': (tag) => [`${setsid(tag)} sleep 60`, 124],
+    'detached node, limit': (tag) => [`'${process.execPath}' -e 'require("child_process").spawn("/bin/sleep", ["600.${tag}"], { detached: true, stdio: "ignore" }).unref(); setTimeout(() => {}, 1500)'; sleep 60`, 124],
+    'setsid, exit 0': (tag) => [`${setsid(tag)} sleep 1; exit 0`, 0], // sh stays 1 s so orch can see the child
+  };
+  const others = [];
+  try {
+    for (const [name, make] of Object.entries(cases)) {
+      for (let i = 0; i < 5; i++) {
+        const tag = `${tagBase}${name.length}${i}`;
+        // the same command line, started outside the run: never the run's
+        const other = spawn('/bin/sleep', [`600.${tag}`], { stdio: 'ignore', detached: true });
+        others.push(other);
+        const [cmd, want] = make(tag);
+        const s = newState();
+        const r = makeRelease({ id: '1.0.0', title: 'Small' });
+        Object.assign(r, { stage: 'build', qaqcMode: QUICK(), testMax: 3 });
+        r.tasks.push(T1('done'));
+        r.testRun = { status: 'due', n: 1, pid: null, started_at: null };
+        s.releases.push(r);
+        const stateDir = path.join(dir, `${name.replace(/\W+/g, '-')}-${i}`);
+        fs.mkdirSync(stateDir, { recursive: true });
+        const cfg = { test: cmd, repo: dir, stateDir, testLimitMs: 3000, projectId: 'k2' };
+        await new Promise((ok) => lead.runTests(cfg, s, { save: ok }));
+        assert.equal(r.tests?.[0]?.exit, want, `${name} #${i + 1}: the result is the command's exit`);
+        const end = Date.now() + 10_000;
+        while (Date.now() < end && count(tag) !== '1') await sleep(100);
+        assert.equal(count(tag), '1', `${name} #${i + 1}: only the process outside the run is left 10 s after the end`);
+        assert.equal(other.exitCode, null, `${name} #${i + 1}: the unrelated sleep still runs`);
+        try { process.kill(other.pid, 0); } catch { assert.fail(`${name} #${i + 1}: the unrelated sleep was ended`); }
+        other.kill('SIGKILL');
+      }
+    }
+  } finally {
+    for (const o of others) { try { o.kill('SIGKILL'); } catch {} }
+    spawnSync('/usr/bin/pkill', ['-KILL', '-f', `^/bin/sleep 600\\.${tagBase}`]);
+  }
+});
+
+test('K2: one look takes in children by parent and group, drops reused and gone pids, never the engine', () => {
+  const { growRun, killRun, psTable } = lead;
+  const table = psTable([
+    '  100     1   100 Ss   Sun Dec 27 14:42:01 2026',
+    '  101   100   100 S    Sun Dec 27 14:42:02 2026', // child of the sh
+    '  102     1   102 Ss   Sun Dec 27 14:42:03 2026', // setsid after its parent 101... seen through 103 below
+    '  103   101   103 S    Sun Dec 27 14:42:03 2026', // left the group, parent still a member
+    '  104   103   103 Z    Sun Dec 27 14:42:04 2026', // a zombie of 103
+    '  200     1   200 S    Sun Dec 27 10:00:00 2026', // someone else's
+    '  300   100   300 S    Sun Dec 27 14:42:05 2026', // the engine itself (self) never joins
+  ].join('\n'));
+  const procs = new Map([[100, null], [555, 'Sun Dec 27 14:00:00 2026']]);
+  assert.equal(growRun(procs, table, 300), true);
+  assert.deepEqual([...procs.keys()].sort((a, b) => a - b), [100, 101, 103, 104], 'by parent or group; 555 gone; never 200 or self');
+  assert.equal(procs.get(100), 'Sun Dec 27 14:42:01 2026', 'the sh gets its start at the first look');
+  procs.set(200, 'Sat Dec 26 09:00:00 2026'); // a member's pid now used by another, later process
+  growRun(procs, table, 300);
+  assert.ok(!procs.has(200), 'a reused pid is dropped, never ended');
+  // killRun ends only live members with the same start: here every one is a pid that is not ours, so it must not
+  // signal any; checked with a table whose starts never match a real process.
+  const fake = new Map([[process.pid, 'x'], [1, 'x']]);
+  assert.deepEqual(killRun(fake, new Map([[process.pid, { start: 'x' }], [1, { start: 'x' }]])), [], 'never itself or pid 1');
+  assert.deepEqual(killRun(new Map([[104, table.get(104).start]]), table), [], 'a zombie is not signalled');
+});
+
+// 1.7.1 K1 review: stopTests leaves the stopped try "running" in the state for the next start; a tick that still comes
+// in this engine's last seconds never starts it again. Last in this file: stopTests is for the whole process.
+test('K1: after stopTests nothing is stored, the K1 line once, and a later tick starts nothing', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-k1u-'));
+  const tag = `${process.pid % 1000}${Date.now() % 100000}`;
+  const s = newState();
+  const r = makeRelease({ id: '1.0.0', title: 'Small' });
+  Object.assign(r, { stage: 'build', qaqcMode: QUICK(), testMax: 3 });
+  r.tasks.push(T1('done'));
+  r.testRun = { status: 'due', n: 1, pid: null, started_at: null };
+  s.releases.push(r);
+  const cfg = { test: `sleep 30.${tag}; true`, repo: dir, stateDir: dir, projectId: 'k1' };
+  const logs = [];
+  let saves = 0;
+  assert.equal(lead.runTests(cfg, s, { save: () => saves++, log: (l) => logs.push(l) }).length, 1);
+  await sleep(700);
+  lead.stopTests((l) => logs.push(l));
+  await sleep(300);
+  assert.equal(r.tests, undefined, 'nothing stored');
+  assert.equal(saves, 0, 'no end was written');
+  assert.deepEqual([r.testRun.status, r.testRun.n], ['running', 1], 'the same try, for the next start');
+  assert.ok(!r.thread.some((m) => /^Test command failed/.test(m.text)));
+  assert.deepEqual(logs.filter((l) => /stopped/.test(l)), ['k1 test 1.0.0 try 1 stopped: orch stopped; it runs again at the next start']);
+  assert.deepEqual(lead.runTests(cfg, s, { log: (l) => logs.push(l) }), [], 'a tick after the stop starts nothing');
+  assert.equal(r.thread.filter((m) => /^Test command for 1\.0\.0 started/.test(m.text)).length, 1);
+  assert.equal(spawnSync('/bin/sh', ['-c', `ps -A -o command= | grep -c '[s]leep 30\\.${tag}'`], { encoding: 'utf8' }).stdout.trim(), '0', 'the run is ended');
 });

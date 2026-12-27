@@ -23,6 +23,11 @@
 //                                            is 1: use the same major", "This project already has release <v>; its
 //                                            versions continue from there.", "--from needs a commit to continue from;
 //                                            this repository has none."
+//                                            --qaqc-mode or --test on an engine that has not loaded 1.7.x (its
+//                                            /api/state has no qaqcModes): exit 1, nothing sent: "--qaqc-mode and
+//                                            --test need the restarted orch. Run jo setup done without them; the owner
+//                                            sets the QAQC mode and test command in project Settings > QAQC after the
+//                                            restart."
 //   jo setup reopen                          the owner: setup is open again; the lead takes no new feature or bug until done
 //   jo lead-message --to projB|. [--kind feature|bug] "text" [--file shot.png]...   a project's R&D thread only: a
 //                                                 message to a project's Lead room (--to . = this project). It waits
@@ -120,6 +125,8 @@
 //                     Full."; quick needs --test: "Quick needs the project's test command: set it first (jo project
 //                     update alpha --test "npm test")." --test: one line up to 500 characters: "--test is one command
 //                     line, up to 500 characters.")
+//                     (--qaqc-mode or --test on an engine that has not loaded 1.7.x: exit 1, nothing sent: "--qaqc-mode
+//                     and --test need the restarted orch. Set them in project Settings > QAQC after the restart.")
 //   jo project import --from <old orch folder> --name X [--repo /path] [--major 5]   an engine that ran on its own
 //   jo project open <id>                     its page (on the secure name when there is one)
 //
@@ -287,6 +294,23 @@ const settingsOf = () => {
   if (flags.test != null) out.test = flags.test; // M3
   return Object.keys(out).length ? out : undefined;
 };
+// 1.7.1 K3 (F189): an engine before 1.7.x ignores args it does not read, so jo setup done --qaqc-mode/--test was taken
+// with both values dropped. jo asks the scope's /api/state first (only a 1.7.x engine sends qaqcModes: true; never
+// package.json, the tree is 1.7.x already) and refuses before sending anything. An engine that does not answer: as
+// for any command (api() says so).
+const OLD_SETUP = '--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings > QAQC after the restart.';
+const OLD_UPDATE = '--qaqc-mode and --test need the restarted orch. Set them in project Settings > QAQC after the restart.';
+async function needModes(base, refusal) {
+  if (flags['qaqc-mode'] == null && flags.test == null) return;
+  const headers = process.env.JO_TOKEN ? { authorization: `Bearer ${process.env.JO_TOKEN}` } : {};
+  let payload;
+  try {
+    const r = await fetch(`${base}/api/state`, { headers, signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) return;
+    payload = await r.json();
+  } catch { return; }
+  if (payload?.qaqcModes !== true) die(refusal);
+}
 /** The engine's orch-wide part of the payload (settings, secure name, ports), or null when it does not answer. */
 async function orchInfo() {
   try { const r = await fetch(`${HOME}/api/state`, { signal: AbortSignal.timeout(5000) }); return r.ok ? (await r.json()).orch ?? null : null; } catch { return null; }
@@ -314,6 +338,7 @@ async function project(sub, id) {
     case 'show': return console.log(JSON.stringify(await homeCmd('project.show', { id: id ?? die('jo project show <id>') }), null, 2));
     case 'create': return console.log(JSON.stringify(await homeCmd('project.create', fields()), null, 2));
     case 'update': { // a new QAQC mode prints its line (1.7.0 M2): "Alpha's QAQC mode is now Full."
+      await needModes(HOME, OLD_UPDATE);
       const r = await homeCmd('project.update', { id: id ?? die('jo project update <id> --name ... --repo ...'), ...fields(), enabled: flags.enabled });
       if (r?.said) { const { said, ...rest } = r; console.log(JSON.stringify(rest, null, 2)); return console.log(said); }
       return console.log(JSON.stringify(r, null, 2));
@@ -342,7 +367,7 @@ async function main() {
     'todo doing': () => cmd('todo.mark', { n: pos[2], status: 'doing' }),
     'todo done': () => cmd('todo.mark', { n: pos[2], status: 'done' }),
     'todo skip': () => cmd('todo.mark', { n: pos[2], status: 'skipped' }),
-    'setup done': () => cmd('setup.done', { summary: flags.summary ?? text(), major: flags.major, from: flags.from, qaqcMode: flags['qaqc-mode'], test: flags.test }),
+    'setup done': async () => (await needModes(needProject(), OLD_SETUP), cmd('setup.done', { summary: flags.summary ?? text(), major: flags.major, from: flags.from, qaqcMode: flags['qaqc-mode'], test: flags.test })),
     'setup reopen': () => cmd('setup.reopen', {}),
     'thread post': () => cmd('thread.post', { kind: flags.kind, text: text(), refs: flags.refs, release: flags.release, task: flags.task }),
     'remark resolve': () => cmd('remark.resolve', { id: pos[2], text: flags.text ?? pos.slice(3).join(' '), release: flags.release }),

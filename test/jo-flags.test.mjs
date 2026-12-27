@@ -255,3 +255,61 @@ test('jo story facts prints questions_to_owner and talks_with_owner (X9)', async
     }
   }
 });
+
+// 1.7.1 K3 (F189): jo setup done and jo project update with --qaqc-mode or --test ask the scope's /api/state first; an
+// engine that has not loaded 1.7.x (no qaqcModes: true) gets nothing: exit 1, one line, no command sent. A stub
+// stands in for the engine: it answers GET /api/state with or without qaqcModes and keeps every other request.
+test('K3: --qaqc-mode and --test on an engine before 1.7.x are refused before anything is sent; on 1.7.x they are sent', async () => {
+  const SETUP_OLD = '--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings > QAQC after the restart.';
+  const UPDATE_OLD = '--qaqc-mode and --test need the restarted orch. Set them in project Settings > QAQC after the restart.';
+  let modes = false;
+  const sent = [];
+  const gets = [];
+  const stub = http.createServer((req, res) => {
+    const parts = [];
+    req.on('data', (d) => parts.push(d));
+    req.on('end', () => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      if (req.method === 'GET' && /\/api\/state$/.test(req.url)) { gets.push(req.url); return res.end(JSON.stringify({ scope: 'project', ...(modes ? { qaqcModes: true } : {}), state: { engine: {} } })); }
+      sent.push({ url: req.url, body: JSON.parse(Buffer.concat(parts).toString('utf8') || '{}') });
+      res.end('{"result":{}}');
+    });
+  });
+  await new Promise((r) => stub.listen(0, '127.0.0.1', r));
+  const port = stub.address().port;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-joflags-k3-'));
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_URL: `http://127.0.0.1:${port}/p/alpha`, JO_TOKEN: 'tok-setup' });
+  const setup = ['setup', 'done', '--major', '1', '--qaqc-mode', 'normal', '--test', 'npm test', '--summary', 'x'];
+  const updates = [['project', 'update', 'alpha', '--qaqc-mode', 'full'], ['project', 'update', 'alpha', '--test', 'npm test']];
+  try {
+    for (const args of [setup, ['setup', 'done', '--major', '1', '--qaqc-mode', 'normal', '--summary', 'x'], ['setup', 'done', '--major', '1', '--test', 'npm test', '--summary', 'x']]) {
+      const r = await runAsync(args, env);
+      assert.equal(r.code, 1, args.join(' '));
+      assert.equal(r.err, `${SETUP_OLD}\n`, 'exactly one line');
+      assert.equal(r.out, '');
+    }
+    for (const args of updates) {
+      const r = await runAsync(args, env);
+      assert.equal(r.code, 1, args.join(' '));
+      assert.equal(r.err, `${UPDATE_OLD}\n`);
+    }
+    assert.deepEqual(sent, [], 'no command reached the engine');
+    assert.ok(gets.includes('/p/alpha/api/state') && gets.includes('/api/state'), 'setup done asks its project, project update asks home');
+    // without the two flags nothing changes: sent at once
+    assert.equal((await runAsync(['setup', 'done', '--major', '1', '--summary', 'x'], env)).code, 0);
+    assert.deepEqual(sent.map((x) => [x.url, x.body.name, x.body.args.qaqcMode]), [['/p/alpha/api/cmd', 'setup.done', undefined]]);
+    // a 1.7.x engine: sent as 1.7.0 M2, M3
+    modes = true;
+    sent.length = 0;
+    assert.equal((await runAsync(setup, env)).code, 0);
+    for (const args of updates) assert.equal((await runAsync(args, env)).code, 0, args.join(' '));
+    assert.deepEqual(sent.map((x) => [x.url, x.body.name]), [['/p/alpha/api/cmd', 'setup.done'], ['/api/cmd', 'project.update'], ['/api/cmd', 'project.update']]);
+    assert.deepEqual([sent[0].body.args.qaqcMode, sent[0].body.args.test], ['normal', 'npm test']);
+    assert.deepEqual(sent[1].body.args.settings, { qaqcMode: 'full' });
+    assert.deepEqual(sent[2].body.args.settings, { test: 'npm test' });
+  } finally { stub.close(); fs.rmSync(home, { recursive: true, force: true }); }
+  // No engine at all: as for any command (not the K3 line).
+  const gone = await runAsync(setup, cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_URL: `http://127.0.0.1:${port}/p/alpha` }));
+  assert.equal(gone.code, 1);
+  assert.match(gone.err, /^The engine is not answering at /);
+});

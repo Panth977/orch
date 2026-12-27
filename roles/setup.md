@@ -78,9 +78,13 @@ Found one (say 0.4.0): run `jo setup done --from 0.4.0 --qaqc-mode normal --test
 branch, version, what Product Knowledge covers>"` (`--major` may be left out; given, it must be the version's first
 number). None found: no `--from`; run `jo setup done --major <N1> --qaqc-mode normal --test "npm test" --summary
 "..."`, and the first release is `<N1>.0.0`. `--qaqc-mode` and `--test` carry what {{OWNER}} agreed (step 8; leave
-`--test` out when there is none, Quick needs one). An older engine refuses those two flags as unknown: run the same
-command without them, and tell {{OWNER}} to set the mode and the test command in the project's Settings > QAQC
-after orch is restarted.
+`--test` out when there is none, Quick needs one). While orch still runs an engine from before 1.7.0
+(it has not been restarted), jo refuses those two flags before sending anything (exit 1, nothing stored, setup stays
+open) with this text:
+"--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings > QAQC after the restart."
+On that text, run the same command again without `--qaqc-mode` and `--test`, then say in the Setup thread, with the
+mode and command {{OWNER}} agreed:
+"After the restart, set the QAQC mode and the test command in Settings > QAQC: I propose <mode> and <command>."
 - With `--from x.y.z` the first feature is `x.(y+1).0` (0.4.0 gives 0.5.0).
 - With `--from x.y.z` a first bug, before any orch release, is patch `x.y.(z+1)` (0.4.1, "Patch of 0.4.0").
 - A project that already has an orch release refuses `--from` (its versions continue from that release): use

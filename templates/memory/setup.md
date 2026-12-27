@@ -16,8 +16,11 @@
 
 - Find the test command in package.json scripts.test, a Makefile test target or deno.json tasks.test; none: ask.
 - Propose Normal; Full when the product has money, customer data or logins; Quick for a side project with a fast
-  test command. Ask {{OWNER}}, then `jo setup done ... --qaqc-mode <mode> --test "<command>"`. An older engine
-  refuses the flags: finish without them and tell {{OWNER}} to set both in Settings > QAQC after the restart.
+  test command. Ask {{OWNER}}, then `jo setup done ... --qaqc-mode <mode> --test "<command>"`. Before the
+  restart jo refuses the flags with:
+  "--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings > QAQC after the restart."
+  Then run jo setup done again without them and say in the Setup thread:
+  "After the restart, set the QAQC mode and the test command in Settings > QAQC: I propose <mode> and <command>."
 
 ## Lessons
 (none yet: add one line per lesson, about the method, never about one project)

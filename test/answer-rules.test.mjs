@@ -109,8 +109,8 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.7.0', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.7.0');
+test('V1: the version is 1.7.1', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.7.1');
 });
 
 // Release 1.6.0 C3 (1.5.0 F165): roles/qaqc.md opened its failures-file example fence and never closed it, so the
@@ -299,7 +299,15 @@ test('B1-B6 (1.7.0): the briefs follow the QAQC modes, the status file and the o
   has('skills/qaqc.md', 'still a finding, kind security');
   has('templates/memory/qaqc.md', 'A Normal release has only the behaviour agent');
   for (const f of ['roles/setup.md', 'templates/memory/setup.md']) has(f, 'package.json', 'deno.json', '--qaqc-mode', '--test', 'Settings > QAQC');
-  has('roles/setup.md', 'An older engine refuses those two flags as unknown: run the same command without them');
+  // 1.7.1 K3 (F189): an old engine does not refuse the flags, jo does; the Setup Agent reruns without them on jo's
+  // text and proposes mode and command in the Setup thread. Both texts word for word, each on one line.
+  for (const f of ['roles/setup.md', 'templates/memory/setup.md']) {
+    const raw = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(raw.includes('--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings > QAQC after the restart.'), `${f}: K3 setup text`);
+    assert.ok(raw.includes('After the restart, set the QAQC mode and the test command in Settings > QAQC: I propose <mode> and <command>.'), `${f}: K3 Setup-thread line`);
+    assert.ok(!/refuses (those two|the) flags as unknown|An older engine\s+refuses the flags/.test(raw), `${f}: the old refusal claim is gone`);
+  }
+  has('roles/setup.md', 'run the same command again without `--qaqc-mode` and `--test`');
   has('roles/_common.md', 'one agent per aspect of the release\'s QAQC mode', 'in the release thread and the status (`jo status`)');
   for (const f of ['roles/main.md', 'roles/rnd.md', 'roles/home.md', 'skills/main.md', 'templates/memory/main.md']) has(f, '`jo status --detail`');
   // The old rule words are gone from every brief: each hit states the 1.7.0 rule.
