@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.3 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.6.3 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>2aff03c57</code> (T1, T2) · checked 2026-12-27 on <code>git archive 2aff03c57</code> · agent session (nice 11), load 32 to 245 · owner gate at nice 0 run by the owner (talk K27, 22:21 to 22:35)</p>
+
+  <iframe class="video" title="Video: 1.6.3 behaviour QAQC" src="assets/behaviour.html" allowfullscreen></iframe>
+  <p class="caption">The new rename-only plan lock, what was measured (40 of 40, 10 of 10, 3 of 3), and the one docs note.</p>
+
+  <h2>Result: pass, 0 real failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real (broken, data, security)</th><th>Non-blocking</th><th>Checks</th></tr>
+    <tr><td>Behaviour (H1, H2, stale lock and wait, T1, V1, DOC, W1, code review)</td><td>Pass</td><td>0</td><td>1 (docs, minor)</td><td>17</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 130" width="100%" role="img" aria-label="fake-plan 40 of 40 at nice 11, 10 of 10 at nice 0, npm test 3 of 3 at nice 0, 1.6.2 lock with the pause lost steps">
+    <g font-size="13" text-anchor="middle">
+      <rect x="5" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="90" y="55">fake-plan nice 11: 40/40</text>
+      <rect x="185" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="270" y="55">fake-plan nice 0: 10/10</text>
+      <rect x="365" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="450" y="55">npm test nice 0: 3/3</text>
+      <rect x="545" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="630" y="55">1.6.2 + pause: lost</text>
+      <text x="360" y="112">The lock holds in every run; the old lock with the same pause lost steps (61, 62 of 64).</text>
+    </g>
+  </svg>
+  <figcaption>H1 in four numbers.</figcaption>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Must</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>H1</td><td>test/fake-plan.test.mjs alone 40 times, agent session nice 11, load printed (/tmp/a487/ag/run.sh)</td><td>40 of 40</td><td>40 of 40, 9 of 9 cases each, load 32 to 245</td><td>Yes</td><td>-</td></tr>
+    <tr><td>H1</td><td>Race case 16 x 64 with FAKE_PLAN_RACE_MS=30 (in each of the 40 runs, 3 iterations)</td><td>10 of 10, each step once</td><td>40 of 40 (120 iterations), 64 calls, 64 ids, lock ends <code>['free']</code></td><td>Yes</td><td>-</td></tr>
+    <tr><td>H1</td><td>Same file 10 times alone at nice 0 (owner gate)</td><td>10 of 10</td><td>10 of 10</td><td>Yes</td><td>-</td></tr>
+    <tr><td>H1</td><td>Live lock made after a stale judgement is never removed (5 s pause, B holds 6 s)</td><td>B's token stays the only token</td><td>Pass in all 50 runs; 415 samples in run 1</td><td>Yes</td><td>-</td></tr>
+    <tr><td>H1</td><td>1.6.2 fake-claude (01a014b) with a FAKE_PLAN_RACE_MS pause put before its alive check, race case, 3 runs</td><td>Fails</td><td>3 of 3 fail: 61 !== 64 and 62 !== 64 (iteration 1), third on the lock folder; pure 01a014b fails 3 of 3 on the folder layout only (it never reads the pause)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>H1</td><td>test/qaqc-grading.test.mjs alone 10 times, agent session</td><td>0 fail, 0 SyntaxError</td><td>10 of 10, 17 of 17 cases, 0 SyntaxError or cannot-read lines, load 70 to 194</td><td>Yes</td><td>-</td></tr>
+    <tr><td>H1</td><td>test/qaqc-grading.test.mjs alone 10 times at nice 0 (owner gate)</td><td>0 fail, 0 SyntaxError</td><td>10 of 10, 17 of 17 cases, 0 SyntaxError lines</td><td>Yes</td><td>-</td></tr>
+    <tr><td>H2</td><td>SIGKILL holder at take and at commit, 64 stand-ins after (in each fake-plan run)</td><td>10 of 10, each step once</td><td>50 of 50 each (40 agent + 10 nice 0); done in about 0.7 to 0.8 s after the kill; killed step counted only at commit</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Stale</td><td>Dead holder and a holder older than 10 s taken over (unit cases)</td><td>Taken over</td><td>50 of 50</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Wait</td><td>Plan that does not parse, FAKE_PLAN_WAIT_MS=500</td><td>Exit 2, one line 'cannot read the plan'</td><td>Exit 2, one line, about 0.64 s; lock free</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Wait</td><td>Live holder keeps the lock, FAKE_PLAN_WAIT_MS=1500, build and 1.6.2 by hand (/tmp/a487/w/w.sh)</td><td>Exit 2 within the limit, one line</td><td>Build: exit 2 after 1651 ms, 'fake-claude: could not lock &lt;plan&gt;', holder's token kept; 1.6.2: exit 2 after 1667 ms, 'could not lock &lt;plan&gt;.lock'</td><td>Yes</td><td>docs (F1)</td></tr>
+    <tr><td>Wait</td><td>Missing plan</td><td>ENOENT at once</td><td>Exit 1, ENOENT, nothing written (build and 1.6.2)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>T1</td><td>Whole npm test on git archive 2aff03c57, nice 0, 3 runs (owner gate)</td><td>3 of 3 pass</td><td>3 of 3: 662 tests, 661 pass, 0 fail, 1 skipped (D1 mark-off case, skipped by design at normal priority); load 34 to 64</td><td>Yes</td><td>-</td></tr>
+    <tr><td>T1</td><td>Stand-ins alive after each run; no ~/.orch, no 4790/4791</td><td>0; none</td><td>0 after each of 3 runs; env JO_* and ORCH_HOME unset, TMPDIR in the gate folder, test-env.mjs clears the rest</td><td>Yes</td><td>-</td></tr>
+    <tr><td>V1</td><td>package.json 1.6.3 only; answer-rules; build commit holds 1.6.3/ (3 files) and 1.6.2 index.html, qaqc/ (4 files), what-happened.html and its assets page</td><td>All in the commit</td><td>version 1.6.3, no other file holds it; V1 test asserts 1.6.3; git ls-tree lists all 12 files</td><td>Yes</td><td>-</td></tr>
+    <tr><td>DOC</td><td>docs/config.html #env rows; docs/architecture.html fake-plan row</td><td>Rows present</td><td>FAKE_PLAN_WAIT_MS, FAKE_PLAN_RACE_MS, FAKE_PLAN_HOLD, JO_OWNER_TEST_FAIL at config.html:166-169; architecture.html:263</td><td>Yes</td><td>docs (F1)</td></tr>
+    <tr><td>W1</td><td>git diff 01a014bb0 2aff03c57 -- lib bin web roles skills templates</td><td>Empty</td><td>Empty</td><td>Yes</td><td>-</td></tr>
+    <tr><td>Review</td><td>test/fake-claude.mjs lock (take, takeover, commit, lockDir)</td><td>One holder in every interleaving</td><td>No bug found (below)</td><td>Yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Findings</h2>
+  <table>
+    <tr><th>Id</th><th>Kind</th><th>Sev</th><th>Title</th><th>Where</th></tr>
+    <tr><td>F1</td><td>docs</td><td>minor</td><td>The FAKE_PLAN_WAIT_MS row says a lock wait ends with 'cannot read the plan'; it ends with 'could not lock &lt;plan&gt;'</td><td>docs/config.html:167; test/fake-claude.mjs:77,106</td></tr>
+  </table>
+  <p><b>F1 proof.</b> <code>/tmp/a487/w/w.sh</code>: a live <code>sleep</code> holds <code>plan.json.locks/held.&lt;pid&gt;.&lt;now&gt;.zz1</code>, <code>FAKE_PLAN_WAIT_MS=1500</code>. The build stand-in exits 2 after 1651 ms with one line <code>fake-claude: could not lock /tmp/a487/w/build.lOYU/plan.json</code>. 1.6.2 printed the same shape (naming <code>plan.json.lock</code>), so behaviour is unchanged. Expected: the row names both lines. Actual: only the parse line, for both waits. Not blocking.</p>
+
+  <h2>Code review: test/fake-claude.mjs</h2>
+  <table>
+    <tr><th>Interleaving</th><th>What happens</th><th>Safe</th></tr>
+    <tr><td>Two stand-ins take at once</td><td>Both rename <code>free</code>; only one rename finds it, the other gets ENOENT</td><td>Yes</td></tr>
+    <tr><td>A judges <code>held.P</code> stale, P lets go, B takes (F184)</td><td>A renames <code>held.P</code>, which is gone: ENOENT, B's <code>held.B</code> untouched</td><td>Yes</td></tr>
+    <tr><td>Two takers judge the same dead token</td><td>The first rename wins; the second gets ENOENT</td><td>Yes</td></tr>
+    <tr><td>Slow live holder (over 10 s) taken over at held</td><td>Its <code>held.u</code> to <code>commit.u</code> rename fails, it drops <code>new.u</code> and retries; its step is not written</td><td>Yes</td></tr>
+    <tr><td>Holder killed at commit</td><td>Takeover moves <code>new.u</code> over the plan once, then <code>commit.u</code> to free; a second taker finds both gone</td><td>Yes</td></tr>
+    <tr><td>Two make the lock folder</td><td>A temp folder with <code>free</code> is renamed in; the folder always holds one token, so a second rename fails ENOTEMPTY</td><td>Yes</td></tr>
+  </table>
+  <p>Note, not graded: the unit case "live lock never removed" depends on the new token names, so on pure 01a014b it fails on a timeout, not on the race; the 16 x 64 race case with the pause is the case that proves the race (61 and 62 of 64 on the mutant).</p>
+
+  <h2>How</h2>
+  <ul>
+    <li>Build and parent from <code>git archive</code> in <code>/tmp/a487/build</code> and <code>/tmp/a487/parent</code>; mutants in <code>/tmp/a487/mutA</code> (pure 1.6.2 fake-claude) and <code>/tmp/a487/mutB</code> (1.6.2 plus the pause before its alive check).</li>
+    <li>Owner gate <code>/tmp/a487/gate/gate.sh</code>: refuses sudo and nice other than 0, whole npm test 3 times, fake-plan 10 times, qaqc-grading 10 times; log <code>gate.log</code>.</li>
+  </ul>
+</main>
+</body>
+</html>

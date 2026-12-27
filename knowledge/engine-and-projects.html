@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html" class="on">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Engine and projects</h1>
-  <p class="sub">Orch · Engine and projects · as of 1.4.0</p>
+  <p class="sub">Orch · Engine and projects · as of 1.6.3</p>
   <iframe class="video" title="Video: Engine and projects" src="assets/engine-and-projects.html"></iframe>
 
   <h2>Summary</h2>
@@ -24,16 +24,17 @@
     <tr><td>Pause / Start engine</td><td>In the project's Settings &gt; Engine (first section), with one row per counted agent. Not in the sidebar.</td><td><code>web/settings.js</code>, <code>engine.pause</code>, <code>engine.start</code></td></tr>
     <tr><td>R&amp;D messages</td><td>An approved message is delivered exactly once, across projects, into the target's Lead room.</td><td><code>leadPort()</code> in <code>lib/engine.mjs</code>, <code>lib/lead.mjs</code></td></tr>
     <tr><td>Agent sessions</td><td>Every session the engine starts runs niced 11 above the engine: the mark that tells an agent from the owner. The git and ship commands the engine runs carry the same mark.</td><td><code>spawnSession</code>, <code>SESSION_NICE</code>, <code>execMarked</code> in <code>lib/runner.mjs</code></td></tr>
+    <tr><td>Owner-test runner</td><td>One runner per engine runs the owner-only test scripts of QAQC agents (<code>jo owner-test run</code>) at the engine's own priority, confined in <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code>. 2 running and 10 waiting, orch-wide. Off until the owner turns <code>ownerTests</code> on. <a href="#owner-tests">Below</a>.</td><td><code>lib/ownertest.mjs</code> (<code>createRunner</code>, wired in <code>lib/engine.mjs</code>), <code>state.ownerTests[]</code></td></tr>
     <tr><td>Live agents</td><td>Every session reads its input from a FIFO <code>state/input/&lt;id&gt;.in</code>; the owner's message to a working agent is written into its running session within 2 s. orch keeps no queue.</td><td><code>writeInput</code>, <code>deliverLive</code> in <code>lib/runner.mjs</code>, <code>lib/rnd.mjs</code></td></tr>
-    <tr><td>Orch-wide settings</td><td>18 keys, one value for every project: model, team size, run limits, R&amp;D clones, voice, voice notes, bell, commit author. Set by the owner only, on home Settings or <code>jo settings set</code>.</td><td><code>ORCH_HOME/config.json</code>, <code>lib/settings.mjs</code></td></tr>
+    <tr><td>Orch-wide settings</td><td>19 keys, one value for every project: model, team size, run limits, R&amp;D clones, voice, voice notes, bell, commit author, the owner-test runner (<code>ownerTests</code>). Set by the owner only, on home Settings or <code>jo settings set</code>.</td><td><code>ORCH_HOME/config.json</code>, <code>lib/settings.mjs</code></td></tr>
     <tr><td>Project settings</td><td>Only <code>major</code>, <code>ship</code>, <code>commit</code>, <code>knowledge</code>. With a release, only the owner raises <code>major</code>: higher only, once every release is achieved, patched or dropped; the next release is <code>N.0.0</code>.</td><td><code>ORCH_HOME/projects/&lt;id&gt;/project.json</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
     <tr><td>Applies</td><td>From the next job, tick, bell, read-aloud and voice note; no restart. A running job keeps its values.</td><td><code>lib/engine.mjs</code> reads <code>config.json</code> again when it changes</td></tr>
     <tr><td>Commit author</td><td><code>commitAuthor</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>: author and committer of every commit the lead makes, unless the repository has its own git email.</td><td><code>lib/git.mjs</code>, <code>ORCH_KEYS</code> in <code>lib/settings.mjs</code></td></tr>
-    <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 migrates the old actor kind to <code>owner</code>, copying <code>state.json</code> to <code>state.pre-1.1.0.json</code> only when a load rewrites one (a second load: 0). 1.2.0 to 1.2.3 migrate nothing. 1.2.7 + 1.2.9 give every record-less project a setup record once. 1.3.0 renames the talk field to <code>owner_at</code> (copy <code>state.pre-1.3.0.json</code> first).</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
-    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 570 tests in 53 files at normal priority: 569 pass, 0 fail, 1 skipped (a mark-off-only case). <code>JO_ORIGIN_MS</code> is for tests only.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
+    <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 migrates the old actor kind to <code>owner</code>, copying <code>state.json</code> to <code>state.pre-1.1.0.json</code> only when a load rewrites one (a second load: 0). 1.2.0 to 1.2.3 migrate nothing. 1.2.7 + 1.2.9 give every record-less project a setup record once. 1.3.0 renames the talk field to <code>owner_at</code> (copy <code>state.pre-1.3.0.json</code> first). 1.4.0 to 1.6.3 migrate nothing.</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
+    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 662 tests in 59 files at normal priority on a git archive of the 1.6.3 build <code>2aff03c</code>, 3 of 3 runs: 661 pass, 0 fail, 1 skipped (a mark-off-only case). <code>JO_ORIGIN_MS</code> is for tests only.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
     <tr><td>Setup</td><td>A project opens on the Setup Agent until <code>jo setup done</code>. With <code>--from &lt;x.y.z&gt;</code> a project with a version of its own continues it: first feature x.(y+1).0, first bug the patch x.y.(z+1) at once. No migration: an existing project redoes setup.</td><td><code>setup.done</code> in <code>lib/commands.mjs</code>, <code>state.setup</code></td></tr>
     <tr><td>Setup gate</td><td>Every project has a setup record (<code>jo project create</code> writes <code>{ done: false }</code>; home has none). While setup is open (<code>setupOpen</code>) a feature or bug to the lead is refused, never queued. A record-less project is migrated once at load: marked set up if it has a release or roadmap, else left open; <code>engine.log</code> names each.</td><td><code>setupOpen</code> in <code>lib/store.mjs</code>, <code>decide()</code> in <code>lib/flow.mjs</code>, <code>lib/commands.mjs</code></td></tr>
-    <tr><td>Owner-only commands</td><td>One owner rule for deciding an R&amp;D message, <code>release.drop</code> and a new major: the page itself, or a terminal the owner opened. Agents, R&amp;D, Main agent, Setup Agent and the main orch are refused.</td><td><code>originOf</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Owner-only commands</td><td>One owner rule for deciding an R&amp;D message, <code>release.drop</code>, a new major and turning <code>ownerTests</code> on or off: the page itself, or a terminal the owner opened. Agents, R&amp;D, Main agent, Setup Agent, the main orch and every process of an owner-test run are refused.</td><td><code>originOf</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>Secure address</td><td><code>https://&lt;secure name&gt;:4791</code> while the <code>tailscaleCert</code> certificate is valid; carried in every payload as <code>orch.secure</code>.</td><td><code>secureName()</code>, <code>orchPayload()</code> in <code>lib/settings.mjs</code></td></tr>
   </table>
 
@@ -64,7 +65,7 @@
   <code>engine</code>, <code>major</code>, <code>roadmap</code>, <code>chat</code>, <code>releases</code>,
   <code>agents</code>, <code>questions</code>, <code>talks</code>, <code>rnd</code>, <code>escalations</code>,
   <code>spawns</code>, <code>tts</code>, <code>cids</code> (last 500 client ids), <code>events</code> (last 1000),
-  <code>seq</code>, <code>setup</code> (<code>done</code>, <code>major</code>; with <code>--from</code> also <code>from</code> and <code>fromCommit</code>), <code>leadMessages</code> (new in 1.2.0, starts empty).
+  <code>seq</code>, <code>setup</code> (<code>done</code>, <code>major</code>; with <code>--from</code> also <code>from</code> and <code>fromCommit</code>), <code>leadMessages</code> (new in 1.2.0, starts empty), <code>ownerTests</code> (the owner-test runs, <a href="#owner-tests">below</a>; ids from <code>seq.ownerTest</code>).
   A release record has <code>stage</code> (one of queued to knowledge, or the final <code>achieved</code>, <code>patched</code>,
   <code>dropped</code>); a dropped one also has <code>dropped: { at: ISO, why, stage }</code>, the stage it was in, and keeps every
   other field (<a href="release-team-and-flow.html#drop">Release team and flow</a>). <code>/api/state</code> carries
@@ -130,6 +131,74 @@
     <tr><td>Exactly once</td><td><code>find()</code> by <code>via { project, id }</code> refuses a second delivery; a retried cid, a kill or a restart gap delivers once.</td><td><code>lib/engine.mjs</code></td></tr>
     <tr><td>Paused target</td><td>The item is stored; the target handles it when its engine runs.</td><td><code>lib/flow.mjs</code> <code>decide()</code></td></tr>
   </table>
+
+  <h2 id="owner-tests">The owner-test runner</h2>
+  <p>A QAQC agent of a release in QAQC runs an owner-only test script with <code>jo owner-test run &lt;script&gt;</code>: the
+  engine runs it at the engine's own priority (nice 0 at a normal start, never the agent's nice 11), on a copy of the build,
+  closed off from the network, the owner's projects and orch data. It is off until the owner turns it on in home Settings &gt;
+  Owner-test runner (<code>ownerTests</code>, <a href="#settings-rules">below</a>). How QAQC uses it and the walls of a run:
+  <a href="agents-at-runtime.html#owner-tests">Agents at runtime</a>; the commands: <a href="cli-and-api.html">CLI and API</a>.</p>
+  <table>
+    <tr><th>What</th><th>Rule</th><th>Where</th></tr>
+    <tr><td>The runner</td><td>One per engine, shared by every project. <code>lib/commands.mjs</code> (<code>ownerTest.run</code>, <code>show</code>, <code>list</code>, <code>log</code>) hands each call to it; on home every <code>ownerTest.*</code> is refused (<code>jo owner-test is a project command.</code>).</td><td><code>createRunner</code> in <code>lib/ownertest.mjs</code>, wired in <code>lib/engine.mjs</code></td></tr>
+    <tr><td>Queue</td><td>2 runs at a time and 10 waiting, orch-wide (every project). First in, first out: the records in state <code>queued</code>, oldest <code>queuedAt</code> first. An 11th waiting run is refused: <code>10 owner-test runs are waiting; try again later.</code> A run starts within 15 s of a free place.</td><td><code>lib/ownertest.mjs</code></td></tr>
+    <tr><td>Ids</td><td><code>OT1</code>, <code>OT2</code>, ... per project, from <code>state.seq.ownerTest</code>, never reused. A refused run uses no id, stores nothing and makes no folder.</td><td><code>lib/commands.mjs</code></td></tr>
+    <tr><td>Limits</td><td>Time 30 min by default, <code>--timeout</code> 1 to 60, counted from the start (not while queued); over it TERM, KILL after 5 s, exit 124. Script 1 MB; up to 10 <code>--with</code> files, 20 MB together; log 5 MB (5,242,880 bytes), then the run goes on and the log ends <code>[orch: log cut at 5 MB; the run went on]</code>.</td><td><code>lib/ownertest.mjs</code></td></tr>
+    <tr><td>Kept</td><td>7 days after the run ended. Checked at engine start, then at most once an hour: the folder is deleted, the record kept with <code>deletedAt</code>. A queued or running run is never deleted. A deleted log answers <code>OT3's log was deleted on 03 Jan (kept 7 days).</code></td><td><code>lib/ownertest.mjs</code></td></tr>
+    <tr><td>Thread line</td><td>When a started run ends, orch posts one lead line in the release thread, with no path and no log: <code>Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s.</code> None for a refusal or a run stopped while queued.</td><td><code>lib/ownertest.mjs</code>, field <code>ownerTest: 'OT3'</code></td></tr>
+  </table>
+
+  <h3>The run folder</h3>
+  <pre><code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/
+  build/        git archive of the build commit (tracked files only, no .git); the script's working folder
+  input/        the script and every --with file
+  home/ tmp/ orch-home/ state/   HOME, TMPDIR, ORCH_HOME, JO_STATE_DIR of the run
+  log.txt       stdout and stderr together, in order
+  result.json   { id, state, exit, ms, logBytes, logCut }
+  .mark         the run's mark file (every run process gets it)
+  .bin/ps       the run's own ps</code></pre>
+  <p>The archive is written to <code>&lt;run&gt;/.build.tar</code> (<code>git archive -o</code>), unpacked with <code>tar -x -f</code>,
+  then deleted. A <code>.sh</code> script runs with <code>/bin/sh</code>, a <code>.mjs</code> or <code>.js</code> with the node binary
+  the engine runs, in <code>build/</code>.</p>
+
+  <h3>The record: <code>state.ownerTests[]</code></h3>
+  <p>Only the engine writes it, in the project's <code>state.json</code>; 17 fields:</p>
+  <pre><code>{ id, release, agent, aspect, script, with, build, timeoutMin,
+  state,            // queued | running | passed | failed | timed-out | stopped
+  exit,             // number | null
+  queuedAt, startedAt, endedAt, logBytes, logCut,
+  why,              // 1.6.0 left QAQC | orch stopped | it could not start
+  deletedAt }</code></pre>
+  <p>Home <code>/api/state</code> carries <code>ownerTestRunner: true</code> (absent on an engine before 1.6.0) and
+  <code>ownerTestRuns</code>, the last 5 runs over every project, newest first, for home Settings.</p>
+
+  <h3>When a run stops</h3>
+  <table>
+    <tr><th>Event</th><th>Queued run</th><th>Running run</th></tr>
+    <tr><td>The release leaves QAQC (deploy, knowledge, achieved, a patch opened) or is dropped</td><td>Stopped, why <code>1.6.0 left QAQC</code>, no thread line</td><td>Stopped, every process ended within 10 s, exit 125, thread line</td></tr>
+    <tr><td>orch stops or restarts</td><td>Stopped, why <code>orch stopped</code></td><td>Stopped before the engine exits; nothing resumes at the next start. The thread line is posted at the next start, once</td></tr>
+    <tr><td>The asking agent ends</td><td>Stays queued and runs</td><td>Runs on</td></tr>
+    <tr><td>The owner turns the runner off</td><td>Stays queued; starts only when it is on again</td><td>Runs on</td></tr>
+  </table>
+  <p>"Ended" means no process of the run at any depth (a background child, a new session, an orphan) 5 s later; at a normal end
+  anything the script left running is ended too (TERM, KILL after 5 s). No run starts while the engine stops. A <code>jo owner-test
+  run</code> waiting on an engine that went away retries every 1 s for 15 s, then prints <code>OT3 stopped: orch stopped.</code> and
+  exits 125.</p>
+
+  <h3><code>engine.log</code> lines</h3>
+  <pre><code>owner test &lt;project&gt; OT3 queued by A440: gate.sh on 1.6.0 build 6779dec
+owner test &lt;project&gt; OT3 started: ... limit 30 min
+owner test &lt;project&gt; OT3 passed exit 0          (or failed, timed-out, stopped exit 125 (1.6.0 left QAQC))
+owner test &lt;project&gt; OT3 stopped while queued: 1.6.0 left QAQC
+owner test &lt;project&gt; OT3 stopped: orch stopped   (at the next start)
+owner test &lt;project&gt; OT3 folder deleted (ended &lt;iso&gt;, kept 7 days)
+owner test &lt;project&gt; OT3 could not start at git archive: exit 128
+settings.set ownerTests refused: tokenless sender is agent</code></pre>
+  <p>A start that fails names its step: <code>git archive</code>, <code>tar</code>, <code>mkfifo</code>, <code>ps</code>,
+  <code>profile</code> (the confinement profile and project list) or <code>script</code>; it ends only that run, as failed with
+  why <code>it could not start</code>, and closes every file, pipe and socket it opened. Two lines are for tests only, once at
+  start: <code>owner-test confinement off (JO_OWNER_TEST_CONFINE)</code> and <code>owner-test starts fail at &lt;step&gt;
+  (JO_OWNER_TEST_FAIL)</code>; the live engine sets neither.</p>
 
   <h2>Projects</h2>
   <p>A project is a repository plus a release team (<code>lib/projects.mjs</code>). Created from the home page form,
@@ -255,7 +324,8 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
 ~/.orch/projects/&lt;id&gt;/state/input/&lt;id&gt;.in   one FIFO per session: the live input
 ~/.orch/projects/&lt;id&gt;/state/room/&lt;agent&gt;.new  flag file: news that is not live (JO_FLAG)
 ~/.orch/.../state.pre-1.1.0.json  beside a state.json: made once, only when a load rewrites an old owner kind, never overwritten
-~/.orch/.../state.pre-1.3.0.json  beside a state.json: made once before the talk field rename, only if an old field exists</code></pre>
+~/.orch/.../state.pre-1.3.0.json  beside a state.json: made once before the talk field rename, only if an old field exists
+~/.orch/owner-tests/&lt;project&gt;/&lt;OTn&gt;/  one folder per owner-test run, kept 7 days after it ended (<a href="#owner-tests">above</a>)</code></pre>
 
   <h2>Settings</h2>
   <p>Defaults in <code>DEFAULTS</code>, <code>lib/config.mjs</code>; then <code>ORCH_HOME/config.json</code>; then
@@ -271,7 +341,7 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
   60000); the live engine keeps the default 1000 ms.</p>
   <table>
     <tr><th>Kind</th><th>Keys</th><th>Set by</th><th>Stored in</th></tr>
-    <tr><td>Orch-wide</td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor (18)</td><td>The owner only: home Settings (<code>/#/settings</code>) or <code>jo settings set</code> (home command <code>settings.set</code>)</td><td><code>ORCH_HOME/config.json</code>, other keys kept</td></tr>
+    <tr><td>Orch-wide</td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests (19)</td><td>The owner only: home Settings (<code>/#/settings</code>) or <code>jo settings set</code> (home command <code>settings.set</code>)</td><td><code>ORCH_HOME/config.json</code>, other keys kept</td></tr>
     <tr><td>Project</td><td>major (with a release: the owner only, higher only, nothing open; <a href="#major">below</a>), ship, commit, knowledge</td><td>Project Settings (<code>/p/&lt;id&gt;/#/settings</code>), <code>jo project update</code>; an empty value removes the key (its default again)</td><td><code>project.json</code></td></tr>
     <tr><td>Engine</td><td>host, port, httpsPort, tlsCert, tlsKey, tailscaleCert, owner, claudeBin, bellCmd, tickMs, liveSettleMs (3000), liveQueueMs (60000), ...</td><td>By hand in <code>config.json</code>; most need a restart (<code>tailscaleCert</code> and the certificate paths are read again on change)</td><td><code>config.json</code></td></tr>
   </table>
@@ -301,7 +371,7 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
   value asks <code>Start major 2 for Alpha?</code> first, then toasts <code>Alpha is on major 2. Next release 2.0.0.</code> Tests:
   <code>test/new-major.test.mjs</code>, <code>test/page-drop.test.mjs</code>.</p>
 
-  <h3>The rules of the orch-wide settings</h3>
+  <h3 id="settings-rules">The rules of the orch-wide settings</h3>
   <p>Each field has a rule in <code>lib/settings.mjs</code>; a value outside it is refused with the rule as the text and
   nothing changes. Any other caller than the owner gets <code>Only the owner changes orch-wide settings.</code></p>
   <table>
@@ -320,11 +390,12 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
     <tr><td>tts</td><td><code>{ provider: browser|voca|kokoro, voice, rate }</code>, rate 0.5 to 2 (a value outside is set to the nearest end)</td><td>browser, rate 1</td></tr>
     <tr><td>tsvgPlayer, whisperBin, whisperModel, ffmpegBin</td><td>a full path starting with <code>/</code>; Settings shows Found or Not found</td><td>see <code>docs/config.html</code></td></tr>
     <tr><td>commitAuthor</td><td><code>Name &lt;email&gt;</code>: a name of 1 to 100 characters without <code>&lt;</code> or <code>&gt;</code>, an email with one <code>@</code> and no spaces, 200 characters in all at most; <code>''</code> sets the default again. Refused with: <code>Commit author must look like: Name &lt;email&gt;</code>. Used for author and committer of every lead commit (build, Product Knowledge, patch) in a repository with no git email of its own; a repository with its own <code>user.email</code> keeps it, so the owner's other projects are unchanged. Never the automatic <code>&lt;login&gt;@&lt;machine&gt;.local</code>. Applies from the next commit.</td><td><code>orch &lt;orch@noreply.invalid&gt;</code></td></tr>
+    <tr><td>ownerTests</td><td><code>on</code> or <code>off</code>, stored as that string; refused with <code>ownerTests is on or off.</code> Only the owner on the page or from a terminal they opened sets it, on or off (the owner rule <a href="#owner-rule">below</a>, also on a project URL); everyone else gets <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code> and <code>engine.log</code> <code>settings.set ownerTests refused: tokenless sender is ...</code>. With the agent mark off: <code>Restart orch at normal priority to turn the owner-test runner on or off.</code> Every agent reads it with <code>jo settings</code>. Turning it off does not stop a running run.</td><td>off</td></tr>
   </table>
 
   <h3>Home Settings</h3>
-  <p>Home <code>/#/settings</code> has six sections, each with its anchor: Agents, Voice, Voice notes, Bell, Offline,
-  Address (read only); "Commit author" is a text field under Bell. A valid value saves on blur, Enter, or at once for a switch, and shows "Saved" for 2 s. A refused
+  <p>Home <code>/#/settings</code> has seven sections, each with its anchor: Agents, Voice, Voice notes, Bell, Offline,
+  Address (read only), Commit author, and last Owner-test runner (<code>#/settings/owner-tests</code>). A valid value saves on blur, Enter, or at once for a switch, and shows "Saved" for 2 s. A refused
   value shows its rule in red. With the engine away every field is read only: "Needs orch to be running". A project's
   Settings page shows the Engine section, the four project keys and a last line pointing to orch Settings; a project's old
   <code>#/tts</code> opens home <code>#/settings/voice</code>.</p>
@@ -345,19 +416,44 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
     </div>
   </div>
   <p class="caption">Home Settings with one field saved and one refused. A project's Settings (above) has the Engine section and the four project keys.</p>
+  <p>The Owner-test runner section (<code>web/settings.js</code>) has a switch Off / On and the line <code>Lets QAQC run its
+  owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</code> Off to On asks
+  first (<code>Turn on the owner-test runner?</code>, buttons <code>Cancel</code>, focused first, and <code>Turn on</code>), then
+  toasts <code>Owner-test runner on</code>; On to Off goes at once (<code>Owner-test runner off</code>). Under it the last 5 runs
+  over every project, live within 2 s; a click opens the release thread. On an engine before 1.6.0 the switch is disabled with
+  <code>Restart orch to use the owner-test runner.</code>; with the agent mark off <code>Restart orch at normal priority to use the
+  owner-test runner.</code>; offline <code>Needs orch to be running</code>.</p>
+  <div class="mocks">
+    <div class="desk" style="width:560px;height:auto">
+      <div style="display:flex;align-items:center"><b>Owner-test runner</b><span style="margin-left:auto;display:inline-flex;border:1px solid #363e4a;border-radius:13px;overflow:hidden"><span style="padding:1px 10px;color:#8a91a3">Off</span><span style="padding:1px 10px;background:#4cc38a;color:#1d1405">On</span></span></div>
+      <div style="color:#8a91a3;margin-top:4px">Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</div>
+      <div style="color:#8a91a3;margin-top:4px;font-size:12px">2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only</div>
+      <div style="margin-top:8px;border-top:1px solid #2a313c;padding-top:6px;display:flex">OT4 · Alpha 1.6.0 · gate.sh<span style="margin-left:auto;color:#f0a43c">running · 2 min</span></div>
+      <div style="display:flex">OT3 · Alpha 1.6.0 · gate.sh<span style="margin-left:auto;color:#4cc38a">passed · 4 min 12 s · 18:04</span></div>
+      <div style="display:flex">OT2 · Beta 2.1.0 · cmp.mjs<span style="margin-left:auto;color:#ff8787">failed · exit 1 · 17:50</span></div>
+      <div style="display:flex">OT1 · Beta 2.1.0 · cmp.mjs<span style="margin-left:auto;color:#ff8787">timed out · 30 min · 16:10</span></div>
+    </div>
+  </div>
+  <p class="caption">Home Settings &gt; Owner-test runner, turned on, with the last runs of Alpha and Beta: one running, one passed, one failed, one timed out. Run ids count per project.</p>
 
   <h3>The upgrades at a restart</h3>
   <p>The first start of an engine with new <code>lib/</code> (the owner restarts it; the team never does) changes
   the stored data once. Until that restart the live engine runs its older <code>lib/</code>.</p>
-  <p><b>A restart is due.</b> The live engine still runs an older <code>lib/</code>. <code>web/</code> is read live, so the 1.4.0
-  page is already what the owner sees; on the older <code>lib/</code> it falls back (no Drop control, Major fixed once a release
-  exists, no product owner entries in the Send dropdown, no thumbs-up yet). The restart loads every <code>lib/</code> change since the live engine
-  started: 1.4.0 (<code>jo release drop</code>, a new major, <code>--flag=value</code>), 1.1.x, 1.2.0 to 1.2.3 (R&amp;D messages, counts, star order, who may approve, the nice 11 agent mark), 1.2.7 + 1.2.9 (the setup
-  gate migration, <code>engine.log</code> names each project), 1.2.8 (<code>--from</code>), 1.3.0 to 1.3.2 (live input into
-  sessions, the thumbs-up, the attach rule and <code>jo attach</code>, add to request, the agent mark on git and ship, the
-  <code>owner_at</code> rename with its <code>state.pre-1.3.0.json</code> copy). The owner was told once, in the Lead room and the
-  1.4.0 thread. Then the owner reloads every open tab and, on the project named in C137 (kept paused), drops 1.1.0 (queued) first,
-  then 1.0.1, runs <code>jo project update &lt;id&gt; --major 2</code> and starts the engine: the next feature opens 2.0.0.</p>
+  <p><b>A restart is due.</b> 1.4.0's restart happened (the live engine sends <code>releaseDrop</code>); 1.5.0 and 1.6.0 to 1.6.2
+  changed <code>lib/</code> again (1.6.3 did not). Whether the owner restarted since is not in the records. The 1.6.3 note (O1) was
+  posted once, in the main room (C223) and the 1.6.3 thread (M1013):</p>
+  <pre><code>Restart orch to load 1.6.3: QAQC can then run its owner-only test scripts itself, closed off from
+the network, your projects and orch data. It stays off until you turn it on in home Settings &gt;
+Owner-test runner. This also loads 1.5.0 if orch was not restarted since it shipped. Nothing
+migrates. Reload every open orch tab after the restart.</code></pre>
+  <p>Until the restart <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read live and
+  <code>lib/</code> is not. The old engine answers <code>jo owner-test</code> with its unknown command refusal (exit 1), has 18
+  orch-wide keys and no <code>ownerTests</code>, and sends no <code>ownerTestRunner</code>; so QAQC reads the refusal and asks the
+  owner in the room as before, and home Settings shows the Owner-test runner section with a disabled switch and
+  <code>Restart orch to use the owner-test runner.</code> After the restart home <code>/api/state</code> carries
+  <code>ownerTestRunner: true</code> and <code>jo settings</code> lists <code>ownerTests off</code>. The owner's steps from the 1.4.0
+  note stay the owner's (on the project named in C137: drop 1.1.0, then 1.0.1, <code>jo project update &lt;id&gt; --major 2</code>,
+  Start engine).</p>
   <table>
     <tr><th>What was stored</th><th>What happens</th><th>Log</th></tr>
     <tr><td>A moved setting in a <code>project.json</code> (model, bell, maxDevs, rndClones, ...)</td><td>Removed by <code>dropMoved()</code> before the projects open; the orch-wide value applies.</td><td>One <code>engine.log</code> line per project: <code>projA: dropped model, bell (now orch-wide)</code></td></tr>
@@ -368,6 +464,7 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
     <tr><td>1.2.7 + 1.2.9: a project state with no setup record</td><td>Marked set up once (by <code>migration</code>) if it has a release or a set roadmap, else given <code>setup { done: false }</code>. A state with a record is never changed. See <a href="#setup-gate">Setup and the setup gate</a>.</td><td>Per project: <code>setup migration: project &lt;id&gt; marked set up (it had releases or a roadmap)</code> or <code>... left open (no release or roadmap)</code></td></tr>
     <tr><td>1.3.0: the talk field named after the old actor kind, in any talk (open or closed) of any scope</td><td><code>migrateTalkField</code> (<code>lib/store.mjs</code>) first copies <code>state.json</code> to <code>state.pre-1.3.0.json</code> (only if an old field exists), then renames it to <code>owner_at</code>, value kept; a talk with both keeps <code>owner_at</code>. Idempotent; the 1.1.0 migration runs first if due (its own copy).</td><td>Only when N &gt; 0: <code>talk field owner_at: N talks migrated (project &lt;id&gt;)</code> or <code>(home)</code></td></tr>
     <tr><td>1.3.0 to 1.3.3: sessions</td><td>Sessions started after the restart get a FIFO and live input; older sessions keep the flag file path.</td><td>-</td></tr>
+    <tr><td>1.4.0 to 1.6.3: nothing changes in the stored data</td><td>No migration. <code>ownerTests</code> is the 19th orch-wide key and reads <code>off</code> until the owner turns it on. An owner-test run never survives a stop: it is stopped before the engine exits and nothing resumes.</td><td>-</td></tr>
   </table>
 
   <h2>Who can reach it, and the secure address</h2>
@@ -381,8 +478,8 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
     <tr><td>Bad path</td><td>A path that does not decode (<code>%</code>, <code>%zz</code>) answers 400 <code>bad path</code> on every route; the engine stays up.</td><td><code>lib/engine.mjs</code>, top of <code>handle</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup threads, the Main agent, the main orch) runs through <code>/usr/bin/nice -n 11</code>. The kernel copies nice into every child at any depth, through setsid, env -i and system programs; only root lowers it.</td><td><code>spawnSession</code>, <code>SESSION_NICE = 11</code>, <code>agentNice</code> in <code>lib/runner.mjs</code>; used in <code>lib/runner.mjs</code> (jobs), <code>lib/rnd.mjs</code> (R&amp;D, Setup, Main agent), <code>lib/doctor.mjs</code> (main orch)</td></tr>
     <tr><td>Git and ship marked</td><td>The engine's own git (add, commit, tag, push, status) and the ship command (<code>sh -c</code>) run under <code>/usr/bin/nice -n 11</code>, so hooks, <code>core.fsmonitor</code> and <code>package.json</code> scripts carry the mark. Output goes through temp files, so a hook that leaves a process behind cannot hold the engine on a pipe. A tokenless decision from them is refused; the commit still happens.</td><td><code>execMarked(bin, args, opts)</code> in <code>lib/runner.mjs</code>, <code>git()</code> in <code>lib/git.mjs</code></td></tr>
-    <tr><td>Mark off</td><td>Nice stops at 20, so an engine at nice 10 or more cannot mark its agents. It writes once at start <code>agent mark off: engine runs at nice N; restart orch at normal priority</code> to <code>engine.log</code>, refuses every tokenless R&amp;D decision, and carries <code>markOff: true</code> in <code>/api/state</code>; the page shows "Restart orch at normal priority to decide R&amp;D messages."</td><td><code>markOff()</code>, <code>NICE_TOP</code> 20 in <code>lib/runner.mjs</code></td></tr>
-    <tr id="owner-rule"><td>Who is the owner</td><td><code>originOf</code> reads the sender's nice from <code>ps</code>: nice at or above min(engine nice + 11, 19) is an agent. The older marks stay (parent walk, a live session pid, a <code>JO_</code> key, the session's process group and session). A tokenless <code>lead.approve</code> or <code>lead.reject</code> from an agent, or from a sender not placed within 1 s, gets 400 <code>Only the owner can decide an R&amp;D message, on the page.</code> and a line in <code>engine.log</code>. The same rule guards <code>release.drop</code> and a new major (<code>project.update</code> major on a project with a release): the owner on the page (its own Origin) or a tokenless call from a terminal the owner opened. Any agent token, R&amp;D, the Main agent, the Setup Agent, the main orch (<code>x-jo-actor: main</code>), a process an agent session started or git and ship the engine ran get their own refusal text, with <code>engine.log</code> lines like <code>release.drop 1.1.0 refused: tokenless sender is agent</code> (also <code>is main</code>, <code>is not known within 1 s</code>, <code>is unmarked (agent mark off)</code>) and <code>project.update major &lt;id&gt; refused: tokenless sender is ...</code>. Mark off refuses the owner too; the page says <code>Restart orch at normal priority to drop a release or set a new major.</code></td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
+    <tr><td>Mark off</td><td>Nice stops at 20, so an engine at nice 10 or more cannot mark its agents. It writes once at start <code>agent mark off: engine runs at nice N; restart orch at normal priority</code> to <code>engine.log</code>, refuses every tokenless R&amp;D decision, and carries <code>markOff: true</code> in <code>/api/state</code>; the page shows "Restart orch at normal priority to decide R&amp;D messages." No owner-test run starts: <code>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</code></td><td><code>markOff()</code>, <code>NICE_TOP</code> 20 in <code>lib/runner.mjs</code></td></tr>
+    <tr id="owner-rule"><td>Who is the owner</td><td><code>originOf</code> reads the sender's nice from <code>ps</code>: nice at or above min(engine nice + 11, 19) is an agent. The older marks stay (parent walk, a live session pid, a <code>JO_</code> key, the session's process group and session). A tokenless <code>lead.approve</code> or <code>lead.reject</code> from an agent, or from a sender not placed within 1 s, gets 400 <code>Only the owner can decide an R&amp;D message, on the page.</code> and a line in <code>engine.log</code>. The same rule guards <code>release.drop</code> and a new major (<code>project.update</code> major on a project with a release): the owner on the page (its own Origin) or a tokenless call from a terminal the owner opened. Any agent token, R&amp;D, the Main agent, the Setup Agent, the main orch (<code>x-jo-actor: main</code>), a process an agent session started or git and ship the engine ran get their own refusal text, with <code>engine.log</code> lines like <code>release.drop 1.1.0 refused: tokenless sender is agent</code> (also <code>is main</code>, <code>is not known within 1 s</code>, <code>is unmarked (agent mark off)</code>) and <code>project.update major &lt;id&gt; refused: tokenless sender is ...</code>. Mark off refuses the owner too; the page says <code>Restart orch at normal priority to drop a release or set a new major.</code> Turning <code>ownerTests</code> on or off follows the same rule. Every process of an owner-test run, at any depth and also after the run ended, is an agent to the live engine (tracked by process, not by nice: <a href="agents-at-runtime.html#run-owner-check">Agents at runtime</a>).</td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
   </table>
   <p>The owner's own terminal stays the owner: zsh runs background jobs 5 nicer and <code>nice</code> adds 10, both under 11.
   An owner process niced 11 or more above the engine reads as an agent (refused, the safe side). A decision handed to

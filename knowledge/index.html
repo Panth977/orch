@@ -25,16 +25,16 @@
   <h2>Today, in one table</h2>
   <table>
     <tr><th>What</th><th>Where</th></tr>
-    <tr><td>Version</td><td><code>1.5.0</code> in <code>package.json</code> (the only place that holds it; <code>test/answer-rules.test.mjs</code> checks it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags: <code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>, <code>v1.2.8</code>, <code>v1.2.9</code>, <code>v1.2.10</code>, <code>v1.3.3</code>, <code>v1.4.0</code> (on GitHub), then <code>v1.5.0</code>, pushed with its Product Knowledge commit. A patch of an older minor (1.2.10) never lowers <code>package.json</code>. A failed release and its patches get one tag, at achievement: no tag for 1.2.4, 1.2.5, 1.2.7 (achieved through <code>v1.2.9</code>) or for 1.3.0, 1.3.1, 1.3.2 (achieved through <code>v1.3.3</code>).</td></tr>
-    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1 to 1.0.3; 1.1.0 "Safe and clean 1.0" and its patch 1.1.1; 1.2.0 "A better-looking page and R&amp;D messages" and its patches 1.2.1 to 1.2.10; 1.3.0 "One Send and live agents" and its patches 1.3.1 to 1.3.3; 1.4.0 "Drop a release and a new major"; 1.5.0 "QAQC grades only real failures". Achieved: 1.0.3, 1.1.1, 1.2.3, 1.2.6, 1.2.8 "Patch of 1.2.6" (a version of its own), 1.2.9 "Patch of 1.2.7" (which also achieves 1.2.7, the setup gate), 1.2.10 "Patch of 1.2.9" (paused agents read Paused), 1.3.3 "Patch of 1.3.2", which achieves the whole 1.3.0 to 1.3.2 chain, 1.4.0 and 1.5.0 (passed first time, no patch). 1.4.0 QAQC: 4 aspects pass (product expectation, UI and look, security, code review and build), 0 failures, 3 minors (build <code>cca6488</code>). 1.5.0 QAQC: both aspects pass (behaviour, security), 0 real failures, 5 minor findings F164 to F168 (2 tidiness, 2 docs, 1 cosmetic; build <code>6779dec</code>). Next on the roadmap (8 releases): 1.6.0 (an owner-test runner, <code>jo owner-test run</code>, owner C175) and 1.7.0 (QAQC modes Quick, Normal, Full and a status file <code>ORCH_HOME/status.md</code>, owner C105; it may run fewer aspects by mode). Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
+    <tr><td>Version</td><td><code>1.6.3</code> in <code>package.json</code> (the only place that holds it; <code>test/answer-rules.test.mjs</code> checks it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags: <code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>, <code>v1.2.8</code>, <code>v1.2.9</code>, <code>v1.2.10</code>, <code>v1.3.3</code>, <code>v1.4.0</code>, <code>v1.5.0</code> (on GitHub), then <code>v1.6.3</code>, tagged at achievement and pushed with the 1.6.3 Product Knowledge commit. A patch of an older minor (1.2.10) never lowers <code>package.json</code>. A failed release and its patches get one tag, at achievement: no tag for 1.2.4, 1.2.5, 1.2.7 (achieved through <code>v1.2.9</code>) or for 1.3.0, 1.3.1, 1.3.2 (achieved through <code>v1.3.3</code>) or for 1.6.0, 1.6.1, 1.6.2 (achieved through <code>v1.6.3</code>).</td></tr>
+    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1 to 1.0.3; 1.1.0 "Safe and clean 1.0" and its patch 1.1.1; 1.2.0 "A better-looking page and R&amp;D messages" and its patches 1.2.1 to 1.2.10; 1.3.0 "One Send and live agents" and its patches 1.3.1 to 1.3.3; 1.4.0 "Drop a release and a new major"; 1.5.0 "QAQC grades only real failures"; 1.6.0 "Owner-test runner" and its patches 1.6.1 to 1.6.3. Achieved: 1.0.3, 1.1.1, 1.2.3, 1.2.6, 1.2.8 "Patch of 1.2.6" (a version of its own), 1.2.9 "Patch of 1.2.7" (which also achieves 1.2.7, the setup gate), 1.2.10 "Patch of 1.2.9" (paused agents read Paused), 1.3.3 "Patch of 1.3.2", which achieves the whole 1.3.0 to 1.3.2 chain, 1.4.0 and 1.5.0 (passed first time, no patch), and 1.6.3 "Patch of 1.6.2", which achieves the whole 1.6.0 to 1.6.3 chain. 1.4.0 QAQC: 4 aspects pass (product expectation, UI and look, security, code review and build), 0 failures, 3 minors (build <code>cca6488</code>). 1.5.0 QAQC: both aspects pass (behaviour, security), 0 real failures, 5 minor findings F164 to F168 (2 tidiness, 2 docs, 1 cosmetic; build <code>6779dec</code>). 1.6.x QAQC: 1.6.0 failed both aspects (build <code>2a84ad0</code>), 1.6.1 failed both (<code>bd5fe37</code>), 1.6.2 failed behaviour and passed security (<code>01a014b</code>); 1.6.3 passed both, 0 real failures, 1 docs minor F185 (build <code>2aff03c</code>). Next on the roadmap (8 releases): 1.7.0 (QAQC modes Quick, Normal, Full and a status file <code>ORCH_HOME/status.md</code>, owner C105; it may run fewer aspects by mode). Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
     <tr><td>Stack</td><td>Node.js 20+ ESM, standard library only, no build step. One vendored library: Excalidraw in <code>web/vendor/excalidraw</code>.</td></tr>
-    <tr><td>Tests</td><td>54 files in <code>test/</code> (53 in 1.4.0). On the 1.5.0 build <code>6779dec</code>, <code>npm test</code> inside an agent session (nice 11, agent mark off): 569 tests, 556 pass, 2 fail, 11 skipped (the agent-mark owner cases); the 2 fails are the <code>test/qaqc-grading.test.mjs</code> order race F164 (the G5 case expects the behaviour verdict before security), the file alone passes 6 of 6. T1 measured 569 tests, 558 pass, 0 fail, 11 skipped at nice 11. No normal-priority whole run was reported for 1.5.0. New in 1.5.0: <code>test/qaqc-grading.test.mjs</code> (16 cases: the rules, and a scratch engine with real tokens over HTTP and <code>jo</code>, two QAQC stand-ins). Under heavy load a few pass alone but can fail once in the whole suite (setup-from N4-N6, the lead-message approve with its 1 s sender lookup, frame-limit F1, settings-routing:65 and other owner-call tests inside agent sessions). An agent's <code>JO_*</code> and <code>ORCH_HOME</code> are cleared before every test file by <code>test/test-env.mjs</code>. (570 in 1.4.0 at normal priority, 503 in 1.3.3, 480 in 1.2.9, 333 in 1.2.3.)</td></tr>
+    <tr><td>Tests</td><td>59 <code>test/*.test.mjs</code> files, 64 files in <code>test/</code>. The gate is the whole <code>npm test</code> at normal priority (nice 0, not an agent session) on a clean git archive of the build commit. On the 1.6.3 build <code>2aff03c</code>, 3 of 3 runs: 662 tests, 661 pass, 0 fail, 1 skipped by design (the agent-mark-off case), 0 stand-ins left. New in 1.6.x: <code>test/owner-test.test.mjs</code>, <code>test/owner-test-confine.test.mjs</code> (macOS only, skipped elsewhere with a reason), <code>test/page-owner-test.test.mjs</code>, <code>test/story-facts.test.mjs</code>, <code>test/fake-plan.test.mjs</code> (the stand-ins' plan lock in <code>test/fake-claude.mjs</code>). Inside an agent session (nice 11) the owner-check cases skip, so it is not the gate. Under heavy load a few pass alone but can fail once in the whole suite (setup-from N4-N6, the 1 s sender lookup approve, frame-limit F1, settings-routing:65 in agent sessions); they are not failures unless one fails alone 3 of 3. An agent's <code>JO_*</code> and <code>ORCH_HOME</code> are cleared before every test file by <code>test/test-env.mjs</code>. (647 in 1.6.1, 570 in 1.4.0 at normal priority, 503 in 1.3.3, 480 in 1.2.9, 333 in 1.2.3.)</td></tr>
     <tr><td>Process</td><td>One engine process (<code>lib/engine.mjs</code>) serves every page on port 4790 (http) and 4791 (https) and ticks every project.</td></tr>
     <tr><td>Address</td><td>The secure name <code>https://&lt;secure name&gt;:4791/</code> (the machine's Tailscale name, set in <code>tailscaleCert</code>): <code>jo url</code> prints it first; any other address shows a banner.</td></tr>
     <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, orch-wide settings in <code>config.json</code>, never in the code folder.</td></tr>
     <tr><td>Users</td><td>The owner (on the page, by phone or desktop, online or offline) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
     <tr><td>Docs</td><td><code>docs/</code>: a static site served at <code>/docs/</code>, the reference for every command, route and setting.</td></tr>
-    <tr><td>History</td><td>37 commits on <code>main</code> (38 with the 1.5.0 Product Knowledge commit). On GitHub (<code>origin/main</code>) up to <code>e63ae97</code>, the 1.4.0 Product Knowledge commit, with tags up to <code>v1.4.0</code>. Local, not yet pushed: 1.5.0 <code>6779dec</code>; the lead pushes it with the <code>v1.5.0</code> tag and the Product Knowledge commit. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
+    <tr><td>History</td><td>42 commits on <code>main</code> (43 with the 1.6.3 Product Knowledge commit). On GitHub (<code>origin/main</code>) up to <code>0616aac</code>, the 1.5.0 Product Knowledge commit, with tags up to <code>v1.5.0</code>. Local, not yet pushed: 1.6.0 <code>2a84ad0</code>, 1.6.1 <code>bd5fe37</code>, 1.6.2 <code>01a014b</code>, 1.6.3 <code>2aff03c</code>; the lead pushes them with the <code>v1.6.3</code> tag and the Product Knowledge commit. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
     <tr><td>Commit identity</td><td>The lead's commits carry the orch-wide <code>commitAuthor</code> setting as author and committer (default <code>orch &lt;orch@noreply.invalid&gt;</code>), unless a repository has its own git email. This repository has the local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>); every commit from <code>f83e7e9</code> to <code>30fc94c</code> carries it. Commits on GitHub up to <code>ac5be57</code> keep their machine author.</td></tr>
   </table>
 
@@ -320,6 +320,54 @@
     <figcaption>1.5.0 in a release thread of the placeholder project Alpha: both aspect cards pass with 0 real failures, the QAQC lines name the findings that went to jo later, the lead's pass line counts them, and the first later item carries the filed title and why. No patch and no lessons job.</figcaption>
   </figure>
 
+  <h2>What 1.6.x added</h2>
+  <p>QAQC runs its owner-only test scripts itself with <code>jo owner-test</code>: at normal priority, on a copy of the build,
+  in a closed run folder, instead of asking the owner in the room. Off by default; the owner turns it on once in home
+  Settings &gt; Owner-test runner (macOS only).</p>
+  <table>
+    <tr><th>Item</th><th>What the owner gets</th><th>Where</th></tr>
+    <tr><td><code>jo owner-test</code></td><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code> (only a QAQC agent of a release in QAQC, always its own release) runs one <code>.sh</code>, <code>.mjs</code> or <code>.js</code> script in the run's <code>build/</code>, waits, prints the last 200 log lines and one result line, and exits with the script's code: 0 passed, the script's code failed, 124 timed out, 125 stopped. <code>jo owner-test list</code> (every agent of the project, the main orch, the owner): newest first, up to 20, <code>OT3  1.6.0  behaviour  gate.sh  passed  exit 0  4 min 12 s  18:04</code>. <code>jo owner-test log &lt;OTn&gt; [--tail N]</code>: QAQC agents and the owner only. Ids OT1, OT2, ... per project, never reused. Every other sender: "Only a QAQC agent can run an owner test."</td><td><code>lib/ownertest.mjs</code>, <code>lib/commands.mjs</code> ownerTest.*, <code>bin/jo.mjs</code>, <code>docs/cli.html</code> #owner-test, <code>docs/api.html</code></td></tr>
+    <tr><td>Off until the owner says so</td><td>The 19th orch-wide setting <code>ownerTests</code> (<code>on</code> | <code>off</code>, default <code>off</code>, in <code>ORCH_HOME/config.json</code>). Only the owner sets it, on the page or from their own terminal; everyone else gets "Only the owner can turn the owner-test runner on or off, on the page or from their own terminal." While off a run is refused: "The owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings &gt; Owner-test runner." Turning it off does not stop a running run.</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code>, <code>lib/home.mjs</code> settingsSet, <code>docs/config.html</code></td></tr>
+    <tr><td>Home Settings &gt; Owner-test runner</td><td>The 7th and last section of home Settings (<code>#/settings/owner-tests</code>): an Off / On switch, the limits line, and the last 5 runs over every project (click opens the release thread). Off to On asks first ("Turn on the owner-test runner?", Cancel focused, Turn on); On to Off at once. With the old engine the switch is disabled and the line says "Restart orch to use the owner-test runner."</td><td><code>web/settings.js</code>, <code>web/app.js</code>, <code>test/page-owner-test.test.mjs</code></td></tr>
+    <tr><td>Two walls</td><td>Wall 1, confinement (macOS <code>sandbox-exec</code>, never unconfined): loopback only and never the live engine's ports or 4790/4791; writes only inside the run folder; no reads of the owner's home, <code>ORCH_HOME</code> outside the run or any project; no launchctl, osascript, open, tmux or signals out; a run's <code>ps</code> lists only its own processes; no token in its environment. Wall 2, the owner check: to the live engine every process of a run, at any depth and after it ends, is an agent. An engine at nice 10 or more refuses runs.</td><td><code>lib/ownertest.mjs</code>, <code>lib/server.mjs</code>, <code>test/owner-test-confine.test.mjs</code></td></tr>
+    <tr><td>Limits</td><td>2 runs at a time and 10 waiting, orch-wide; 30 min by default (<code>--timeout</code> 1 to 60); script 1 MB; up to 10 <code>--with</code> files, 20 MB together; log 5 MB; run folder <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code> kept 7 days. A run stops when its release leaves QAQC or orch stops.</td><td><code>lib/ownertest.mjs</code>, <code>docs/api.html</code></td></tr>
+    <tr><td>One line in the thread</td><td>When a run ends, orch posts one line in the release thread, for example "Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s."; <code>jo show &lt;v&gt;</code> adds "Owner tests: OT3 passed, OT4 failed (exit 1), OT5 running". QAQC cites the run id in its finding; the result counts as proof like an owner terminal run.</td><td><code>lib/ownertest.mjs</code>, <code>bin/jo.mjs</code>, <code>roles/qaqc.md</code>, <code>skills/qaqc.md</code>, <code>templates/memory/qaqc.md</code></td></tr>
+    <tr><td>Carried fixes and steady stand-ins</td><td>The page's rule texts say only a real failure (broken, data or security) fails an aspect; the QAQC brief's code fence and memory line fixed; <code>jo story</code> facts fixed. The claude stand-ins share their plan through a rename-only lock, so the whole suite holds at nice 0 (3 of 3).</td><td><code>web/app.js</code>, <code>roles/qaqc.md</code>, <code>templates/memory/qaqc.md</code>, <code>test/fake-claude.mjs</code>, <code>test/fake-plan.test.mjs</code></td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk mock" style="width:100%;max-width:860px;height:auto;padding:0;display:flex;flex-direction:column;background:#0e1116;color:#e6e8eb">
+        <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid #2a313c">
+          <span>&#8801;</span><span style="color:#8a94a2">Home</span> / <span style="color:#8a94a2">Settings</span> / <b>Owner-test runner</b></div>
+        <div style="display:flex;min-height:260px">
+          <div style="flex:1;padding:10px 14px;line-height:1.6;border-right:1px solid #2a313c">
+            <b style="font-size:14px">Owner-test runner</b>
+            <span style="float:right;display:inline-flex;align-items:center;gap:6px"><span style="color:#8a94a2">Off</span><span style="display:inline-block;width:40px;height:22px;border-radius:11px;background:#f0a43c;position:relative"><span style="position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#1d1405"></span></span><b>On</b></span><br>
+            <span style="color:#8a94a2">Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</span><br>
+            <span style="font-size:12px;color:#8a94a2">2 at a time &middot; 30 min (up to 60) &middot; log 5 MB &middot; kept 7 days &middot; loopback only</span>
+            <div style="margin-top:8px;border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21;font-size:12px;line-height:1.8">
+              OT5 &middot; Alpha 1.0.1 &middot; gate.sh <span style="float:right;color:#f0a43c">running &middot; 2 min</span><br>
+              OT4 &middot; Alpha 1.0.1 &middot; cmp.mjs <span style="float:right;color:#e5604d">failed &middot; exit 1 &middot; 17:50</span><br>
+              OT3 &middot; Alpha 1.0.1 &middot; gate.sh <span style="float:right;color:#4cc38a">passed &middot; 4 min 12 s &middot; 18:04</span><br>
+              OT2 &middot; Beta 2.1.0 &middot; load.sh <span style="float:right;color:#e5604d">timed out &middot; 30 min &middot; 16:10</span></div></div>
+          <div style="flex:1;padding:10px 14px;line-height:1.6">
+            <span style="color:#8a94a2">Alpha</span> / <b>1.0.1</b> / Thread<br>
+            <span style="color:#8a94a2;font-size:12px">QAQC behaviour A440 &middot; 18:00</span><br>
+            Running the normal-priority gate as an owner test.<br>
+            <span style="color:#8a94a2;font-size:12px">orch &middot; 18:04</span><br>
+            Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s.
+            <div style="margin-top:8px;border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21;font-family:ui-monospace,monospace;font-size:11px;line-height:1.6">
+              $ jo owner-test run /tmp/A440/gate.sh --with /tmp/A440/cmp.sh<br>
+              OT3 started: gate.sh on 1.0.1 build 6779dec, limit 30 min.<br>
+              <span style="color:#8a94a2">... last 200 log lines ...</span><br>
+              OT3 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3<br>
+              $ jo owner-test list<br>
+              OT3  1.0.1  behaviour  gate.sh  passed  exit 0  4 min 12 s  18:04</div></div>
+        </div></div>
+    </div>
+    <figcaption>1.6.x on screen: home Settings &gt; Owner-test runner switched on, with its limits line and the last runs over every project, and in the placeholder project Alpha a release thread with the orch line a run posts when it ends, beside the <code>jo owner-test</code> output a QAQC agent sees.</figcaption>
+  </figure>
+
   <h2>The areas</h2>
   <div class="cards">
     <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, orch-wide settings.</a>
@@ -328,7 +376,7 @@
     <a class="card" href="cli-and-api.html"><b>CLI and API</b><code>jo</code>, the HTTP API, who may run what.</a>
     <a class="card" href="agents-at-runtime.html"><b>Agents at runtime</b>How claude runs, resumes, the room, the doctor, R&amp;D, how agents answer.</a>
     <a class="card" href="voice-and-offline.html"><b>Voice and offline</b>Read-aloud, voice notes, install, full offline, the outbox, https.</a>
-    <a class="card" href="build-test-and-ship.html"><b>Build test and ship</b>How orch itself is run, tested and released.</a>
+    <a class="card" href="build-test-and-ship.html"><b>Build test and ship</b>How orch itself is run, tested and released; the owner-test runner.</a>
     <a class="card" href="known-gaps.html"><b>Known gaps</b>What is missing or rough today.</a>
   </div>
 
@@ -337,9 +385,9 @@
     <li><b>The owner</b> creates a project (a repository), writes a feature in its Lead room, presses Start engine in the
     project's Settings &gt; Engine, answers forms, talks to agents that join the room, approves or rejects R&amp;D messages,
     sets orch-wide settings on home, reports bugs, drops a release it no longer wants, raises a project's major, tries each
-    achieved release, and reads what QAQC found but did not block on in <code>jo later</code>.</li>
+    achieved release, reads what QAQC found but did not block on in <code>jo later</code>, and turns the owner-test runner on or off in home Settings &gt; Owner-test runner (off by default).</li>
     <li><b>The agents</b> (product owner, task manager, developers, QAQC with one agent per aspect, behaviour and security,
-    main orch, R&amp;D, Main agent, Setup Agent) do the work through <code>jo</code>; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
+    main orch, R&amp;D, Main agent, Setup Agent) do the work through <code>jo</code>; QAQC runs its owner-only test scripts with <code>jo owner-test run</code> when the owner turned the runner on, and asks the owner in the room only when it is refused; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
   </ul>
 
   <h2>orch builds orch</h2>
@@ -347,15 +395,20 @@
   <code>lib/engine.mjs</code> from this repository. Node loads <code>lib/</code> once, so code changes take effect only when
   the owner restarts the engine; only the owner restarts it, the team never does. 1.4.0's restart happened: the live
   engine sends <code>releaseDrop</code>, so it runs <code>jo release drop</code>, a new major and <code>--flag=value</code>. A
-  restart is due again: 1.5.0 changed <code>lib/</code> (<code>lib/flow.mjs</code>, <code>lib/commands.mjs</code>,
-  <code>lib/prompts.mjs</code>, <code>lib/store.mjs</code>). The 1.5.0 O1 told the owner once, in the Lead room (C181) and
-  the 1.5.0 thread (M849): "Restart orch to load 1.5.0: in every project QAQC runs two aspects (behaviour, security) and
-  only real failures (broken, data, security) block; the rest goes to jo later. Nothing migrates. Reload every open orch
-  tab after the restart." <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read
-  live, per job or per request, so the 1.5.0 briefs (two aspects, the 8 kinds) and the page are already in use. Until the
-  restart the old engine grades with 1.4.0 rules (W1): it drops kind and repeats and keeps sev (the briefs say write sev on
-  every finding), files no later items, and a pass with minor findings still starts a lessons job. It graded 1.5.0 itself
-  that way: F164 to F168 are stored as sev minor with no kind. The owner's steps from the 1.4.0 note stay the owner's: on the project named in C137,
+  restart is due again: 1.6.0 to 1.6.2 changed <code>lib/</code> (new <code>lib/ownertest.mjs</code>, <code>lib/commands.mjs</code>,
+  <code>lib/engine.mjs</code>, <code>lib/server.mjs</code>, <code>lib/home.mjs</code>, <code>lib/settings.mjs</code>,
+  <code>lib/config.mjs</code>; 1.6.3 did not). Whether the owner restarted since 1.5.0 is not in the records, so this restart
+  may load 1.5.0 too. The 1.6.3 O1 told the owner once, in the main room (C223) and the 1.6.3 thread (M1013): "Restart orch
+  to load 1.6.3: QAQC can then run its owner-only test scripts itself, closed off from the network, your projects and orch
+  data. It stays off until you turn it on in home Settings &gt; Owner-test runner. This also loads 1.5.0 if orch was not
+  restarted since it shipped. Nothing migrates. Reload every open orch tab after the restart." After it, home
+  <code>/api/state</code> carries <code>ownerTestRunner: true</code> and <code>jo settings</code> lists 19 keys with
+  <code>ownerTests</code> off. <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read
+  live, per job or per request, so the 1.6.x briefs and the Settings section are already in use. Until the restart (W1) the
+  old engine answers <code>jo owner-test</code> with its unknown command refusal (exit 1), has 18 keys and sends no
+  <code>ownerTestRunner</code>: QAQC reads the refusal and asks the owner in the room as before, and home Settings shows the
+  section with a disabled switch and "Restart orch to use the owner-test runner." 1.5.0 grading (two aspects, kinds, later
+  filing) applies only once 1.5.0 is loaded. The owner's steps from the 1.4.0 note stay the owner's: on the project named in C137,
   <code>jo release drop 1.1.0 --why "..."</code>, <code>jo release drop 1.0.1 --why "..."</code>,
   <code>jo project update &lt;id&gt; --major 2</code>, Start engine; the next feature opens 2.0.0.</p>
 </main>

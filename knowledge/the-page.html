@@ -10,9 +10,9 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.5.0</p>
+  <p class="sub">Orch · The page · as of 1.6.3</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
-  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings, install and offline, the drawing editor; then in short.</p>
+  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings with the Owner-test runner, install and offline, the drawing editor; then in short.</p>
 
   <h2>Summary</h2>
   <table>
@@ -34,15 +34,17 @@
     <tr><td>Lead's thumbs-up</td><td>The lead takes a feature or bug with a thumbs-up mark under the owner's message (an SVG, "Lead: taken"), not a "Feature noted." text.</td><td><code>web/app.js</code>, <code>reactions</code> in <code>/api/state</code></td></tr>
     <tr><td>No autofill pop-up</td><td>Every text box carries the six no-autofill attributes, <code>web/draw.html</code> included.</td><td><code>web/*.js</code>, <code>web/*.html</code></td></tr>
     <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1; the checkbox tick in <code>--accent-ink</code>.</td><td><code>web/app.css</code></td></tr>
-    <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (18 orch-wide settings); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (19 orch-wide settings, the last section the Owner-test runner); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Setup gate</td><td>While a project's setup is open: the Setup Agent row in the Lead room's place, <code>#/chat</code> opens <code>#/setup</code>, the home card's second pill "needs setup", the switcher "Setting up"; a feature or bug to the lead is refused with one text.</td><td><code>fresh()</code> and <code>card()</code> in <code>web/app.js</code>, <code>setupOpen</code> in <code>/api/state</code></td></tr>
     <tr><td>Drop release</td><td>A "Drop release" button in the head of <code>#/r/&lt;v&gt;/doc</code> for a release from queued to knowledge; a dialog (a sheet under 820 px) asks why, then sends <code>release.drop</code>. Owner only; drawn only on a 1.4.0 <code>lib/</code> or later (<code>releaseDrop</code>).</td><td><code>openDrop</code> in <code>web/app.js</code>, <code>web/app.css</code>, <code>releaseDrop</code> in <code>/api/state</code></td></tr>
     <tr><td>A dropped release</td><td>DROPPED chip, muted title, a grey banner in its document head, one grey dock line, its agents "stopped"; left out of the roadmap head, the home card, the switcher and the badge.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Settings &gt; Major</td><td>Editable with no release, read only while a release is open, higher only with a confirm once every release is achieved, patched or dropped; the next release is N.0.0.</td><td><code>openMajor</code>, <code>nextVersion</code> in <code>web/app.js</code></td></tr>
-    <tr><td>QAQC views</td><td>For a release from 1.5.0 on, the QAQC group and <code>#/r/&lt;v&gt;/qaqc</code> hold two aspects, behaviour and security (<code>/q/behaviour</code>, <code>/q/security</code>); older releases keep the aspects they ran. An aspect card counts only real failures (broken, data, security): <code>realFail = f.real !== false</code>, so a cosmetic, tidiness, docs, target or repeat finding is not a failure there, and an older payload without <code>real</code> counts every failure. The <code>jo later</code> items QAQC files and the thread lines about them are drawn as any later item and thread line; there is no new view. Known gap: the team legend and the QAQC section still state the old rule (1.5.0 later L1).</td><td><code>web/app.js</code> (aspect card, <code>realFail</code>)</td></tr>
+    <tr><td>QAQC views</td><td>For a release from 1.5.0 on, the QAQC group and <code>#/r/&lt;v&gt;/qaqc</code> hold two aspects, behaviour and security (<code>/q/behaviour</code>, <code>/q/security</code>); older releases keep the aspects they ran. An aspect card counts only real failures (broken, data, security): <code>realFail = f.real !== false</code>, so a cosmetic, tidiness, docs, target or repeat finding is not a failure there, and an older payload without <code>real</code> counts every failure. The <code>jo later</code> items QAQC files and the thread lines about them are drawn as any later item and thread line; there is no new view. The team legend and the QAQC section state the same rule (since 1.6.0, <a href="#qaqc-texts">below</a>).</td><td><code>web/app.js</code> (aspect card, <code>realFail</code>)</td></tr>
+    <tr><td>Owner-test runner</td><td>The 7th and last home Settings section: one switch, Off by default, that lets QAQC run its owner-only test scripts itself (<code>jo owner-test</code>); owner only, a confirm dialog to turn it on; the last 5 runs over every project, live. <a href="#owner-tests">Below</a>.</td><td><code>web/settings.js</code>, <code>web/app.js</code>; <code>ownerTestRunner</code>, <code>ownerTestRuns</code> in home <code>/api/state</code></td></tr>
+    <tr><td>Owner test line</td><td>Each started owner-test run ends with one plain orch line in its release thread, "Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s."; no new view, rail entry or file chip.</td><td>Release thread <code>#/r/&lt;v&gt;/thread</code></td></tr>
   </table>
 
-  <h3>What 1.2.x to 1.5.0 added</h3>
+  <h3>What 1.2.x to 1.6.3 added</h3>
   <table>
     <tr><th>Release</th><th>On the page</th></tr>
     <tr><td>1.2.0</td><td>The redesign: tokens, one top bar, the sidebar order, the badge, the switcher divider, Settings &gt; Engine, the right rail, file chips and the lightbox, the form card, the R&amp;D approval card, motion.</td></tr>
@@ -57,6 +59,7 @@
     <tr><td>1.3.0 to 1.3.3</td><td>"One Send and live agents" with its patches, achieved at 1.3.3: the one-row composer with the split Send and its dropdown, no key sends, the growing box, the lead's thumbs-up, the Releases group by minor, no autofill pop-up, the tick colour, the inert closed drawer, 13 px heads, the agent-mark-off toast. 1.3.1 made the dropdown a sheet under 820 px and tied each row to its send; 1.3.2 kept focus in the box on a busy Send; 1.3.3 changed tests only.</td></tr>
     <tr><td>1.4.0</td><td>"Drop a release and a new major" (owner C137): the Drop release button and dialog, the dropped look everywhere, Settings &gt; Major with its states and confirm, "N more planned" with the real major and without dropped numbers (<code>web/app.js</code>, <code>web/app.css</code>; <code>web/settings.js</code> unchanged, Major lives in the project form). Pinned by <code>test/page-drop.test.mjs</code> (23 cases) and <code>test/releases-group.test.mjs</code>.</td></tr>
     <tr><td>1.5.0</td><td>"QAQC grades only real failures" (owner C95): the QAQC aspect card counts only real failures (<code>realFail</code> in <code>web/app.js</code>); new releases show two aspects, behaviour and security. Nothing else on the page changed.</td></tr>
+    <tr><td>1.6.0 to 1.6.3</td><td>"Owner-test runner" with its patches, achieved at 1.6.3: home Settings &gt; Owner-test runner (switch, confirm dialog, limits line, last runs) in <code>web/settings.js</code>; the release thread's "Owner test OT..." line; the corrected team legend and QAQC section texts (1.5.0 later L1) in <code>web/app.js</code>. <code>web/app.css</code> unchanged; 1.6.1 to 1.6.3 changed no page text. Pinned by <code>test/page-owner-test.test.mjs</code> (14 cases) and <code>test/home-settings.test.mjs</code> (seven sections, 19 keys).</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -89,10 +92,13 @@
     <tr><td><code>cids</code></td><td>The send ids (<code>cid</code>) of stored messages</td><td>Hides an outbox row only when its own send is stored: one row per frame</td></tr>
     <tr><td>Chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code></td><td>The lead's thumbs-up mark under the owner's message</td></tr>
     <tr><td>Chat item <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code></td><td>Where an owner message went</td><td>"To Developer A187", "To Product owner A51 · added to its request", the rerouted line</td></tr>
-    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."; a refused drop or major shows "Restart orch at normal priority to drop a release or set a new major."</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."; a refused drop or major shows "Restart orch at normal priority to drop a release or set a new major."; the Owner-test runner switch is disabled with "Restart orch at normal priority to use the owner-test runner."</td></tr>
     <tr><td><code>releaseDrop</code></td><td><code>true</code> at the top level beside <code>setupOpen</code>, only from a 1.4.0 <code>lib/</code></td><td>Draws "Drop release" and lets Settings &gt; Major move; absent (an older engine): no Drop control, Major reads "Fixed once a release exists"</td></tr>
     <tr><td>Release <code>stage: 'dropped'</code>, <code>dropped: { at, why, stage }</code></td><td>A dropped release: when (ISO), the reason, the stage it was in</td><td>The DROPPED chip, the doc head banner in browser time, the dock line</td></tr>
     <tr><td><code>setupOpen</code>, <code>running</code></td><td>Setup open; the running count</td><td>The setup gate; the badge and Settings &gt; Engine</td></tr>
+    <tr><td><code>ownerTestRunner</code> (home)</td><td><code>true</code>, only from a 1.6.0 <code>lib/</code> or later</td><td>Enables the Owner-test runner switch; absent: the switch is disabled with "Restart orch to use the owner-test runner."</td></tr>
+    <tr><td><code>ownerTestRuns</code> (home)</td><td>The last 5 runs over every project, newest first: <code>{ id, project, projectName, release, aspect, script, state, exit, queuedAt, startedAt, endedAt, timeoutMin }</code></td><td>The Last runs list; the page reads every field but <code>aspect</code> and <code>timeoutMin</code> (it also accepts <code>project</code> as <code>{ id, name }</code>); absent: no list</td></tr>
+    <tr><td><code>orch.settings.ownerTests</code> (home)</td><td><code>'on'</code> or <code>'off'</code> (default)</td><td>The switch's side</td></tr>
   </table>
 
   <h3>Times, the owner, names</h3>
@@ -223,12 +229,15 @@
     <tr><th>Nothing open</th><th>A patch building</th><th>The owner opened an older minor</th></tr>
     <tr>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
-        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 6 of 8</span></div>
-        <div>v <b>1.5.x</b> <span style="color:#8a94a2">QAQC grades only...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">QAQC grades only real...</span></div>
+        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 7 of 8</span></div>
+        <div>v <b>1.6.x</b> <span style="color:#8a94a2">Owner-test runner</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div style="padding-left:14px">&gt; <b>v3</b> <span style="color:#8a94a2">Patch of 1.6.2</span></div>
+        <div style="padding-left:14px">&gt; <b>v2</b> <span style="color:#8a94a2">Patch of 1.6.1</span></div>
+        <div style="padding-left:14px">&gt; <b>v1</b> <span style="color:#8a94a2">Patch of 1.6.0</span></div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">Owner-test runner</span></div>
+        <div>&gt; <b>1.5.x</b> <span style="color:#8a94a2">QAQC grades only...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
         <div>&gt; <b>1.4.x</b> <span style="color:#8a94a2">Drop a release...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div>&gt; <b>1.3.x</b> <span style="color:#8a94a2">...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="color:#8a94a2">2 more planned · 1.6.0 to 1.7.0</div>
+        <div style="color:#8a94a2">1 more planned · 1.7.0</div>
       </div></td>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
         <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 1 of 2</span></div>
@@ -577,6 +586,12 @@
   <p>Files: up to 12 chips, then "Show all N". Empty parts say so: "No files yet", "No one else here", "No agent yet", "No task list
   yet". "Files N" shows only on a view that draws a rail and always opens it. The composer sits at the bottom of the message column,
   never under the rail; a release thread has no composer.</p>
+  <p>A release thread also carries one orch line per started owner-test run, posted when the run ends (after an engine stop, at the
+  next start, once): "Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s." The other
+  endings read "... failed, exit 1 in 2 min 3 s.", "... timed out after 30 min.", "... stopped (1.6.0 left QAQC)." and "... failed (it
+  could not start).". It names no path and shows no log; it is a plain line (no view, rail entry or file chip). No line for a refusal
+  or a run stopped while queued. <code>jo show &lt;v&gt;</code> has the matching "Owner tests: OT3 passed, OT4 failed (exit 1), OT5
+  running".</p>
 
   <div class="mocks">
     <figure>
@@ -947,16 +962,24 @@
     <tr><td>The service worker caches a 70 MB page whole</td><td><code>web/sw.js</code></td></tr>
     <tr><td>On a phone a toast covers the Drop sheet's buttons for its 2.8 s (<code>.toast</code> z-index 99 over <code>.dlg-scrim</code> 80)</td><td><code>web/app.css</code></td></tr>
     <tr><td>The Drop reason box is 14 px on a phone, so iOS Safari zooms on focus (<code>.dlgfield</code> textarea)</td><td><code>web/app.css</code></td></tr>
-    <tr><td>The old QAQC rule is still written on the page: the team legend says Lessons "after every QAQC report", the QAQC section says "A fail or a major failure opens a patch"; only a real failure opens a patch and starts a lessons job (1.5.0 later L1, F167)</td><td><code>web/app.js:1269</code>, <code>web/app.js:1907</code></td></tr>
   </table>
   <p>More: <a href="known-gaps.html">Known gaps</a>.</p>
+
+  <h3 id="qaqc-texts">The QAQC rule in the team legend and the QAQC section</h3>
+  <p>Both texts state the rule the aspect card counts by (1.5.0 later L1, fixed in 1.6.0, <code>web/app.js</code>); "after every QAQC
+  report" and "major failure opens" are gone from the page.</p>
+  <table>
+    <tr><th>Place</th><th>Text</th></tr>
+    <tr><td>Team legend, Lessons</td><td>"Lessons: after a QAQC report with a real failure (broken, data or security), or a real owner bug."</td></tr>
+    <tr><td>QAQC section</td><td>"Only a real failure (broken, data or security) fails an aspect and opens a patch; the rest goes to jo later."</td></tr>
+  </table>
 
   <h2>Home (<code>/</code>) and home Settings</h2>
   <p>Home <code>#/projects</code> shows every project in the switcher's order: "Starred", a divider "Others", the rest; star and drag to
   order (dragging stays within its part). Each card has the logo badge, "3 agents working" when agents run, and what waits for the
   owner (a dropped release is skipped for the second pill); while a project's setup is open its second pill reads "needs setup" (<a href="#setup-gate">The setup gate on the page</a>). <code>#/projects/new</code> and <code>#/projects/&lt;id&gt;/edit</code> are the project form: name, repository, description, logo
   (Upload picture), colour, enabled, and the four project settings (Major as in <a href="#major">Settings &gt; Major</a>). <code>#/rnd/&lt;thread&gt;</code> are the Main agent threads.</p>
-  <p><code>web/settings.js</code> draws home Settings (<code>#/settings</code>, <code>#/settings/&lt;section&gt;</code>), sections in this
+  <p><code>web/settings.js</code> draws home Settings (<code>#/settings</code>, <code>#/settings/&lt;section&gt;</code>), seven sections in this
   order, each with an anchor. A field saves when it loses focus, on Enter, or at once for a switch or a choice; "Saved" shows beside it
   for 2 s. A value outside the rule shows the rule in red ("Between 1 and Agents at once (8). Not saved.") and nothing is stored. Saving
   goes through the home command <code>settings.set</code> (owner only) into <code>ORCH_HOME/config.json</code>; it applies from every
@@ -969,8 +992,90 @@
     <tr><td>Bell</td><td>Ring when the owner is needed (<code>bell</code>), Ring again every (<code>bellEveryMin</code>), Commit author (<code>commitAuthor</code>, <code>Name &lt;email&gt;</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>; "Used when a repository has no git email of its own.")</td></tr>
     <tr><td>Offline</td><td>Saved on this device, Save everything now, Clear saved media (<a href="voice-and-offline.html">Voice and offline</a>)</td></tr>
     <tr><td>Address</td><td>Read only: the secure name (or "None"), its certificate's end date, the http and https ports, how to set one up</td></tr>
+    <tr><td>Owner-test runner</td><td>One switch (<code>ownerTests</code>, Off by default) and the last runs (<a href="#owner-tests">below</a>)</td></tr>
   </table>
-  <p>18 orch-wide settings (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>); the same with <code>jo settings set</code>.</p>
+  <p>19 orch-wide settings (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>); the same with <code>jo settings set</code>. A restart is due to load
+  1.6.3: until then the live engine knows 18 (no <code>ownerTests</code>), sends no <code>ownerTestRunner</code>, and the section shows
+  "Restart orch to use the owner-test runner." with a disabled switch; nothing else on the page changes.</p>
+
+  <h3 id="owner-tests">Home Settings &gt; Owner-test runner (1.6.0)</h3>
+  <p>The 7th and last section, after Commit author, anchor <code>#/settings/owner-tests</code>. One switch, <b>Off</b> by default: when On,
+  a QAQC agent of a release in QAQC runs its owner-only test scripts itself with <code>jo owner-test run</code>, at normal priority in a
+  closed run folder, instead of asking the owner in the room (<a href="cli-and-api.html">CLI and API</a>). Only the owner may turn it on or
+  off, on the page or from a terminal they opened (the rule of a release drop); turning it off does not stop a running run. The setting
+  is <code>ownerTests</code>, <code>on</code> or <code>off</code> in <code>ORCH_HOME/config.json</code>, sent with <code>settings.set</code>.</p>
+  <table>
+    <tr><th>Part</th><th>What it shows</th></tr>
+    <tr><td>Title and line</td><td>"Owner-test runner"; "Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room."</td></tr>
+    <tr><td>Switch</td><td>"Off" / "On"; 44 x 44 px hit area under 820 px (44 x 26 from 820); one Tab stop; Space toggles</td></tr>
+    <tr><td>Limits line</td><td>"2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only"</td></tr>
+    <tr><td>Off to On</td><td>A 480 px dialog (a sheet under 820 px): "Turn on the owner-test runner?", "QAQC agents of a release in QAQC can then run test scripts at normal priority on a copy of the build, with no network beyond this machine's loopback and no access to your projects or orch data. To orch they stay agents."; Cancel (focused first) and "Turn on". Escape or Cancel send nothing; Turn on sends <code>settings.set ownerTests on</code> once, toast "Owner-test runner on"</td></tr>
+    <tr><td>On to Off</td><td>At once, no dialog; toast "Owner-test runner off"</td></tr>
+    <tr><td>While the answer is out</td><td>The switch shows the new side and ignores presses; a refusal puts it back and toasts the refusal text (for anyone else: "Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.")</td></tr>
+    <tr><td>Last runs</td><td>Up to 5 over every project, newest first by when queued: "OT3 · Alpha 1.6.0 · gate.sh" and its state; a click opens <code>/p/&lt;id&gt;/#/r/&lt;v&gt;/thread</code>; live within 2 s, no reload</td></tr>
+  </table>
+  <table>
+    <tr><th>Run state</th><th>Words</th><th>Colour</th></tr>
+    <tr><td>queued</td><td>"waiting for a place"</td><td><code>--warn</code></td></tr>
+    <tr><td>running</td><td>"running · 2 min"</td><td><code>--accent</code></td></tr>
+    <tr><td>passed</td><td>"passed · 4 min 12 s · 18:04"</td><td><code>--ok</code></td></tr>
+    <tr><td>failed</td><td>"failed · exit 1 · 17:50"</td><td><code>--bad</code></td></tr>
+    <tr><td>timed-out</td><td>"timed out · 30 min · 16:10"</td><td><code>--bad</code></td></tr>
+    <tr><td>stopped</td><td>"stopped · 15:02"</td><td><code>--text3</code></td></tr>
+    <tr><td>none</td><td>"No owner-test runs yet."</td><td><code>--text3</code></td></tr>
+  </table>
+  <table>
+    <tr><th>Section state</th><th>Switch</th><th>Line</th></tr>
+    <tr><td>Before the first payload</td><td>Not drawn</td><td>"Loading..."</td></tr>
+    <tr><td>Old engine (no <code>ownerTestRunner</code>; the live engine until the owner restarts it)</td><td>Disabled, shows the stored value</td><td>"Restart orch to use the owner-test runner."</td></tr>
+    <tr><td>Offline</td><td>Disabled</td><td>"Needs orch to be running"</td></tr>
+    <tr><td>Agent mark off (<code>markOff: true</code>)</td><td>Disabled</td><td>"Restart orch at normal priority to use the owner-test runner."</td></tr>
+    <tr><td>No <code>ownerTestRuns</code> field</td><td>As its state</td><td>The runs list is not drawn</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="font-size:14px;font-weight:600">Owner-test runner</div>
+        <div style="color:#8a94a2">Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</div>
+        <div style="display:flex;align-items:center;gap:8px;margin:8px 0">
+          <span style="display:inline-block;width:40px;height:22px;border-radius:11px;background:#f0a43c;position:relative"><span style="position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#1d1405"></span></span><span>On</span>
+        </div>
+        <div style="color:#8a94a2;font-size:11px">2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only</div>
+        <div style="margin-top:8px;border-top:1px solid #2a313c;padding-top:6px">
+          <div>OT5 · Alpha 1.6.0 · gate.sh <span style="float:right;color:#f0a43c">running · 2 min</span></div>
+          <div>OT2 · Beta 0.3.0 · load.mjs <span style="float:right;color:#f2c14e">waiting for a place</span></div>
+          <div>OT4 · Alpha 1.6.0 · gate.sh <span style="float:right;color:#4cc38a">passed · 4 min 12 s · 18:04</span></div>
+          <div>OT3 · Alpha 1.6.0 · cmp.sh <span style="float:right;color:#e5484d">failed · exit 1 · 17:50</span></div>
+          <div>OT1 · Beta 0.3.0 · gate.sh <span style="float:right;color:#8a94a2">stopped · 15:02</span></div>
+        </div>
+      </div>
+      <figcaption>On, with runs: the switch, the limits line and the last 5 runs over every project, each in its state colour.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:300px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="font-size:14px;font-weight:600">Owner-test runner</div>
+        <div style="display:flex;align-items:center;gap:8px;margin:8px 0">
+          <span style="display:inline-block;width:40px;height:22px;border-radius:11px;background:#2a313c;position:relative"><span style="position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#8a94a2"></span></span><span>Off</span>
+        </div>
+        <div style="color:#8a94a2">No owner-test runs yet.</div>
+        <div style="margin-top:10px;border-top:1px solid #2a313c;padding-top:6px;opacity:.6">
+          <span style="display:inline-block;width:40px;height:22px;border-radius:11px;background:#2a313c;vertical-align:middle"></span> Off
+          <div style="color:#8a94a2">Restart orch to use the owner-test runner.</div>
+        </div>
+      </div>
+      <figcaption>Off by default, no runs; below it the same section on an engine not restarted since 1.6.0: disabled.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:360px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="background:#1b212a;border:1px solid #2a313c;border-radius:10px;padding:12px">
+          <div style="font-size:14px;font-weight:600">Turn on the owner-test runner?</div>
+          <div style="color:#c9ced6;margin:6px 0 10px">QAQC agents of a release in QAQC can then run test scripts at normal priority on a copy of the build, with no network beyond this machine's loopback and no access to your projects or orch data. To orch they stay agents.</div>
+          <div style="text-align:right"><span style="border:2px solid #f0a43c;border-radius:6px;padding:3px 10px">Cancel</span> <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:4px 10px">Turn on</span></div>
+        </div>
+      </div>
+      <figcaption>Off to On asks once; Cancel has the focus first. On to Off needs no dialog.</figcaption>
+    </figure>
+  </div>
 
   <h2>Install, the banner, offline</h2>
   <p><code>web/install.js</code> draws <b>Install orch</b> at the bottom of the home sidebar; <code>web/manifest.webmanifest</code> names the

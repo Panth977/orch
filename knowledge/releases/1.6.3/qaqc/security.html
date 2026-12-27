@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.3 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.6.3 QAQC: Security</h1>
+  <p class="sub">Build commit <code>2aff03c57</code> · checked 2026-12-27 on <code>git archive 2aff03c57</code> · agent session, nice 11, load 30-90 · no owner run needed (W1)</p>
+
+  <iframe class="video" title="Video: 1.6.3 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What was scanned, how the changed tests were fenced in, and the verdict.</p>
+
+  <h2>Result: pass, 0 real failures, 0 findings</h2>
+  <p>Every new or changed file of the build and its 4 video packs are clean against every earlier QAQC names file. The changed tests pass inside a sandbox that denies the network, any write under the home folder and any read of the live orch data. The new lock and FAKE_PLAN_RACE_MS work only inside the test's own plan folder. 1.6.2 G1 and G2 stand (M994) and were not graded again.</p>
+  <table>
+    <tr><th>Row</th><th>Checks</th><th>Passed</th><th>Real failures</th><th>Not blocking</th></tr>
+    <tr><td>Privacy: changed files</td><td>16 files, commit message, 4 unpushed commits' authors</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>Privacy: video packs</td><td>4 packs decoded: 8 tsvg, 4 captions, 94 voice clips transcribed</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>Tests reach no live data, ports, secrets</td><td>sandboxed run of the 2 changed test files, control probe, secrets grep</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>Race knob and lock stay in the plan folder</td><td>code review of test/fake-claude.mjs, who reads the env names</td><td>all</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="Scan counts: 16 files, 4 packs, 94 voices, 131 patterns, 0 real hits.">
+    <g font-size="14">
+      <text x="10" y="22">Privacy scan of the build (counts)</text>
+      <rect x="10" y="34" width="160" height="18" fill="currentColor" opacity="0.6"/><text x="320" y="48">changed files scanned: 16</text>
+      <rect x="10" y="58" width="300" height="18" fill="currentColor" opacity="0.6"/><text x="320" y="72">voice clips transcribed: 94 (4 packs)</text>
+      <rect x="10" y="82" width="2" height="18" fill="currentColor"/><text x="320" y="96">real hits: 0 of 131 patterns</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>P1 names in the 16 changed files (text outside packs)</td><td>0 hits</td><td>0 real; docs/config.html example placeholders and the default commit address only, on unchanged lines</td><td>yes</td><td>-</td></tr>
+    <tr><td>P2 names in decoded packs (main.tsvg, source.tsvg say lines, captions vtt)</td><td>0 hits</td><td>0 real; standing list only (player library address, About link, font name) in all 4 packs; 4 "IP-like" matches are SVG path digits of the player icon</td><td>yes</td><td>-</td></tr>
+    <tr><td>P3 pictures in packs</td><td>0 hits</td><td>0 pictures inside the 4 packs</td><td>yes</td><td>-</td></tr>
+    <tr><td>P4 voices (whisper-cli small.en, ffmpeg 16 kHz)</td><td>0 hits</td><td>94 clips, 984 words, 0 hits</td><td>yes</td><td>-</td></tr>
+    <tr><td>P5 commit message and unpushed history</td><td>no real name, login, email</td><td>4 commits origin/main..main, author and committer orch &lt;orch@noreply.invalid&gt;; message 0 hits</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 secrets in changed non-pack files</td><td>0</td><td>0 matches for API keys, private keys, Bearer, JO_TOKEN values</td><td>yes</td><td>-</td></tr>
+    <tr><td>S2 changed tests reach no ~/.orch, no 4790/4791, no network</td><td>pass inside the fence</td><td>test/fake-plan.test.mjs 9/9, test/answer-rules.test.mjs 12/12 under sandbox-exec (deny network*, deny write under home, deny read of ~/.orch), HOME and TMPDIR in /tmp/a488</td><td>yes</td><td>-</td></tr>
+    <tr><td>S2c control: the fence really denies</td><td>3 denials</td><td>home write EPERM, ~/.orch read EPERM, connect 127.0.0.1:4790 EPERM</td><td>yes</td><td>-</td></tr>
+    <tr><td>S3 nothing left after the run</td><td>empty TMPDIR, 0 stand-ins</td><td>TMPDIR empty, 0 processes from the build left</td><td>yes</td><td>-</td></tr>
+    <tr><td>S4 lock paths</td><td>only the plan's own folder</td><td>every path is <code>${file}.locks</code>/(free, held.&lt;u&gt;, commit.&lt;u&gt;, new.&lt;u&gt;) or the plan itself (test/fake-claude.mjs:55-105); names from readdir match <code>^(held|commit)\.\d+\.\d+\.[0-9a-z]+$</code> before use</td><td>yes</td><td>-</td></tr>
+    <tr><td>S5 FAKE_PLAN_RACE_MS and FAKE_PLAN_HOLD bounded, tests only</td><td>read only by the stand-in</td><td>whole ms, 5000 and 600000 caps (fake-claude.mjs:45-48); only test/fake-claude.mjs and test/fake-plan.test.mjs name them; no lib, bin, web, roles, skills, templates change</td><td>yes</td><td>-</td></tr>
+    <tr><td>S6 signals</td><td>no signal to foreign processes</td><td>stale check is <code>process.kill(pid, 0)</code> (probe only); the test kills only children it spawned (fake-plan.test.mjs:140, 187); JO_* stripped from children's env (:18)</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li>Names: 37 earlier QAQC names files merged with today's login, computer and host names, LAN and Tailscale addresses, home path and all 19 project ids and names: 131 patterns (<code>/tmp/a488/names.txt</code>, not committed).</li>
+    <li>Scan: <code>/tmp/a484/s/scan.mjs</code> over the archive's 16 changed files, packs decoded from their base64 data; voices with <code>/tmp/a488/s/asr.sh</code>.</li>
+    <li>Fence: <code>/tmp/a488/s/sbx.sh</code> with profile <code>/tmp/a488/s/deny.sb</code>.</li>
+    <li>Not counted (standing list, 1.0.2, 1.3.1 P1a, 1.6.2 G6): the TSVG player library address, About/libBase link, font name, offline hint line.</li>
+  </ul>
+
+  <h2>Failures</h2>
+  <p>None.</p>
+</main>
+</body>
+</html>
