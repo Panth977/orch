@@ -19,26 +19,62 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The plan is shared by every stand-in of a test (8 QAQC stand-ins of 4 projects in qaqc-grading): each takes its step
-// under a lock and writes the plan back through a temp file and a rename, so no reader ever sees a half-written file
-// and no two take the same step. Before 1.6.2 they read, shifted and writeFileSync'd it with neither, and two at once
-// tore it: 26 run logs ended in a JSON SyntaxError and every QAQC stand-in crashed 4 times (1.6.1 F178).
-// The lock is <plan>.lock, made with O_EXCL and holding the holder's pid; a lock whose holder is gone, or older than
-// STALE_MS, is taken over. Every read and lock is retried until FAKE_PLAN_WAIT_MS (default 60 s), then the stand-in
-// fails with one line naming the plan. Tests that change the plan while stand-ins run use updatePlan too.
+// under a lock and writes the plan back through a rename, so no reader ever sees a half-written file and no two take
+// the same step. Before 1.6.2 they read, shifted and writeFileSync'd it with neither, and two at once tore it: 26 run
+// logs ended in a JSON SyntaxError and every QAQC stand-in crashed 4 times (1.6.1 F178).
+// The lock is one token file inside the folder <plan>.locks, moved only by rename, which either moves the very file it
+// names or fails: "free" while nobody holds it, "held.<u>" while a stand-in holds it, "commit.<u>" while its new plan
+// (new.<u> in the same folder) goes in. <u> is pid.time.random, unique to one take and never used again. A take renames
+// free to held.<u>; the holder writes new.<u>, renames held.<u> to commit.<u> (its commit point), renames new.<u> over
+// the plan and commit.<u> back to free. A token whose holder pid is gone, or older than STALE_MS, is taken over by
+// renaming exactly that name back to free (a commit is first finished: new.<u> goes over the plan). So a takeover moves
+// only the token it judged stale, never one made after it: 1.6.2 read the holder pid of <plan>.lock, later saw it gone
+// and unlinked whatever <plan>.lock was there by then, a lock a live stand-in had just made, so two held it and the 64
+// step case lost steps in 2 of 40 runs (1.6.2 F184). A holder that was taken over finds its held.<u> gone at its commit
+// rename, writes nothing and tries again. The folder is made once, with its free token inside, under a temp name and
+// renamed in whole. Every read and lock is retried until FAKE_PLAN_WAIT_MS (default 60 s), then the stand-in fails with
+// one line naming the plan. Tests that change the plan while stand-ins run use updatePlan too.
+// Tests only: FAKE_PLAN_RACE_MS (whole ms 0 to 5000, else 0) pauses inside a takeover, after the stand-in has read a
+// holder's token name and before it judges that holder and takes the token over: the whole span F184 lay in (a pause
+// only after the alive check almost never meets a dead holder, so it hid the 1.6.2 bug: 3 of 3 runs passed);
+// FAKE_PLAN_HOLD "take:<ms>" or "commit:<ms>" (ms 0 to 600000) pauses while holding the lock (after the take, or after
+// the commit rename) so a test can kill a holder there.
 const STALE_MS = 10_000;
 const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const wholeMs = (v, max) => (/^\d{1,7}$/.test(v ?? '') && Number(v) <= max ? Number(v) : 0);
+const RACE_MS = wholeMs(process.env.FAKE_PLAN_RACE_MS, 5000);
+const HOLD = /^(take|commit):(\d{1,7})$/.exec(process.env.FAKE_PLAN_HOLD ?? '');
+const hold = (at) => { if (HOLD?.[1] === at) nap(wholeMs(HOLD[2], 600_000)); };
+const gone = (e) => { if (e.code !== 'ENOENT') throw e; };
 export class PlanError extends Error {}
-function lock(file, deadline) {
-  const lk = `${file}.lock`;
+let takes = 0;
+const LOADED = Date.now();
+
+function lockDir(file) {
+  const dir = `${file}.locks`;
+  if (fs.existsSync(dir)) return dir;
+  const tmp = `${dir}.${process.pid}.${Math.random().toString(36).slice(2)}.new`;
+  fs.mkdirSync(tmp);
+  fs.writeFileSync(path.join(tmp, 'free'), '');
+  try { fs.renameSync(tmp, dir); } catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); if (e.code !== 'EEXIST' && e.code !== 'ENOTEMPTY') throw e; }
+  return dir;
+}
+// Takes the token; returns its <u>.
+function take(file, dir, deadline) {
   for (;;) {
-    try { const fd = fs.openSync(lk, 'wx'); fs.writeSync(fd, String(process.pid)); fs.closeSync(fd); return lk; } catch (e) { if (e.code !== 'EEXIST') throw e; }
-    try {
-      const pid = Number(fs.readFileSync(lk, 'utf8'));
-      const age = Date.now() - fs.statSync(lk).mtimeMs;
-      if ((pid > 0 && !alive(pid)) || age > STALE_MS) { fs.unlinkSync(lk); continue; }
-    } catch {} // gone meanwhile, or not yet written: try again
-    if (Date.now() > deadline) throw new PlanError(`could not lock ${lk}`);
+    const u = `${process.pid}.${Date.now()}.${(++takes).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    try { fs.renameSync(path.join(dir, 'free'), path.join(dir, `held.${u}`)); return u; } catch (e) { gone(e); }
+    for (const name of fs.readdirSync(dir)) {
+      const m = /^(held|commit)\.((\d+)\.(\d+)\.[0-9a-z]+)$/.exec(name);
+      if (!m || (Number(m[3]) === process.pid && Number(m[4]) >= LOADED)) continue; // its own live take; an older one is a reused pid's
+      if (RACE_MS) nap(RACE_MS);
+      if (alive(Number(m[3])) && Date.now() - Number(m[4]) <= STALE_MS) continue;
+      if (m[1] === 'commit') try { fs.renameSync(path.join(dir, `new.${m[2]}`), file); } catch (e) { gone(e); }
+      try { fs.renameSync(path.join(dir, name), path.join(dir, 'free')); } catch (e) { gone(e); continue; }
+      if (m[1] === 'held') try { fs.unlinkSync(path.join(dir, `new.${m[2]}`)); } catch {}
+    }
+    if (Date.now() > deadline) throw new PlanError(`could not lock ${file}`);
     nap(5 + Math.random() * 20);
   }
 }
@@ -48,19 +84,29 @@ function lock(file, deadline) {
 export function updatePlan(file, fn, waitMs = Number(process.env.FAKE_PLAN_WAIT_MS ?? 60_000)) {
   const deadline = Date.now() + waitMs;
   fs.statSync(file);
+  const dir = lockDir(file);
   for (;;) {
-    const lk = lock(file, deadline);
-    let st, err;
+    const u = take(file, dir, deadline);
+    const at = (k) => path.join(dir, `${k}.${u}`);
+    const free = () => { try { fs.renameSync(at('held'), path.join(dir, 'free')); } catch (e) { gone(e); } };
+    hold('take');
+    let st, err, r;
     try { st = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { err = e; }
-    try {
-      if (!err) {
-        const r = fn(st);
-        const tmp = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify(st));
-        fs.renameSync(tmp, file);
+    if (!err) {
+      try { r = fn(st); fs.writeFileSync(at('new'), JSON.stringify(st)); } catch (e) { free(); throw e; }
+      let lost = false;
+      try { fs.renameSync(at('held'), at('commit')); } catch (e) { gone(e); lost = true; }
+      if (!lost) {
+        hold('commit');
+        try { fs.renameSync(at('new'), file); } catch (e) { gone(e); } // gone: a stand-in that judged this commit stale put it in
+        try { fs.renameSync(at('commit'), path.join(dir, 'free')); } catch (e) { gone(e); }
         return r;
       }
-    } finally { try { fs.unlinkSync(lk); } catch {} }
+      try { fs.unlinkSync(at('new')); } catch {} // taken over as stale before the commit: nothing written, try again
+      if (Date.now() > deadline) throw new PlanError(`could not lock ${file}`);
+      continue;
+    }
+    free();
     if (err.code === 'ENOENT') throw err;
     if (Date.now() > deadline) throw new PlanError(`cannot read the plan ${file}: ${err.message}`);
     nap(20 + Math.random() * 30);

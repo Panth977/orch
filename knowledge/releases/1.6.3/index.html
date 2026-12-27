@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.3 Patch of 1.6.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.6.3 Patch of 1.6.2</h1>
+  <p class="sub">Fixes the one real failure QAQC behaviour found in 1.6.2 (build 01a014b): two claude stand-ins could hold the FAKE_PLAN lock at once, so the 64-step unit case lost steps in 2 of 40 runs (F184). Test code only: nothing the owner sees changes. Every other 1.6.2 row stands as graded. The owner's restart is still due for the 1.6.x lib/ changes.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.6.3 Patch of 1.6.2" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The race QAQC found, what must be true after the fix, how QAQC checks it, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Fixes</th><th>What must be true after the fix</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>H1</td><td>F184</td><td>Never two holders of the plan lock: a stand-in removes a stale lock only if it is still the very lock it judged stale. Each step is taken by exactly one stand-in. The 16 x 64 unit case 40 of 40 alone in an agent session, and 10 of 10 with a forced pause inside the takeover.</td><td>Gate</td></tr>
+      <tr><td>H2</td><td>F184</td><td>A holder that dies with the lock (SIGKILL) never blocks the others: the next stand-in takes over and the plan still runs to the end, each step once.</td><td>Gate</td></tr>
+      <tr><td>T1, V1, DOC, W1, O1</td><td>-</td><td>Tests, version 1.6.3, docs, the old engine until the restart, the restart note (replaces 1.6.0, 1.6.1 and 1.6.2 O1, which never ran).</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead><tr><th>Detail</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>What 1.6.2 left standing</td><td>G1, G2 (security passed them 3 of 3 in a nice 0 owner run, M994), G4, G5, G6, V1 and DOC passed or were not failed. 1.6.3 does not touch lib/ownertest.mjs or bin/jo.mjs. QAQC grades H1, H2, T1, V1, DOC and the privacy scan of the new files; the 1.6.2 rows are not graded again.</td></tr>
+      <tr><td>What the lock must guarantee</td><td>Mutual exclusion in every interleaving, not in the usual timing. The window QAQC found: A reads holder pid P; P finishes, unlinks and exits; B makes a new lock; A sees P gone and deletes B's lock. Any removal of a lock must remove only the lock that was judged stale (same holder and same lock file identity, checked so that no other stand-in can make a lock in between), or not remove at all and wait. The mechanism is the developer's.</td></tr>
+      <tr><td>Stale lock</td><td>Stays: a lock whose holder pid is gone, or older than 10 s, may be taken over (1.6.2 M978). Waiting for a lock and for a plan that does not parse stays limited by FAKE_PLAN_WAIT_MS (default 60000), then exit 2 with the one line 'fake-claude: cannot read the plan &lt;path&gt;: &lt;error&gt;'. A missing plan still fails at once with ENOENT.</td></tr>
+      <tr><td>Forced pause for the check</td><td>One tests-only env var lets the unit test hold a stand-in between judging a lock stale and taking it over: FAKE_PLAN_RACE_MS, whole milliseconds 0 to 5000, default 0 (no pause), any other value = 0. Only test/fake-claude.mjs reads it. Documented in docs/config.html #env (with FAKE_PLAN_WAIT_MS, carried from 1.6.2 later, M987) by the same task.</td></tr>
+      <tr><td>Weight</td><td>F184 is real (broken): a lost step makes the whole-suite gate fail at random. The 64-step case is the proof of the lock; qaqc-grading is the proof in use.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>H1 Never two holders of the plan lock (F184)</h2>
+  <p>QAQC ran <code>test/fake-plan.test.mjs</code> alone 40 times on a clean archive of 01a014b inside an agent session (nice 11, load 13 to 21): 2 failed, 63 and 61 calls of 64. With a 30 ms pause added between reading the holder pid and the alive check, 5 of 5 runs failed within 3 iterations. Cause: <code>test/fake-claude.mjs</code> lock() deletes whatever <code>&lt;plan&gt;.lock</code> is there when it decides the holder it read earlier is gone, including a lock another live stand-in has just made.</p>
+  <ul>
+    <li>At any moment at most one stand-in holds the lock of one plan file, whatever the timing between stand-ins.</li>
+    <li>A stand-in that judged a lock stale and finds a different lock there now (another holder, a new file) does not remove it: it waits again within FAKE_PLAN_WAIT_MS.</li>
+    <li>Each step of the plan is taken by exactly one stand-in; no step is lost and none is taken twice. Readers only ever see whole plan files (1.6.2 G3 stays).</li>
+    <li>Every writer of a plan while stand-ins run (test/runner.test.mjs, test/setup-from.test.mjs through updatePlan) uses the same lock and gets the same guarantee.</li>
+  </ul>
+
+  <figure>
+    <svg viewBox="0 0 760 230" width="100%" role="img" aria-label="Race: A reads holder P, P unlocks and exits, B makes a new lock, A must not delete B's lock">
+      <rect x="0" y="0" width="760" height="230" fill="#14161a" rx="10"/>
+      <text x="20" y="28" fill="#e8e6e3" font-size="14" font-family="system-ui">The window QAQC found (time runs left to right)</text>
+      <text x="20" y="70" fill="#9aa0a6" font-size="13" font-family="system-ui">P</text>
+      <rect x="60" y="56" width="200" height="22" fill="#3a6f4f" rx="4"/><text x="70" y="72" fill="#e8e6e3" font-size="12" font-family="system-ui">holds lock, writes plan</text>
+      <text x="270" y="72" fill="#9aa0a6" font-size="12" font-family="system-ui">unlinks, exits</text>
+      <text x="20" y="115" fill="#9aa0a6" font-size="13" font-family="system-ui">B</text>
+      <rect x="380" y="101" width="340" height="22" fill="#3a6f4f" rx="4"/><text x="390" y="117" fill="#e8e6e3" font-size="12" font-family="system-ui">makes a new lock, takes step i</text>
+      <text x="20" y="160" fill="#9aa0a6" font-size="13" font-family="system-ui">A</text>
+      <rect x="60" y="146" width="120" height="22" fill="#2a2e35" rx="4"/><text x="68" y="162" fill="#e8e6e3" font-size="12" font-family="system-ui">reads pid P</text>
+      <rect x="470" y="146" width="250" height="22" fill="#8a3b3b" rx="4"/><text x="478" y="162" fill="#e8e6e3" font-size="12" font-family="system-ui">P gone: deletes B's lock (refused now)</text>
+      <text x="20" y="205" fill="#d9a441" font-size="13" font-family="system-ui">After the fix: A sees the lock is no longer P's, removes nothing, waits. B keeps step i alone.</text>
+    </svg>
+    <figcaption>H1: a stale-lock takeover removes only the lock it judged stale; here A must leave B's lock alone.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>Unit case 16 stand-ins x 64 steps on one plan, the whole file run alone 40 times inside an agent session (nice 11), load printed</td><td>40 of 40: 64 calls, each step once, no parse error</td></tr>
+      <tr><td>The same case with FAKE_PLAN_RACE_MS=30 (QAQC's amplified window), 10 runs</td><td>10 of 10, each step once</td></tr>
+      <tr><td>The same file 10 times alone at normal priority (nice 0)</td><td>10 of 10</td></tr>
+      <tr><td>A unit case: a lock file made by a live stand-in after another stand-in judged the old lock stale (made in the test with FAKE_PLAN_RACE_MS)</td><td>The live stand-in's lock is never removed while it holds it</td></tr>
+      <tr><td>The 1.6.2 fake-claude (01a014b) on the FAKE_PLAN_RACE_MS case</td><td>Fails (the test catches the race it fixes)</td></tr>
+      <tr><td>test/qaqc-grading.test.mjs 10 times alone inside an agent session, and 10 at normal priority</td><td>0 failures; 0 run logs with SyntaxError at the plan</td></tr>
+    </tbody>
+  </table>
+
+  <h2>H2 A dead holder never blocks the plan (F184)</h2>
+  <ul>
+    <li>A stand-in killed with SIGKILL while it holds the lock leaves the lock behind; the next stand-in takes it over (pid gone, or older than 10 s) and the plan runs to the end.</li>
+    <li>No step is taken twice because of the takeover: the killed holder's step counts as taken only if its whole plan write landed (rename done); else the step is still in the plan.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>16 stand-ins, 64 steps; one stand-in killed with SIGKILL while holding the lock (paused with FAKE_PLAN_RACE_MS or a hold knob the test owns); 10 runs</td><td>The other stand-ins finish well within FAKE_PLAN_WAIT_MS; every step taken once by a live stand-in or by the killed one before its rename, none twice; 10 of 10</td></tr>
+    </tbody>
+  </table>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <thead><tr><th>File</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>test/fake-claude.mjs</td><td>H1, H2 (the lock), FAKE_PLAN_RACE_MS</td></tr>
+      <tr><td>test/fake-plan.test.mjs</td><td>H1 (16 x 64, race case, live lock never removed), H2 (SIGKILL holder)</td></tr>
+      <tr><td>test/runner.test.mjs, test/setup-from.test.mjs</td><td>Only if updatePlan's call changes: same task</td></tr>
+      <tr><td>test/answer-rules.test.mjs</td><td>V1 (version 1.6.3)</td></tr>
+    </tbody>
+  </table>
+  <p>The gate is the whole <code>npm test</code> on a clean git archive of the build commit, graded at normal priority (nice 0, not inside an agent session), 3 runs. An agent-session run is not the gate. A failure blamed on load is re-run under the same conditions before it is called flaky. No test reaches ~/.orch or ports 4790 and 4791. 0 stand-ins (test/fake-claude.mjs, test/brain.mjs, test/rnd-brain.mjs) alive after npm test.</p>
+
+  <h2>V1 Version and files</h2>
+  <ul>
+    <li><code>package.json</code> version 1.6.3, the only place; test/answer-rules.test.mjs checks it.</li>
+    <li>The build commit holds this document by full path: knowledge/releases/1.6.3/index.html, knowledge/releases/1.6.3/assets/doc.css, knowledge/releases/1.6.3/assets/index.html; and the 1.6.2 QAQC record: knowledge/releases/1.6.2/index.html, knowledge/releases/1.6.2/qaqc/ (every file in it).</li>
+    <li>Check: <code>git archive</code> of the build commit into an empty folder, <code>npm test</code> there passes.</li>
+  </ul>
+
+  <h2>Privacy</h2>
+  <p>Every new or changed file of the build, video packs decoded (text, say lines, captions, pictures), 0 hits against every earlier QAQC names file. Not a hit, standing list, word for word: the TSVG player's library address, About/libBase link and font name in every packed video page, and its offline hint line (1.0.2, 1.3.1 P1a, 1.6.2 G6). QAQC does not count these, not even as a repeat.</p>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>docs/config.html #env (tests-only table)</td><td>Rows for FAKE_PLAN_WAIT_MS (default 60000, the lock and parse wait of the claude stand-in), FAKE_PLAN_RACE_MS (0 to 5000, default 0, tests only) and JO_OWNER_TEST_FAIL (mkfifo, ps or profile, tests only; carried 1.6.2 later, M987). Any other tests-only name this patch adds goes in the same table by the same task.</td></tr>
+      <tr><td>docs/architecture.html test table</td><td>test/fake-plan.test.mjs: the plan lock (one holder, each step once, dead holder), if it is not listed yet.</td></tr>
+      <tr><td>knowledge/releases/1.6.3/ and knowledge/releases/1.6.2/qaqc/</td><td>In the commit (V1).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>W1 Until the owner's restart</h2>
+  <p>As 1.6.2 W1: the live engine has not loaded 1.6.0, 1.6.1 or 1.6.2 (their O1 never ran) and answers jo owner-test with its unknown command refusal. 1.6.3 changes only test code and docs, so it is graded on clean archives of the build; no owner run is needed for 1.6.3. roles/, skills/, templates/, web/ and lib/ are not changed.</p>
+
+  <h2>O1 Restart note, told once (replaces 1.6.0, 1.6.1 and 1.6.2 O1)</h2>
+  <p>After QAQC passes: one message in the main room (jo room say) and one in the 1.6.3 thread (jo thread post):</p>
+  <pre>Restart orch to load 1.6.3: QAQC can then run its owner-only test scripts itself, closed off from
+the network, your projects and orch data. It stays off until you turn it on in home Settings >
+Owner-test runner. This also loads 1.5.0 if orch was not restarted since it shipped. Nothing
+migrates. Reload every open orch tab after the restart.</pre>
+  <p>1.6.0, 1.6.1 and 1.6.2 O1 are not run (they never ran; this replaces all three). No other operation: no migration, no data change, no deploy. The owner restarts; no one on the team does.</p>
+
+  <h2>Out of 1.6.3</h2>
+  <ul>
+    <li>Any change to lib/, bin/, web/, roles/, skills/, templates/.</li>
+    <li>1.6.2 later L1 (end a nice 11 setsid orphan when a run ends, M974), 1.6.0 and 1.6.1 later items other than the docs/config.html #env rows: next release.</li>
+    <li>Known limit E3a and the M899 setsid double-fork limit: unchanged.</li>
+    <li>Changes to knowledge/releases/1.6.0/, 1.6.1/ and the 1.6.2 document text (kept as the record; the 1.6.2 qaqc/ folder only enters git as it is).</li>
+    <li>Known flaky load tests (setup-from N4-N6, the 1 s sender lookup approve, frame-limit F1, settings-routing:65 in agent sessions): not 1.6.3 failures unless one fails alone 3 of 3.</li>
+    <li>1.7.0 (owner C105): QAQC modes and the status file.</li>
+  </ul>
+</main>
+</body>
+</html>

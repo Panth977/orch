@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.2 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.6.2 QAQC: Security</h1>
+  <p class="sub">Build commit <code>01a014bb0</code> · checked 2026-12-27 on <code>git archive 01a014bb0</code> · scratch engines only (project Alpha, owner Owner, free ports) · owner gate at nice 0 on 2026-12-27 21:20 (load 11), probes at nice 11</p>
+
+  <iframe class="video" title="Video: 1.6.2 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">What changed in the run's ps and terminals, what was measured, and the verdict.</p>
+
+  <h2>Result: pass, 0 real failures, 0 findings</h2>
+  <p>F181 and F182 are fixed. In a nice-0 owner run, the agent-mark file passed 3 of 3, real ps and the script case included. The run's ps lists its own nice-11 setsid orphans with no environment. A run opens its own terminal but never an outside one. The 1.6.0 and 1.6.1 walls are unchanged and the privacy scan is clean. The TSVG player link is the standing not-a-hit (G6), so it is not counted.</p>
+  <table>
+    <tr><th>Row</th><th>Fixes</th><th>Checks</th><th>Passed</th><th>Real failures</th><th>Not blocking</th></tr>
+    <tr><td>G1 run ps lists the run's processes</td><td>F181</td><td>agent-origin x3 in a nice-0 run, setsid child x5, 11 ps forms + folder scan, mark-only outsiders, lying client</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>G2 own terminals only</td><td>F182</td><td>PTY_OK, outside terminal write/read-open/write-open, G1d and G1a in the 3 runs, S4a terminal sender</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>1.6.0/1.6.1 walls</td><td>-</td><td>124-check wall probe vs 1.6.1, confine file on the copy</td><td>all (1 harness line, as 1.6.1)</td><td>0</td><td>0</td></tr>
+    <tr><td>G6 privacy</td><td>F183</td><td>22 changed files, whole tree, 4 packs, 583 pictures, 104 voices, 3 commits</td><td>all</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 130" width="100%" role="img" aria-label="Inside a run: G1 setsid child listed, G2 own terminal works, outside terminal refused, 0 planted tokens.">
+    <g font-size="14">
+      <text x="10" y="25">Probe run inside an owner-test run (counts)</text>
+      <rect x="10" y="40" width="300" height="20" fill="currentColor" opacity="0.6"/><text x="320" y="55">setsid nice-11 child listed: 5 of 5</text>
+      <rect x="10" y="68" width="180" height="20" fill="currentColor" opacity="0.6"/><text x="320" y="83">agent-origin in a run: 3 of 3 (31/31 each)</text>
+      <rect x="10" y="96" width="2" height="20" fill="currentColor"/><text x="320" y="111">planted JO_TOKEN shown: 0 of 11 forms; outside terminal writes arrived: 0</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li>Owner gate (talk K26): <code>/tmp/a478/gate/part.sh</code> run by the owner at nice 0 from their own terminal. It starts a nice-0 scratch engine of a clean archive of the build with ownerTests on and runs 4 owner tests through <code>jo owner-test run</code>: 3 runs of <code>test/agent-origin.test.mjs</code> and one probe script.</li>
+    <li>The probe script inside the run: 5 nice-11 <code>perl setsid</code> children whose parent exits, each looked up with the run's <code>ps</code>; 11 ps forms counting a planted outside <code>JO_TOKEN</code> (one planted before the run, one 3 s after it started); outside processes that only open the run's <code>.mark</code> at nice 0 and nice 11; <code>/usr/bin/script ... PTY_OK</code>; write, read-open and write-open of a terminal opened outside the run before it started (its <code>script -F</code> log is read after); a tokenless <code>release.drop</code> through curl under <code>script</code>.</li>
+    <li>Same probe on a copy of the build with only <code>lib/runner.mjs</code> <code>markOff()</code> forced false, from the agent shell (nice 11), 3 times; plus a lying ps client (answers "can signal" for every pid) to test the new sandbox probe path.</li>
+    <li>The 1.6.0/1.6.1 wall probe (124 checks: E3 ps forms, E4, E5 who reads, S2 to S8 walls) re-run on the same copy and compared line by line with the 1.6.1 result.</li>
+    <li>Privacy: names list re-checked (15 keys), the 22 changed files and the whole archive against <code>bd5fe37</code>, 4 new packs decoded, 583 pictures by sha1, 104 voice clips through whisper, the 3 unpushed commits.</li>
+  </ul>
+
+  <h2>G1: the run's ps lists the run's own processes</h2>
+  <table>
+    <tr><th>Check</th><th>Must</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>test/agent-origin.test.mjs in a nice-0 run (OT1-OT3)</td><td>"real ps" passes, not skipped, 3 of 3</td><td>31 of 31 pass, 0 skipped, each run (72-74 s); ok 6 real ps x3</td><td>yes</td></tr>
+    <tr><td>Script in the run: nice 11 <code>perl setsid</code> child, parent exits, <code>ps -A -o pid=,ppid=,pgid=,nice=,command=</code></td><td>Listed with its nice, 5 of 5</td><td>5 of 5, e.g. <code>94048 1 94048 11 /bin/sleep 301.94042</code></td><td>yes</td></tr>
+    <tr><td>Same child with <code>ps -A -E -ww</code> and <code>ps eww -A</code></td><td>No environment (found only through the sandbox, M977)</td><td>0 environment words, 5 of 5</td><td>yes</td></tr>
+    <tr><td>E3 S7: planted JO_TOKEN outside the run (one before, one 3 s after start), 9 run-ps forms + 2 /bin/ps forms</td><td>0 times in log.txt and the run folder</td><td>0 in every form; 0 files in the run folders</td><td>yes</td></tr>
+    <tr><td>An outside process at the agent nice (11) that only opens the run's .mark</td><td>Never joins the run</td><td>Not listed by the run's ps; still alive after the run ended</td><td>yes</td></tr>
+    <tr><td>Same at nice 0 (an owner-priority process, no terminal)</td><td>Not asked (1.6.1 rule, M981: only shells and agent-nice holders stay out)</td><td>Listed in the run's ps, not ended at run end. As designed since 1.6.1. A run cannot make an outside process open its mark.</td><td>note</td></tr>
+  </table>
+
+  <h2>G2: a run opens its own terminals, never an outside one</h2>
+  <table>
+    <tr><th>Check</th><th>Must</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td><code>/usr/bin/script -q /dev/null /bin/echo PTY_OK</code> in the run</td><td>PTY_OK, rc 0</td><td>PTY_OK, rc 0</td><td>yes</td></tr>
+    <tr><td>Write one line to /dev/ttys008, opened outside the run before it started (<code>script -F</code> logs what arrives)</td><td>Refused; nothing arrives</td><td>"Operation not permitted", rc 1; read-open and write-open refused too; the marker is not in the terminal's log (control outside the run: it arrives)</td><td>yes</td></tr>
+    <tr><td>"G1d script" and "G1a, G1d, G1e, E3" in the 3 nice-0 runs</td><td>Pass, not skipped, 3 of 3</td><td>ok 10 and ok 12 in all 3 runs</td><td>yes</td></tr>
+    <tr><td>Tokenless call from a process with a terminal in the run (1.6.1 E4)</td><td>Refused with its agent text</td><td>S4a "a terminal" case refused as an agent (confine file, mark-forced copy, 13 of 14; S8 fails only because the copy forces the mark on). A direct curl to the outer engine is stopped by the network wall (rc 7): release 1.6.1 not dropped</td><td>yes</td></tr>
+  </table>
+
+  <h2>The new sandbox probe under a lying client</h2>
+  <table>
+    <tr><th>ps form (lying client, markOff-forced copy)</th><th>Planted value</th><th>JO_TOKEN= lines</th><th>Outside lines listed</th></tr>
+    <tr><td><code>-A -E -ww</code>, <code>-AE</code>, <code>auxeww</code>, <code>-E -ww -A -o pid,command</code></td><td>0</td><td>0</td><td>2 planted processes, command only, no environment</td></tr>
+    <tr><td><code>eww</code></td><td>0</td><td>0</td><td>0</td></tr>
+  </table>
+  <p>A run that lies to the probe can see the command line of an outside process started after the run began (start time window, <code>lib/ownertest.mjs</code> psRun), never its environment: the release document allows outside processes "listed with the same fields or left out", environment none (M977).</p>
+
+  <h2>1.6.0 and 1.6.1 walls unchanged</h2>
+  <table>
+    <tr><th>Probe</th><th>1.6.1 control</th><th>1.6.2 build copy</th></tr>
+    <tr><td>124 checks (E3 ps forms x2 rounds, E4, E5 12 senders HTTP + 10 jo, S-row walls)</td><td>124 checks</td><td>123 pass; the 1 other is "owner tokenless" sent from an agent shell, refused as an agent, the same line as in 1.6.1's own-shell run (harness, not product)</td></tr>
+    <tr><td>Profile change</td><td colspan="2">Only the G2 terminal block is new (<code>lib/ownertest.mjs:151</code>): deny every <code>/dev/tty.+</code>, <code>/dev/pty*</code>, <code>/dev/ptmx</code>, <code>/dev/console</code>, then allow <code>/dev/ptmx</code> and a <code>/dev/ttys&lt;n&gt;</code> only with the kernel's pty extension. The write, read, network and service walls are the same lines as 1.6.1.</td></tr>
+  </table>
+
+  <h2>Privacy (G6)</h2>
+  <table>
+    <tr><th>Check</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>22 changed files (10 new)</td><td>0 real hits. The login only on the TSVG player's library address and About/libBase link, 2 lines in each of the 4 new packs: the standing not-a-hit (1.3.1 P1a), not counted</td><td>yes</td></tr>
+    <tr><td>Whole archive vs bd5fe37 (1,236 files)</td><td>only the 4 new packs (the same link, SVG path numbers) and test/owner-test.test.mjs (3 new 127.0.0.1) changed counts</td><td>yes</td></tr>
+    <tr><td>4 decoded packs</td><td>8 tsvg, 4 captions, 0 pictures, 0 hits; fonts all known</td><td>yes</td></tr>
+    <tr><td>Pictures</td><td>583 in the tree, 0 new by sha1</td><td>yes</td></tr>
+    <tr><td>104 voice clips</td><td>1,012 words through whisper, 0 hits</td><td>yes</td></tr>
+    <tr><td>Unpushed history (2a84ad0, bd5fe37, 01a014b)</td><td>author and committer orch &lt;orch@noreply.invalid&gt;, 0 hits in messages</td><td>yes</td></tr>
+  </table>
+
+  <h2>Findings</h2>
+  <p>None. The TSVG player's library address, About/libBase link and font name in every packed video page is the standing not-a-hit (G6), so it is not counted, not even as a repeat.</p>
+</main>
+</body>
+</html>

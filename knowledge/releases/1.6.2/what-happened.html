@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.6.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.6.2</h1>
+  <p class="sub">1.6.2 "Patch of 1.6.1" · patched · 5 of 6 findings of 1.6.1 fixed · QAQC 1 of 2 aspects passed, 1 real failure (F184), 0 minor · patch 1.6.3 open · 4.4 h, $30.06</p>
+
+  <iframe class="video" title="Video: what happened in 1.6.2" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: a clean 3-task build fixed both security failures and the minor ones, but the new lock on the shared plan file can be held twice, the fourth release in a row with a failure around the grading test.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 of 3 done on the first attempt, 0 reworked, 0 rejected</td></tr>
+    <tr><td>Time</td><td>4.4 h opened to patched: planning 0.1 h, tasking 2 min, build 0.5 h, QAQC 3.8 h (about 3 h waiting for the owner gate)</td></tr>
+    <tr><td>Cost</td><td>$30.06: QAQC $12.33 (2 runs), build $11.74 (3 runs), plan $2.01, product owner remarks $1.24, task manager remarks $1.23, tasking $1.52</td></tr>
+    <tr><td>QAQC</td><td>Behaviour fail (1 real: F184, broken), security pass (0 findings)</td></tr>
+    <tr><td>Thread</td><td>35 items: 7 developer decisions (all accepted), 9 lessons, 1 product question (M977, after build), 2 later items (L1, L2)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 2 talks: K25 (no answer in 3 h), K26 (security gate run at nice 0)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.6.2 set out to fix the 6 findings of 1.6.1 in the owner-test runner (F178-F183). The build fixed 5: the run's ps lists a nice-11 orphan, a run opens its own terminals, jo stops retrying at 15 s, a failed start closes its descriptors, and the player link is not a hit. The fix for the torn plan file (F178), an O_EXCL lock with stale takeover, can itself be held by two stand-ins, so 1.6.3 is open for that one failure.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>3 tasks planned once, no dependencies, none added, none reworked, all done on the first attempt (build 28 min).</li>
+    <li>Security passed with 0 findings: real ps and the script test 3 of 3 in a nice-0 owner run, an orphan listed 5 of 5 with no environment, an outside terminal refused, privacy clean.</li>
+    <li>jo's stopped line now prints at 15.1 s (was up to 18 s); a failed start leaves no descriptor open.</li>
+    <li>7 developer decisions, all matching their rows, accepted as built.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Same flaky test, fourth release</td><td>1 real (F184), after F164, F171, F178</td><td>behaviour fail, patch 1.6.3</td><td>The stale-lock takeover reads the holder's pid, then deletes whatever lock is there now: a new holder's lock goes too. Shows about once in 20 runs; the developer ran 10, QAQC ran 40 plus a mutation that fails 5 of 5</td></tr>
+    <tr><td>Waiting on the owner gate</td><td>1 unanswered talk (K25)</td><td>about 3 of 3.8 QAQC hours</td><td>Both aspects needed a nice-0 run only the owner can start; behaviour graded without it, security asked again and got it</td></tr>
+    <tr><td>Rows that clash</td><td>1 remark (M977)</td><td>no rework</td><td>G1 said the run's ps never shows an environment; G2 needed G1a inside a run, which is an agent only by its environment. Built option A, confirmed after the build</td></tr>
+  </table>
+
+  <h2>How each is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line</th></tr>
+    <tr><td>Lock race passed 10 runs</td><td>QAQC (+2)</td><td>A file-lock row runs 40 times with a mutation that widens the race; ask for the owner gate at once and grade without it if no answer; count ps leaks from a file, not through grep</td></tr>
+    <tr><td>1.6.1 failures (in-run walls, fds, budget)</td><td>Developer (+2 new, 3 sharpened)</td><td>Run sandbox facts (signal probe, own ptys); close every descriptor on every failure path; check a retry budget before each try; run an in-run row through the run itself</td></tr>
+    <tr><td>Rows that clash</td><td>Product owner (+3)</td><td>Before a "never" clause, name which gate test reads that field; name test knobs and step names up front</td></tr>
+    <tr><td>Rows that clash, shared plan file</td><td>Task manager (+3)</td><td>Own every test sharing one FAKE_PLAN; check each "never/no X" clause against the gate tests at tasking</td></tr>
+  </table>
+  <p>Still not fixed: the stale-lock race (patch 1.6.3 carries it), and no memory yet says how to take over a stale lock safely. Later: L1 a nice-11 orphan outlives its run; L2 docs/config.html env rows for JO_OWNER_TEST_FAIL and FAKE_PLAN_WAIT_MS.</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: one change after the build (M977, option A): the run's own tracked processes keep their fixed environment with no token; processes found only through the sandbox and outside the run show none.</li>
+    <li>Product Knowledge: unchanged; it is updated when a release is achieved.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>Patch 1.6.3 is planning: 1 real failure, the lock race (F184).</li>
+    <li>Once it passes, the owner restarts orch to load the runner (one restart note, O1).</li>
+    <li>Then 1.7.0: QAQC modes and the status file.</li>
+  </ul>
+</main>
+</body>
+</html>

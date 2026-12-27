@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="assets/doc.css">
 </head>
 <body>
-
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="what-happened.html">What happened</a></nav>
 <main class="doc">
   <h1>1.6.2 Patch of 1.6.1</h1>
   <p class="sub">Fixes the 6 findings QAQC graded on the 1.6.1 owner-test runner (build bd5fe37): the agent-mark tests pass inside a run (its ps lists every process the run started; a run may open its own terminals), the grading test no longer tears its shared plan file, jo keeps its 15 s budget, a failed start leaves nothing open, and the player link stays a standing not-a-hit. Needs the owner's restart (lib/).</p>
@@ -34,7 +34,7 @@
   <table>
     <thead><tr><th>Detail</th><th>Decision</th></tr></thead>
     <tbody>
-      <tr><td>What the run's ps may list</td><td>Every process the run started, at any depth, whatever its nice, its session or its parent (setsid, parent gone, reparented to pid 1 included), with pid, parent, group, nice, state, start time and command. Processes outside the run may be listed with the same fields or left out; never anyone's environment. E3 (1.6.1) stays: 0 outside JO_TOKEN values.</td></tr>
+      <tr><td>What the run's ps may list</td><td>Every process the run started, at any depth, whatever its nice, its session or its parent (setsid, parent gone, reparented to pid 1 included), with pid, parent, group, nice, state, start time and command. Processes outside the run may be listed with the same fields or left out. Environment (decided M977): the run's own tracked processes keep their own environment as in 1.6.1 E3 (the fixed R3 list, no token), so G1a's marked stand-in is still seen inside a run; a process found only through the sandbox (setsid, parent gone) and every process outside the run show none. E3 (1.6.1) stays: 0 outside JO_TOKEN values.</td></tr>
       <tr><td>Terminals in a run</td><td>Opening a new pseudo-terminal is allowed (it is local and stays inside the run). Writing to or reading from a terminal that exists outside the run (the owner's shell, another agent) is refused.</td></tr>
       <tr><td>A process with a terminal</td><td>Stays an agent to the live engine while it lives (1.6.1 E4); a terminal never makes a run process the owner.</td></tr>
       <tr><td>F178 scope</td><td>Every test that gives one FAKE_PLAN to more than one stand-in is covered by the same fix; the task manager lists them at tasking.</td></tr>
@@ -48,7 +48,7 @@
   <p>Owner gate C (nice 0, a scratch engine of a clean archive of bd5fe37, run OT1 of test/agent-origin.test.mjs and four other files) failed <code>real ps: the perl setsid chain from an engine-started session is an agent</code> after its 90 s search. The test engine inside the run starts its session at nice 11; the perl setsid child loses its parent. The run's <code>&lt;run&gt;/.bin/ps</code> left it out, so the test engine could not find it. New in 1.6.1: 1.6.0 ran /bin/ps unsandboxed.</p>
   <ul>
     <li>Every process started in the run, at any depth, is in the run's ps output while it lives: after its parent exited, after setsid, at nice 11 or any other nice.</li>
-    <li>The output keeps every field a test engine needs for its own owner check (pid, parent, group, nice, state, start time, command); only the environment is never shown.</li>
+    <li>The output keeps every field a test engine needs for its own owner check (pid, parent, group, nice, state, start time, command); the environment is shown only for the run's own tracked processes (the fixed R3 list, no token), never for a process found only through the sandbox or outside the run (M977).</li>
     <li>1.6.1 E3 still holds word for word; known limit E3a stays as written.</li>
   </ul>
   <figure>
@@ -164,7 +164,7 @@
   <table>
     <thead><tr><th>File</th><th>What</th></tr></thead>
     <tbody>
-      <tr><td>docs/cli.html (jo owner-test section)</td><td>Inside a run, ps lists every process the run started (no environment of anyone); a run may open its own terminals, never an outside one; jo stops retrying after 15 s.</td></tr>
+      <tr><td>docs/cli.html (jo owner-test section)</td><td>Inside a run, ps lists every process the run started (environment only of the run's own tracked processes, no token; none for processes found through the sandbox or outside the run); a run may open its own terminals, never an outside one; jo stops retrying after 15 s.</td></tr>
       <tr><td>Any name the engine task adds (env var, log line, refusal)</td><td>Documented by that task in docs/cli.html owner-test section in the same change.</td></tr>
       <tr><td>knowledge/releases/1.6.2/ (index.html, assets/doc.css, assets/index.html)</td><td>This document in the commit</td></tr>
     </tbody>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.2 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.6.2 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>01a014bb0</code> (T1, T2, T3) · checked 2026-12-27 on <code>git archive 01a014bb0</code> · agent session (nice 11), machine load 8 to 21 · the owner gate at nice 0 was asked (talk K25) and not run</p>
+
+  <iframe class="video" title="Video: 1.6.2 behaviour QAQC" src="assets/behaviour.html" allowfullscreen></iframe>
+  <p class="caption">Why G3 is still red: the stand-ins' plan lock can be held by two at once. What passed, and what was not run.</p>
+
+  <h2>Result: fail, 1 real failure</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real (broken, data, security)</th><th>Non-blocking</th><th>Checks</th></tr>
+    <tr><td>Behaviour (G3, G4, G5, T1, V1, DOC, W1, code review)</td><td>Fail</td><td>1 (broken, major: G3)</td><td>0</td><td>14</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 130" width="100%" role="img" aria-label="qaqc-grading 10 of 10, fake-plan unit case 38 of 40, G4 9 of 9, whole npm test 598 pass 0 fail">
+    <g font-size="13" text-anchor="middle">
+      <rect x="5" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="90" y="55">qaqc-grading: 10 of 10</text>
+      <rect x="185" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="270" y="55">Unit case: 38 of 40</text>
+      <rect x="365" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="450" y="55">G4: 9 of 9</text>
+      <rect x="545" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="630" y="55">npm test: 0 fail</text>
+      <text x="360" y="112">The 64-step unit case lost steps in 2 of 40 runs: the plan lock is not exclusive.</text>
+    </g>
+  </svg>
+  <figcaption>Agent-session results on the build archive.</figcaption>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>G3</td><td>test/qaqc-grading.test.mjs alone, 10 times, agent session (nice 11), load printed</td><td>0 failures, 0 SyntaxError</td><td>10 of 10, 17/17 each, 5-7 s, load 16-22; 0 SyntaxError</td><td>Yes</td><td>-</td></tr>
+    <tr><td>G3</td><td>Unit case: 16 stand-ins, 64 steps, one plan (test/fake-plan.test.mjs), 40 runs alone</td><td>Each step once, 64 in total, every run</td><td>38 of 40; run 4: 63 of 64 calls; run 29: 61 of 64</td><td>No</td><td>broken</td></tr>
+    <tr><td>G3</td><td>Same unit case with a 30 ms pause added between the lock's pid read and its alive check (build copy)</td><td>Each step once</td><td>5 of 5 runs fail within 3 iterations (63 of 64)</td><td>No</td><td>broken (same finding)</td></tr>
+    <tr><td>G3</td><td>Other three unit cases (parse failure, missing plan, stale lock)</td><td>Pass</td><td>Pass in all 40 runs</td><td>Yes</td><td>-</td></tr>
+    <tr><td>G3</td><td>The same files 10 times at normal priority</td><td>0 failures</td><td>Not run: owner gate not started</td><td>Needs a person</td><td>-</td></tr>
+    <tr><td>G4</td><td>test/owner-test.test.mjs G4: 503 after 1.95 s, never answers, port refused, 3 each</td><td>Last call before 15.0 s, line 15.0-16.0 s, exit 125, 9 of 9</td><td>9 of 9; lines 15089-15183 ms; last call at most 14826 ms; exit 125</td><td>Yes</td><td>-</td></tr>
+    <tr><td>G4</td><td>Code read bin/jo.mjs:438-458 soft()</td><td>No call after 15 s from the first unanswered call</td><td>Count from the start of the first unanswered call; each call cut at since+15 s; line at 15.1 s; an answer resets</td><td>Yes</td><td>-</td></tr>
+    <tr><td>G5</td><td>Code read lib/ownertest.mjs start: every fd opened goes in a set; the catch closes them, the log and psClose()</td><td>A failed start closes all it opened</td><td>Mark, both FIFO ends, log, ps server and its folder closed on every failure path, the injected ones included</td><td>Yes</td><td>-</td></tr>
+    <tr><td>G5</td><td>Test G5: 20 failed starts at mkfifo, ps, profile, descriptor count</td><td>Equal before and after</td><td>Skipped in the agent session (agent mark off); not run at normal priority</td><td>Needs a person</td><td>-</td></tr>
+    <tr><td>T1</td><td>Whole npm test on the build archive, agent session</td><td>0 failures, 0 stand-ins left</td><td>619 tests, 598 pass, 0 fail, 21 skipped (agent mark), 196 s, 0 processes left</td><td>Yes</td><td>-</td></tr>
+    <tr><td>T1</td><td>Whole npm test 3 times at normal priority</td><td>0 failures</td><td>Not run: owner gate not started (asked in talk K25, no answer in 3 h)</td><td>Needs a person</td><td>-</td></tr>
+    <tr><td>V1</td><td>package.json version, build commit files</td><td>1.6.2 only; 1.6.2 folder and 1.6.1 records committed</td><td>"version": "1.6.2" only; 1.6.2/index.html, assets/doc.css, assets/index.html and the 1.6.1 qaqc and what-happened pages in 01a014bb0</td><td>Yes</td><td>-</td></tr>
+    <tr><td>DOC</td><td>docs/cli.html owner-test section</td><td>Run ps, own terminals, 15 s, JO_OWNER_TEST_FAIL and step names</td><td>All present (environment only of tracked run processes, none for sandbox-found or outside; outside terminals fail; 15 s rule; could-not-start steps and the test knob)</td><td>Yes</td><td>-</td></tr>
+    <tr><td>W1</td><td>Live engine: jo owner-test list</td><td>Unknown command until the restart</td><td>"error: unknown command ownerTest.list"</td><td>Yes (not a failure)</td><td>-</td></tr>
+  </table>
+
+  <h2>Failure F1 (broken, major): two stand-ins can hold the plan lock at once</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>test/fake-claude.mjs:36-38</code> in lock(); seen by <code>test/fake-plan.test.mjs:48</code></td></tr>
+    <tr><td>Expected</td><td>G3: each step taken by exactly one stand-in; the 16 x 64 unit case passes 10 of 10, every run.</td></tr>
+    <tr><td>Actual</td><td>2 of 40 runs: 63 and 61 calls of 64. Two stand-ins took the same step or a write was lost.</td></tr>
+  </table>
+  <p>How: stand-in A reads pid P from <code>plan.lock</code>. P writes the plan, unlinks its lock and exits. B creates a new <code>plan.lock</code>. A checks <code>alive(P)</code>, gets false, and unlinks the lock, which is now B's. A then locks too: A and B read the same plan and take the same step; the later rename wins.</p>
+  <pre>const pid = Number(fs.readFileSync(lk, 'utf8'));
+const age = Date.now() - fs.statSync(lk).mtimeMs;
+if ((pid &gt; 0 &amp;&amp; !alive(pid)) || age &gt; STALE_MS) { fs.unlinkSync(lk); continue; }</pre>
+  <p>Proof: <code>node --import ./test/test-env.mjs --test test/fake-plan.test.mjs</code> in <code>git archive 01a014bb0</code>, 40 runs alone, nice 11, load 13-21. Run 4: <code>one call per stand-in 63 !== 64</code> at iteration 5. Run 29: <code>61 !== 64</code> at iteration 7. A build copy with only <code>nap(30)</code> added after the pid read fails 5 of 5 runs within 3 iterations.</p>
+</main>
+</body>
+</html>
