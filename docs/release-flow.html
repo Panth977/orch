@@ -85,8 +85,9 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
   <code>jo release update --doc &lt;path&gt;</code>. Work deferred from earlier releases (<code>jo later add</code>) is
   handed to this plan.</li>
   <li><b>tasking (task manager).</b> Splits the document into the biggest pieces that can be built at once:
-  <code>jo task add --title --desc --accept --deps --paths</code>, with disjoint <code>--paths</code>. Plans the QAQC
-  aspects (<code>jo qaqc plan --file aspects.json</code>) and the <b>release operations</b>: every change to production
+  <code>jo task add --title --desc --accept --deps --paths</code>, with disjoint <code>--paths</code>. Plans the two QAQC
+  aspects, behaviour and security (<code>jo qaqc plan --file aspects.json</code>; every expectation row of the
+  release document is in one of them) and the <b>release operations</b>: every change to production
   once QAQC passes (<code>jo ops plan --file ops.json</code>, or <code>--none "why"</code>). All three are required.
   Product gaps go to the product owner as remarks; engineering choices are left "Open for the developer".</li>
   <li><b>build (developers).</b> Every task whose dependencies are done and whose paths do not overlap a task being built
@@ -96,14 +97,20 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
   files). A task that fails 3 times escalates. Tasks never touch production.</li>
   <li><b>Build commit.</b> When every task is done (and no task remark to the task manager is open), the lead commits the
   release's paths and moves to <code>qaqc</code>. QAQC reviews that commit (<code>git show &lt;sha&gt;</code>).</li>
-  <li><b>qaqc (QAQC).</b> One agent per planned aspect writes a QAQC document and gives a verdict
-  (<code>jo qaqc verdict --verdict pass|fail --summary ... --doc ... --failures-file f.json</code>). Every failure has a
-  severity (critical, major, minor), <i>where</i> (file:line, or screen &gt; element) and <i>proof</i> (the number against
-  the budget, the command and its output, a screenshot); one without is refused.</li>
-  <li><b>The lead's verdict.</b> A failed aspect, a QAQC run that failed, or any critical or major failure: a patch opens
-  with those failures and this release becomes <code>patched</code>. Otherwise: with release operations, <code>deploy</code>;
-  without, straight to <code>knowledge</code>. Every failure, even a minor one, starts a developer <b>lessons</b> job:
-  the root cause with file:line, a rule in the developer memory, or a remark when the task or document was the cause.</li>
+  <li><b>qaqc (QAQC).</b> Two aspects, behaviour and security (privacy is part of security): one agent each writes a
+  QAQC document and gives a verdict
+  (<code>jo qaqc verdict --verdict pass|fail --summary ... --doc ... --failures-file f.json</code>). Each finding has a
+  kind, <i>where</i> (file:line, or screen &gt; element) and <i>proof</i> (the number against the budget, the command
+  and its output, a screenshot); one without is refused. Only broken, data and security block: the other kinds
+  (cosmetic, tidiness, docs, target, repeat) never block and the engine files each as a <code>jo later</code> item of
+  the release. When it is unclear whether a finding is real, it is real. A fail needs at least one real failure; a
+  pass has none (<a href="cli.html#qaqc">the kinds and refusals</a>).</li>
+  <li><b>The lead's verdict.</b> A failed aspect, or a QAQC run that failed: a patch opens with only the real failures
+  and this release becomes <code>patched</code>, and a developer <b>lessons</b> job starts: the root cause with
+  file:line, a rule in the developer memory, or a remark when the task or document was the cause. The other kinds go to
+  <code>jo later</code>: they open no patch and no lessons job. Every aspect passed: with release operations,
+  <code>deploy</code>; without, straight to <code>knowledge</code>. A finding stored before 1.5.0 with no kind counts
+  as real.</li>
   <li><b>deploy (one developer).</b> Runs the operations in order and records each
   (<code>jo ops done O1 --text "what I did, how I checked"</code>, or <code>jo ops fail</code>). It cannot finish while one
   is not done; one that cannot be done goes to the owner in the main room, never skipped.</li>
@@ -122,8 +129,9 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
 
 <h2 id="bugs">The owner's bugs</h2>
 <p>A message sent as a bug goes to QAQC, on the last achieved release. QAQC reproduces it. Confirmed
-(<code>jo bug confirm --failures-file f.json</code>): a patch of that release opens with the failures, and the developers
-get a lessons job. Not reproduced: the lead tells the owner why. If nothing is released yet, the bug is passed to the
+(<code>jo bug confirm --failures-file f.json</code>, each finding with its kind): a patch of that release opens with the
+failures whatever their kind (the owner reported it); the developers get a lessons job when a finding is real
+(broken, data or security). Not reproduced: the lead tells the owner why. If nothing is released yet, the bug is passed to the
 product owner as product input.</p>
 
 <h2 id="oneoff">One-off jobs</h2>
@@ -137,7 +145,7 @@ of that document has its video. Only the owner or the main orch may spawn.</p>
 <tr><th>Rule</th><th>What the engine does</th><th>Where</th></tr>
 <tr><td><b>Scope freeze</b></td><td>Once a release builds, a new task needs <code>--blocker "the row that cannot ship without it"</code>, at most 3 per release. Everything else goes to <code>jo later add</code>, which the next release's plan receives.</td><td><code>task.add</code>, <code>later.add</code></td></tr>
 <tr><td><b>No chains</b></td><td>While building, a task added or changed may wait only for an unfinished task with overlapping <code>--paths</code>. Anything else runs side by side.</td><td><code>noChain</code> in <code>lib/commands.mjs</code></td></tr>
-<tr><td><b>No finale task</b></td><td>No task may depend on every other task (with 3 or more others). The whole-release device test is a QAQC aspect; production changes are the release operations.</td><td><code>noFinale</code></td></tr>
+<tr><td><b>No finale task</b></td><td>No task may depend on every other task (with 3 or more others). The whole-release device test is part of the QAQC behaviour aspect; production changes are the release operations.</td><td><code>noFinale</code></td></tr>
 <tr><td><b><code>jo wait</code>, never <code>sleep</code></b></td><td>Waits for a log line, a pid or a file, checks every 5 s, returns as soon as it is there; exit 2 while still running. Every command that can hang runs under <code>timeout</code>.</td><td><code>bin/jo.mjs</code> <code>waitFor</code></td></tr>
 <tr><td><b>Remark batching</b></td><td>While building, remarks to a persona wait up to <code>remarkBatchMin</code>; at once when someone waits on one, a task was rejected, or nothing is left to build. Lessons for the product owner wait for the end of the build.</td><td><code>remarksDue</code> in <code>lib/flow.mjs</code></td></tr>
 <tr><td><b>Questions go on</b></td><td>A form with a recommended answer for every decision goes on with them after <code>defaultAnswerMin</code>, unless <code>--must-answer</code>.</td><td><code>defaultAnswers</code></td></tr>

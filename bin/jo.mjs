@@ -63,6 +63,7 @@
 //                   jo engine done --why "..."
 //   task manager:   jo task add --title --desc --accept --deps T1,T2 --paths dir1,dir2
 //                   jo task update T3 [--desc --accept --deps --paths]  |  jo qaqc plan --file aspects.json
+//                   aspects.json: exactly [{ id: "behaviour", title, why }, { id: "security", title, why }]
 //                   each --paths entry: an existing file or folder, a new file with its extension, or a new folder
 //                   ending in /; one bad path refuses the whole command, naming the first:
 //                     Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /
@@ -73,8 +74,12 @@
 //                   deploy job only: jo ops done O1 --text "what I did, how I checked" | jo ops fail O1 --text "why"
 //   qaqc:           jo qaqc verdict --verdict pass|fail --summary s --doc <path> [--failures-file f.json]
 //                   jo bug confirm --failures-file f.json
-//                   f.json = [{ sev, title, where: "file:line | screen > element", proof: "px off / number vs budget /
-//                              command + output", expected, actual, shot: "path/to/screenshot.png" }]  (where + proof required)
+//                   f.json = [{ kind, repeats, sev, title, where: "file:line | screen > element", proof: "px off / number vs
+//                              budget / command + output", expected, actual, shot: "path/to/screenshot.png" }]
+//                   (kind, where + proof required). kind: broken, data, security (real: they block, --verdict fail, sev
+//                   critical or major) or cosmetic, tidiness, docs, target, repeat (never block: sev minor, each becomes a
+//                   jo later item of the release; a repeat names what it repeats: "repeats": "F122" or "1.2.3/L2").
+//                   jo bug confirm takes kind too and opens a patch whatever the kind.
 //
 // Projects (the main scope; the owner and the Main agent):
 //   jo project list                          every project: running, paused, what waits for you
@@ -139,6 +144,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { homeUrl, loadConfig, ROOT } from '../lib/config.mjs';
 import { movedText } from '../lib/projects.mjs';
+import { isReal } from '../lib/flow.mjs';
 import { MOVED_KEYS } from '../lib/settings.mjs';
 
 const cfg = loadConfig();
@@ -502,6 +508,13 @@ async function videoPage() {
   return video_html;
 }
 
+/** One aspect's verdict in jo show (1.5.0 G10): "behaviour pass 3 to later (L4-L6)". */
+function aspectLine(q) {
+  const later = (q.failures ?? []).filter((f) => !isReal(f) && f.later).map((f) => f.later);
+  const span = later.length === 1 ? later[0] : later.every((id, i) => i === 0 || Number(id.slice(1)) === Number(later[i - 1].slice(1)) + 1) ? `${later[0]}-${later.at(-1)}` : later.join(', ');
+  return `${q.aspect} ${q.verdict}${later.length ? ` ${later.length} to later (${span})` : ''}`;
+}
+
 async function show(id, all = false) {
   const s = await getState();
   const me = process.env.JO_AGENT && s.agents.find((a) => a.id === process.env.JO_AGENT);
@@ -523,11 +536,11 @@ async function show(id, all = false) {
   const L = [];
   L.push(`# ${r.id} ${r.title}  [${r.kind}${r.parent ? ` of ${r.parent}` : ''}]  stage: ${r.stage}`);
   L.push(`Goal: ${r.goal || '-'}`, `Release document: ${r.doc ?? '-'}`);
-  const fl = (f) => `- ${f.id} [${f.sev}] (${f.aspect}) ${f.title}${f.detail ? ` :: ${f.detail}` : ''}${f.where ? `\n    where: ${f.where}` : ''}${f.proof ? `\n    proof: ${f.proof}` : ''}${f.expected ? `\n    expected: ${f.expected}  actual: ${f.actual ?? '-'}` : ''}${f.shot ? `\n    screenshot: ${f.shot}` : ''}`;
+  const fl = (f) => `- ${f.id} [${f.kind ? `${f.kind}, ` : ''}${f.sev}] (${f.aspect}) ${f.title}${f.detail ? ` :: ${f.detail}` : ''}${f.where ? `\n    where: ${f.where}` : ''}${f.proof ? `\n    proof: ${f.proof}` : ''}${f.expected ? `\n    expected: ${f.expected}  actual: ${f.actual ?? '-'}` : ''}${f.shot ? `\n    screenshot: ${f.shot}` : ''}`;
   if (r.git?.build?.sha) L.push(`Build commit: ${r.git.build.sha.slice(0, 9)} (git show ${r.git.build.sha.slice(0, 9)})`);
   if (r.failures.length) { L.push('', '## Failures to fix'); for (const f of r.failures) L.push(fl(f)); }
   const qf = r.qaqc.flatMap((q) => q.failures ?? []);
-  if (me?.job === 'lessons') { L.push('', '## QAQC failures to learn from'); for (const f of qf.filter((x) => (me.lessons ?? []).includes(x.id))) L.push(fl(f)); for (const f of s.chat.flatMap((m) => (m.confirmed === r.id ? m.failures : [])).filter((x) => (me.lessons ?? []).includes(x.id))) L.push(fl(f)); }
+  if (me?.job === 'lessons') { L.push('', '## QAQC failures to learn from'); for (const f of qf.filter((x) => isReal(x) && (me.lessons ?? []).includes(x.id))) L.push(fl(f)); for (const f of s.chat.flatMap((m) => (m.confirmed === r.id ? m.failures : [])).filter((x) => (me.lessons ?? []).includes(x.id))) L.push(fl(f)); }
   L.push('', '## Thread');
   // Every agent starts with \`jo show\`; the whole 5.0.0 thread was 438 KB (~110k tokens) per read. By default:
   // open items, the agent's own and the last 12 in full; settled ones as a line; older ones only counted.
@@ -544,7 +557,7 @@ async function show(id, all = false) {
   L.push('', '## Tasks');
   const mine = me?.task ? r.tasks.find((t) => t.id === me.task) : null;
   for (const t of r.tasks) L.push(`- ${t.id} [${t.status}] ${t.title}${t.deps.length ? `  after ${t.deps.join(',')}` : ''}${t.paths.length ? `  owns ${t.paths.join(',')}` : ''}${t.remark ? `\n    remark: ${all || me?.task === t.id || mine?.deps.includes(t.id) ? t.remark : cut(t.remark.replace(/\s+/g, ' '), 200)}` : ''}${me?.task === t.id || (me?.role === 'task-manager' && (all || t.status !== 'done')) ? `\n    desc: ${t.desc}\n    done when: ${t.accept}` : ''}`);
-  if (r.qaqcPlan.length) { L.push('', '## QAQC plan'); for (const p of r.qaqcPlan) { const q = r.qaqc.find((x) => x.aspect === p.id); L.push(`- ${p.id} ${p.title}: ${all || ['qaqc', 'task-manager'].includes(me?.role) ? p.why : cut(p.why.replace(/\s+/g, ' '), 120)}${q ? `  [${q.status}${q.verdict ? ` ${q.verdict}` : ''}] ${q.summary ?? ''}` : ''}`); } }
+  if (r.qaqcPlan.length) { L.push('', '## QAQC plan'); for (const p of r.qaqcPlan) { const q = r.qaqc.find((x) => x.aspect === p.id); L.push(`- ${p.id} ${p.title}: ${all || ['qaqc', 'task-manager'].includes(me?.role) ? p.why : cut(p.why.replace(/\s+/g, ' '), 120)}${q ? `  [${q.status}${q.verdict ? ` ${q.verdict}` : ''}] ${q.summary ?? ''}` : ''}`); if (q?.verdict) L.push(`    ${aspectLine(q)}`); } }
   if (r.ops?.length || r.ops_none || r.carried_ops?.length) {
     L.push('', '## Release operations (run by a developer once QAQC passes)');
     if (r.ops_none) L.push(`- none: ${r.ops_none}`);

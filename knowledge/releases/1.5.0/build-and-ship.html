@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build and ship</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="grading.html">Grading</a><a href="two-aspects.html">Two aspects</a><a href="build-and-ship.html" class="on">Build and ship</a></nav>
+<main class="doc">
+  <h1>Build and ship</h1>
+  <p class="sub">1.5.0 QAQC grades only real failures · Build and ship: the carried fix, tests, version, docs, the old lib/ until the restart, and the restart note.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Build and ship" src="assets/build-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The carried fix, the test gate, every docs line to rewrite, and what happens before and after the restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>C1</td><td>jo release start while setup is open is refused</td><td>Exact text below, via HTTP</td></tr>
+      <tr><td>T1</td><td>test/qaqc-grading.test.mjs covers G1-G10, A1, C1</td><td>In the build commit, passes</td></tr>
+      <tr><td>T2</td><td>Every test and stand-in that sends a plan or a verdict uses the new shape</td><td>Whole npm test passes on a clean copy</td></tr>
+      <tr><td>V1</td><td>package.json 1.5.0, test/answer-rules.test.mjs asserts it</td><td>grep</td></tr>
+      <tr><td>DOC</td><td>Every docs line that states the old rule is rewritten</td><td>The line list below</td></tr>
+      <tr><td>W1</td><td>Briefs work on the old lib/ before the restart</td><td>Scratch engine on the 1.4.0 lib/</td></tr>
+      <tr><td>O1</td><td>The restart note, once</td><td>Lead room and 1.5.0 thread</td></tr>
+    </tbody>
+  </table>
+
+  <h2>C1 Release start while setup is open (1.2.9 later L1)</h2>
+  <p>While a project's setup is open (Product Knowledge: setup gate), <code>jo release start</code> (API release.start) is refused with exit 1 / 400 and nothing changes: no release, no plan job.</p>
+  <pre>Setup isn't done yet. Finish it in the Setup thread, then start a release.</pre>
+  <p>Once setup is done, release start works as today. A release already started while setup was open (before 1.5.0) keeps its plan job; nothing migrates. The home scope has no setup and is not affected.</p>
+
+  <h2>T1, T2 Tests</h2>
+  <ul>
+    <li>New file: <code>test/qaqc-grading.test.mjs</code>, with the stand-ins (<code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>), on its own ORCH_HOME and system-chosen ports. One case per refusal text of Grading G1a-G4b and Two aspects A1, each through HTTP with a real QAQC (or task manager) token; G5 three non-blocking findings give three later items with the exact title and why; G6 pass with non-blocking findings reaches deploy or knowledge with no patch and no lessons agent; fail with 1 real and 2 others opens a patch whose "Failures to fix" has 1 entry; G7 no lessons agent in the first case; G8 a cosmetic owner bug confirmed opens a patch; G9 a seeded failure with no kind reads real; G10 the thread lines word for word; C1 the refusal and that it passes once setup is done; a resent verdict files no later item twice.</li>
+    <li>Every existing test and stand-in that sends <code>qaqc.plan</code>, <code>qaqc.verdict</code> or <code>bug.confirm</code>, or asserts the old lead outcome (a patch for a minor, a lessons job for a minor) moves to the new shape in the same task: grep test/ for <code>qaqc</code>, <code>sev</code>, <code>lessons</code> and <code>bug.confirm</code> at tasking and own each hit by exact path.</li>
+    <li>The gate is the whole <code>npm test</code> on a clean <code>git archive</code> of the build commit, graded at normal priority. Inside an agent session the 11 agent-mark skips are not failures; a known flaky test (knowledge/known-gaps.html "Tests that flake under load") fails the gate only if it fails alone 3 of 3.</li>
+    <li>docs/architecture.html gets a test table row for test/qaqc-grading.test.mjs (DOC).</li>
+  </ul>
+
+  <h2>V1 Version</h2>
+  <p><code>package.json</code> <code>"version": "1.5.0"</code>; <code>test/answer-rules.test.mjs</code> asserts 1.5.0. Same task.</p>
+
+  <h2>DOC Every line that states the old rule</h2>
+  <table>
+    <thead><tr><th>File</th><th>Where today</th><th>New wording</th></tr></thead>
+    <tbody>
+      <tr><td>docs/release-flow.html</td><td>:89 the aspects, :99-105 the qaqc stage, severity, the lead's verdict, the lessons job; :126 owner bugs</td><td>Two aspects, behaviour and security. Each finding has a kind; only broken, data and security block. A failed aspect opens a patch with only the real failures and a lessons job; the other kinds go to jo later. A confirmed owner bug opens a patch whatever its kind.</td></tr>
+      <tr><td>docs/concepts.html</td><td>:61 task manager row, :63 QAQC row, :118 qaqc stage row</td><td>"Two QAQC agents, behaviour and security"; the QAQC row names the 8 kinds and "only a real failure blocks".</td></tr>
+      <tr><td>docs/cli.html</td><td>:136 jo qaqc plan, :152 jo qaqc verdict, :155 the failures file; jo release start row</td><td>The plan's two ids and A1 texts; the file shape with <code>kind</code> and <code>repeats</code>, the 8 kinds, G1-G4 texts; C1 text on release start.</td></tr>
+      <tr><td>docs/api.html</td><td>qaqc.plan, qaqc.verdict, bug.confirm, release.start rows</td><td>Same as docs/cli.html.</td></tr>
+      <tr><td>docs/index.html</td><td>:39 "one QAQC agent per aspect", :109 the diagram label "one agent per aspect"</td><td>"two QAQC agents: behaviour and security"; label "behaviour + security".</td></tr>
+      <tr><td>README.md</td><td>:6 "check every aspect with real proof", :15 "one QAQC agent per aspect"</td><td>"check behaviour and security with real proof"; "two QAQC agents (behaviour, security), only real failures block".</td></tr>
+      <tr><td>docs/architecture.html</td><td>test table</td><td>Row for test/qaqc-grading.test.mjs: "QAQC kinds, the two aspects, later filing, the lead's patch rule (1.5.0 G1-G10, A1, C1)".</td></tr>
+    </tbody>
+  </table>
+  <p>Line numbers are from the 1.4.0 tree; the task that owns a file greps it for "aspect", "severity", "critical or major", "minor" and "lessons" and rewrites every hit that states the old rule. bin/jo.mjs header: the qaqc lines show <code>kind</code> in the failures file hint.</p>
+
+  <h2>W1 Before the restart: briefs on the old lib/</h2>
+  <p>roles/, skills/ and templates/ are read live: the moment the build saves them, every project's agents read them while the live engine still runs the old lib/ (1.4.0 or older). The briefs are written so the old engine already grades close to the rule:</p>
+  <table>
+    <thead><tr><th>Brief says</th><th>Old lib/ does</th><th>Result before the restart</th></tr></thead>
+    <tbody>
+      <tr><td>fail only with a real finding; real = critical or major</td><td>Patch on a failed aspect or a critical or major failure</td><td>Patches only for real failures</td></tr>
+      <tr><td>non-blocking = minor, verdict pass</td><td>Lessons job for any failure; no later filing</td><td>A lessons job may start; the findings stay in the QAQC document (Out)</td></tr>
+      <tr><td>two aspects in the plan</td><td>Accepts any plan</td><td>Two agents</td></tr>
+      <tr><td><code>kind</code>, <code>repeats</code> in the failures file</td><td>Must accept and store unknown fields, or at least not refuse them</td><td>Accepted and dropped, never refused (1.4.0 lib/commands.mjs failure() keeps only its known fields; M827). The old engine grades by severity, which the briefs keep (real = critical or major), so nothing more is needed. Check: on a scratch engine from <code>git archive cca6488</code>, a verdict with these fields is accepted</td></tr>
+    </tbody>
+  </table>
+
+  <h2>O1 Release operation: the restart note</h2>
+  <p>One developer, in the deploy stage, after QAQC passes: one message to the owner, in the Lead room and the 1.5.0 thread, once (it replaces any earlier restart note not yet acted on):</p>
+  <pre>Restart orch to load 1.5.0: in every project QAQC runs two aspects (behaviour, security) and only real failures (broken, data, security) block; the rest goes to jo later. Nothing migrates. Reload every open orch tab after the restart.</pre>
+  <p>If the 1.4.0 restart has not happened yet, the note adds one line: <code>It also loads 1.4.0 (drop a release, a new major) and everything the 1.4.0 note named.</code> No live data is edited; no other project is touched. Releases in flight at the restart keep their stored plan; their next verdicts follow the kinds.</p>
+
+  <h2>Inner interfaces and owned files</h2>
+  <table>
+    <thead><tr><th>Interface</th><th>Written by</th><th>Read by</th></tr></thead>
+    <tbody>
+      <tr><td>Failures file with <code>kind</code>, <code>repeats</code></td><td>QAQC agents (roles/qaqc.md, skills/qaqc.md)</td><td>lib/commands.mjs qaqc.verdict, bug.confirm</td></tr>
+      <tr><td>Stored failure fields <code>real</code>, <code>later</code></td><td>lib/commands.mjs qaqc.verdict</td><td>lib/flow.mjs, lib/lead.mjs, bin/jo.mjs (jo show), web/ where it counts failures</td></tr>
+      <tr><td><code>isReal(failure)</code></td><td>lib/flow.mjs</td><td>every reader above</td></tr>
+      <tr><td>Plan ids <code>behaviour</code>, <code>security</code></td><td>task manager (roles/task-manager.md)</td><td>lib/commands.mjs qaqc.plan</td></tr>
+      <tr><td>What the engine tells each agent: the tasking prompt's aspect list and the QAQC prompt's failures shape (lib/prompts.mjs, 1.4.0 lines 67 and 74)</td><td>the engine task (owns lib/prompts.mjs)</td><td>task manager and QAQC agents. Rewritten to the two aspects (behaviour, security) and the failures shape with <code>kind</code> (and <code>repeats</code> for a repeat), or G1a refuses every verdict a QAQC agent writes from its prompt (M827)</td></tr>
+    </tbody>
+  </table>
+  <p>Every file this release changes is named by full path: lib/commands.mjs, lib/flow.mjs, lib/lead.mjs, lib/prompts.mjs, bin/jo.mjs, roles/qaqc.md, roles/task-manager.md, roles/_common.md, skills/qaqc.md, skills/task-manager.md, templates/memory/qaqc.md, templates/memory/task-manager.md, docs/release-flow.html, docs/concepts.html, docs/cli.html, docs/api.html, docs/index.html, docs/architecture.html, README.md, package.json, test/qaqc-grading.test.mjs (new), test/answer-rules.test.mjs, and each test or stand-in T2 finds. web/app.js only if it counts an aspect's failures today. A clean checkout of the build commit must pass npm test.</p>
+</main>
+</body>
+</html>

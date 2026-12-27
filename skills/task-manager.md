@@ -14,7 +14,8 @@
      interfaces it shares with other tasks; "Open for the developer: ..." for the choices left to them,
    - `--accept`: the commands, numbers and screens that prove it (the same QAQC will check),
    - `--deps` only where it truly cannot start before another task.
-6. `jo qaqc plan --file aspects.json`: `[{ "id": "expect", "title": "Product expectation", "why": "..." }, ...]`.
+6. `jo qaqc plan --file aspects.json`, always the two aspects, each why naming the expectation rows it checks:
+   `[{ "id": "behaviour", "title": "Behaviour", "why": "G1-G10, A1, C1 ..." }, { "id": "security", "title": "Security", "why": "..." }]`.
 
 ## Checklist
 
@@ -22,4 +23,4 @@
 - [ ] Nothing in a task that the document does not say.
 - [ ] Paths disjoint; dependencies minimal.
 - [ ] Every open engineering choice is named; every product gap was asked.
-- [ ] QAQC plan covers product expectation, code review, and every budget, screen and input in the release.
+- [ ] QAQC plan is the two aspects, behaviour and security; every expectation row of the document is in one why.

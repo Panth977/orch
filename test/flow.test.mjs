@@ -115,7 +115,7 @@ test('a whole release: intake, question, roadmap, plan, tasking with a remark, b
   assert.throws(() => apply(s, 'task.add', { title: 'x', deps: 'T9' }, as(tm)), /unknown/);
   done(s, tm);
   assert.equal(tm.status, 'resume'); // no QAQC plan yet
-  apply(s, 'qaqc.plan', { aspects: [{ id: 'product', title: 'Product expectation' }, { id: 'security', title: 'Security' }] }, as(tm));
+  apply(s, 'qaqc.plan', { aspects: [{ id: 'behaviour', title: 'Behaviour', why: 'every row' }, { id: 'security', title: 'Security', why: 'who may run what' }] }, as(tm));
   tm.status = 'running';
   done(s, tm);
   assert.equal(tm.status, 'resume'); // no release operations yet
@@ -170,11 +170,11 @@ test('a whole release: intake, question, roadmap, plan, tasking with a remark, b
   assert.ok(!r.thread.some((m) => m.kind === 'lesson' && m.status === 'open')); // the build is over: the PO took the lesson
   const qa = only(qj, 'qaqc', 'qaqc');
   assert.equal(r.stage, 'qaqc');
-  assert.deepEqual(qa.map((x) => x.aspect), ['product', 'security']);
+  assert.deepEqual(qa.map((x) => x.aspect), ['behaviour', 'security']);
   assert.equal(r.git.build.status, 'due'); // the lead commits the build before QAQC starts
   const devBuild = s.agents.find((a) => a.role === 'developer' && a.job === 'build');
   assert.throws(() => apply(s, 'ops.done', { op: 'O1', text: 'deployed' }, as(devBuild)), /deploy job/); // never from a build task
-  for (const x of qa) { const a = start(s, x); apply(s, 'qaqc.verdict', { verdict: 'pass', summary: 'fine', failures: [{ sev: 'minor', title: 'nit', where: 'os-web/dock.css:41', proof: 'label 2 px low' }] }, as(a)); done(s, a); }
+  for (const x of qa) { const a = start(s, x); apply(s, 'qaqc.verdict', { verdict: 'pass', summary: 'fine', failures: [{ kind: 'cosmetic', sev: 'minor', title: `nit ${x.aspect}`, where: 'os-web/dock.css:41', proof: 'label 2 px low' }] }, as(a)); done(s, a); }
   // QAQC passed: a developer runs the release operations, then the product owner updates the knowledge
   [j] = only(decide(s, cfg), 'developer', 'deploy');
   assert.equal(r.stage, 'deploy');
@@ -203,7 +203,7 @@ test('a whole release: intake, question, roadmap, plan, tasking with a remark, b
   assert.equal(s.releases[1].id, '5.1.0');
 });
 
-function atQaqc(s, aspects = ['product', 'perf']) {
+function atQaqc(s, aspects = ['security', 'behaviour']) {
   apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
   const r = s.releases[0];
   r.stage = 'qaqc';
@@ -219,8 +219,8 @@ test('a QAQC failure opens patch 5.0.1, which runs the same cycle', () => {
   const s = fresh();
   const r = atQaqc(s);
   const qa = only(decide(s, cfg), 'qaqc', 'qaqc').map((x) => start(s, x));
-  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'fail' }, as(qa[1])), /lists its failures/);
-  apply(s, 'qaqc.verdict', { verdict: 'fail', summary: 'slow', failures: [{ sev: 'major', title: 'Cold start 2 s', where: 'core/src/registry.rs:57', proof: 'am start -W: 2010 ms p50, budget 1000 ms' }] }, as(qa[1]));
+  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'fail' }, as(qa[1])), /a fail needs at least one real failure/);
+  apply(s, 'qaqc.verdict', { verdict: 'fail', summary: 'slow', failures: [{ kind: 'broken', sev: 'major', title: 'Cold start 2 s', where: 'core/src/registry.rs:57', proof: 'am start -W: 2010 ms p50, budget 1000 ms' }] }, as(qa[1]));
   apply(s, 'qaqc.verdict', { verdict: 'pass' }, as(qa[0]));
   qa.forEach((a) => done(s, a));
   const [j] = only(decide(s, cfg), 'product-owner', 'plan');
@@ -232,7 +232,7 @@ test('a QAQC failure opens patch 5.0.1, which runs the same cycle', () => {
   assert.equal(j.release, '5.0.1');
   assert.deepEqual(p.carried_ops.map((o) => o.id), ['O1']); // never ran: the patch plans it again
   assert.match(lastChat(s), /patch 5\.0\.1/);
-  // every QAQC report teaches the developers, once
+  // a real failure that opened the patch teaches the developers, once (1.5.0 G7)
   assert.equal(r.lessonsDue.length, 1);
   const [l] = only(decide(s, cfg), 'developer', 'lessons');
   const la = start(s, l);
@@ -317,8 +317,8 @@ test('a failure without where and proof is rejected', () => {
   const s = fresh();
   atQaqc(s, ['product']);
   const [a] = only(decide(s, cfg), 'qaqc', 'qaqc').map((x) => start(s, x));
-  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'fail', failures: [{ sev: 'major', title: 'slow' }] }, as(a)), /where/);
-  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'fail', failures: [{ sev: 'major', title: 'slow', where: 'a.rs:1' }] }, as(a)), /proof/);
+  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'fail', failures: [{ kind: 'broken', sev: 'major', title: 'slow' }] }, as(a)), /where/);
+  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'fail', failures: [{ kind: 'broken', sev: 'major', title: 'slow', where: 'a.rs:1' }] }, as(a)), /proof/);
 });
 
 test("The owner's bug goes to QAQC; confirmed, it becomes a patch of the achieved release", () => {
@@ -333,7 +333,7 @@ test("The owner's bug goes to QAQC; confirmed, it becomes a patch of the achieve
   const [j] = only(decide(s, cfg), 'qaqc', 'bug');
   const a = start(s, j);
   assert.throws(() => apply(s, 'chat.send', { text: 'x' }, as(a)), /jo room say/);
-  apply(s, 'bug.confirm', { failures: [{ sev: 'major', title: 'Dock flickers on scroll', where: 'Home > Dock', proof: 'frames 12-14 blank' }] }, as(a));
+  apply(s, 'bug.confirm', { failures: [{ kind: 'broken', sev: 'major', title: 'Dock flickers on scroll', where: 'Home > Dock', proof: 'frames 12-14 blank' }] }, as(a));
   done(s, a);
   only(decide(s, cfg), 'product-owner', 'plan');
   assert.equal(s.releases.at(-1).id, '5.0.1');

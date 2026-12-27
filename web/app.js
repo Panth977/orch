@@ -1865,13 +1865,18 @@ function failureList(list) {
     ${f.where || f.proof ? `<dl class="proof">${f.where ? `<dt>Where</dt><dd class="mono">${esc(f.where)}</dd>` : ''}${f.proof ? `<dt>Proof</dt><dd>${esc(f.proof)}</dd>` : ''}${f.expected ? `<dt>Expected</dt><dd>${esc(f.expected)}</dd>` : ''}${f.actual ? `<dt>Actual</dt><dd>${esc(f.actual)}</dd>` : ''}${f.shot ? `<dt>Screenshot</dt><dd><a class="mono" href="${docUrl(f.shot)}" target="_blank" rel="noopener">${esc(f.shot)}</a></dd>` : ''}</dl>` : ''}</div></div>`).join('')}</div>`;
 }
 
+// An aspect card counts only real failures (1.5.0 G10); the findings that went to jo later are not failures.
 function aspectGrid(r) {
   return `<div class="aspects">${(r.qaqcPlan ?? []).map((a) => {
     const run = r.qaqc.find((q) => q.aspect === a.id);
     const v = run ? (run.status === 'done' ? run.verdict : 'running') : null;
-    return `<a class="aspect" data-v="${esc(v ?? 'planned')}" href="${href('r', r.id, 'q', a.id)}"><div class="row between"><b>${esc(a.title)}</b>${run?.status === 'done' ? verdictChip(run.verdict) : run ? statusChip('doing') : verdictChip(null)}</div><span class="muted">${esc(run?.summary ?? a.why)}</span>${run?.failures?.length ? `<span class="faint">${run.failures.length} failure${run.failures.length > 1 ? 's' : ''}</span>` : ''}</a>`;
+    return `<a class="aspect" data-v="${esc(v ?? 'planned')}" href="${href('r', r.id, 'q', a.id)}"><div class="row between"><b>${esc(a.title)}</b>${run?.status === 'done' ? verdictChip(run.verdict) : run ? statusChip('doing') : verdictChip(null)}</div><span class="muted">${esc(run?.summary ?? a.why)}</span>${realCount(run) ? `<span class="faint">${realCount(run)} failure${realCount(run) > 1 ? 's' : ''}</span>` : ''}</a>`;
   }).join('')}</div>`;
 }
+// The page's one copy of lib/flow.mjs isReal (it cannot import lib/): the engine stores real on every failure since
+// 1.5.0; an old engine's payload has none, so each of its failures counts, as before (grading.html G10).
+const realFail = (f) => f?.real !== false;
+const realCount = (run) => (run?.failures ?? []).filter(realFail).length;
 
 // Each agent keeps its own task list (jo todo: the owner sees where it is, like Claude Code's todo list.
 function todoNow(a) {

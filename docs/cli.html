@@ -120,7 +120,7 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <h3>Product owner</h3>
 <div class="tbl"><table>
 <tr><td><code>jo roadmap set --n 4 [--note "..."]</code></td><td>The roadmap: how many releases.</td></tr>
-<tr><td><code>jo release start --title t --goal g</code></td><td>Ask the lead for the next release.</td></tr>
+<tr><td><code>jo release start --title t --goal g</code></td><td>Ask the lead for the next release. While the project's setup is open it is refused (exit 1, nothing changes): <code>Setup isn't done yet. Finish it in the Setup thread, then start a release.</code></td></tr>
 <tr><td><code>jo release update [v] --doc &lt;path&gt; [--title] [--goal]</code></td><td>Set the release document.</td></tr>
 <tr><td><code>jo engine done --why "..."</code></td><td>The roadmap is done: the engine stops.</td></tr>
 </table></div>
@@ -133,7 +133,10 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <code>Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /</code>,
 <code>Path "/x/y" must be inside the repository</code>,
 <code>Path "web/*.png" has a wildcard: name each file</code>. The engine checks it, so the API refuses too.</td></tr>
-<tr><td><code>jo qaqc plan --file aspects.json</code></td><td><code>[{ id, title, why }]</code>, one QAQC agent each.</td></tr>
+<tr><td class="wrap"><code>jo qaqc plan --file aspects.json</code></td><td>Exactly two aspects, ids <code>behaviour</code> and <code>security</code> (any order), each with a non-empty <code>title</code> and <code>why</code>: <code>[{ "id": "behaviour", "title": "Behaviour", "why": "..." }, { "id": "security", "title": "Security", "why": "..." }]</code>; one QAQC agent each. Refused, in this order, nothing stored (exit 1):
+<code>aspect "perf" is not one of behaviour, security: QAQC has two aspects</code>,
+<code>the QAQC plan needs both aspects: behaviour and security</code>,
+<code>aspect "behaviour" is listed twice</code>; an empty title or why gets the missing-field text. A plan stored before 1.5.0 keeps its aspects.</td></tr>
 <tr><td><code>jo ops plan --file ops.json</code> | <code>--none "why"</code></td><td>Release operations <code>[{ title, what, verify }]</code>, or why production does not change.</td></tr>
 <tr><td><code>jo story facts [v]</code></td><td>The numbers for the release story (JSON): <code>release</code>, <code>cost_usd</code>, <code>stages</code>, <code>tasks</code>, <code>thread</code>, <code>questions_to_owner</code>, <code>talks_with_owner</code>, <code>qaqc</code>, <code>operations</code>, <code>patches</code>, <code>later</code>, <code>memory</code>, <code>git</code>.</td></tr>
 <tr><td><code>jo release story [v] --video story.tsvg --text "one line"</code></td><td>Publish the story of an ended release.</td></tr>
@@ -147,13 +150,54 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <tr><td><code>jo ops fail O1 --text "why"</code></td><td>Deploy job only.</td></tr>
 </table></div>
 
-<h3>QAQC</h3>
+<h3 id="qaqc">QAQC</h3>
 <div class="tbl"><table>
-<tr><td class="wrap"><code>jo qaqc verdict --verdict pass|fail --summary s --doc &lt;path&gt; [--failures-file f.json] [--metrics-file m.json]</code></td><td>Your aspect's verdict. A fail lists its failures.</td></tr>
-<tr><td><code>jo bug confirm --failures-file f.json</code></td><td>The owner's bug is real: it becomes a patch.</td></tr>
+<tr><td class="wrap"><code>jo qaqc verdict --verdict pass|fail --summary s --doc &lt;path&gt; [--failures-file f.json] [--metrics-file m.json]</code></td><td>Your aspect's verdict (behaviour or security). A fail needs at least one real failure (broken, data or security); a pass has none. Every other finding is stored too, and the engine files each as a <code>jo later</code> item of the release.</td></tr>
+<tr><td><code>jo bug confirm --failures-file f.json</code></td><td>The owner's bug is real: it becomes a patch of the last achieved release whatever its kind (the kind and repeat checks apply; the severity and verdict checks do not).</td></tr>
 </table></div>
-<p>A failures file: <code>[{ sev: "critical|major|minor", title, where: "file:line | screen &gt; element", proof: "px off / number vs budget / command + output", expected, actual, shot: "path/to/screenshot.png" }]</code>.
-<code>where</code> and <code>proof</code> are required.</p>
+<p>A failures file: <code>[{ kind, repeats?, sev?, title, detail?, where: "file:line | screen &gt; element", proof: "px off / number vs budget / command + output", expected?, actual?, shot?: "path/to/screenshot.png" }]</code>.
+<code>kind</code>, <code>where</code> and <code>proof</code> are required; <code>repeats</code> is required for a repeat (<code>F&lt;n&gt;</code> or <code>&lt;version&gt;/L&lt;n&gt;</code>, one value), else absent. Left out, <code>sev</code> is filled in: major for a real kind, minor for the others. The engine adds <code>real</code> (true or false) and, for a non-blocking finding, <code>later</code> (the later item id). A finding stored before 1.5.0 with no kind counts as real.</p>
+<pre>[
+  { "kind": "broken", "sev": "major", "title": "Send twice posts two rows",
+    "where": "web/app.js:812", "proof": "...", "expected": "...", "actual": "...", "shot": "qaqc/shots/s1.png" },
+  { "kind": "cosmetic", "title": "Reason box 14 px on a phone",
+    "where": "web/app.css .dlgfield textarea", "proof": "computed 14 px at 390 px", "expected": "16 px", "actual": "14 px" },
+  { "kind": "repeat", "repeats": "1.4.0/L3", "title": "Toast covers the Drop sheet",
+    "where": "web/app.css .toast", "proof": "...", "expected": "...", "actual": "..." }
+]</pre>
+<p>The 8 kinds (lower case, exactly these words). When it is unclear whether a finding is real, it is real.</p>
+<div class="tbl"><table>
+<tr><th>kind</th><th>Blocks?</th><th>Means</th></tr>
+<tr><td><code>broken</code></td><td>Yes</td><td>Behaviour the user meets is broken: a screen, command, API or flow does not do what the release document or Product Knowledge says, a crash, a hang, a lost action.</td></tr>
+<tr><td><code>data</code></td><td>Yes</td><td>Data is lost or wrong: stored, migrated, shown or sent wrong.</td></tr>
+<tr><td><code>security</code></td><td>Yes</td><td>A security or privacy problem: who may do what, tokens, file routes, a real name, host or address in a committed file or its history.</td></tr>
+<tr><td><code>cosmetic</code></td><td>No</td><td>Looks: px, colour, type size, spacing, animation, wording on screen that misleads nobody.</td></tr>
+<tr><td><code>tidiness</code></td><td>No</td><td>Test or repository tidiness: a flaky test in a file the release did not touch, a test port pattern, a comment, a dead line, a file layout.</td></tr>
+<tr><td><code>docs</code></td><td>No</td><td>docs/, README.md or a brief worded wrong, short or missing a line.</td></tr>
+<tr><td><code>target</code></td><td>No</td><td>A fine number the release document marks as a target missed (a gate missed is broken).</td></tr>
+<tr><td><code>repeat</code></td><td>No</td><td>Already on record in this project; <code>repeats</code> names it.</td></tr>
+</table></div>
+<p>Refused verdicts, checked in this order before anything is stored (exit 1, nothing changes; <code>N</code> is the finding's place in the file, from 1):</p>
+<div class="tbl"><table>
+<tr><th>Case</th><th>Text</th></tr>
+<tr><td>No kind</td><td><code>failure N needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</code></td></tr>
+<tr><td>Unknown kind (also "Broken", "ui")</td><td><code>failure N: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</code></td></tr>
+<tr><td>A repeat without <code>repeats</code></td><td><code>failure N is a repeat: name what it repeats in repeats (F122 or 1.2.3/L2)</code></td></tr>
+<tr><td><code>repeats</code> names nothing on record</td><td><code>failure N repeats F999: this project has no such finding</code></td></tr>
+<tr><td><code>repeats</code> names a failure the open patch is fixing</td><td><code>failure N repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)</code></td></tr>
+<tr><td>A real kind with sev minor</td><td><code>failure N is broken: its severity is critical or major</code> (the kind named)</td></tr>
+<tr><td>A non-blocking kind with sev critical or major</td><td><code>failure N is cosmetic: its severity is minor</code> (the kind named)</td></tr>
+<tr><td><code>--verdict fail</code> and no real finding</td><td><code>a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass</code></td></tr>
+<tr><td><code>--verdict pass</code> with a real finding</td><td><code>failure N is real (broken): send --verdict fail</code> (the first real one, its kind named)</td></tr>
+</table></div>
+<p>Each non-blocking finding of an accepted verdict becomes one later item of the release, in file order, for example title
+<code>F161 cosmetic: Reason box 14 px on a phone</code>, why <code>behaviour QAQC of 1.5.0 at web/app.css .dlgfield textarea. Expected 16 px; actual 14 px.</code>
+(a repeat adds <code> (repeats 1.4.0/L3)</code> to the title). A verdict sent again for the same aspect files a finding
+with the same title and where once. The thread says, for example,
+<code>QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs.</code> and the lead
+<code>QAQC says 1.5.0 works (4 findings went to jo later).</code>; a patch line counts only real failures
+(<code>QAQC says 1.5.0 needs a patch (2 real failures). Opened 1.5.1.</code>). <code>jo show</code> reads per aspect, for example
+<code>behaviour pass 3 to later (L4-L6)</code>.</p>
 
 <h3 id="lead-message">A project's R&amp;D thread: messages to a Lead room</h3>
 <p>Only a project's R&amp;D thread (its session token) sends them. A message waits until the owner approves it on the page

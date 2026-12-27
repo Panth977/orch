@@ -58,9 +58,9 @@ Knowledge index (<code>lib/prompts.mjs</code>). Agents talk to the engine only t
 <tr><th>Persona</th><th>Is</th><th>Does</th></tr>
 <tr><td>Lead</td><td>a script (<code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code>)</td><td>Routes the owner's messages, opens releases and patches, asks QAQC "ok or patch", commits, tags and ships, tells the owner when a release is achieved.</td></tr>
 <tr><td>Product owner</td><td>agent</td><td>Decides what the product is, from the owner's words and the Product Knowledge only; never reads the code. Writes the roadmap, each release document and the Product Knowledge after each release.</td></tr>
-<tr><td>Task manager</td><td>agent</td><td>Splits a release document into the biggest parallel tasks, plans the QAQC aspects and the release operations. Never decides product: a gap is a remark to the product owner.</td></tr>
-<tr><td>Developers</td><td>agents, up to <code>maxDevs</code> (4)</td><td>One unblocked task each. Post decisions, reject a task that cannot be built, run the release operations in the deploy stage, and turn QAQC failures into lessons.</td></tr>
-<tr><td>QAQC</td><td>agents, one per aspect</td><td>Each checks one aspect (performance, security, code review, ...) and writes a QAQC document. Every failure needs <i>where</i> and <i>proof</i>. Also reproduces the owner's bugs.</td></tr>
+<tr><td>Task manager</td><td>agent</td><td>Splits a release document into the biggest parallel tasks, plans the two QAQC aspects (behaviour and security) and the release operations. Never decides product: a gap is a remark to the product owner.</td></tr>
+<tr><td>Developers</td><td>agents, up to <code>maxDevs</code> (4)</td><td>One unblocked task each. Post decisions, reject a task that cannot be built, run the release operations in the deploy stage, and turn real QAQC failures into lessons.</td></tr>
+<tr><td>QAQC</td><td>Two QAQC agents, behaviour and security</td><td>Each checks one aspect and writes a QAQC document. Every finding needs a kind, <i>where</i> and <i>proof</i>; the 8 kinds are broken, data, security, cosmetic, tidiness, docs, target and repeat, and only a real failure blocks (broken, data, security). The others go to jo later. Also reproduces the owner's bugs.</td></tr>
 <tr><td>Main orch</td><td>agent, woken by the doctor</td><td>Repairs the engine or a stuck job of one project (<code>roles/main.md</code>).</td></tr>
 <tr><td>R&amp;D</td><td>agent sessions, per project</td><td>The owner's own research agent, beside the team (<code>roles/rnd.md</code>).</td></tr>
 <tr><td>Main agent</td><td>agent sessions, at home</td><td>The owner's agent outside every project: sets up projects, answers across them (<code>roles/home.md</code>).</td></tr>
@@ -115,7 +115,7 @@ count it. The owner drops one with <code>jo release drop &lt;version&gt; --why "
 <tr><td>planning</td><td>product owner</td><td>Writes the release document (HTML, with a video per page).</td></tr>
 <tr><td>tasking</td><td>task manager</td><td>Tasks, the QAQC plan, and the release operations (or why there are none).</td></tr>
 <tr><td>build</td><td>developers</td><td>Every unblocked task, side by side. Scope is frozen.</td></tr>
-<tr><td>qaqc</td><td>QAQC</td><td>One agent per aspect, on the build commit.</td></tr>
+<tr><td>qaqc</td><td>QAQC</td><td>Two QAQC agents, behaviour and security, on the build commit; only a real failure blocks.</td></tr>
 <tr><td>deploy</td><td>one developer</td><td>Runs the release operations in order (skipped when there are none).</td></tr>
 <tr><td>knowledge</td><td>product owner</td><td>Updates the Product Knowledge.</td></tr>
 <tr><td>achieved</td><td>lead</td><td>Commits the Product Knowledge, tags <code>v&lt;version&gt;</code>, runs <code>ship</code>.</td></tr>
@@ -195,7 +195,7 @@ without a video is sent back once to be made into a video: the agent names it on
 <h2 id="memory">Persona Memory and Product Knowledge</h2>
 <p><b>Persona Memory</b> is what each persona learned on this project: one Markdown file per persona in the project's
 <code>memory/</code> folder, started from <code>templates/memory/</code> when the project is made. Agents read it before
-every job and add lessons as they go. After every QAQC report with failures a developer <code>lessons</code> job finds
+every job and add lessons as they go. After every QAQC report with real failures (broken, data, security) a developer <code>lessons</code> job finds
 each root cause and writes the rule into the developer memory. When a release starts planning the engine snapshots the
 memory (<code>state/memory-snap/&lt;version&gt;</code>), so the release story can show what each persona learned.</p>
 <p><b>Product Knowledge</b> is the product as it is: an HTML document in the repository (<code>knowledge/</code> by

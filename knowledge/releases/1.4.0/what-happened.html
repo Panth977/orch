@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.4.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="drop-a-release.html">Drop a release</a><a href="new-major.html">New major</a><a href="carried-fixes.html">Carried fixes</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.4.0</h1>
+  <p class="sub">1.4.0 "Drop a release and a new major" · achieved · QAQC 4 of 4 aspects passed, 0 major, 3 minor · no patch · tag v1.4.0 on GitHub · restart due</p>
+
+  <iframe class="video" title="Video: what happened in 1.4.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about four and a half minutes: built in 30 minutes, passed QAQC the first time, but QAQC waited about 4.5 hours for the owner to run two test scripts.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 of 3 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>5.9 h opened to achieved: planning 11 min, tasking 4 min, build 30 min, QAQC 4.9 h, deploy 1 min, knowledge 14 min</td></tr>
+    <tr><td>Cost</td><td>$73.83: QAQC $29.82 (4 runs), build $24.73 (3 runs), Product Knowledge $10.43, plan $3.39, tasking $1.97, task manager remarks $1.03, deploy $0.96, product owner remarks $0.92, lessons $0.60</td></tr>
+    <tr><td>QAQC</td><td>Product expectation, UI and look, security, code review and build: all pass; 0 critical, 0 major, 3 minor (F161-F163)</td></tr>
+    <tr><td>Thread</td><td>30 items: 4 developer decisions (all accepted), 4 lessons, 0 later items</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 3 talks (2 test-script runs, 1 restart note)</td></tr>
+    <tr><td>Persona Memory</td><td>QAQC +4, product owner +4, developer +3, task manager +2</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>The owner's C137 is built. <code>jo release drop &lt;version&gt; --why "..."</code> (and a Drop release button in the
+  release document head) ends a release for good: its agents stop, its questions are withdrawn, it stays in the record as
+  dropped, nothing in git changes. <code>jo project update &lt;id&gt; --major N</code> (and Settings &gt; Major) moves a
+  project to a higher major once nothing is open; the next release is <code>N.0.0</code>. Only the owner can do either.
+  Build <code>cca6488</code>. It reaches the live engine at the owner's restart; then drop 1.1.0 first, then 1.0.1, set
+  major 2 and Start engine.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Tasks</td><td>3 of 3 on the first attempt, none added, none reworked; build in 30 minutes</td></tr>
+    <tr><td>Product expectation</td><td>326 of 334 checks pass; the misses are minor or measurement notes</td></tr>
+    <tr><td>Security</td><td>438 of 438 agent calls refused (7 real sessions x 12 process shapes, tokens, git hook, ship); 70 lookup-limit cases fail closed; 0 git calls</td></tr>
+    <tr><td>Tests</td><td>570 tests at normal priority, 569 pass, 0 fail; the 3 new files 3 of 3 runs</td></tr>
+    <tr><td>Release</td><td>The first feature release that passed QAQC without a patch (1.0.0, 1.1.0, 1.2.0 and 1.3.0 each needed patches)</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>QAQC waited on the owner</td><td>2 runs in the owner's terminal</td><td>about 4.5 of 5.9 h (expect and UI passed at 00:22, security and review at 04:56)</td><td>Owner-only cases skip inside an agent session (agent mark off at nice 11 or more), so "passes at normal priority" needs the owner's own terminal.</td></tr>
+    <tr><td>Decisions the document left open</td><td>4 (M798, M799, M800, M803)</td><td>0 rework</td><td>The drop rows did not name the exact statuses a drop moves, how the page reads the major, or patch order across two majors.</td></tr>
+    <tr><td>Minor findings</td><td>3 (F161-F163)</td><td>none blocking</td><td>A toast covers the Drop sheet buttons at 390 px; the reason box is 14 px on a phone; a late answer to a withdrawn question gets the old text. None is in the later list.</td></tr>
+  </table>
+
+  <h2>How each is fixed for next time</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Fix</th><th>State</th></tr>
+    <tr><td>QAQC waited on the owner</td><td>Owner C175 set release 1.6.0: an owner-test runner (<code>jo owner-test run</code>) so QAQC runs those scripts at normal priority itself. QAQC memory: the gate script recipe, asked once with the file attached.</td><td>Not fixed until 1.6.0 ships</td></tr>
+    <tr><td>Open decisions</td><td>Product owner memory: a row that ends or retires an item writes the exact status words it moves things from and to, and every command that names the item.</td><td>Fixed in memory</td></tr>
+    <tr><td>Owner-only cases in agent runs</td><td>Developer memory: seed owner-only cases on a /tmp copy, stub the done answer on the page; QAQC memory: instrumented copies for owner-positive cases.</td><td>Fixed in memory</td></tr>
+    <tr><td>Main orch fix inside the release's lib/</td><td>Task manager memory: own the whole set of files a dirty hunk imports, name it a known case.</td><td>Fixed in memory</td></tr>
+    <tr><td>F161-F163</td><td>Not yet recorded as later items.</td><td>Open</td></tr>
+  </table>
+
+  <h2>How the documents changed</h2>
+  <p>The release document (4 pages: drop a release D1-D9, new major M1-M6, carried fixes C1-C4) did not change during the
+  build. The product owner settled one rule without asking: a dropped version number is never used again. The Product
+  Knowledge gained a "What 1.4.0 added" section, the test count (570 tests, 53 files), the restart note with the first-use
+  steps, and a roadmap of 8 releases with the new 1.6.0 owner-test runner.</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>The owner: restart orch, reload every tab, drop 1.1.0 then 1.0.1, set major 2, Start engine; the next feature opens 2.0.0.</li>
+    <li>Roadmap: 1.5.0 (QAQC blocks only real failures), then 1.6.0 (owner-test runner) and 1.7.0 (QAQC modes and a status file).</li>
+  </ul>
+</main>
+</body>
+</html>

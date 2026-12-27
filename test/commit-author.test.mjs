@@ -76,6 +76,7 @@ function scratchRepo(dir) {
 
 /** A release whose build is done: the lead commits core/ at the next syncGit. */
 function builtRelease(s, repo, title = 'Core') {
+  s.setup = { done: true }; // release start needs setup done (1.5.0 C1)
   apply(s, 'release.start', { title }, { kind: 'main' });
   const r = s.releases.at(-1);
   r.tasks = [{ id: 'T1', title: 'core', deps: [], paths: ['core/'], status: 'done' }];

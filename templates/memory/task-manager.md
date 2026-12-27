@@ -34,9 +34,11 @@ why, where.
 
 ## QAQC plans that catch things
 
-- Product expectation is always an aspect. Add UI/UX when anything is on screen, performance when the document has
-  a budget, security when there is input, storage, network or permissions, code review always.
-- Each aspect's `why` names the document expectations it checks, so QAQC knows what to measure.
+- The QAQC plan is always the two aspects, behaviour and security. Behaviour holds every expectation a user meets
+  (screens, commands, refusal texts, numbers, data, the build, code review, performance gates); security holds who
+  may run what, tokens, routes, input, secrets and privacy.
+- Each aspect's `why` names the expectation rows it checks, and every row of the document is in one of them, so
+  QAQC knows what to measure.
 - Rows graded on published builds cannot pass before the deploy stage: plan release candidates QAQC builds without
   publishing, and put the live part in the operation's check.
 - A check only {{OWNER}} can do (their inbox, their device) goes in one place, with their answer in the thread;

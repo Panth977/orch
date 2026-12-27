@@ -3,8 +3,8 @@
 orch runs a team of headless Claude Code agents that builds software, release by release.
 
 Give it a repository and tell it what you want. A product owner plans each release, a task manager splits it into
-parallel tasks, developers build them, QAQC agents check every aspect with real proof, and a scripted lead commits,
-tags and ships. You watch it all on one page and answer when the team needs you, with one video and one form at a time.
+parallel tasks, developers build them, QAQC agents check behaviour and security with real proof, and a scripted lead
+commits, tags and ships. You watch it all on one page and answer when the team needs you, with one video and one form at a time.
 
 No dependencies: plain Node.js, its own UI, no build step.
 
@@ -12,9 +12,9 @@ No dependencies: plain Node.js, its own UI, no build step.
 
 - **One engine, many projects.** One process serves every project at `/p/<id>/`, the home page at `/`, a demo on
   made-up data at `/demo/` and the docs at `/docs/`.
-- **A full release team per project.** Product owner, task manager, up to 4 developers, one QAQC agent per aspect, a
-  scripted lead, and a main orch that repairs the engine when something breaks.
-- **Releases and patches.** Versions `N1.N2.N3`: every release raises N2, a QAQC failure opens a patch (N3) that runs
+- **A full release team per project.** Product owner, task manager, up to 4 developers, two QAQC agents (behaviour, security), only
+  real failures block, a scripted lead, and a main orch that repairs the engine when something breaks.
+- **Releases and patches.** Versions `N1.N2.N3`: every release raises N2, a real QAQC failure opens a patch (N3) that runs
   the same cycle. Stages: planning, tasking, build, qaqc, deploy, knowledge, achieved.
 - **Questions you can answer fast.** Agents ask with one video and one form. No answer in 20 minutes and they go on
   with the recommended answers; you can still change them.

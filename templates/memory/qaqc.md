@@ -41,11 +41,21 @@ bug QAQC missed (the check that would have caught it) or a failure of yours was 
   operation's check.
 - A step that needs a person in a hands-off run is "needs a person", never a silent pass.
 
-## Severity
+## Kind
 
-- critical: broken, unsafe, data loss. major: an expectation not met, a real bug, a gate over budget. minor: polish.
+- Every finding has a kind; only the real kinds block (roles/qaqc.md "Only a real failure blocks"):
+  - broken (critical or major): behaviour the user meets is broken.
+  - data (critical or major): data is lost or wrong.
+  - security (critical or major): a security or privacy problem.
+  - cosmetic (minor): looks, wording on screen that misleads nobody.
+  - tidiness (minor): test or repository tidiness, a flaky test in a file the release did not touch.
+  - docs (minor): docs, README or a brief worded wrong or short.
+  - target (minor): a fine number marked as a target missed (a gate missed is broken).
+  - repeat (minor): already on record in this project; name it in repeats.
+- Unclear whether real = real. A failure a patch was opened to fix that still fails is real.
 - Grade by what the release document expects, not by taste. Something the document does not ask for is not a
-  failure; at most a note for the product owner. A target (not a gate) missed is reported, not failed.
+  failure; at most a note for the product owner.
+- This rule wins over any line in this memory that grades otherwise.
 
 ## Security checks that found real holes
 

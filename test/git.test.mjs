@@ -27,6 +27,7 @@ test('build commit takes the release paths only; staged work of others stays sta
   const { dir, repo } = scratch();
   const cfg = loadConfig({ repo, commit: true, ship: false });
   const s = newState({ major: 5 });
+  s.setup = { done: true }; // release start needs setup done (1.5.0 C1)
   apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
   const r = s.releases[0];
   r.tasks = [{ id: 'T1', title: 'core', deps: [], paths: ['core/', 'missing/'], status: 'done' }];
@@ -59,6 +60,7 @@ test('an owned name that is not a path takes the new files it starts; others sta
   const { dir, repo } = scratch();
   const cfg = loadConfig({ repo, commit: true, ship: false });
   const s = newState({ major: 5 });
+  s.setup = { done: true }; // release start needs setup done (1.5.0 C1)
   apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
   const r = s.releases[0];
   r.tasks = [{ id: 'T1', title: 'core', deps: [], paths: ['test/outbox', 'web/icon', 'lib/a.mjs', 'gone/'], status: 'done' }];
@@ -82,6 +84,7 @@ test('S5c: an owned path that matches nothing gets one thread note at commit; th
   const { dir, repo } = scratch();
   const cfg = loadConfig({ repo, commit: true, ship: false });
   const s = newState({ major: 5 });
+  s.setup = { done: true }; // release start needs setup done (1.5.0 C1)
   apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
   const r = s.releases[0];
   r.tasks = [
@@ -121,6 +124,7 @@ test('a ship that fails wakes the main orch once; jo release git retries it', ()
   const { dir, repo } = scratch();
   const cfg = loadConfig({ repo, commit: true, ship: 'git push nowhere HEAD' });
   const s = newState({ major: 5 });
+  s.setup = { done: true }; // release start needs setup done (1.5.0 C1)
   apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
   const r = s.releases[0];
   r.git = { ship: { status: 'due' } };
@@ -141,6 +145,7 @@ test('a ship that fails wakes the main orch once; jo release git retries it', ()
 
 test('commit off: nothing happens', () => {
   const s = newState({ major: 5 });
+  s.setup = { done: true }; // release start needs setup done (1.5.0 C1)
   apply(s, 'release.start', { title: 'Core' }, { kind: 'main' });
   s.releases[0].git = { build: { status: 'due' } };
   assert.deepEqual(syncGit(loadConfig({ commit: false }), s), []);

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.5.0 QAQC grades only real failures</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="grading.html">Grading</a><a href="two-aspects.html">Two aspects</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>1.5.0 QAQC grades only real failures</h1>
+  <p class="sub">In every project, only a real failure blocks a release: broken behaviour the user meets, lost or wrong data, or a security problem. Everything else QAQC finds goes to jo later for the next release. QAQC runs two aspects: behaviour and security. Needs the owner's restart (lib/).</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.5.0 overview" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Why 1.5.0 exists, the two kinds of finding, the two aspects, and what the owner does after the restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Page</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>G Grading</td><td>Every QAQC finding carries a kind. Real kinds (broken, data, security) fail the aspect, open a patch and start a lessons job. The other kinds (cosmetic, tidiness, docs, target, repeat) never block: the engine files each as a jo later item of the release.</td><td>G1-G10</td><td><a href="grading.html">Grading</a></td><td>Gate</td></tr>
+      <tr><td>A Two aspects</td><td><code>jo qaqc plan</code> takes exactly two aspects, <code>behaviour</code> and <code>security</code> (privacy inside security). The QAQC and task manager briefs say the rule, and it wins over older memory lines.</td><td>A1-A6</td><td><a href="two-aspects.html">Two aspects</a></td><td>Gate</td></tr>
+      <tr><td>C Carried fix</td><td>1.2.9 later L1: <code>jo release start</code> while a project's setup is open is refused, like a feature.</td><td>C1</td><td><a href="build-and-ship.html">Build and ship</a></td><td>Gate</td></tr>
+      <tr><td>B Build and ship</td><td>Tests with the stand-ins, version 1.5.0, docs, briefs that work on the old lib/ until the restart, the restart note.</td><td>T1, T2, V1, DOC, W1, O1</td><td><a href="build-and-ship.html">Build and ship</a></td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner (C95, 2026-12-25)</h2>
+  <pre>Change orch so that only real failures block a release. I want this for all projects.
+
+- Keep QAQC. A finding blocks a release only if it's a real problem: broken behaviour, lost or
+  wrong data, or security.
+- Cosmetic findings, test or repo tidiness, and repeats of a finding already reported don't block
+  and don't open a patch. They go to the "Later" list for the next release.
+- Merge the QAQC checks into two, behaviour and security, so one problem isn't reported twice.
+- When it's unclear whether a finding is real, treat it as real.
+
+Why: about 60% of all spend goes to QAQC and patch rounds, and by my review only about half of the
+289 failures were real problems.
+
+Plan it as the next release after the current patch, and ask me if a decision is needed.</pre>
+  <p class="note">The owner's cost review page is not readable by agents; this document works from C95's own numbers. C102 and C137 set the order: 1.5.0 comes after 1.4.0. The lead's goal line (M824) adds docs wording and missed fine targets to the kinds that do not block, as written in the roadmap.</p>
+
+  <h2>Decided by the product owner</h2>
+  <p>Details inside C95, decided without a question round: none of them changes what the owner sees or pays beyond what C95 says.</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>How does the engine know a finding is real?</td><td>Each finding names its <code>kind</code>, one of 8 words. Real: <code>broken</code>, <code>data</code>, <code>security</code>. Not blocking: <code>cosmetic</code>, <code>tidiness</code>, <code>docs</code>, <code>target</code>, <code>repeat</code>. No kind is refused.</td><td>The lead is a script: it needs a field, not a judgement.</td></tr>
+      <tr><td>How does "unclear = real" hold?</td><td>The brief tells QAQC: when unsure, pick the real kind it would be. A finding stored before 1.5.0 (no kind) counts as real.</td><td>The owner's words; old findings were graded under the old rule.</td></tr>
+      <tr><td>Who puts non-blocking findings in jo later?</td><td>The engine, at the verdict: one later item per finding, on the release being graded. QAQC does nothing extra.</td><td>Nothing gets lost; QAQC cannot forget.</td></tr>
+      <tr><td>What is a repeat?</td><td>A finding already on record in this project: a QAQC failure id (<code>F122</code>) or a later item (<code>1.2.3/L2</code>). It must name it in <code>repeats</code>; the engine checks it exists. A failure a patch was opened to fix and still fails is never a repeat: it is real.</td><td>"Repeat" must not become a way to wave a real failure through.</td></tr>
+      <tr><td>Does severity stay?</td><td>Yes, as a description only: real kinds are critical or major, the others minor. The engine checks the pair; the patch rule reads only the kind.</td><td>The old engine (before the restart) still reads severity, so the briefs work on both.</td></tr>
+      <tr><td>The owner's own bugs</td><td>A bug the owner reports and QAQC confirms opens a patch as today, whatever its kind.</td><td>The owner's words win over the grading rule.</td></tr>
+      <tr><td>A lessons job for non-blocking findings?</td><td>No. A lessons job starts only when a real failure opens a patch.</td><td>C95: they do not block; a lessons job is part of what blocking costs.</td></tr>
+      <tr><td>Always both aspects?</td><td>Yes: every QAQC plan has exactly behaviour and security, a test-only patch too. Code review, performance, UI and build checks live inside behaviour; privacy inside security.</td><td>C95 "merge into two". 1.7.0 (C105) adds modes that may run fewer.</td></tr>
+      <tr><td>Carried later items</td><td>Only 1.2.9 L1 (release start while setup is open, lib/flow.mjs, lib/commands.mjs) touches the same files. Others stay in jo later.</td><td>"Carried later items that touch the same files go in where they fit."</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Expectations</h2>
+  <p>Every row is checked on the build commit with <code>git archive</code> on a scratch engine (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>), with the stand-ins, never the live engine. Detail on each page.</p>
+  <table>
+    <thead><tr><th>Id</th><th>Expectation</th><th>How to check</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>G1-G4</td><td>A failures file needs a valid kind per finding, a repeat names what it repeats, severity matches the kind, the verdict matches the findings; each refusal has its exact text and changes nothing.</td><td>test/qaqc-grading.test.mjs: one case per refusal text on <a href="grading.html">Grading</a>, via HTTP with a real QAQC token</td><td>Gate</td></tr>
+      <tr><td>G5</td><td>Non-blocking findings become jo later items of the release, one each, with the text on Grading.</td><td>jo show &lt;v&gt; lists them as later items after a pass with 3 findings</td><td>Gate</td></tr>
+      <tr><td>G6-G7</td><td>Only a real failure opens a patch and a lessons job; the patch carries only real failures.</td><td>Scratch engine: pass with 3 non-blocking findings = deploy or knowledge, no patch, no lessons agent; fail with 1 real + 2 others = patch with 1 failure, 2 later items</td><td>Gate</td></tr>
+      <tr><td>G8</td><td>A confirmed owner bug still opens a patch, any kind.</td><td>jo bug confirm with kind cosmetic opens a patch</td><td>Gate</td></tr>
+      <tr><td>G9</td><td>A stored finding with no kind counts as real.</td><td>Test seeds a 1.4.0-shaped failure; the reader says real</td><td>Gate</td></tr>
+      <tr><td>G10</td><td>Thread lines and jo show name the later count.</td><td>Exact lines on Grading</td><td>Gate</td></tr>
+      <tr><td>A1</td><td>jo qaqc plan accepts exactly behaviour and security.</td><td>Refusal texts on <a href="two-aspects.html">Two aspects</a></td><td>Gate</td></tr>
+      <tr><td>A2-A6</td><td>Briefs and templates say the rule, word for word where given.</td><td>grep of the named files for the given lines; 0 hits of the old lines</td><td>Gate</td></tr>
+      <tr><td>C1</td><td>Release start while setup is open is refused.</td><td>Exact text on Build and ship</td><td>Gate</td></tr>
+      <tr><td>T1, T2</td><td>npm test passes on a clean copy of the build commit; the new test file is in the commit.</td><td>git archive, npm test at normal priority</td><td>Gate</td></tr>
+      <tr><td>V1, DOC, W1, O1</td><td>Version 1.5.0; every docs line that states the old rule is rewritten; the briefs work on the old lib/; the restart note.</td><td><a href="build-and-ship.html">Build and ship</a></td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out of this release</h2>
+  <table>
+    <thead><tr><th>Out</th><th>Where it goes</th></tr></thead>
+    <tbody>
+      <tr><td>QAQC modes Quick, Normal, Full and the status file</td><td>1.7.0 (owner C105)</td></tr>
+      <tr><td>The owner-test runner</td><td>1.6.0 (owner C175)</td></tr>
+      <tr><td>Grading past releases or past findings again; any migration of stored failures</td><td>Never: old findings stay as they are and count as real</td></tr>
+      <tr><td>A new page view for findings; the page keeps its QAQC group as today (verdict chips follow the verdict)</td><td>jo later if the owner asks</td></tr>
+      <tr><td>Editing other projects' Persona Memory files in ORCH_HOME (live data)</td><td>Never in a build: the briefs say the rule wins over memory (A4)</td></tr>
+      <tr><td>Until the restart: non-blocking findings are not filed in jo later by the old engine, and a pass with minor findings still starts a lessons job (W1)</td><td>Ends at the owner's restart</td></tr>
+      <tr><td>Known flaky tests (knowledge/known-gaps.html "Tests that flake under load") and the 11 agent-mark skips in an agent session</td><td>Not 1.5.0 failures unless one fails alone 3 of 3; under the new rule they are kind tidiness</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

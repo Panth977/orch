@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grading</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="grading.html" class="on">Grading</a><a href="two-aspects.html">Two aspects</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Grading</h1>
+  <p class="sub">1.5.0 QAQC grades only real failures · Grading: the kind of every finding, what blocks, what goes to jo later, and what the lead does.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Grading" src="assets/grading.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The 8 kinds with real orch examples, the verdict rules, the refusals, and the lead's outcomes.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th><th>Where (engine side)</th></tr></thead>
+    <tbody>
+      <tr><td>G1</td><td>Every finding in a failures file has a <code>kind</code>, one of 8 words</td><td>lib/commands.mjs qaqc.verdict</td></tr>
+      <tr><td>G2</td><td>A <code>repeat</code> names an existing earlier finding in <code>repeats</code>, never one the open patch is fixing</td><td>lib/commands.mjs qaqc.verdict</td></tr>
+      <tr><td>G3</td><td>Severity matches the kind (filled in when left out)</td><td>lib/commands.mjs qaqc.verdict</td></tr>
+      <tr><td>G4</td><td>fail only with a real finding; pass only without one</td><td>lib/commands.mjs qaqc.verdict</td></tr>
+      <tr><td>G5</td><td>Each non-blocking finding becomes a jo later item of the release, at the verdict</td><td>lib/commands.mjs, the later store</td></tr>
+      <tr><td>G6</td><td>A patch opens only for a failed aspect (or a QAQC run that failed, as today); it carries only real failures</td><td>lib/flow.mjs, lib/lead.mjs</td></tr>
+      <tr><td>G7</td><td>A lessons job starts only when a real failure opened a patch</td><td>lib/lead.mjs</td></tr>
+      <tr><td>G8</td><td>A confirmed owner bug opens a patch whatever its kind</td><td>lib/commands.mjs bug.confirm</td></tr>
+      <tr><td>G9</td><td>A stored finding with no kind is real (one reader, <code>isReal</code>)</td><td>lib/flow.mjs</td></tr>
+      <tr><td>G10</td><td>Thread lines and jo show name the later items</td><td>lib/lead.mjs, bin/jo.mjs</td></tr>
+    </tbody>
+  </table>
+
+  <figure>
+    <svg viewBox="0 0 760 220" width="100%" role="img" aria-label="A finding goes by its kind: real kinds to a failed aspect, a patch and a lessons job; other kinds to jo later">
+      <rect x="10" y="85" width="150" height="50" rx="8" fill="none" stroke="currentColor"/><text x="85" y="115" text-anchor="middle" font-size="15" fill="currentColor">QAQC finding</text>
+      <rect x="220" y="85" width="140" height="50" rx="8" fill="none" stroke="currentColor"/><text x="290" y="108" text-anchor="middle" font-size="15" fill="currentColor">kind</text><text x="290" y="126" text-anchor="middle" font-size="12" fill="currentColor">isReal()</text>
+      <line x1="160" y1="110" x2="220" y2="110" stroke="currentColor"/>
+      <rect x="430" y="20" width="310" height="60" rx="8" fill="none" stroke="#c0392b"/><text x="585" y="45" text-anchor="middle" font-size="14" fill="currentColor">broken · data · security</text><text x="585" y="66" text-anchor="middle" font-size="13" fill="currentColor">aspect fails, patch, lessons job</text>
+      <rect x="430" y="140" width="310" height="60" rx="8" fill="none" stroke="#2e7d32"/><text x="585" y="165" text-anchor="middle" font-size="14" fill="currentColor">cosmetic · tidiness · docs · target · repeat</text><text x="585" y="186" text-anchor="middle" font-size="13" fill="currentColor">a jo later item, no patch</text>
+      <line x1="360" y1="100" x2="430" y2="50" stroke="currentColor"/><line x1="360" y1="120" x2="430" y2="170" stroke="currentColor"/>
+    </svg>
+    <figcaption>Where a finding goes. A stored finding with no kind (before 1.5.0) counts as real.</figcaption>
+  </figure>
+
+  <h2>G1 The 8 kinds</h2>
+  <p>A finding is anything QAQC reports about the build. Its kind says whether it blocks. When it is unclear which kind a finding is, it gets the real kind it would be (owner C95: unclear = real).</p>
+  <table>
+    <thead><tr><th>kind</th><th>Blocks?</th><th>Means</th><th>Example from orch's own history</th></tr></thead>
+    <tbody>
+      <tr><td><code>broken</code></td><td>Yes</td><td>Behaviour the user meets is broken: a screen, command, API or flow does not do what the release document or Product Knowledge says, a crash, a hang, a lost action</td><td>F146 a busy Send moved focus away and closed the phone keyboard; F138 one message showed as two rows</td></tr>
+      <tr><td><code>data</code></td><td>Yes</td><td>Data is lost or wrong: stored, migrated, shown or sent wrong</td><td>F44 the migration missed who resolved a remark; F32 "storage used" did not drop after a clear</td></tr>
+      <tr><td><code>security</code></td><td>Yes</td><td>A security or privacy problem: who may do what, tokens, file routes, a real name, host or address in a committed file or its history</td><td>F96 and F117 an agent process approved as the owner; F24 a real domain in the public repository</td></tr>
+      <tr><td><code>cosmetic</code></td><td>No</td><td>Looks: px, colour, type size, spacing, animation, wording on screen that misleads nobody</td><td>F122 a checkbox colour written as encoded hex; F62 type sizes off the scale</td></tr>
+      <tr><td><code>tidiness</code></td><td>No</td><td>Test or repository tidiness: a flaky test in a file the release did not touch, a test port pattern, a comment, a dead line, a file layout</td><td>F159 end-to-end tests flaky under load 235 to 310; the four test files with port 49000 plus random</td></tr>
+      <tr><td><code>docs</code></td><td>No</td><td>docs/, README.md or a brief worded wrong, short or missing a line</td><td>F145 a DOC line said "repository" where the rule says "repository or R&amp;D clone"</td></tr>
+      <tr><td><code>target</code></td><td>No</td><td>A fine number the release document marks as a target missed (a gate missed is broken)</td><td>A frame trace over its target on a busy machine</td></tr>
+      <tr><td><code>repeat</code></td><td>No</td><td>Already on record in this project (G2)</td><td>F141 the player's library link, ruled not a hit in 1.0.2, reported again in 1.3.0</td></tr>
+    </tbody>
+  </table>
+  <p>Kinds are lower case, exactly these words. "Broken behaviour" includes a test of this release's own rows that fails because the behaviour is wrong; a test that fails only under load in a file the release did not touch is <code>tidiness</code>.</p>
+
+  <h2>The failures file (inner interface)</h2>
+  <p>Written by QAQC agents, read by <code>jo qaqc verdict</code> (and <code>jo bug confirm</code>), stored on the release as today. New fields: <code>kind</code> (required), <code>repeats</code> (required for a repeat, else absent). The engine adds <code>real</code> (true or false) and, for a non-blocking finding, <code>later</code> (the later item id) when it stores it. Every other field as today.</p>
+  <pre>[
+  { "kind": "broken", "sev": "major", "title": "Send twice posts two rows",
+    "where": "web/app.js:812", "proof": "...", "expected": "...", "actual": "...", "shot": "qaqc/shots/s1.png" },
+  { "kind": "cosmetic", "title": "Reason box 14 px on a phone",
+    "where": "web/app.css .dlgfield textarea", "proof": "computed 14 px at 390 px", "expected": "16 px", "actual": "14 px" },
+  { "kind": "repeat", "repeats": "1.4.0/L3", "title": "Toast covers the Drop sheet",
+    "where": "web/app.css .toast", "proof": "...", "expected": "...", "actual": "..." }
+]</pre>
+  <p>One helper decides real or not for every reader: <code>isReal(failure)</code> in lib/flow.mjs, true for broken, data, security and for a stored failure with no kind (G9). The lead, the verdict check and jo show use it; no other copy of the rule.</p>
+
+  <h2>G1-G4 Refusals</h2>
+  <p>Checked in this order, before anything is stored. A refused verdict changes nothing (no failure, no later item, no stage change) and exits 1 in jo, 400 in the API. <code>N</code> is the finding's place in the file, from 1.</p>
+  <table>
+    <thead><tr><th>Row</th><th>Case</th><th>Exact text</th></tr></thead>
+    <tbody>
+      <tr><td>G1a</td><td>No kind</td><td><code>failure N needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</code></td></tr>
+      <tr><td>G1b</td><td>Unknown kind (also "Broken", "ui")</td><td><code>failure N: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</code></td></tr>
+      <tr><td>G2a</td><td>repeat without repeats</td><td><code>failure N is a repeat: name what it repeats in repeats (F122 or 1.2.3/L2)</code></td></tr>
+      <tr><td>G2b</td><td>repeats names nothing on record (no such F id in any release of the project, no such later item)</td><td><code>failure N repeats F999: this project has no such finding</code></td></tr>
+      <tr><td>G2c</td><td>repeats names a failure carried in the open patch's "Failures to fix"</td><td><code>failure N repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)</code></td></tr>
+      <tr><td>G2d</td><td>repeats on a finding whose kind is not repeat</td><td>Accepted, stored as given (a note only)</td></tr>
+      <tr><td>G3a</td><td>Real kind with sev minor</td><td><code>failure N is broken: its severity is critical or major</code> (the kind named)</td></tr>
+      <tr><td>G3b</td><td>Non-blocking kind with sev critical or major</td><td><code>failure N is cosmetic: its severity is minor</code> (the kind named)</td></tr>
+      <tr><td>G3c</td><td>No sev</td><td>Filled in: major for a real kind, minor for the others. Not refused</td></tr>
+      <tr><td>G4a</td><td>--verdict fail and no real finding (none, or only non-blocking)</td><td><code>a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass</code></td></tr>
+      <tr><td>G4b</td><td>--verdict pass with a real finding</td><td><code>failure N is real (broken): send --verdict fail</code> (the first real one, its kind named)</td></tr>
+    </tbody>
+  </table>
+  <p>Accepted forms of <code>repeats</code>: <code>F&lt;n&gt;</code> or <code>&lt;version&gt;/L&lt;n&gt;</code>, one value, no spaces. Anything else is G2b with the value as given. A repeat may name a finding of the same verdict round that another aspect already stored (the verdicts arrive one after another).</p>
+
+  <h2>G5 Non-blocking findings go to jo later</h2>
+  <p>When a verdict is accepted, each non-blocking finding is stored like any failure (it gets its F id) and the engine adds one later item on the release being graded, as if <code>jo later add</code> had run, in file order:</p>
+  <pre>title: "F161 cosmetic: Reason box 14 px on a phone"
+why:   "behaviour QAQC of 1.5.0 at web/app.css .dlgfield textarea. Expected 16 px; actual 14 px."</pre>
+  <p>A repeat's later item adds <code>" (repeats 1.4.0/L3)"</code> to its title. The finding stores the later id (<code>later: "L4"</code>). The next release's plan reads them with the other later items, as today. A verdict sent again for the same aspect (a QAQC agent resumed) does not file the same finding twice: a finding with the same title and where on the same aspect of the same release is filed once.</p>
+
+  <h2>G6, G7 What the lead does</h2>
+  <table>
+    <thead><tr><th>QAQC outcome (all aspects in)</th><th>The lead does (1.5.0)</th><th>Before 1.5.0</th></tr></thead>
+    <tbody>
+      <tr><td>Every aspect pass, no findings</td><td>Deploy (operations) or knowledge, as today</td><td>Same</td></tr>
+      <tr><td>Every aspect pass, some non-blocking findings</td><td>Deploy or knowledge. No patch, no lessons job</td><td>Lessons job for any minor</td></tr>
+      <tr><td>An aspect failed (so at least one real finding)</td><td>Patch: "Failures to fix" holds only the real findings; a lessons job as today. The non-blocking ones are already later items</td><td>Patch carried every finding</td></tr>
+      <tr><td>A QAQC run that failed (the agent ended without a verdict)</td><td>As today (unchanged)</td><td>Same</td></tr>
+      <tr><td>A finding stored with no kind (older data)</td><td>Counts as real (G9)</td><td>-</td></tr>
+    </tbody>
+  </table>
+  <p>G8: <code>jo bug confirm</code> takes <code>kind</code> too (same G1, G2 checks; G3, G4 do not apply) and opens a patch of the last achieved release whatever the kind: the owner reported it.</p>
+
+  <h2>G10 Lines the owner and agents read</h2>
+  <table>
+    <thead><tr><th>Where</th><th>Exact line</th></tr></thead>
+    <tbody>
+      <tr><td>Release thread, at each accepted verdict with later items</td><td><code>QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs.</code> (one item: <code>1 finding went to jo later (L4): 1 cosmetic.</code>; kinds in the order of the table above)</td></tr>
+      <tr><td>Release thread, lead, all pass with later items</td><td><code>QAQC says 1.5.0 works (4 findings went to jo later).</code> followed by the deploy or knowledge text of today</td></tr>
+      <tr><td>Release thread, lead, a patch</td><td>Today's line <code>QAQC says 1.5.0 needs a patch (...). Opened 1.5.1.</code>, the bracket counting only real failures (<code>2 real failures</code>)</td></tr>
+      <tr><td>jo show &lt;v&gt;, QAQC part</td><td>Per aspect: <code>behaviour  pass  3 to later (L4-L6)</code>; real failures listed as today; later items in the Later part as today</td></tr>
+    </tbody>
+  </table>
+  <p>The page draws thread lines and later items as it does today; no new page view. Where the page shows a count of an aspect's failures, it counts only real ones (<code>isReal</code> on the stored field <code>real</code>, absent = real).</p>
+</main>
+</body>
+</html>

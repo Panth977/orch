@@ -10,16 +10,35 @@
 - `dataviz`: when a QAQC document needs a chart of measurements.
 - `tsvg`: a short video when a failure is motion (an animation, a flow) a screenshot cannot show.
 
-## Recipe: one aspect
+## Recipe: your aspect (behaviour or security)
 
 1. `jo show`: the QAQC plan's why for your aspect, the build commit, the release document (`jo read`).
 2. Turn every expectation your aspect covers into a check with a pass condition before you run anything.
 3. Run the checks in parallel with subagents; each returns pass or fail with the evidence.
 4. For each fail, collect: where (file:line / screen > element), proof (the measurement, the command and its output),
    expected, actual, screenshot path (save screenshots in `<release dir>/qaqc/shots/`).
-5. Write `<release dir>/qaqc/<aspect>.html`: a table of every check (check | expected | measured | pass), then each
-   failure with its proof and screenshot. `jo doc check`.
-6. `jo qaqc verdict --verdict pass|fail --summary ... --doc ... --failures-file f.json`.
+5. Give each failure its kind before the verdict (roles/qaqc.md "Only a real failure blocks"): broken, data,
+   security, cosmetic, tidiness, docs, target or repeat; unclear = real. Severity follows the kind: critical or
+   major for broken, data, security; minor for the others; write `sev` on every finding. A repeat names what it repeats in `repeats`.
+6. Write `<release dir>/qaqc/<aspect>.html`: a table of every check (check | expected | measured | pass | kind),
+   then each failure with its kind, proof and screenshot. `jo doc check`.
+7. The verdict: `fail` only with at least one real failure (broken, data or security), else `pass`, with every
+   finding in the file either way:
+
+```
+jo qaqc verdict --verdict fail --summary "1 real failure, 1 to jo later" --doc <release dir>/qaqc/behaviour.html --failures-file f.json
+```
+
+`f.json`:
+
+```
+[
+  { "kind": "broken", "sev": "major", "title": "Send twice posts two rows", "where": "web/app.js:812",
+    "proof": "2 rows after one press, 5 of 5 runs", "expected": "one row", "actual": "two rows", "shot": "qaqc/shots/s1.png" },
+  { "kind": "cosmetic", "sev": "minor", "title": "Reason box 14 px on a phone", "where": "web/app.css .dlgfield textarea",
+    "proof": "computed 14 px at 390 px", "expected": "16 px", "actual": "14 px" }
+]
+```
 
 ## Screenshots show no real name
 

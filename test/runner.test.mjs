@@ -36,6 +36,7 @@ function setup(steps, over = {}) {
   cfg.repo = dir; // not the real repository: its documents are not this test's
   const state = newState({ major: 5 });
   state.engine.paused = false;
+  state.setup = { done: true }; // release start needs setup done (1.5.0 C1)
   // A release being planned whose document exists: a plain "done" completes the job.
   apply(state, 'release.start', { title: 'Core' }, { kind: 'main' });
   state.releases[0].doc = 'knowledge/releases/5.0.0/index.html';

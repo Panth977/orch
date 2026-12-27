@@ -73,7 +73,7 @@ switch (`${me.role}:${me.job}`) {
     jo('task', 'add', '--title', 'Core', '--paths', 'core/');
     jo('task', 'add', '--title', 'Shell', '--paths', 'shell/');
     jo('task', 'add', '--title', 'Hello', '--deps', 'T1,T2', '--paths', 'apps/');
-    jo('qaqc', 'plan', '--file', tmp([{ id: 'product', title: 'Product expectation', why: 'always' }, { id: 'perf', title: 'Performance', why: 'start time' }]));
+    jo('qaqc', 'plan', '--file', tmp([{ id: 'behaviour', title: 'Behaviour', why: 'every row, start time' }, { id: 'security', title: 'Security', why: 'who may run what' }]));
     if (r.carried_ops?.length && !/never ran/.test(prompt)) finish('failed', 'the parent\'s operations were not handed over');
     jo('ops', 'plan', '--file', tmp([{ title: 'Update the cloud', what: `deploy-cloud ${r.id}`, verify: 'GET /health shows the version' }, { title: 'Rebuild the APK', what: 'build + upload to the bucket' }]));
     finish('done', '3 tasks');
@@ -100,8 +100,8 @@ switch (`${me.role}:${me.job}`) {
     finish('done', `built ${me.task}`);
   }
   case 'qaqc:qaqc': {
-    const fail = me.aspect === 'perf' && r.kind === 'major';
-    jo('qaqc', 'verdict', '--verdict', fail ? 'fail' : 'pass', '--summary', fail ? 'slow' : 'fine', '--doc', `knowledge/releases/${r.id}/qaqc/${me.aspect}.html`, '--failures-file', tmp(fail ? [{ sev: 'major', title: 'Cold start 2 s', where: 'core/src/registry.rs:57', proof: 'am start -W: 2010 ms p50, budget 1000 ms' }] : []));
+    const fail = me.aspect === 'behaviour' && r.kind === 'major';
+    jo('qaqc', 'verdict', '--verdict', fail ? 'fail' : 'pass', '--summary', fail ? 'slow' : 'fine', '--doc', `knowledge/releases/${r.id}/qaqc/${me.aspect}.html`, '--failures-file', tmp(fail ? [{ kind: 'broken', sev: 'major', title: 'Cold start 2 s', where: 'core/src/registry.rs:57', proof: 'am start -W: 2010 ms p50, budget 1000 ms' }] : []));
     finish('done', 'checked');
   }
   case 'developer:lessons': {
@@ -109,7 +109,7 @@ switch (`${me.role}:${me.job}`) {
     if (!/QAQC failures to learn from/.test(shown) || !/proof: /.test(shown)) finish('failed', 'no failures shown');
     finish('done', '1 lesson');
   }
-  case 'qaqc:bug': jo('bug', 'confirm', '--failures-file', tmp([{ sev: 'major', title: 'Dock flickers', where: 'Home > Dock', proof: 'screen recording frames 12-14' }])); finish('done', 'reproduced');
+  case 'qaqc:bug': jo('bug', 'confirm', '--failures-file', tmp([{ kind: 'broken', sev: 'major', title: 'Dock flickers', where: 'Home > Dock', proof: 'screen recording frames 12-14' }])); finish('done', 'reproduced');
   case 'developer:deploy': {
     if (r.stage !== 'deploy' || r.qaqc.some((q) => q.verdict !== 'pass')) finish('failed', 'deploy before QAQC passed');
     for (const o of r.ops) jo('ops', 'done', o.id, '--text', `ran ${o.what}`);

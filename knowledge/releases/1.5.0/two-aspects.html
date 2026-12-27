@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two aspects</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="grading.html">Grading</a><a href="two-aspects.html" class="on">Two aspects</a><a href="build-and-ship.html">Build and ship</a></nav>
+<main class="doc">
+  <h1>Two aspects</h1>
+  <p class="sub">1.5.0 QAQC grades only real failures · Two aspects: behaviour and security, the plan check, and the briefs every project's agents read.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Two aspects" src="assets/two-aspects.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">From up to 10 aspects to two, what each covers, the plan refusals, and the brief lines.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th><th>File</th></tr></thead>
+    <tbody>
+      <tr><td>A1</td><td>jo qaqc plan takes exactly <code>behaviour</code> and <code>security</code></td><td>lib/commands.mjs qaqc.plan</td></tr>
+      <tr><td>A2</td><td>The QAQC brief: two aspects, the 8 kinds, unclear = real, the failures file</td><td>roles/qaqc.md</td></tr>
+      <tr><td>A3</td><td>The QAQC skill: recipe with kinds, one check table per aspect</td><td>skills/qaqc.md</td></tr>
+      <tr><td>A4</td><td>The rule wins over Persona Memory lines that grade otherwise</td><td>roles/qaqc.md, templates/memory/qaqc.md</td></tr>
+      <tr><td>A5</td><td>The task manager plans the two aspects and maps every expectation to one</td><td>roles/task-manager.md, skills/task-manager.md, templates/memory/task-manager.md</td></tr>
+      <tr><td>A6</td><td>The shared team line says two aspects</td><td>roles/_common.md</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What each aspect covers</h2>
+  <table>
+    <thead><tr><th>Aspect</th><th>Covers</th><th>Replaces (old aspects)</th></tr></thead>
+    <tbody>
+      <tr><td><code>behaviour</code> "Behaviour"</td><td>Every expectation of the release document a user meets (screens, commands, API answers, refusal texts, numbers), data kept and shown right, the build (a clean <code>git archive</code> of the build commit passes the project's tests), code review for bugs, performance gates</td><td>product expectation, UI and look, UI/UX, performance, code review and build, devices, offline</td></tr>
+      <tr><td><code>security</code> "Security"</td><td>Who may run what, tokens, the owner check, file and media routes, input handling, secrets, privacy: no real name, login, home path, host, address or email in any committed file, picture, video pack or unpushed history</td><td>security, privacy</td></tr>
+    </tbody>
+  </table>
+  <p>One problem is reported once, by the aspect it belongs to: a real name in a file is security, never also behaviour. If both report it, the second one may mark it <code>repeat</code> of the first (Grading G2).</p>
+
+  <h2>A1 The plan check</h2>
+  <p><code>jo qaqc plan --file aspects.json</code> (API qaqc.plan), task manager only as today. The file is exactly two entries, ids <code>behaviour</code> and <code>security</code>, in any order, each with a non-empty <code>title</code> and <code>why</code>. The engine starts one QAQC agent per aspect as today. Refused, nothing stored, exit 1 / 400:</p>
+  <table>
+    <thead><tr><th>Case</th><th>Exact text</th></tr></thead>
+    <tbody>
+      <tr><td>An id that is not behaviour or security</td><td><code>aspect "perf" is not one of behaviour, security: QAQC has two aspects</code></td></tr>
+      <tr><td>One of the two missing</td><td><code>the QAQC plan needs both aspects: behaviour and security</code></td></tr>
+      <tr><td>An id twice</td><td><code>aspect "behaviour" is listed twice</code></td></tr>
+      <tr><td>Empty title or why</td><td>As today's text for a missing field</td></tr>
+    </tbody>
+  </table>
+  <p>Checked in this order. A plan stored before the restart keeps its aspects; its agents grade with the kinds of Grading.</p>
+
+  <h2>A2-A6 The brief lines</h2>
+  <p>roles/, skills/ and templates/ are read live by every project's agents: each file stays valid at every save (Build and ship W1). The lines below are required in substance; the bold ones word for word.</p>
+  <table>
+    <thead><tr><th>Row</th><th>File</th><th>Must say</th><th>Must no longer say</th></tr></thead>
+    <tbody>
+      <tr><td>A2</td><td>roles/qaqc.md</td><td>You check one of two aspects, behaviour or security. <b>Only a real failure blocks a release: broken behaviour the user meets, lost or wrong data, or a security problem (privacy included).</b> The 8 kinds table of Grading G1 with one example each. <b>When it is unclear whether a finding is real, it is real.</b> Real kinds are critical or major; the others minor. <b>A fail needs at least one real failure.</b> The engine files non-blocking findings in jo later; you do not. A repeat names what it repeats. A failure a patch was opened to fix that still fails is real.</td><td>"critical (broken, unsafe, data loss), major (an expectation not met...), minor (polish)" as a grading rule; "Every failure, minor too, goes to the developers as a lesson"</td></tr>
+      <tr><td>A3</td><td>skills/qaqc.md</td><td>Recipe step: give each failure its kind before the verdict; the check table has a kind column; the verdict command with a failures file example holding <code>kind</code>. Screenshots and px measuring stay as they are (they are proof).</td><td>"Recipe: one aspect" meaning any aspect name</td></tr>
+      <tr><td>A4</td><td>roles/qaqc.md, templates/memory/qaqc.md</td><td><b>This rule wins over any line in your Persona Memory that grades otherwise.</b> The template's "Severity" section becomes "Kind": the 8 kinds and their severity.</td><td>The template line "critical: broken, unsafe, data loss. major: an expectation not met, a real bug, a gate over budget. minor: polish."</td></tr>
+      <tr><td>A5</td><td>roles/task-manager.md, skills/task-manager.md, templates/memory/task-manager.md</td><td>The QAQC plan is always the two aspects (the template's "Product expectation is always an aspect. Add UI/UX ..., performance ..., security ..., code review always" lines, 1.4.0 lines 37-43, become the two aspects; M827); each <code>why</code> names the expectation rows it checks, and every row of the release document's expectations is in one of them. The example in skills: <code>[{ "id": "behaviour", "title": "Behaviour", "why": "G1-G10, A1, C1 ..." }, { "id": "security", "title": "Security", "why": "..." }]</code>.</td><td>"product expectation, code review, and every budget, screen and input" as separate aspects; the <code>"id": "expect"</code> example</td></tr>
+      <tr><td>A6</td><td>roles/_common.md</td><td><b>QAQC team: two agents, one per aspect: behaviour and security.</b></td><td>"one agent per aspect of the release (performance, security, code review, ...)"</td></tr>
+    </tbody>
+  </table>
+  <p>Check: grep each file for the bold lines (present) and the old lines (0 hits). The product owner brief (roles/product-owner.md) needs no change: it already writes gates and targets.</p>
+</main>
+</body>
+</html>

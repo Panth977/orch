@@ -147,7 +147,8 @@ function scratch() {
   seed('projh2a', 'H2 build', (s) => { s.major = 0; s.setup = { ...done }; s.releases.push(rel('0.14.4', 'build')); }, { major: 0 });
   seed('projh2b', 'H2 achieved', (s) => { s.major = 0; s.setup = { ...done }; s.releases.push(rel('0.14.4', 'achieved')); }, { major: 0 });
   seed('projr2', 'R2 roadmap', (s) => { s.engine.paused = false; });
-  seed('projr3a', 'R3 release', (s) => { s.engine.paused = false; });
+  // a release started while setup was open, before 1.5.0 C1 refused that: it stays, setup stays open
+  seed('projr3a', 'R3 release', (s) => { s.setup = { done: false }; s.engine.paused = false; s.releases.push(rel('1.0.0', 'achieved')); });
   seed('projr3b', 'R3 intake', (s) => { s.setup = { ...done }; s.engine.paused = false; });
   fs.mkdirSync(path.join(dir, 'repos', 'proja-rnd', 'R1'), { recursive: true });
   // The stand-in: proji's and projg's first intake set a roadmap and ask for a release before they end (I1, G6);
@@ -528,17 +529,20 @@ test('1.2.7 setup gate: G1-G6, S1-S5, I1, M1, J1 on a scratch engine', { timeout
       assert.deepEqual(s.agents.map((a) => [a.id, a.role, a.job]), [['A1', 'product-owner', 'fix']], '0 product-owner or intake jobs beside the spawned one');
     });
 
-    await t.test('R3: a release appears while setup is open, and an intake sets one after reopen, then two restarts: still open, feature refused', async () => {
+    await t.test('R3: a release from before 1.5.0 while setup is open, and an intake after reopen (its release start refused, 1.5.0 C1), then two restarts: still open, feature refused', async () => {
       let r = jo(['agent', 'spawn', '--role', 'product-owner', '--prompt', 'Start the first release'], { id: 'projr3a' });
       assert.equal(r.status, 0, r.stderr);
-      await until('the release started by A1', async () => (await state('projr3a')).releases.length === 1);
+      await until('A1 ran its release start', async () => (await state('projr3a')).agents.find((a) => a.id === 'A1')?.status === 'done');
+      assert.deepEqual((await state('projr3a')).releases.map((x) => x.id), ['1.0.0'], 'C1: no new release while setup is open');
+      refusedApi('projr3a release.start', await cmd(P('projr3a'), 'release.start', { title: 'x' }), "Setup isn't done yet. Finish it in the Setup thread, then start a release.");
       r = jo(['chat', 'Build me the product'], { id: 'projr3b' });
       assert.equal(r.status, 0, r.stderr);
       const a1 = await until('the intake running', async () => (await state('projr3b')).agents.find((a) => a.job === 'intake' && a.status === 'running' && a.pid));
       assert.equal(jo(['setup', 'reopen'], { id: 'projr3b' }).status, 0);
       // The intake, still running after the reopen, sets a roadmap and starts a release with its own token; the restart
       // follows at once, while its session is still in flight.
-      await until('the intake set a roadmap and a release', async () => { const s = await state('projr3b'); return s.roadmap.n === 1 && s.releases.length === 1; }, 60_000);
+      await until('the intake set a roadmap (its release start is refused)', async () => { const s = await state('projr3b'); return s.roadmap.n === 1; }, 60_000);
+      assert.equal((await state('projr3b')).releases.length, 0, 'C1: no release while setup is open');
       assert.equal((await state('projr3b')).setup.done, false, 'reopened: open while the intake set them');
       await restart();
       await restart();

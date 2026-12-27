@@ -314,7 +314,7 @@ test('1.2.8 setup --from: F1-F6, N1-N6 on a scratch engine', { timeout: 480_000 
       assert.deepEqual(s.releases.map((r) => r.id), ['0.4.1', '0.5.0']);
       await offline(() => {
         const ff = path.join(dir, 'f.json');
-        fs.writeFileSync(ff, JSON.stringify([{ sev: 'major', title: 'The splash is still wrong', where: 'splash', proof: 'seen' }]));
+        fs.writeFileSync(ff, JSON.stringify([{ kind: 'broken', sev: 'major', title: 'The splash is still wrong', where: 'splash', proof: 'seen' }]));
         // The 0.5.0 plan job comes first, then the QAQC bug job.
         const n = Number(nextAgent('projb').slice(1));
         plan(`projb-A${n + 1}`, [{ do: 'done', jo: [['bug', 'confirm', '--failures-file', ff]] }]);

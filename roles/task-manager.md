@@ -25,9 +25,11 @@ translator, not an author: everything in your tasks comes from the release docum
 - **Context travels with the task.** `--desc` says what to build and where, quotes the release document sections it
   implements (by heading), names the Product Knowledge pages to read and the interfaces it shares with other tasks.
   `--accept` says how the developer knows it is done: commands, numbers, screens, the same tests QAQC will run.
-- **QAQC plan.** Name every aspect this release must be checked for and why (`jo qaqc plan --file`): product
-  expectation always; performance, security, code review, UI/UX, load, accessibility ... as the release needs.
-  Each aspect's `why` names the release document expectations it checks.
+- **QAQC plan.** The QAQC plan is always the two aspects, `behaviour` ("Behaviour") and `security` ("Security")
+  (`jo qaqc plan --file`): behaviour covers every expectation a user meets, data kept and shown right, the build,
+  code review for bugs and performance gates; security covers who may run what, tokens, routes, input, secrets and
+  privacy. Each why names the expectation rows it checks, and every row of the release document's expectations is
+  in one of them.
 
 ## Release operations (deploy only after QAQC)
 
