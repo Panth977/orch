@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.4.0 QAQC: Code review and build</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.4.0 QAQC: Code review and build</h1>
+  <p class="sub">Build commit <code>cca64889e</code> (T1, T2, T3) · checked 2026-12-27 on <code>git archive cca64889e</code>, parent <code>d2c72a4</code> (1.2.10 Product Knowledge commit) · machine load 6 to 10</p>
+
+  <iframe class="video" title="Video: 1.4.0 code review" src="assets/review.html" allowfullscreen></iframe>
+  <p class="caption">What the drop and the new major change in the code, the test runs, and the result.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Code review and build (T1, T2, T3, V1, privacy of the 1.2.10 records)</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>16</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 110" width="100%" role="img" aria-label="npm test at normal priority: 569 pass, 0 fail; with the 1.3.3 code put back 37 of 42 new tests fail">
+    <g font-size="14" text-anchor="middle">
+      <rect x="20" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="56">npm test, normal priority: 569 pass, 0 fail</text>
+      <rect x="380" y="20" width="320" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="540" y="56">1.3.3 code back: 37 of 42 fail</text>
+      <text x="360" y="104">The 1 skip at normal priority is the case that runs only with the agent mark off.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1</td><td>A stopped agent is never resumed, adopted or counted</td><td>no path picks up a dropped release's agent</td><td>lib/commands.mjs:905 release.drop sets status stopped, pid null, talk null; poll and adopt read only status running (lib/runner.mjs); counts read running/waiting; agent.retry refuses (lib/commands.mjs:873); a late call from a stopped agent is refused (lib/commands.mjs:1210)</td><td>Yes</td></tr>
+    <tr><td>R2</td><td>decide() never routes, patches or stages a dropped release</td><td>no job for it</td><td>lib/flow.mjs:129 bugs skip dropped; :153 no remark or lesson job; :182 no spawn; stageWork has no dropped case; inFlight (IN_FLIGHT) leaves it out; lib/git.mjs:101 syncGit skips it</td><td>Yes</td></tr>
+    <tr><td>R3</td><td>The next version counts every release, dropped too</td><td>a dropped number never comes back</td><td>lib/store.mjs:186 nextMajor and :195 nextPatch count every release of the major, dropped too, with no stage filter; an older major is not counted (M3, accepted M798 5)</td><td>Yes</td></tr>
+    <tr><td>R4</td><td>nextVersion on the page with a higher major</td><td>the same as the engine</td><td>web/app.js:2912 nextVersion counts releases of the project's major plus setup.from; projMajor :445 reads project settings first; home sets state.major through registry.refresh before nextMajor (lib/home.mjs:96)</td><td>Yes</td></tr>
+    <tr><td>R5</td><td>Owner rule wiring</td><td>tokenless drop/major go through the sender lookup</td><td>lib/server.mjs:133 ownerRule, :549 the lookup into actor.origin; lib/commands.mjs ownerSure needs origin owner</td><td>Yes</td></tr>
+    <tr><td>R6</td><td>Comment and docs style (CLAUDE.md)</td><td>short plain comments with their case; docs move with behaviour</td><td>Each new branch carries a one-line why with its row id; docs/cli.html, api.html, concepts.html, config.html, projects.html, architecture.html changed</td><td>Yes</td></tr>
+    <tr><td>R7</td><td>bin/jo.mjs header</td><td>jo release drop, project update --major, --flag=value listed</td><td>All three in the header with their refusal texts</td><td>Yes</td></tr>
+    <tr><td>V1</td><td>Version</td><td>package.json 1.4.0, test/answer-rules.test.mjs checks it</td><td>"version": "1.4.0"; V1 test says 1.4.0 and passes</td><td>Yes</td></tr>
+    <tr><td>B1</td><td>New tests in the commit</td><td>test/release-drop.test.mjs, test/new-major.test.mjs, test/page-drop.test.mjs</td><td>All 3 in git archive cca64889e; git status clean (nothing left untracked)</td><td>Yes</td></tr>
+    <tr><td>B2</td><td>node --check of every changed .mjs/.js</td><td>0 errors</td><td>26 files, 0 errors</td><td>Yes</td></tr>
+    <tr><td>B3</td><td>npm test, agent session (nice 16)</td><td>0 fail</td><td>553 tests, 542 pass, 0 fail, 11 skipped (agent-mark cases)</td><td>Yes</td></tr>
+    <tr><td>B4</td><td>npm test at normal priority (owner's terminal)</td><td>0 fail</td><td>570 tests, 569 pass, 0 fail, 1 skipped (the case only for mark off)</td><td>Yes</td></tr>
+    <tr><td>B5</td><td>New drop and major tests alone, normal priority</td><td>pass 3 of 3</td><td>44 tests: 43 pass, 0 fail, 1 skipped, in each of 3 runs</td><td>Yes</td></tr>
+    <tr><td>B6</td><td>The new tests really test the change</td><td>they fail with the old code</td><td>parent lib/, web/, bin/ in a build copy: 37 of 42 fail</td><td>Yes</td></tr>
+    <tr><td>B7</td><td>No new dependency</td><td>no dependencies field, only node: and local imports</td><td>package.json has no dependencies; no new import outside node: and ./</td><td>Yes</td></tr>
+    <tr><td>P1</td><td>No secrets or real names, 1.2.10 records decoded</td><td>0 leaks</td><td>46 files, 5 decoded video packs (15 text files, 104 voice clips' strings, 0 pictures): 0 leaks; 10 hits are the known TSVG player library and About links</td><td>Yes</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Step</th><th>How</th></tr>
+    <tr><td>Clean copy</td><td>git archive of the build and of its parent into a temp folder</td></tr>
+    <tr><td>Normal priority</td><td>The owner ran one script from their own terminal (no sudo): whole npm test, then the 3 new files 3 times</td></tr>
+    <tr><td>Mutation</td><td>A build copy with the parent's lib/, web/, bin/; only the 3 new files run</td></tr>
+    <tr><td>Instrumented copy</td><td>markOff forced false at nice 16: D2, D4, D5, M2, M5 and both M6 orders passed; D1, M1 and D3 failed only because at nice 16 an agent sender cannot be marked (an artifact, not graded)</td></tr>
+    <tr><td>Privacy</td><td>Grep for the login, machine and network names, emails, keys; packs decoded and grepped</td></tr>
+  </table>
+
+  <h2>Notes, not failures</h2>
+  <table>
+    <tr><th>Note</th><th>Why not graded</th></tr>
+    <tr><td>Main orch live-fix hunks (lib/config.mjs netWaitMin, lib/prompts.mjs RESUME.offline, lib/runner.mjs workTail/NET/NOT_WORK, test/runner.test.mjs, test/idle-system-lines.test.mjs, docs/config.html netWaitMin)</td><td>Known case named in the plan; they pass their tests</td></tr>
+    <tr><td>Queued patches of two majors start older major first (lib/flow.mjs:199 cmpVer)</td><td>Known decision M803, sent to the product owner (M809)</td></tr>
+  </table>
+</main>
+</body>
+</html>

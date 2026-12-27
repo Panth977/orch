@@ -10,9 +10,9 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.3.3 and 1.2.10</p>
+  <p class="sub">Orch · The page · as of 1.4.0</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
-  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, Settings &gt; Engine and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings, install and offline, the drawing editor; then in short.</p>
+  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings, install and offline, the drawing editor; then in short.</p>
 
   <h2>Summary</h2>
   <table>
@@ -36,9 +36,12 @@
     <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1; the checkbox tick in <code>--accent-ink</code>.</td><td><code>web/app.css</code></td></tr>
     <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (18 orch-wide settings); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Setup gate</td><td>While a project's setup is open: the Setup Agent row in the Lead room's place, <code>#/chat</code> opens <code>#/setup</code>, the home card's second pill "needs setup", the switcher "Setting up"; a feature or bug to the lead is refused with one text.</td><td><code>fresh()</code> and <code>card()</code> in <code>web/app.js</code>, <code>setupOpen</code> in <code>/api/state</code></td></tr>
+    <tr><td>Drop release</td><td>A "Drop release" button in the head of <code>#/r/&lt;v&gt;/doc</code> for a release from queued to knowledge; a dialog (a sheet under 820 px) asks why, then sends <code>release.drop</code>. Owner only; drawn only on a 1.4.0 <code>lib/</code> (<code>releaseDrop</code>).</td><td><code>openDrop</code> in <code>web/app.js</code>, <code>web/app.css</code>, <code>releaseDrop</code> in <code>/api/state</code></td></tr>
+    <tr><td>A dropped release</td><td>DROPPED chip, muted title, a grey banner in its document head, one grey dock line, its agents "stopped"; left out of the roadmap head, the home card, the switcher and the badge.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>Settings &gt; Major</td><td>Editable with no release, read only while a release is open, higher only with a confirm once every release is achieved, patched or dropped; the next release is N.0.0.</td><td><code>openMajor</code>, <code>nextVersion</code> in <code>web/app.js</code></td></tr>
   </table>
 
-  <h3>What 1.2.x and 1.3.x added</h3>
+  <h3>What 1.2.x to 1.4.0 added</h3>
   <table>
     <tr><th>Release</th><th>On the page</th></tr>
     <tr><td>1.2.0</td><td>The redesign: tokens, one top bar, the sidebar order, the badge, the switcher divider, Settings &gt; Engine, the right rail, file chips and the lightbox, the form card, the R&amp;D approval card, motion.</td></tr>
@@ -51,6 +54,7 @@
     <tr><td>1.2.7 + 1.2.9</td><td>The setup gate: the page follows <code>setupOpen</code> from <code>/api/state</code>; "needs setup" on the home card beats the release pill; the outbox's refused row; R&amp;D Approve refused for a target whose setup is open.</td></tr>
     <tr><td>1.2.10</td><td>Paused agents: on a paused project an agent waiting to start or resume reads "Paused" (grey chip "paused", one grey dock line, a "Paused" heading in release and overview lists), and "Pausing &middot; N finishing" while agents end their run after Pause (the owner's bug F160).</td></tr>
     <tr><td>1.3.0 to 1.3.3</td><td>"One Send and live agents" with its patches, achieved at 1.3.3: the one-row composer with the split Send and its dropdown, no key sends, the growing box, the lead's thumbs-up, the Releases group by minor, no autofill pop-up, the tick colour, the inert closed drawer, 13 px heads, the agent-mark-off toast. 1.3.1 made the dropdown a sheet under 820 px and tied each row to its send; 1.3.2 kept focus in the box on a busy Send; 1.3.3 changed tests only.</td></tr>
+    <tr><td>1.4.0</td><td>"Drop a release and a new major" (owner C137): the Drop release button and dialog, the dropped look everywhere, Settings &gt; Major with its states and confirm, "N more planned" with the real major and without dropped numbers (<code>web/app.js</code>, <code>web/app.css</code>; <code>web/settings.js</code> unchanged, Major lives in the project form). Pinned by <code>test/page-drop.test.mjs</code> (23 cases) and <code>test/releases-group.test.mjs</code>.</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -83,7 +87,9 @@
     <tr><td><code>cids</code></td><td>The send ids (<code>cid</code>) of stored messages</td><td>Hides an outbox row only when its own send is stored: one row per frame</td></tr>
     <tr><td>Chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code></td><td>The lead's thumbs-up mark under the owner's message</td></tr>
     <tr><td>Chat item <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code></td><td>Where an owner message went</td><td>"To Developer A187", "To Product owner A51 · added to its request", the rerouted line</td></tr>
-    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."; a refused drop or major shows "Restart orch at normal priority to drop a release or set a new major."</td></tr>
+    <tr><td><code>releaseDrop</code></td><td><code>true</code> at the top level beside <code>setupOpen</code>, only from a 1.4.0 <code>lib/</code></td><td>Draws "Drop release" and lets Settings &gt; Major move; absent (an older engine): no Drop control, Major reads "Fixed once a release exists"</td></tr>
+    <tr><td>Release <code>stage: 'dropped'</code>, <code>dropped: { at, why, stage }</code></td><td>A dropped release: when (ISO), the reason, the stage it was in</td><td>The DROPPED chip, the doc head banner in browser time, the dock line</td></tr>
     <tr><td><code>setupOpen</code>, <code>running</code></td><td>Setup open; the running count</td><td>The setup gate; the badge and Settings &gt; Engine</td></tr>
   </table>
 
@@ -163,8 +169,9 @@
     <tr><td>Demo</td><td><code>/demo/</code></td><td>The project page on made-up data</td><td>As above</td></tr>
   </table>
   <p>An old release link (<code>#/r/5.0.3</code>) on home goes to the <code>defaultProject</code> setting's project. An empty Lead room
-  reads "Nothing here yet. Write what you want; release &lt;next&gt; starts from it." (<code>&lt;next&gt;</code> is
-  <code>&lt;major&gt;.0.0</code> with no release, else the next minor).</p>
+  reads "Nothing here yet. Write what you want; release &lt;next&gt; starts from it." (<code>&lt;next&gt;</code> comes from <code>nextVersion(major, releases, from)</code>: the project's major (its settings, else
+  <code>state.major</code>, else 1), <code>&lt;major&gt;.0.0</code> with no release of that major, else the next unused minor; dropped
+  numbers count as used, so 1.0.3 achieved and 1.1.0 dropped reads "release 1.2.0 starts from it", and after a move to major 2 "release 2.0.0").</p>
 
   <h2>The sidebar</h2>
   <p>A project's sidebar, top to bottom. 260 px wide from 820 px (820 px counts as desktop for every rule); under 820 px the same
@@ -178,7 +185,7 @@
     <tr><td>2</td><td>Lead room</td><td><code>#/chat</code></td><td>Unread: Lead room messages from anyone but the owner newer than the newest the owner saw on this device (<code>localStorage</code> <code>orch.seen.&lt;project&gt;</code>, no server state); 0 on first visit, reset on opening, "99+" over 99, a muted chip; join and leave lines not counted. The warn mark while an agent waits stays. Open questions are in the logo badge, not here.</td></tr>
     <tr><td>2</td><td>Setup Agent row</td><td><code>#/setup</code>, in the Lead room's place while setup is open</td><td>Same unread rule; becomes the Lead room once setup is done, back after <code>jo setup reopen</code></td></tr>
     <tr><td>3</td><td>R&amp;D group</td><td>One row per R&amp;D thread (<code>#/rnd/&lt;thread&gt;</code>), starred first; last row "New R&amp;D thread"</td><td>Amber count of the thread's waiting R&amp;D messages; a starred row's star sits at its right end, the title cut with an ellipsis before it</td></tr>
-    <tr><td>4</td><td>Releases group</td><td>Head "Releases", "roadmap N of M"; one row per minor, a v row per release inside it: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, QAQC, DEPLOY; "N more planned · &lt;version&gt;"</td><td>Chips per row, thread count; see <a href="#releases-group">The Releases group</a>; none: "No release yet"</td></tr>
+    <tr><td>4</td><td>Releases group</td><td>Head "Releases", "roadmap N of M"; one row per minor, a v row per release inside it: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, QAQC, DEPLOY; "N more planned · &lt;version&gt;"</td><td>Chips per row, thread count; see <a href="#releases-group">The Releases group</a>; none (or only dropped ones): "No release yet"</td></tr>
     <tr><td>4a</td><td>DEV group</td><td>One row per task, <code>/t/&lt;T&gt;</code></td><td>done / total; open while building</td></tr>
     <tr><td>4b</td><td>QAQC group</td><td>One row per aspect, <code>/q/&lt;aspect&gt;</code></td><td>done / total; open while building</td></tr>
     <tr><td>4c</td><td>DEPLOY group</td><td>Name opens <code>#/r/&lt;v&gt;/deploy</code>; one row per operation ("O1 Restart due"), a click scrolls to it and highlights it 2 s</td><td>done / total; chips todo, running, done, failed; none: "0/0" and "No operations planned"; collapsed until the deploy stage</td></tr>
@@ -189,18 +196,22 @@
   </table>
   <h3 id="releases-group">The Releases group</h3>
   <p>No coloured roadmap bar anywhere (sidebar, drawer, overview). The head keeps "Releases" and "roadmap N of M"; "N more planned ·
-  &lt;version&gt;" stays under the rows. Releases are grouped by minor (pinned by <code>test/releases-group.test.mjs</code>).</p>
+  &lt;version&gt;" stays under the rows. Releases are grouped by minor (pinned by <code>test/releases-group.test.mjs</code>).
+  "roadmap N of M" counts only releases that are not dropped, so a dropped .0 leaves one more planned. "N more planned · &lt;version&gt;"
+  uses the project's real major and skips dropped numbers (since 1.4.0; it named major 5 before): a major-0 project with roadmap 2 and
+  0.5.0 open reads "1 more planned · 0.6.0"; 1.0.0 achieved, 1.1.0 dropped, roadmap 3: "2 more planned · 1.2.0"; moved to major 2:
+  "1 more planned · 2.0.0"; roadmap met: no line.</p>
   <table>
     <tr><th>Row</th><th>Shows</th><th>A click</th></tr>
     <tr><td>Minor row, one per MAJOR.MINOR, newest first</td><td>Chevron, bold "1.3.x", the title of its .0 release ("One Send and live agents"), and the chip of its newest release (its last patch). A failed release being patched shows the patch's chip (BUILDING), never a red PATCHED. A minor with only its .0 still gets a row, with v0 inside.</td><td>The label opens the newest release document (<code>#/r/1.3.3/doc</code>); the chevron only opens or closes</td></tr>
-    <tr><td>v row inside, newest first</td><td>Bold "v3", the muted title, its own chip; the accessible name and title are whole ("1.3.3 Patch of 1.3.2"); inside: Release document, Thread (count), DEV, QAQC, DEPLOY</td><td>The label opens <code>#/r/&lt;id&gt;/doc</code>; the chevron only opens or closes</td></tr>
+    <tr><td>v row inside, newest first</td><td>Bold "v3", the muted title, its own chip (a dropped release: "DROPPED" in <code>--muted</code> on <code>--raised</code>, the title muted, never open by default; a minor whose newest release is dropped takes that chip); the accessible name and title are whole ("1.3.3 Patch of 1.3.2"); inside: Release document, Thread (count), DEV, QAQC, DEPLOY</td><td>The label opens <code>#/r/&lt;id&gt;/doc</code>; the chevron only opens or closes</td></tr>
     <tr><td>Under 820 px</td><td>Every minor and v row at least 44 px tall</td><td>Same</td></tr>
   </table>
   <table>
     <tr><th>State</th><th>Open</th><th>Closed</th></tr>
     <tr><td>No release</td><td colspan="2">"No release yet"</td></tr>
     <tr><td>A release is open (planned to deploy)</td><td>Its minor and its v row</td><td>Every other row</td></tr>
-    <tr><td>Nothing open</td><td>The newest minor</td><td>Its v rows and every other minor</td></tr>
+    <tr><td>Nothing open (every release achieved, patched or dropped; dropped is not open)</td><td>The newest minor</td><td>Its v rows and every other minor</td></tr>
     <tr><td>The owner opened or closed a row</td><td colspan="2">Kept in <code>localStorage</code> <code>orch.groups.&lt;project&gt;</code> until that release's stage changes; the same in every project's sidebar</td></tr>
     <tr><td>Cold start, online, before the first payload</td><td colspan="2">The page shows "Loading..." and no sidebar (a page-wide rule)</td></tr>
     <tr><td>Offline with a saved copy</td><td colspan="2">The Releases rows from the saved copy</td></tr>
@@ -210,14 +221,12 @@
     <tr><th>Nothing open</th><th>A patch building</th><th>The owner opened an older minor</th></tr>
     <tr>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
-        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 4 of 7</span></div>
-        <div>v <b>1.3.x</b> <span style="color:#8a94a2">One Send and live...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="padding-left:14px">&gt; <b>v3</b> <span style="color:#8a94a2">Patch of 1.3.2</span></div>
-        <div style="padding-left:14px">&gt; <b>v2</b> <span style="color:#8a94a2">Patch of 1.3.1</span></div>
-        <div style="padding-left:14px">&gt; <b>v1</b> <span style="color:#8a94a2">Patch of 1.3.0</span></div>
-        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">One Send and...</span></div>
+        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 5 of 8</span></div>
+        <div>v <b>1.4.x</b> <span style="color:#8a94a2">Drop a release...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">Drop a release and...</span></div>
+        <div>&gt; <b>1.3.x</b> <span style="color:#8a94a2">One Send and live...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
         <div>&gt; <b>1.2.x</b> <span style="color:#8a94a2">...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="color:#8a94a2">3 more planned · 1.4.0</div>
+        <div style="color:#8a94a2">3 more planned · 1.5.0 to 1.7.0</div>
       </div></td>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
         <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 1 of 2</span></div>
@@ -255,7 +264,8 @@
   </table>
   <p>Waiting = open questions + agents waiting in the room + waiting R&amp;D messages. Running: see the running count below. Over 99
   shows "99+". The badge follows a change within 2 s (measured 0.33 s p50) and pulses once (1 to 1.25 to 1, 400 ms) when the waiting
-  count goes up, never on load. With an old <code>lib/</code> that sends no <code>running</code>, it shows waiting or paused only.</p>
+  count goes up, never on load. With an old <code>lib/</code> that sends no <code>running</code>, it shows waiting or paused only. Agents stopped by a drop never count, in
+  the badge or in the running count.</p>
 
   <h3>The switcher, in home's order</h3>
   <p>The logo and name at the top of a project's sidebar open every project that is not archived, in exactly home's
@@ -269,7 +279,7 @@
     <tr><td>Star a project</td><td>It goes to the <b>end of Starred</b></td></tr>
     <tr><td>Unstar a project</td><td>It goes <b>first in Others</b></td></tr>
     <tr><td>More than 8 projects</td><td>A filter first, focused on open; matches stay under their label, an empty label hides; "No project matches."</td></tr>
-    <tr><td>A row</td><td>Logo with badge, name, status line (<code>1.2.0 · build</code>, "Last: &lt;version&gt; achieved", "No release yet", "Paused", "Off", "Setting up"); the current one has a check mark and the accent</td></tr>
+    <tr><td>A row</td><td>Logo with badge, name, status line (<code>1.2.0 · build</code>, "Last: &lt;version&gt; achieved", "No release yet", "Paused", "Off", "Setting up"; a dropped release is skipped, so only dropped ones read "No release yet"); the current one has a check mark and the accent</td></tr>
     <tr><td>Last rows</td><td>All projects, New project</td></tr>
     <tr><td>Not loaded / could not load</td><td>"Loading projects" / "Could not load the projects." and Retry</td></tr>
     <tr><td>Offline</td><td>The saved list, footer "Status as of 17:42"</td></tr>
@@ -332,10 +342,107 @@
     </figure>
   </div>
 
+  <h2 id="drop">Drop a release (1.4.0)</h2>
+  <p>The owner drops a release that will never be finished from its document view <code>#/r/&lt;v&gt;/doc</code>: a text button
+  "Drop release" under the title, in <code>--bad</code> on <code>--surface</code>, 44 px tall under 820 px. It is drawn for a release in
+  queued, planning, tasking, build, qaqc, deploy or knowledge, also when it has no document yet ("No document yet."), and never for an
+  achieved, patched or dropped one. It is drawn only when <code>/api/state</code> carries <code>releaseDrop: true</code> (a 1.4.0
+  <code>lib/</code>). The dialog sends <code>release.drop { version, why, cid }</code> on <code>/p/&lt;id&gt;/api/cmd</code>; the engine
+  checks the owner rule (only the orch page's own Origin, or the owner's own terminal), stops the release's agents, withdraws their open
+  questions and keeps the release as dropped; nothing in git changes (<a href="cli-and-api.html">CLI and API</a>,
+  <a href="release-team-and-flow.html">Release team and flow</a>). Code: <code>openDrop</code> in <code>web/app.js</code>, the dialog look in
+  <code>web/app.css</code>; pinned by <code>test/page-drop.test.mjs</code>.</p>
+  <table>
+    <tr><th>State</th><th>Desktop (1440 px)</th><th>Phone (390 px, a sheet under 820 px)</th></tr>
+    <tr><td>Open (default)</td><td>A 480 px dialog, centred. Title "Drop 1.0.1 Patch of 1.0.0?"; "It is in build. 2 agents stop and 1 open question is withdrawn. It stays in the record as dropped. Nothing in git changes; files its tasks changed stay uncommitted."; label "Why (kept in the record)", a box, counter "18 / 500"; Cancel, "Drop 1.0.1"</td><td>Full width minus 16 px. Title "Drop 1.0.1?"; "2 agents stop, 1 question withdrawn."; the box; "Drop 1.0.1" full width, 44 px; Cancel</td></tr>
+    <tr><td>Counts</td><td colspan="2">From the payload: the release's agents running, queued, due a resume or waiting (room, question, remark), and the open questions they asked. 0 and 0: "Nothing is running for it."</td></tr>
+    <tr><td>Empty reason</td><td colspan="2">Focus starts in the box; Drop is <code>aria-disabled</code>; a press keeps focus in the box and shows "Write why you drop it."</td></tr>
+    <tr><td>Over 500 characters</td><td colspan="2">The counter turns <code>--bad</code>, "At most 500 characters.", Drop <code>aria-disabled</code> (exactly 500 is accepted)</td></tr>
+    <tr><td>Sending</td><td colspan="2">"Dropping..."; one <code>cid</code> per open dialog, so a second press sends nothing</td></tr>
+    <tr><td>Slow (3 s)</td><td colspan="2">"Still dropping... orch is slow to answer."; the dialog stays</td></tr>
+    <tr><td>Refused</td><td colspan="2">The engine's text under the box in <code>--bad</code> (for example "Only the owner can drop a release, on the page or from their own terminal." or "1.1.0 was already dropped at 18:04."); the dialog stays, Cancel closes</td></tr>
+    <tr><td>Done</td><td colspan="2">The dialog closes; toast "1.0.1 dropped" for 3 s; the page marks its own copy at once and the dropped look is there within 2 s, no reload (measured: banner 272 ms, live drop 216 ms)</td></tr>
+    <tr><td>Cancel, Escape, a click outside</td><td colspan="2">Closes, nothing sent; focus back on "Drop release". Tab order: reason, Cancel, Drop. Enter in the box is a new line.</td></tr>
+    <tr><td>Offline</td><td colspan="2">"Drop release" is <code>aria-disabled</code> with the title "Needs orch to be running"; nothing goes to the outbox</td></tr>
+    <tr><td>Agent mark off (engine at nice 10+)</td><td colspan="2">Refused; toast "Restart orch at normal priority to drop a release or set a new major."</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:600px;padding:0;background:#0e1116;font-size:12px;position:relative">
+        <div style="padding:12px;color:#8a94a2"><div style="font-size:16px;color:#e6e8eb;font-weight:600">1.0.1 Patch of 1.0.0</div>build · <span style="color:#ef6b6b;background:#151a21;border:1px solid #2a313c;border-radius:6px;padding:1px 8px">Drop release</span><br><br>Release document...</div>
+        <div style="background:rgba(5,7,10,.82);padding:22px 0 26px">
+          <div style="width:400px;margin:0 auto;background:#151a21;border:1px solid #363e4a;border-radius:14px;padding:14px">
+            <div style="font-size:16px;font-weight:600">Drop 1.0.1 Patch of 1.0.0?</div>
+            <div style="color:#8a94a2;margin:6px 0 10px">It is in build. 2 agents stop and 1 open question is withdrawn. It stays in the record as dropped. Nothing in git changes; files its tasks changed stay uncommitted.</div>
+            <div style="font-size:12px">Why (kept in the record)</div>
+            <div style="background:#1b212a;border:1px solid #f0a43c;border-radius:10px;padding:6px 8px;min-height:40px;margin:4px 0">Moving to major 2</div>
+            <div style="text-align:right;color:#8a94a2">18 / 500</div>
+            <div style="text-align:right;margin-top:8px"><span style="border:1px solid #363e4a;border-radius:6px;padding:4px 12px">Cancel</span> <span style="background:#ef6b6b;color:#0e1116;border-radius:6px;padding:4px 12px">Drop 1.0.1</span></div>
+          </div>
+        </div>
+      </div>
+      <figcaption>The Drop dialog at 1440 px (scaled): 480 px wide, centred over the scrim, the reason typed.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone" style="background:#0e1116;height:420px">
+        <div style="color:#8a94a2"><b style="color:#e6e8eb">1.0.1 Patch of 1.0.0</b><br>build</div>
+        <div style="position:absolute;inset:0;background:rgba(5,7,10,.82)"></div>
+        <div style="position:absolute;left:8px;right:8px;bottom:8px;background:#151a21;border:1px solid #363e4a;border-radius:14px;padding:10px">
+          <div style="font-size:14px;font-weight:600">Drop 1.0.1?</div>
+          <div style="color:#8a94a2;margin:4px 0 8px">2 agents stop, 1 question withdrawn.</div>
+          <div style="font-size:11px">Why (kept in the record)</div>
+          <div style="background:#1b212a;border:1px solid #363e4a;border-radius:10px;padding:6px;min-height:44px;margin:4px 0"></div>
+          <div style="color:#ef6b6b;font-size:11px">Write why you drop it.</div>
+          <div style="text-align:right;color:#8a94a2;font-size:11px">0 / 500</div>
+          <div style="background:#ef6b6b;color:#0e1116;opacity:.6;border-radius:6px;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:8px">Drop 1.0.1</div>
+          <div style="border:1px solid #363e4a;border-radius:6px;min-height:44px;display:flex;align-items:center;justify-content:center;margin-top:6px">Cancel</div>
+        </div>
+      </div>
+      <figcaption>The Drop sheet at 390 px: full width minus 16 px, an empty reason pressed (Drop aria-disabled), 44 px buttons.</figcaption>
+    </figure>
+  </div>
+
+  <h3 id="dropped">How a dropped release shows</h3>
+  <table>
+    <tr><th>Place</th><th>What shows</th></tr>
+    <tr><td>Its v row in Releases</td><td>Chip "DROPPED" (<code>--muted</code> on <code>--raised</code>), the title muted, never open by default</td></tr>
+    <tr><td>Its minor row</td><td>Takes its newest release's chip (DROPPED when that one is dropped); since dropped is not open, a project whose releases are all achieved, patched or dropped draws "Nothing open" (the newest minor open)</td></tr>
+    <tr><td>Document head <code>#/r/&lt;v&gt;/doc</code></td><td>A grey banner, no Drop button: "Dropped at 18:04 on 28 Dec by You. It was in build." then the reason as a quote (time in the browser's zone, from <code>dropped.at</code>)</td></tr>
+    <tr><td>Thread dock</td><td>"1.0.1 was dropped at 18:04. No agent works on it."; the lead's thread line "You dropped 1.0.1 at 18:04 (it was in build). Why: Moving to major 2. Stopped 2 agents, withdrew 1 question, closed 1 talk. Nothing in git changed."</td></tr>
+    <tr><td>Its agents</td><td>Grey chip "stopped", line "Stopped: 1.0.1 was dropped"; the release view lists them under a "Stopped" heading; never amber, never "Waits for a free place"</td></tr>
+    <tr><td>Room</td><td>An open talk of its agents closes: "Developer A27 left: 1.0.1 was dropped."</td></tr>
+    <tr><td>Its questions</td><td>The form card shows withdrawn</td></tr>
+    <tr><td>Roadmap head, "N more planned"</td><td>"roadmap N of M" leaves dropped out; "N more planned · &lt;next&gt;" skips its number (1.0.0 achieved, 1.1.0 dropped, roadmap 3: "2 more planned · 1.2.0")</td></tr>
+    <tr><td>Home card, switcher, project overview</td><td>Skip a dropped release (all dropped: "No release yet"); "needs setup" still wins</td></tr>
+    <tr><td>Logo badge, running count</td><td>Never count stopped agents</td></tr>
+    <tr><td>Empty Lead room</td><td>"Nothing here yet. Write what you want; release 1.2.0 starts from it." with the next unused version</td></tr>
+    <tr><td>Bell, unread</td><td>No Lead room line, no bell, no unread count for a drop</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px">
+        <div style="font-size:16px;font-weight:600;color:#8a94a2">1.0.1 Patch of 1.0.0</div>
+        <div style="background:#232a35;border-radius:10px;padding:8px;margin:6px 0;color:#e6e8eb">Dropped at 18:04 on 28 Dec by You. It was in build.<div style="border-left:2px solid #363e4a;padding-left:8px;margin-top:4px;color:#8a94a2">Moving to major 2</div></div>
+        <div style="background:#151a21;border-radius:10px;padding:8px;line-height:1.9;margin-top:8px">
+          <div>v <b>1.0.x</b> <span style="color:#8a94a2">First release</span> <span style="float:right;background:#232a35;color:#8a94a2;border-radius:6px;padding:0 5px">DROPPED</span></div>
+          <div style="padding-left:14px">&gt; <b>v1</b> <span style="color:#8a94a2">Patch of 1.0.0</span> <span style="float:right;background:#232a35;color:#8a94a2;border-radius:6px;padding:0 5px">DROPPED</span></div>
+          <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">First release</span> <span style="float:right;color:#8a94a2">PATCHED</span></div>
+        </div>
+        <div style="color:#8a94a2;margin-top:8px">1.0.1 was dropped at 18:04. No agent works on it.</div>
+        <div style="margin-top:4px">Developer A27 <span style="background:#2a313c;color:#c9d1d9;border-radius:6px;padding:0 6px">stopped</span> <span style="color:#8a94a2">Stopped: 1.0.1 was dropped</span></div>
+      </div>
+      <figcaption>A dropped patch: the grey banner with the reason, DROPPED chips on its v row and its minor, the dock line, a stopped agent.</figcaption>
+    </figure>
+  </div>
+  <p>On an older <code>lib/</code> (no <code>releaseDrop</code>, the live engine until the owner restarts it, W1) the page draws no Drop
+  control and Settings &gt; Major reads "Fixed once a release exists". A drop cannot be undone; the owner sends the work again as a new
+  feature (<a href="known-gaps.html">Known gaps</a>).</p>
+
   <h2>Settings &gt; Engine and the running count</h2>
   <p>A project's <code>#/settings</code> opens with <b>Engine</b>, above Major, Commit, Ship, Knowledge. Its last line, "Model, voice,
   bell and the other orch-wide settings are in orch Settings", links to home Settings (<code>/#/settings</code> on the root). An emptied
-  field returns to its default; Major is fixed once a release exists.</p>
+  field returns to its default. Major follows the rules in <a href="#major">Settings &gt; Major</a> (on an older <code>lib/</code>:
+  "Fixed once a release exists").</p>
   <table>
     <tr><th>Part</th><th>Rule</th></tr>
     <tr><td>State line</td><td>"Running · 3 agents", "Running · no agent working", "Pausing · 2 finishing" (after Pause, while agents with a live process end their run; room waiters not counted), "Paused", "Off", "Setting up"</td></tr>
@@ -357,6 +464,37 @@
         <span style="color:#8a94a2">Model, voice, bell and the other orch-wide settings are in</span> <span style="color:#f0a43c">orch Settings</span>
       </div>
       <figcaption>Project Settings: Engine first, three counted agents, one of them waiting in the room.</figcaption>
+    </figure>
+  </div>
+
+  <h3 id="major">Settings &gt; Major (1.4.0)</h3>
+  <p>The Major field of project Settings (in the project form, <code>openMajor</code> and <code>nextVersion</code> in
+  <code>web/app.js</code>) sends the home command <code>project.update</code> with <code>settings.major</code>, only when the value differs
+  from the current one. With a release the owner rule holds (the page, or the owner's own terminal with
+  <code>jo project update &lt;id&gt; --major N</code>): higher only, once every release is achieved, patched or dropped; a major never goes
+  back down. Nothing starts at a major change; the Lead room gets "You moved Alpha to major 2 at 18:10. The next release is 2.0.0."</p>
+  <table>
+    <tr><th>State</th><th>What the field shows</th></tr>
+    <tr><td>No release yet</td><td>Editable, Save as before, no confirm (0 to 999)</td></tr>
+    <tr><td>A release open</td><td>Read only: "Fixed while 1.0.1 is open (build). Drop it or let it finish to start a new major."</td></tr>
+    <tr><td>Nothing open</td><td>Editable: "Higher than 1 starts a new major: the next release is 2.0.0." (updates as typed)</td></tr>
+    <tr><td>Not higher</td><td>"Major 1 is not higher than this project's major 1: a new major must be higher." in <code>--bad</code>, no confirm</td></tr>
+    <tr><td>Not a whole number</td><td>The engine's "--major needs a whole number from 0 to 999." in <code>--bad</code></td></tr>
+    <tr><td>Higher</td><td>A confirm (a sheet with 44 px buttons under 820 px): "Start major 2 for Alpha?" / "The next release is 2.0.0. A major cannot go back down." / Cancel, "Start major 2"</td></tr>
+    <tr><td>Sending, done</td><td>"Starting..."; toast "Alpha is on major 2. Next release 2.0.0." for 3 s; within 2 s the empty Lead room text and "N more planned" say 2.0.0 (measured 130 ms)</td></tr>
+    <tr><td>Refused after the confirm</td><td>The engine's text in <code>--bad</code> (for example "Release 1.0.1 is open (build): drop it or let it finish before a new major.")</td></tr>
+    <tr><td>Offline</td><td>Disabled, "Needs orch to be running"; not queued</td></tr>
+    <tr><td>Older <code>lib/</code> (no <code>releaseDrop</code>)</td><td>"Fixed once a release exists"</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:8px;margin-bottom:6px"><b>Major</b> <span style="background:#1b212a;border-radius:6px;padding:1px 10px;color:#8a94a2">1</span><br><span style="color:#8a94a2">Fixed while 1.0.1 is open (build). Drop it or let it finish to start a new major.</span></div>
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:8px;margin-bottom:6px"><b>Major</b> <span style="background:#1b212a;border:1px solid #f0a43c;border-radius:6px;padding:1px 10px">2</span><br><span style="color:#8a94a2">Higher than 1 starts a new major: the next release is 2.0.0.</span></div>
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:8px;margin-bottom:6px"><b>Major</b> <span style="background:#1b212a;border-radius:6px;padding:1px 10px">1</span><br><span style="color:#ef6b6b">Major 1 is not higher than this project's major 1: a new major must be higher.</span></div>
+        <div style="background:#232a35;border:1px solid #363e4a;border-radius:14px;padding:10px"><b>Start major 2 for Alpha?</b><br><span style="color:#8a94a2">The next release is 2.0.0. A major cannot go back down.</span><div style="text-align:right;margin-top:6px"><span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px">Cancel</span> <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:3px 10px">Start major 2</span></div></div>
+      </div>
+      <figcaption>Settings &gt; Major: read only while a release is open, the hint once nothing is open, a value not higher, the confirm.</figcaption>
     </figure>
   </div>
 
@@ -805,14 +943,16 @@
     <tr><td>At a cold start the sidebar is not drawn from the saved copy before the first payload ("Loading..." instead)</td><td><code>web/app.js</code></td></tr>
     <tr><td>A renamed <code>voice-*.webm</code> shows as a Video chip</td><td><code>web/files.js</code></td></tr>
     <tr><td>The service worker caches a 70 MB page whole</td><td><code>web/sw.js</code></td></tr>
+    <tr><td>On a phone a toast covers the Drop sheet's buttons for its 2.8 s (<code>.toast</code> z-index 99 over <code>.dlg-scrim</code> 80)</td><td><code>web/app.css</code></td></tr>
+    <tr><td>The Drop reason box is 14 px on a phone, so iOS Safari zooms on focus (<code>.dlgfield</code> textarea)</td><td><code>web/app.css</code></td></tr>
   </table>
   <p>More: <a href="known-gaps.html">Known gaps</a>.</p>
 
   <h2>Home (<code>/</code>) and home Settings</h2>
   <p>Home <code>#/projects</code> shows every project in the switcher's order: "Starred", a divider "Others", the rest; star and drag to
   order (dragging stays within its part). Each card has the logo badge, "3 agents working" when agents run, and what waits for the
-  owner; while a project's setup is open its second pill reads "needs setup" (<a href="#setup-gate">The setup gate on the page</a>). <code>#/projects/new</code> and <code>#/projects/&lt;id&gt;/edit</code> are the project form: name, repository, description, logo
-  (Upload picture), colour, enabled, and the four project settings. <code>#/rnd/&lt;thread&gt;</code> are the Main agent threads.</p>
+  owner (a dropped release is skipped for the second pill); while a project's setup is open its second pill reads "needs setup" (<a href="#setup-gate">The setup gate on the page</a>). <code>#/projects/new</code> and <code>#/projects/&lt;id&gt;/edit</code> are the project form: name, repository, description, logo
+  (Upload picture), colour, enabled, and the four project settings (Major as in <a href="#major">Settings &gt; Major</a>). <code>#/rnd/&lt;thread&gt;</code> are the Main agent threads.</p>
   <p><code>web/settings.js</code> draws home Settings (<code>#/settings</code>, <code>#/settings/&lt;section&gt;</code>), sections in this
   order, each with an anchor. A field saves when it loses focus, on Enter, or at once for a switch or a choice; "Saved" shows beside it
   for 2 s. A value outside the rule shows the rule in red ("Between 1 and Agents at once (8). Not saved.") and nothing is stored. Saving

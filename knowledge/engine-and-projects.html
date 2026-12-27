@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html" class="on">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Engine and projects</h1>
-  <p class="sub">Orch · Engine and projects · as of 1.3.3</p>
+  <p class="sub">Orch · Engine and projects · as of 1.4.0</p>
   <iframe class="video" title="Video: Engine and projects" src="assets/engine-and-projects.html"></iframe>
 
   <h2>Summary</h2>
@@ -26,13 +26,14 @@
     <tr><td>Agent sessions</td><td>Every session the engine starts runs niced 11 above the engine: the mark that tells an agent from the owner. The git and ship commands the engine runs carry the same mark.</td><td><code>spawnSession</code>, <code>SESSION_NICE</code>, <code>execMarked</code> in <code>lib/runner.mjs</code></td></tr>
     <tr><td>Live agents</td><td>Every session reads its input from a FIFO <code>state/input/&lt;id&gt;.in</code>; the owner's message to a working agent is written into its running session within 2 s. orch keeps no queue.</td><td><code>writeInput</code>, <code>deliverLive</code> in <code>lib/runner.mjs</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>Orch-wide settings</td><td>18 keys, one value for every project: model, team size, run limits, R&amp;D clones, voice, voice notes, bell, commit author. Set by the owner only, on home Settings or <code>jo settings set</code>.</td><td><code>ORCH_HOME/config.json</code>, <code>lib/settings.mjs</code></td></tr>
-    <tr><td>Project settings</td><td>Only <code>major</code>, <code>ship</code>, <code>commit</code>, <code>knowledge</code>.</td><td><code>ORCH_HOME/projects/&lt;id&gt;/project.json</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
+    <tr><td>Project settings</td><td>Only <code>major</code>, <code>ship</code>, <code>commit</code>, <code>knowledge</code>. With a release, only the owner raises <code>major</code>: higher only, once every release is achieved, patched or dropped; the next release is <code>N.0.0</code>.</td><td><code>ORCH_HOME/projects/&lt;id&gt;/project.json</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
     <tr><td>Applies</td><td>From the next job, tick, bell, read-aloud and voice note; no restart. A running job keeps its values.</td><td><code>lib/engine.mjs</code> reads <code>config.json</code> again when it changes</td></tr>
     <tr><td>Commit author</td><td><code>commitAuthor</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>: author and committer of every commit the lead makes, unless the repository has its own git email.</td><td><code>lib/git.mjs</code>, <code>ORCH_KEYS</code> in <code>lib/settings.mjs</code></td></tr>
     <tr><td>Upgrade</td><td>Once per restart onto new <code>lib/</code>: 1.0.x drops old project values; 1.1.0 migrates the old actor kind to <code>owner</code>, copying <code>state.json</code> to <code>state.pre-1.1.0.json</code> only when a load rewrites one (a second load: 0). 1.2.0 to 1.2.3 migrate nothing. 1.2.7 + 1.2.9 give every record-less project a setup record once. 1.3.0 renames the talk field to <code>owner_at</code> (copy <code>state.pre-1.3.0.json</code> first).</td><td><code>dropMoved()</code> in <code>lib/settings.mjs</code>, <code>migrateOwnerKind</code> in <code>lib/store.mjs</code></td></tr>
-    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 503 tests in 48 files, all pass at normal priority. <code>JO_ORIGIN_MS</code> is for tests only.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
+    <tr><td>Tests and live data</td><td>What a caller passes to <code>loadConfig</code> wins over <code>JO_*</code> and <code>ORCH_HOME</code>; every test file starts with those cleared. 570 tests in 53 files at normal priority: 569 pass, 0 fail, 1 skipped (a mark-off-only case). <code>JO_ORIGIN_MS</code> is for tests only.</td><td><code>lib/config.mjs</code>, <code>test/test-env.mjs</code></td></tr>
     <tr><td>Setup</td><td>A project opens on the Setup Agent until <code>jo setup done</code>. With <code>--from &lt;x.y.z&gt;</code> a project with a version of its own continues it: first feature x.(y+1).0, first bug the patch x.y.(z+1) at once. No migration: an existing project redoes setup.</td><td><code>setup.done</code> in <code>lib/commands.mjs</code>, <code>state.setup</code></td></tr>
     <tr><td>Setup gate</td><td>Every project has a setup record (<code>jo project create</code> writes <code>{ done: false }</code>; home has none). While setup is open (<code>setupOpen</code>) a feature or bug to the lead is refused, never queued. A record-less project is migrated once at load: marked set up if it has a release or roadmap, else left open; <code>engine.log</code> names each.</td><td><code>setupOpen</code> in <code>lib/store.mjs</code>, <code>decide()</code> in <code>lib/flow.mjs</code>, <code>lib/commands.mjs</code></td></tr>
+    <tr><td>Owner-only commands</td><td>One owner rule for deciding an R&amp;D message, <code>release.drop</code> and a new major: the page itself, or a terminal the owner opened. Agents, R&amp;D, Main agent, Setup Agent and the main orch are refused.</td><td><code>originOf</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>Secure address</td><td><code>https://&lt;secure name&gt;:4791</code> while the <code>tailscaleCert</code> certificate is valid; carried in every payload as <code>orch.secure</code>.</td><td><code>secureName()</code>, <code>orchPayload()</code> in <code>lib/settings.mjs</code></td></tr>
   </table>
 
@@ -63,7 +64,12 @@
   <code>engine</code>, <code>major</code>, <code>roadmap</code>, <code>chat</code>, <code>releases</code>,
   <code>agents</code>, <code>questions</code>, <code>talks</code>, <code>rnd</code>, <code>escalations</code>,
   <code>spawns</code>, <code>tts</code>, <code>cids</code> (last 500 client ids), <code>events</code> (last 1000),
-  <code>seq</code>, <code>setup</code> (<code>done</code>, <code>major</code>; with <code>--from</code> also <code>from</code> and <code>fromCommit</code>), <code>leadMessages</code> (new in 1.2.0, starts empty). A scope's own <code>tts</code> is no longer read: the read-aloud voice is the
+  <code>seq</code>, <code>setup</code> (<code>done</code>, <code>major</code>; with <code>--from</code> also <code>from</code> and <code>fromCommit</code>), <code>leadMessages</code> (new in 1.2.0, starts empty).
+  A release record has <code>stage</code> (one of queued to knowledge, or the final <code>achieved</code>, <code>patched</code>,
+  <code>dropped</code>); a dropped one also has <code>dropped: { at: ISO, why, stage }</code>, the stage it was in, and keeps every
+  other field (<a href="release-team-and-flow.html#drop">Release team and flow</a>). <code>/api/state</code> carries
+  <code>releaseDrop: true</code> at the top level beside <code>setupOpen</code> on the 1.4.0 <code>lib/</code>; an older engine leaves it out,
+  and the page then draws no Drop control and keeps Major fixed. A scope's own <code>tts</code> is no longer read: the read-aloud voice is the
   orch-wide <code>tts</code> in <code>config.json</code>.</p>
   <p>Every actor field (who wrote, who answered, <code>resolved_by</code>, ...) names the owner as
   <code>{ kind: 'owner' }</code>; <code>lib/commands.mjs</code> and <code>lib/home.mjs</code> build that actor for a
@@ -157,14 +163,15 @@
       <div style="color:#8a91a3;margin-top:6px">developer A12 · T1 · 14 min · Bash</div>
       <div style="color:#8a91a3">developer A13 · T2 · 9 min · Edit</div>
       <div style="color:#8a91a3">developer A14 · waiting for you in the room</div>
-      <div style="margin:8px 0 4px;border-top:1px solid #2a313c;padding-top:6px">Major<span style="float:right">1 fixed</span></div>
+      <div style="margin:8px 0 4px;border-top:1px solid #2a313c;padding-top:6px">Major<span style="float:right;border:1px solid #363e4a;border-radius:6px;padding:0 8px">2</span></div>
+      <div style="color:#8a91a3;font-size:12px">Higher than 1 starts a new major: the next release is 2.0.0.</div>
       <div>Commit<span style="float:right">on</span></div>
       <div>Ship<span style="float:right">default</span></div>
       <div>Knowledge<span style="float:right">knowledge</span></div>
       <div style="color:#8a91a3;margin-top:8px">Model, voice, bell and the other orch-wide settings are in <span style="color:#f0a43c">orch Settings</span>.</div>
     </div>
   </div>
-  <p class="caption">Home: Alpha starred, Beta in Others, each with its badge (amber = waiting, green = running). Alpha's Settings: the Engine section first, 3 agents counted, the waiting one included.</p>
+  <p class="caption">Home: Alpha starred, Beta in Others, each with its badge (amber = waiting, green = running). Alpha's Settings: the Engine section first, 3 agents counted, the waiting one included; Major editable because nothing is open.</p>
 
   <p>A project whose setup is open opens on the <b>Setup Agent</b>
   (<code>roles/setup.md</code>, an R&amp;D thread with role <code>setup</code>) until <code>jo setup done --major N</code>
@@ -173,8 +180,8 @@
   <p><code>jo setup done --from &lt;x.y.z&gt;</code> (the owner from a terminal, or the Setup Agent) sets up a project that already
   has versions, so orch continues them. The form is <code>0.4.0</code> or <code>v0.4.0</code> (stored without the <code>v</code>), each
   number 0 to 999, no leading zeros, nothing after (no <code>-beta.1</code>, no <code>+build</code>). <code>--major</code> may be left out
-  (taken from <code>--from</code>); given both, they must match. Write <code>--from 0.4.0</code> with a space: the CLI drops the
-  <code>--from=0.4.0</code> form (a known gap).</p>
+  (taken from <code>--from</code>); given both, they must match. <code>--from=0.4.0</code> is the same as <code>--from 0.4.0</code> (every jo flag: split at the
+  first "=").</p>
   <table>
     <tr><th>Stored</th><th>Value for <code>--from v0.4.0</code></th></tr>
     <tr><td><code>state.setup.from</code></td><td><code>"0.4.0"</code></td></tr>
@@ -230,9 +237,9 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
   <p><code>jo setup reopen</code> (the owner) opens setup again: the Setup Agent is in the Lead room's place, the home card says
   "needs setup", features are refused; running jobs and open releases go on. <code>jo setup done</code> closes it. <code>jo start</code>
   on a project with setup open prints <code>{ "paused": false }</code> and "Setup isn't done yet: the Setup Agent runs first, the lead
-  takes features once it is done." (the API gives the same text as <code>note</code>). <code>jo setup done --major N</code> refuses a
-  major that differs from any release in the state, naming the newest: "Major 1 does not match planned release 0.14.4. Use --major 0."
-  (exit 1 / 400, nothing changes); with no releases 0 to 999 is fine. A bug before any release waits for a running intake like a
+  takes features once it is done." (the API gives the same text as <code>note</code>). <code>jo setup done --major N</code> on a
+  project with a release (dropped included) refuses a major other than the project's own: "Major 1 does not match this project's major 2. Use --major 2."
+  (exit 1 / 400, nothing changes); setup never raises a major. With no releases 0 to 999 is fine. A bug before any release waits for a running intake like a
   feature (one intake at a time).</p>
   <p>Known limit (M698): a project made on the 1.2.7 or 1.2.8 <code>lib/</code>, still open, that already has a roadmap before its
   first 1.2.9 load looks like a pre-setup project and is marked set up; <code>engine.log</code> names each one, so the owner checks it at
@@ -265,9 +272,34 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
   <table>
     <tr><th>Kind</th><th>Keys</th><th>Set by</th><th>Stored in</th></tr>
     <tr><td>Orch-wide</td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor (18)</td><td>The owner only: home Settings (<code>/#/settings</code>) or <code>jo settings set</code> (home command <code>settings.set</code>)</td><td><code>ORCH_HOME/config.json</code>, other keys kept</td></tr>
-    <tr><td>Project</td><td>major (fixed once a release exists), ship, commit, knowledge</td><td>Project Settings (<code>/p/&lt;id&gt;/#/settings</code>), <code>jo project update</code>; an empty value removes the key (its default again)</td><td><code>project.json</code></td></tr>
+    <tr><td>Project</td><td>major (with a release: the owner only, higher only, nothing open; <a href="#major">below</a>), ship, commit, knowledge</td><td>Project Settings (<code>/p/&lt;id&gt;/#/settings</code>), <code>jo project update</code>; an empty value removes the key (its default again)</td><td><code>project.json</code></td></tr>
     <tr><td>Engine</td><td>host, port, httpsPort, tlsCert, tlsKey, tailscaleCert, owner, claudeBin, bellCmd, tickMs, liveSettleMs (3000), liveQueueMs (60000), ...</td><td>By hand in <code>config.json</code>; most need a restart (<code>tailscaleCert</code> and the certificate paths are read again on change)</td><td><code>config.json</code></td></tr>
   </table>
+
+  <h3 id="major">The project major</h3>
+  <p>A project's <code>major</code> is N1 of every version it makes. Set it on home with <code>jo project update &lt;id&gt; --major N</code>
+  (command <code>project.update</code> with <code>settings.major</code>, <code>lib/home.mjs</code>) or in the project's Settings &gt; Major
+  (<code>projectForm</code> in <code>web/app.js</code>). Answer <code>{ "id": "proja", "major": 2, "next": "2.0.0" }</code>.</p>
+  <table>
+    <tr><th>The project has</th><th>Who may</th><th>Allowed</th></tr>
+    <tr><td>No release at all</td><td>The owner, the main orch, the Main agent</td><td>Any whole number 0 to 999, as before; no Lead room line</td></tr>
+    <tr><td>Any release (any stage, dropped included)</td><td>The owner only (the owner rule below). Any <code>settings.major</code> key counts, <code>null</code> and <code>''</code> too</td><td>Higher only, once every release is achieved, patched or dropped. The next release is <code>N.0.0</code>. A major never goes back down</td></tr>
+  </table>
+  <p>Refused in this order (exit 1 / 400, nothing changes; the other flags of the same call apply only if the major is accepted):</p>
+  <table>
+    <tr><th>Case</th><th>Text</th></tr>
+    <tr><td>Not the owner</td><td><code>Only the owner can set a new major, on the page or from their own terminal.</code></td></tr>
+    <tr><td>Not a whole number 0 to 999 (1.5, -1, 1000, 02, x, '')</td><td><code>--major needs a whole number from 0 to 999.</code></td></tr>
+    <tr><td>Not higher</td><td><code>Major 1 is not higher than this project's major 1: a new major must be higher.</code></td></tr>
+    <tr><td>A release open (the one in flight, else the newest queued)</td><td><code>Release 1.0.1 is open (build): drop it or let it finish before a new major.</code></td></tr>
+  </table>
+  <p>Accepted: the lead posts in the Lead room <code>You moved Alpha to major 2 at 18:10. The next release is 2.0.0.</code> and
+  <code>engine.log</code> gets <code>project.update major 1 -&gt; 2 by owner (project &lt;id&gt;)</code>. Nothing starts (no product
+  owner job); the roadmap note and n and <code>setup.from</code> stay. A <code>project.update</code> with a major sent to
+  <code>/p/&lt;id&gt;/api/cmd</code> gets the not-the-owner text even from the owner: the address is home. On the page, while a release
+  is open Major is read only (<code>Fixed while 1.0.1 is open (build). Drop it or let it finish to start a new major.</code>); a higher
+  value asks <code>Start major 2 for Alpha?</code> first, then toasts <code>Alpha is on major 2. Next release 2.0.0.</code> Tests:
+  <code>test/new-major.test.mjs</code>, <code>test/page-drop.test.mjs</code>.</p>
 
   <h3>The rules of the orch-wide settings</h3>
   <p>Each field has a rule in <code>lib/settings.mjs</code>; a value outside it is refused with the rule as the text and
@@ -317,14 +349,15 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
   <h3>The upgrades at a restart</h3>
   <p>The first start of an engine with new <code>lib/</code> (the owner restarts it; the team never does) changes
   the stored data once. Until that restart the live engine runs its older <code>lib/</code>.</p>
-  <p><b>A restart is due.</b> The live engine still runs an older <code>lib/</code>. <code>web/</code> is read live, so the 1.3.x
-  page (composer, Releases group, chips) is already what the owner sees; on the older <code>lib/</code> it falls back (no product
-  owner entries in the Send dropdown, no thumbs-up yet). The restart loads every <code>lib/</code> change since the live engine
-  started: 1.2.0 to 1.2.3 (R&amp;D messages, counts, star order, who may approve, the nice 11 agent mark), 1.2.7 + 1.2.9 (the setup
+  <p><b>A restart is due.</b> The live engine still runs an older <code>lib/</code>. <code>web/</code> is read live, so the 1.4.0
+  page is already what the owner sees; on the older <code>lib/</code> it falls back (no Drop control, Major fixed once a release
+  exists, no product owner entries in the Send dropdown, no thumbs-up yet). The restart loads every <code>lib/</code> change since the live engine
+  started: 1.4.0 (<code>jo release drop</code>, a new major, <code>--flag=value</code>), 1.1.x, 1.2.0 to 1.2.3 (R&amp;D messages, counts, star order, who may approve, the nice 11 agent mark), 1.2.7 + 1.2.9 (the setup
   gate migration, <code>engine.log</code> names each project), 1.2.8 (<code>--from</code>), 1.3.0 to 1.3.2 (live input into
   sessions, the thumbs-up, the attach rule and <code>jo attach</code>, add to request, the agent mark on git and ship, the
   <code>owner_at</code> rename with its <code>state.pre-1.3.0.json</code> copy). The owner was told once, in the Lead room and the
-  1.3.3 thread. Then the owner reloads every open tab.</p>
+  1.4.0 thread. Then the owner reloads every open tab and, on the project named in C137 (kept paused), drops 1.1.0 (queued) first,
+  then 1.0.1, runs <code>jo project update &lt;id&gt; --major 2</code> and starts the engine: the next feature opens 2.0.0.</p>
   <table>
     <tr><th>What was stored</th><th>What happens</th><th>Log</th></tr>
     <tr><td>A moved setting in a <code>project.json</code> (model, bell, maxDevs, rndClones, ...)</td><td>Removed by <code>dropMoved()</code> before the projects open; the orch-wide value applies.</td><td>One <code>engine.log</code> line per project: <code>projA: dropped model, bell (now orch-wide)</code></td></tr>
@@ -349,7 +382,7 @@ setup migration: project &lt;id&gt; left open (no release or roadmap)</code></pr
     <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup threads, the Main agent, the main orch) runs through <code>/usr/bin/nice -n 11</code>. The kernel copies nice into every child at any depth, through setsid, env -i and system programs; only root lowers it.</td><td><code>spawnSession</code>, <code>SESSION_NICE = 11</code>, <code>agentNice</code> in <code>lib/runner.mjs</code>; used in <code>lib/runner.mjs</code> (jobs), <code>lib/rnd.mjs</code> (R&amp;D, Setup, Main agent), <code>lib/doctor.mjs</code> (main orch)</td></tr>
     <tr><td>Git and ship marked</td><td>The engine's own git (add, commit, tag, push, status) and the ship command (<code>sh -c</code>) run under <code>/usr/bin/nice -n 11</code>, so hooks, <code>core.fsmonitor</code> and <code>package.json</code> scripts carry the mark. Output goes through temp files, so a hook that leaves a process behind cannot hold the engine on a pipe. A tokenless decision from them is refused; the commit still happens.</td><td><code>execMarked(bin, args, opts)</code> in <code>lib/runner.mjs</code>, <code>git()</code> in <code>lib/git.mjs</code></td></tr>
     <tr><td>Mark off</td><td>Nice stops at 20, so an engine at nice 10 or more cannot mark its agents. It writes once at start <code>agent mark off: engine runs at nice N; restart orch at normal priority</code> to <code>engine.log</code>, refuses every tokenless R&amp;D decision, and carries <code>markOff: true</code> in <code>/api/state</code>; the page shows "Restart orch at normal priority to decide R&amp;D messages."</td><td><code>markOff()</code>, <code>NICE_TOP</code> 20 in <code>lib/runner.mjs</code></td></tr>
-    <tr><td>Who is the owner</td><td><code>originOf</code> reads the sender's nice from <code>ps</code>: nice at or above min(engine nice + 11, 19) is an agent. The older marks stay (parent walk, a live session pid, a <code>JO_</code> key, the session's process group and session). A tokenless <code>lead.approve</code> or <code>lead.reject</code> from an agent, or from a sender not placed within 1 s, gets 400 <code>Only the owner can decide an R&amp;D message, on the page.</code> and a line in <code>engine.log</code>.</td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
+    <tr id="owner-rule"><td>Who is the owner</td><td><code>originOf</code> reads the sender's nice from <code>ps</code>: nice at or above min(engine nice + 11, 19) is an agent. The older marks stay (parent walk, a live session pid, a <code>JO_</code> key, the session's process group and session). A tokenless <code>lead.approve</code> or <code>lead.reject</code> from an agent, or from a sender not placed within 1 s, gets 400 <code>Only the owner can decide an R&amp;D message, on the page.</code> and a line in <code>engine.log</code>. The same rule guards <code>release.drop</code> and a new major (<code>project.update</code> major on a project with a release): the owner on the page (its own Origin) or a tokenless call from a terminal the owner opened. Any agent token, R&amp;D, the Main agent, the Setup Agent, the main orch (<code>x-jo-actor: main</code>), a process an agent session started or git and ship the engine ran get their own refusal text, with <code>engine.log</code> lines like <code>release.drop 1.1.0 refused: tokenless sender is agent</code> (also <code>is main</code>, <code>is not known within 1 s</code>, <code>is unmarked (agent mark off)</code>) and <code>project.update major &lt;id&gt; refused: tokenless sender is ...</code>. Mark off refuses the owner too; the page says <code>Restart orch at normal priority to drop a release or set a new major.</code></td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
   </table>
   <p>The owner's own terminal stays the owner: zsh runs background jobs 5 nicer and <code>nice</code> adds 10, both under 11.
   An owner process niced 11 or more above the engine reads as an agent (refused, the safe side). A decision handed to

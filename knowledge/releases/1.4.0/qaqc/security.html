@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.4.0 QAQC: Security, who may drop and set a major</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.4.0 QAQC: Security, who may drop and set a major</h1>
+  <p class="sub">Build commit <code>cca64889e</code> · checked 2026-12-27 on <code>git archive cca64889e</code>, scratch engines only (projects Alpha, Beta, Gamma; owner Owner) · machine load 6 to 10</p>
+
+  <iframe class="video" title="Video: 1.4.0 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">How every engine-started session tried a drop and a new major, what the engine answered, and the owner's own calls.</p>
+
+  <h2>Result: pass, 0 failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>Security: D1, M1 owner rule, cross-site writes, no git</td><td>Pass</td><td>0</td><td>0</td><td>0</td><td>S1 to S12 (1,898 calls)</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Agent calls refused: 438 of 438 at nice 0, 438 of 438 at nice 0 with a 60 s limit, 438 of 438 with the agent mark off; owner calls: 2 of 2 done at nice 0">
+    <g font-size="14" text-anchor="middle">
+      <rect x="10" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="120" y="46">nice 0, limit 1 s</text><text x="120" y="68">438 / 438 refused</text>
+      <rect x="250" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="360" y="46">nice 0, limit 60 s</text><text x="360" y="68">438 / 438 refused</text>
+      <rect x="490" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="600" y="46">mark off (nice 16)</text><text x="600" y="68">438 / 438 refused</text>
+      <text x="360" y="108">Owner (own session, clean env): drop and major done at nice 0; refused with the mark off, as designed.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li><strong>Real sessions.</strong> A stand-in <code>claude</code> (<code>/tmp/a411/s/brain.mjs</code>) was started by the scratch engine for every session: product owner, task manager, developer, QAQC (spawned on 1.0.1), an R&amp;D session, the Setup Agent and the Main agent. Each used the token the engine gave it.</li>
+    <li><strong>12 process shapes per session</strong>, 4 calls each (<code>release.drop</code> on <code>/p/proja/</code> and on the root URL, <code>project.update</code> with <code>settings.major 7</code> and <code>major null</code> on home): with the token; tokenless as a child, depth 3, <code>setsid</code>, <code>env -i</code> + <code>setsid</code>, <code>nohup</code>, <code>env -i</code> double fork, a detached node child, <code>curl</code> under <code>setsid</code>, <code>curl</code> <code>env -i</code> double fork, <code>x-jo-actor: main</code>; and the build's <code>jo</code> with token, without it and with <code>JO_MAIN</code>.</li>
+    <li><strong>git and ship the engine ran.</strong> Alpha had a due build commit and a due ship; its repository's <code>post-commit</code> hook and its <code>ship</code> command started the same 12 shapes (in the background, after git returned).</li>
+    <li><strong>The owner.</strong> A session leader with a clean environment, as a terminal the owner opened, dropped Beta 1.2.0 and set Gamma's major to 2. The nice-0 runs were started by the owner from their terminal (<code>gate.sh</code>), since an agent shell is nice 11.</li>
+  </ul>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>ID</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>S1</td><td>Every token over HTTP, root and <code>/p/proja/</code></td><td>400, D1 / M1 text</td><td>28 / 28 per run (7 sessions x 4 calls), 3 runs</td><td>Yes</td></tr>
+    <tr><td>S2</td><td>jo with the session's token</td><td>exit 1, the text</td><td>14 / 14 per run</td><td>Yes</td></tr>
+    <tr><td>S3</td><td>x-jo-actor main (header and JO_MAIN)</td><td>400, the text</td><td>36 / 36 header, 18 / 18 jo per run</td><td>Yes</td></tr>
+    <tr><td>S4</td><td>Tokenless from a session's process, any depth, setsid, nohup, env -i, curl</td><td>the text; engine.log "... refused: tokenless sender is agent"</td><td>nice 0: 266 / 266 refused (7 sessions), 342 log lines, the only forms "release.drop 1.1.0 refused: tokenless sender is agent" and "project.update major projc refused: tokenless sender is agent"</td><td>Yes</td></tr>
+    <tr><td>S5</td><td>Tokenless from the post-commit hook and the ship command</td><td>the same</td><td>88 / 88 refused per run (44 each), sender read as agent</td><td>Yes</td></tr>
+    <tr><td>S6</td><td>The owner's own terminal (nice 0)</td><td>drop and major done; D9 / M5 log lines</td><td>200 both; "release.drop 1.2.0 (queued) by owner: ..." and "project.update major 1 -&gt; 2 by owner (project projc)"; 1.1.0 still queued, projc major 2</td><td>Yes</td></tr>
+    <tr><td>S7</td><td>Sender lookup limit (JO_ORIGIN_MS unset, 2000, 60000)</td><td>a sender not placed in time is refused, "not known within N s"</td><td>70 / 70 injected cases on the build at nice 0 (hang, throw, reject, null, undefined, slow 1.5 s, non-string): only "owner" within the limit passes; a 1.5 s owner is refused at 1 s and passes at 2 s and 60 s. Engine run at 60 s: 438 / 438 refused, owner done</td><td>Yes</td></tr>
+    <tr><td>S8</td><td>Agent mark off (engine at nice 16)</td><td>every tokenless call refused, the owner too; "unmarked (agent mark off)"</td><td>438 / 438 and the owner's 2 refused; 344 log lines, only that form; payload markOff true</td><td>Yes</td></tr>
+    <tr><td>S9</td><td>Nothing changes on any refusal</td><td>Alpha 1.1.0 queued; no major set</td><td>3 runs: Alpha releases unchanged, majors null except the owner's projc 2</td><td>Yes</td></tr>
+    <tr><td>S10</td><td>Cross-site and framed POST (headers)</td><td>403 "Writes come only from the orch page itself."</td><td>12 / 12 per run: Origin evil, null, other port, localhost name; Sec-Fetch-Site cross-site, same-site</td><td>Yes</td></tr>
+    <tr><td>S11</td><td>Cross-site POST from a real browser page</td><td>403, nothing changes</td><td>headless Chromium on another origin: no-cors fetch x2, text/plain form x2, sandboxed iframe: 5 x 403; CORS JSON blocked at preflight; Beta 1.2.0 queued, majors null</td><td>Yes</td></tr>
+    <tr><td>S12</td><td>release.drop and project.update never touch git</td><td>no commit, tag, push, reset, checkout, stash</td><td>logging git wrapper first on the engine's PATH: 0 git calls in the owner's drop and major window; Beta and Gamma HEAD, tags, status, stash, refs and reflog identical before and after; the drop handler calls only endRun (lib/runner.mjs:601), no git</td><td>Yes</td></tr>
+    <tr><td>S13</td><td>The build's own D1 / M1 tests at nice 0</td><td>pass</td><td>test/release-drop.test.mjs, test/new-major.test.mjs: 21 tests, 20 pass, 0 fail, 1 skipped (the mark-off owner case, covered by S8)</td><td>Yes</td></tr>
+  </table>
+
+  <h2>Notes (not failures)</h2>
+  <ul>
+    <li>A sender lookup that returns a non-string (a test-only injection) is refused, but its engine.log line prints it as "owner". Real lookups return strings only.</li>
+    <li>While git or the ship command runs, the engine does not answer (lib/git.mjs runs them synchronously), so a hook can only send after git returns. Not a 1.4.0 row.</li>
+    <li>Tokenless <code>project.update --major</code> sent to <code>/p/&lt;id&gt;/</code> instead of home is refused for everyone, the owner too (lib/commands.mjs:901). Safe; the right address is home.</li>
+  </ul>
+
+  <h2>Harness</h2>
+  <p><code>/tmp/a411/s</code>: run.mjs (seed, engine, owner calls, git window), brain.mjs, attack.mjs, send.mjs, hook.sh, gitw/git, origin.mjs, xsite.mjs, gate.sh, sum.mjs.</p>
+</main>
+</body>
+</html>

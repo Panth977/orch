@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.4.0 QAQC: UI and look</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.4.0 QAQC: UI and look</h1>
+  <p class="sub">Build commit <code>cca64889e</code> · checked 2026-12-27 on <code>git archive cca64889e</code> · rows D7, D8, M4 (look only)</p>
+
+  <iframe class="video" title="Video: 1.4.0 UI and look" src="assets/uiux.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the dialog and sheet sizes, the two minor findings, and the result.</p>
+
+  <h2>Result: pass, 2 minor</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Critical</th><th>Major</th><th>Minor</th><th>Checks</th></tr>
+    <tr><td>UI and look (D7, D8, M4)</td><td>Pass</td><td>0</td><td>0</td><td>2</td><td>34</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 150" width="100%" role="img" aria-label="Lowest contrast of any new text 4.70 to 1, budget 4.5. Sheet width equals viewport minus 16 at 819, 480 and 390.">
+    <text x="0" y="18" font-size="13" fill="currentColor">Lowest contrast of new enabled text (budget 4.5 : 1)</text>
+    <rect x="0" y="28" width="470" height="20" fill="#8a94a2"/><text x="480" y="43" font-size="13" fill="currentColor">4.70 DROPPED chip, banner quote</text>
+    <rect x="0" y="54" width="450" height="2" fill="#ef6b6b"/><text x="0" y="74" font-size="12" fill="currentColor">4.5 budget</text>
+    <text x="0" y="104" font-size="13" fill="currentColor">Dialog width: 480 px at 1440 (x 480, centred) · sheet 803 / 464 / 374 px at 819 / 480 / 390 (= width minus 16)</text>
+    <text x="0" y="128" font-size="13" fill="currentColor">Every new button under 820 px: 44 px tall or more (Drop release 107 x 44, sheet buttons full width x 44)</text>
+  </svg>
+  <figcaption>Measured with getBoundingClientRect and computed colours composited over every ancestor background.</figcaption>
+  </figure>
+
+  <h2>How</h2>
+  <p>One scratch engine (own <code>ORCH_HOME</code>, port 48410, owner "Owner", stand-in claude, engine paused) from <code>git archive cca64889e</code>. Two seeded projects, then headless Chromium at 1440 x 900, 819 x 844, 480 x 844 and 390 x 844. Scripts: <code>/tmp/a410/s/probe.mjs</code>, <code>follow.mjs</code>.</p>
+  <table>
+    <tr><th>Project</th><th>Seed</th><th>What it checks</th></tr>
+    <tr><td>Alpha</td><td>1.0.0 achieved, 1.0.1 in build (A27 resume, A29 queued), 1.1.0 queued, no document</td><td>D7 Drop control and dialog; M4 read-only field</td></tr>
+    <tr><td>Beta</td><td>1.0.0 patched, 1.0.1 dropped in build (A27, A29 stopped), 1.1.0 dropped while queued</td><td>D8 chips, banner, dock, Stopped heading; M4 editable field and confirm</td></tr>
+  </table>
+  <p>The engine ran at the agent's nice level, so the agent mark was off and a real drop is refused (the owner gate is security's). Done, Sending and Refused states were driven with the answer stubbed in <code>page.route</code>. All screenshots show placeholders only (OCR and a look at each: no login, home path, host or address).</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Id</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>D7.1</td><td>Drop release in the doc head, queued and build</td><td>Drawn under the title</td><td>Drawn on #/r/1.1.0/doc and #/r/1.0.1/doc, all widths; not on dropped</td><td>Yes</td></tr>
+    <tr><td>D7.2</td><td>Drop release colours</td><td>--bad text on --surface</td><td>#ef6b6b on #151a21 (tokens --bad, --surface), contrast 5.81</td><td>Yes</td></tr>
+    <tr><td>D7.3</td><td>Drop release size</td><td>44 px tall under 820</td><td>107 x 44 at 819/480/390; 107 x 33.5 at 1440</td><td>Yes</td></tr>
+    <tr><td>D7.4</td><td>Dialog at 1440</td><td>480 px wide, centred</td><td>480 x 308 at x 480, y 296 (centre 450 of 900)</td><td>Yes</td></tr>
+    <tr><td>D7.5</td><td>Sheet under 820</td><td>Full width minus 16 px</td><td>803 / 464 / 374 px at 819 / 480 / 390; x 8, bottom 8 px</td><td>Yes</td></tr>
+    <tr><td>D7.6</td><td>Sheet buttons and box</td><td>44 x 44 or more</td><td>Drop, Cancel full width x 44; reason box x 81</td><td>Yes</td></tr>
+    <tr><td>D7.7</td><td>Focus on open</td><td>In the reason box</td><td>TEXTAREA#dlgWhy, 2 px --accent ring</td><td>Yes</td></tr>
+    <tr><td>D7.8</td><td>Tab order</td><td>Reason, Cancel, Drop</td><td>dlgWhy, Cancel, Drop, then back to dlgWhy; each with a 2 px #f0a43c ring</td><td>Yes</td></tr>
+    <tr><td>D7.9</td><td>Empty reason: Drop aria-disabled</td><td>Same look as disabled</td><td>aria-disabled true, opacity 0.5, cursor not-allowed (input :disabled 0.55, quick-answer disabled 0.45)</td><td>Yes</td></tr>
+    <tr><td>D7.10</td><td>Press while empty</td><td>Focus stays, "Write why you drop it." in --bad</td><td>Focus TEXTAREA, text #ef6b6b, contrast 5.81</td><td>Yes</td></tr>
+    <tr><td>D7.11</td><td>Counter</td><td>"18 / 500"; over 500 --bad</td><td>18 / 500 in --muted (5.69); 501 in #ef6b6b (5.81), "At most 500 characters."</td><td>Yes</td></tr>
+    <tr><td>D7.12</td><td>Enter in the box</td><td>A new line</td><td>Value ends in \n, dialog open</td><td>Yes</td></tr>
+    <tr><td>D7.13</td><td>Sending</td><td>"Dropping..."; after 3 s the slow line</td><td>Dropping... (aria-disabled); "Still dropping... orch is slow to answer." at 3.4 s</td><td>Yes</td></tr>
+    <tr><td>D7.14</td><td>Refused</td><td>Engine text under the box in --bad, dialog stays</td><td>#ef6b6b 13 px, contrast 5.81, dialog open</td><td>Yes</td></tr>
+    <tr><td>D7.15</td><td>Done</td><td>Dialog closes, toast</td><td>Dialog gone, toast "1.0.1 dropped" (#e6e8eb on --raised, 11.76)</td><td>Yes</td></tr>
+    <tr><td>D7.16</td><td>Escape, click outside</td><td>Closes, focus back to Drop release</td><td>Both: dialog gone, focus BUTTON#dropBtn with ring</td><td>Yes</td></tr>
+    <tr><td>D7.17</td><td>Offline</td><td>aria-disabled, title "Needs orch to be running"</td><td>Both, opacity 0.5; a press opens nothing (1440, 390)</td><td>Yes</td></tr>
+    <tr><td>D7.18</td><td>Font sizes in head and dialog</td><td>Type scale 12, 13, 14, 16</td><td>Title 16, text 14, label 13, counter 12, buttons 13</td><td>Yes</td></tr>
+    <tr><td>D7.19</td><td>Reason box size on a phone</td><td>16 px like every phone text box</td><td>14 px at 819, 480, 390</td><td>Minor F2</td></tr>
+    <tr><td>D7.20</td><td>Sheet buttons reachable</td><td>Nothing covers them</td><td>A toast (z 99) covers Drop and Cancel at 390</td><td>Minor F1</td></tr>
+    <tr><td>D8.1</td><td>DROPPED chip</td><td>--muted on --raised</td><td>#8a94a2 on #232a35, contrast 4.70, 12 px; v rows and minor rows</td><td>Yes</td></tr>
+    <tr><td>D8.2</td><td>v row title muted</td><td>Muted</td><td>Version and title #8a94a2 (patched row stays #e6e8eb)</td><td>Yes</td></tr>
+    <tr><td>D8.3</td><td>Banner</td><td>Grey, reason as a quote, no Drop button</td><td>Background --raised, line --text (11.76), quote --muted (4.70); no #dropBtn</td><td>Yes</td></tr>
+    <tr><td>D8.4</td><td>Dock line</td><td>One grey line</td><td>"1.0.1 was dropped at 05:07. No agent works on it." --muted, 5.69</td><td>Yes</td></tr>
+    <tr><td>D8.5</td><td>Stopped chips</td><td>Grey, never amber</td><td>#9da2b0 on the idle chip grey, 5.76 to 6.83, 0 amber colours in every agent card</td><td>Yes</td></tr>
+    <tr><td>D8.6</td><td>Stopped line and heading</td><td>"Stopped: 1.0.1 was dropped", "Stopped" heading</td><td>Grey why line (5.18) in release, agent, task views; h3 "Stopped" in release view</td><td>Yes</td></tr>
+    <tr><td>D8.7</td><td>No "Waits for a free place"</td><td>0</td><td>0 on 8 views x 4 widths</td><td>Yes</td></tr>
+    <tr><td>M4.1</td><td>Release open: read-only</td><td>Current value, fixed line</td><td>readonly, "Fixed while 1.0.1 is open (build). ..." --muted 6.16</td><td>Yes</td></tr>
+    <tr><td>M4.2</td><td>Nothing open: editable, line as typed</td><td>"Higher than 1 ... 2.0.0."</td><td>Shown, updated on typing 2</td><td>Yes</td></tr>
+    <tr><td>M4.3</td><td>Not higher</td><td>Refusal 3 in --bad, no confirm</td><td>0: "Major 0 is not higher ..." #ef6b6b, 6.29; no dialog</td><td>Yes</td></tr>
+    <tr><td>M4.4</td><td>Confirm at 1440 and sheet under 820</td><td>Dialog; sheet with 44 px buttons</td><td>480 px centred; 803 / 464 / 374 px sheets, buttons x 44</td><td>Yes</td></tr>
+    <tr><td>M4.5</td><td>Confirm colours</td><td>Tokens, 4.5 : 1</td><td>Start major 2: --accent-ink on --accent 8.73; text 5.69 to 14.24</td><td>Yes</td></tr>
+    <tr><td>M4.6</td><td>Escape and refusal after confirm</td><td>Focus back; text in --bad</td><td>Focus INPUT#pf-s-major; refusal #ef6b6b under the field</td><td>Yes</td></tr>
+    <tr><td>M4.7</td><td>Field size, offline</td><td>44 px under 820; disabled offline</td><td>Field and Save 44 px tall; offline disabled, "Needs orch to be running"</td><td>Yes</td></tr>
+    <tr><td>T.1</td><td>Tokens only</td><td>No colour literal in new CSS</td><td>0 hex, rgb or hsl literals in the 46 added lines of web/app.css</td><td>Yes</td></tr>
+  </table>
+  <p>Note: an aria-disabled Drop reads 2.29 : 1 at opacity 0.5. Disabled controls are outside the 4.5 : 1 rule, as for the other disabled controls of the page.</p>
+
+  <h2>Failures</h2>
+  <h3>F1 minor: a toast covers the sheet's buttons on a phone</h3>
+  <table>
+    <tr><th>Where</th><td>Release document &gt; Drop release &gt; sheet at 390 px; <code>web/app.css:531</code> (.toast z-index 99) over <code>web/app.css:1317</code> (.dlg-scrim z-index 80)</td></tr>
+    <tr><th>Proof</th><td>After a refusal with the agent mark off, toast "Restart orch at normal priority to drop a release or set a new major." at 98,740 195 x 79 px; Drop at 29,719 332 x 44 and Cancel at 29,771. elementFromPoint at the centre of Drop and of Cancel: DIV.toast. A real tap on the Drop centre sent 0 requests. At 480 the toast covers the Cancel centre.</td></tr>
+    <tr><th>Expected</th><td>The sheet's 44 px buttons can be pressed (D7 states).</td></tr>
+    <tr><th>Actual</th><td>For the toast's 2.8 s a tap on Drop or Cancel lands on the toast.</td></tr>
+  </table>
+  <img src="shots/uiux-d7-toast-over-sheet-390.png" alt="Toast over the Drop sheet buttons at 390 px" width="300">
+
+  <h3>F2 minor: the reason box is 14 px on a phone</h3>
+  <table>
+    <tr><th>Where</th><td>Drop dialog &gt; Why box; <code>web/app.css:1325</code> (.dlgfield textarea font-size 14px) wins over <code>web/app.css:1163</code> (every text box 16 px under 820)</td></tr>
+    <tr><th>Proof</th><td>Computed font-size of #dlgWhy: 14px at 819, 480 and 390; Settings &gt; Major field 16px at the same widths. iOS Safari zooms the page when a field under 16 px takes focus, and the dialog opens with focus in this box.</td></tr>
+    <tr><th>Expected</th><td>16 px like every other text box of the page under 820 px.</td></tr>
+    <tr><th>Actual</th><td>14 px.</td></tr>
+  </table>
+
+  <h2>Screens</h2>
+  <table>
+    <tr><th>State</th><th>1440</th><th>390</th></tr>
+    <tr><td>Dialog / sheet open</td><td><img src="shots/uiux-d7-open-1440.png" alt="Drop dialog at 1440" width="320"></td><td><img src="shots/uiux-d7-open-390.png" alt="Drop sheet at 390" width="160"></td></tr>
+    <tr><td>Dropped</td><td><img src="shots/uiux-d8-release-1440.png" alt="Dropped release view at 1440" width="320"></td><td><img src="shots/uiux-d8-doc-390.png" alt="Dropped banner at 390" width="160"></td></tr>
+    <tr><td>Major confirm</td><td><img src="shots/uiux-m4-confirm-1440.png" alt="Major confirm at 1440" width="320"></td><td><img src="shots/uiux-m4-confirm-390.png" alt="Major confirm sheet at 390" width="160"></td></tr>
+  </table>
+</main>
+</body>
+</html>
