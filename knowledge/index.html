@@ -16,7 +16,8 @@
 <h2>What orch is</h2>
   <p>orch runs a team of headless Claude Code agents that builds software, release by release. The owner gives it a
   repository and says what they want. A product owner plans each release, a task manager splits it into parallel tasks,
-  developers build them, two QAQC agents check behaviour and security with real proof, and a scripted lead commits, tags and ships.
+  developers build them, QAQC agents check them with real proof as much as the release's QAQC mode asks (Quick: the
+  project's test command only; Normal: behaviour; Full: behaviour and security), and a scripted lead commits, tags and ships.
   The owner watches it all on one web page, on desktop or as an installed app on the phone, and answers when the team
   needs them, with one video and one form at a time. Every agent answers the owner with a video first.</p>
   <p>It is open source (MIT, <code>LICENSE</code>), on GitHub as the owner's <code>orch</code> repository (<code>origin</code>), and it is for one person
@@ -25,16 +26,16 @@
   <h2>Today, in one table</h2>
   <table>
     <tr><th>What</th><th>Where</th></tr>
-    <tr><td>Version</td><td><code>1.6.3</code> in <code>package.json</code> (the only place that holds it; <code>test/answer-rules.test.mjs</code> checks it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags: <code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>, <code>v1.2.8</code>, <code>v1.2.9</code>, <code>v1.2.10</code>, <code>v1.3.3</code>, <code>v1.4.0</code>, <code>v1.5.0</code> (on GitHub), then <code>v1.6.3</code>, tagged at achievement and pushed with the 1.6.3 Product Knowledge commit. A patch of an older minor (1.2.10) never lowers <code>package.json</code>. A failed release and its patches get one tag, at achievement: no tag for 1.2.4, 1.2.5, 1.2.7 (achieved through <code>v1.2.9</code>) or for 1.3.0, 1.3.1, 1.3.2 (achieved through <code>v1.3.3</code>) or for 1.6.0, 1.6.1, 1.6.2 (achieved through <code>v1.6.3</code>).</td></tr>
-    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1 to 1.0.3; 1.1.0 "Safe and clean 1.0" and its patch 1.1.1; 1.2.0 "A better-looking page and R&amp;D messages" and its patches 1.2.1 to 1.2.10; 1.3.0 "One Send and live agents" and its patches 1.3.1 to 1.3.3; 1.4.0 "Drop a release and a new major"; 1.5.0 "QAQC grades only real failures"; 1.6.0 "Owner-test runner" and its patches 1.6.1 to 1.6.3. Achieved: 1.0.3, 1.1.1, 1.2.3, 1.2.6, 1.2.8 "Patch of 1.2.6" (a version of its own), 1.2.9 "Patch of 1.2.7" (which also achieves 1.2.7, the setup gate), 1.2.10 "Patch of 1.2.9" (paused agents read Paused), 1.3.3 "Patch of 1.3.2", which achieves the whole 1.3.0 to 1.3.2 chain, 1.4.0 and 1.5.0 (passed first time, no patch), and 1.6.3 "Patch of 1.6.2", which achieves the whole 1.6.0 to 1.6.3 chain. 1.4.0 QAQC: 4 aspects pass (product expectation, UI and look, security, code review and build), 0 failures, 3 minors (build <code>cca6488</code>). 1.5.0 QAQC: both aspects pass (behaviour, security), 0 real failures, 5 minor findings F164 to F168 (2 tidiness, 2 docs, 1 cosmetic; build <code>6779dec</code>). 1.6.x QAQC: 1.6.0 failed both aspects (build <code>2a84ad0</code>), 1.6.1 failed both (<code>bd5fe37</code>), 1.6.2 failed behaviour and passed security (<code>01a014b</code>); 1.6.3 passed both, 0 real failures, 1 docs minor F185 (build <code>2aff03c</code>). Next on the roadmap (8 releases): 1.7.0 (QAQC modes Quick, Normal, Full and a status file <code>ORCH_HOME/status.md</code>, owner C105; it may run fewer aspects by mode). Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
+    <tr><td>Version</td><td><code>1.7.2</code> in <code>package.json</code> (the only place that holds it; <code>test/answer-rules.test.mjs</code> checks it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags: <code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>, <code>v1.2.8</code>, <code>v1.2.9</code>, <code>v1.2.10</code>, <code>v1.3.3</code>, <code>v1.4.0</code>, <code>v1.5.0</code>, <code>v1.6.3</code> (on GitHub), then <code>v1.7.2</code>, tagged at achievement and pushed with the 1.7.2 Product Knowledge commit. A patch of an older minor (1.2.10) never lowers <code>package.json</code>. A failed release and its patches get one tag, at achievement: no tag for 1.2.4, 1.2.5, 1.2.7 (achieved through <code>v1.2.9</code>) or for 1.3.0, 1.3.1, 1.3.2 (achieved through <code>v1.3.3</code>) or for 1.6.0, 1.6.1, 1.6.2 (achieved through <code>v1.6.3</code>) or for 1.7.0, 1.7.1 (achieved through <code>v1.7.2</code>).</td></tr>
+    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1 to 1.0.3; 1.1.0 "Safe and clean 1.0" and its patch 1.1.1; 1.2.0 "A better-looking page and R&amp;D messages" and its patches 1.2.1 to 1.2.10; 1.3.0 "One Send and live agents" and its patches 1.3.1 to 1.3.3; 1.4.0 "Drop a release and a new major"; 1.5.0 "QAQC grades only real failures"; 1.6.0 "Owner-test runner" and its patches 1.6.1 to 1.6.3; 1.7.0 "QAQC modes and a status file" and its patches 1.7.1, 1.7.2. Achieved: 1.0.3, 1.1.1, 1.2.3, 1.2.6, 1.2.8 "Patch of 1.2.6" (a version of its own), 1.2.9 "Patch of 1.2.7" (which also achieves 1.2.7, the setup gate), 1.2.10 "Patch of 1.2.9" (paused agents read Paused), 1.3.3 "Patch of 1.3.2", which achieves the whole 1.3.0 to 1.3.2 chain, 1.4.0 and 1.5.0 (passed first time, no patch), 1.6.3 "Patch of 1.6.2", which achieves the whole 1.6.0 to 1.6.3 chain, and 1.7.2 "Patch of 1.7.1", which achieves the whole 1.7.0 to 1.7.2 chain. 1.4.0 QAQC: 4 aspects pass (product expectation, UI and look, security, code review and build), 0 failures, 3 minors (build <code>cca6488</code>). 1.5.0 QAQC: both aspects pass (behaviour, security), 0 real failures, 5 minor findings F164 to F168 (2 tidiness, 2 docs, 1 cosmetic; build <code>6779dec</code>). 1.6.x QAQC: 1.6.0 failed both aspects (build <code>2a84ad0</code>), 1.6.1 failed both (<code>bd5fe37</code>), 1.6.2 failed behaviour and passed security (<code>01a014b</code>); 1.6.3 passed both, 0 real failures, 1 docs minor F185 (build <code>2aff03c</code>). 1.7.x QAQC (each graded Full): 1.7.0 failed both aspects, 5 real (build <code>f6a4719</code>), 1.7.1 passed behaviour and failed security on one refusal text F196 (<code>98d1f4d</code>); 1.7.2 passed both, 0 real failures, 3 to later (build <code>fa6a77f</code>, <code>QAQC: Full · touches owner-check · set by the product owner</code>). Next on the roadmap (9 releases): 1.8.0 (owner C250: developers may run <code>jo owner-test run</code> during build; the lead asks the product owner again when a done roadmap gains planned releases). Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
     <tr><td>Stack</td><td>Node.js 20+ ESM, standard library only, no build step. One vendored library: Excalidraw in <code>web/vendor/excalidraw</code>.</td></tr>
-    <tr><td>Tests</td><td>59 <code>test/*.test.mjs</code> files, 64 files in <code>test/</code>. The gate is the whole <code>npm test</code> at normal priority (nice 0, not an agent session) on a clean git archive of the build commit. On the 1.6.3 build <code>2aff03c</code>, 3 of 3 runs: 662 tests, 661 pass, 0 fail, 1 skipped by design (the agent-mark-off case), 0 stand-ins left. New in 1.6.x: <code>test/owner-test.test.mjs</code>, <code>test/owner-test-confine.test.mjs</code> (macOS only, skipped elsewhere with a reason), <code>test/page-owner-test.test.mjs</code>, <code>test/story-facts.test.mjs</code>, <code>test/fake-plan.test.mjs</code> (the stand-ins' plan lock in <code>test/fake-claude.mjs</code>). Inside an agent session (nice 11) the owner-check cases skip, so it is not the gate. Under heavy load a few pass alone but can fail once in the whole suite (setup-from N4-N6, the 1 s sender lookup approve, frame-limit F1, settings-routing:65 in agent sessions); they are not failures unless one fails alone 3 of 3. An agent's <code>JO_*</code> and <code>ORCH_HOME</code> are cleared before every test file by <code>test/test-env.mjs</code>. (647 in 1.6.1, 570 in 1.4.0 at normal priority, 503 in 1.3.3, 480 in 1.2.9, 333 in 1.2.3.)</td></tr>
+    <tr><td>Tests</td><td>63 <code>test/*.test.mjs</code> files, 68 files in <code>test/</code>. The gate is the whole <code>npm test</code> at normal priority (nice 0, not an agent session) on a clean git archive of the build commit, now run as an owner test. On the 1.7.2 build <code>fa6a77f</code> (owner test OT6, passed, exit 0 in 33 min 50 s), 3 of 3 runs: 709 tests; run 1 689 pass, 5 fail, 15 skip; run 2 690 pass, 4 fail; run 3 689 pass, 5 not ok. Every fail is <code>test/quick-release.test.mjs</code> inside the owner-test runner (<code>/bin/ps</code> denied there, 1.7.1 later L2) except one <code>settings-routing:69</code> in run 1 (passes alone 3 of 3); quick-release passes 7 of 7 outside the runner, 3 of 3; 15 skips per run inside the runner is the norm; 0 processes left. New in 1.7.x: <code>test/qaqc-mode.test.mjs</code> (19 cases), <code>test/quick-release.test.mjs</code> (7), <code>test/status-file.test.mjs</code> (10), <code>test/page-qaqc-mode.test.mjs</code> (24). Inside an agent session (nice 11) the owner-check cases skip (1.7.2: 690 tests, 668 pass, 0 fail, 22 skipped), so it is not the gate. Under heavy load a few pass alone but can fail once in the whole suite (setup-from N4-N6, the 1 s sender lookup, frame-limit F1, settings-routing:65/69, owner-test-confine S5 at high load, lead-message); they are not failures unless one fails alone 3 of 3. An agent's <code>JO_*</code> and <code>ORCH_HOME</code> are cleared before every test file by <code>test/test-env.mjs</code>. (662 in 1.6.3, 647 in 1.6.1, 570 in 1.4.0 at normal priority, 503 in 1.3.3, 480 in 1.2.9, 333 in 1.2.3.)</td></tr>
     <tr><td>Process</td><td>One engine process (<code>lib/engine.mjs</code>) serves every page on port 4790 (http) and 4791 (https) and ticks every project.</td></tr>
     <tr><td>Address</td><td>The secure name <code>https://&lt;secure name&gt;:4791/</code> (the machine's Tailscale name, set in <code>tailscaleCert</code>): <code>jo url</code> prints it first; any other address shows a banner.</td></tr>
-    <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, orch-wide settings in <code>config.json</code>, never in the code folder.</td></tr>
+    <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, orch-wide settings in <code>config.json</code>, and <code>status.md</code> plus <code>status.json</code> (the orch-wide status the engine writes, read with <code>jo status</code>), never in the code folder.</td></tr>
     <tr><td>Users</td><td>The owner (on the page, by phone or desktop, online or offline) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
     <tr><td>Docs</td><td><code>docs/</code>: a static site served at <code>/docs/</code>, the reference for every command, route and setting.</td></tr>
-    <tr><td>History</td><td>42 commits on <code>main</code> (43 with the 1.6.3 Product Knowledge commit). On GitHub (<code>origin/main</code>) up to <code>0616aac</code>, the 1.5.0 Product Knowledge commit, with tags up to <code>v1.5.0</code>. Local, not yet pushed: 1.6.0 <code>2a84ad0</code>, 1.6.1 <code>bd5fe37</code>, 1.6.2 <code>01a014b</code>, 1.6.3 <code>2aff03c</code>; the lead pushes them with the <code>v1.6.3</code> tag and the Product Knowledge commit. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
+    <tr><td>History</td><td>46 commits on <code>main</code> (47 with the 1.7.2 Product Knowledge commit). On GitHub (<code>origin/main</code>) up to <code>d629401</code>, the 1.6.3 Product Knowledge commit, with tags up to <code>v1.6.3</code>. Local, not yet pushed: 1.7.0 <code>f6a4719</code>, 1.7.1 <code>98d1f4d</code>, 1.7.2 <code>fa6a77f</code>; the lead pushes them with the <code>v1.7.2</code> tag and the Product Knowledge commit. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
     <tr><td>Commit identity</td><td>The lead's commits carry the orch-wide <code>commitAuthor</code> setting as author and committer (default <code>orch &lt;orch@noreply.invalid&gt;</code>), unless a repository has its own git email. This repository has the local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>); every commit from <code>f83e7e9</code> to <code>30fc94c</code> carries it. Commits on GitHub up to <code>ac5be57</code> keep their machine author.</td></tr>
   </table>
 
@@ -274,7 +275,7 @@
   </figure>
 
   <h2>What 1.5.0 added</h2>
-  <p>QAQC grades only real failures, in every project: two aspects, a kind on every finding, and only broken, data or
+  <p>QAQC grades only real failures, in every project: two aspects (since 1.7.x as many as the release's mode asks), a kind on every finding, and only broken, data or
   security findings block. Everything else goes to <code>jo later</code>, one item each.</p>
   <table>
     <tr><th>Item</th><th>What the owner gets</th><th>Where</th></tr>
@@ -368,6 +369,62 @@
     <figcaption>1.6.x on screen: home Settings &gt; Owner-test runner switched on, with its limits line and the last runs over every project, and in the placeholder project Alpha a release thread with the orch line a run posts when it ends, beside the <code>jo owner-test</code> output a QAQC agent sees.</figcaption>
   </figure>
 
+  <h2>What 1.7.x added</h2>
+  <p>Every project now picks how much checking a release gets by its risk (Quick, Normal, Full), and orch writes one
+  short status of everything, <code>ORCH_HOME/status.md</code>, that <code>jo status</code> prints with no agent run. The
+  owner is called only for what needs them.</p>
+  <table>
+    <tr><th>Item</th><th>What the owner gets</th><th>Where</th></tr>
+    <tr><td>Three QAQC modes</td><td><b>Quick</b> (side projects, tiny fixes): planning, build, knowledge, achieved; one developer builds one task T1 that orch makes, the project's test command must pass before the build commit; no task manager job, no QAQC, no deploy, no story or lessons job. <b>Normal</b> (everyday features): the team, one QAQC aspect, behaviour (it still files a security problem it meets as kind security). <b>Full</b> (money, customer data, logins, tokens, the owner check, file routes): both aspects, behaviour and security. Grading is 1.5.0's in every mode: only a real failure blocks. A release made before modes reads <code>QAQC: Full · before modes</code>. orch itself: default Normal; releases touching the owner check, tokens or file routes are Full.</td><td><code>lib/flow.mjs</code> modeOf, aspectsOf, <code>lib/commands.mjs</code> qaqc.plan, <code>docs/release-flow.html</code> #modes</td></tr>
+    <tr><td>Project default and test command</td><td>Two new project settings (6 project keys): <code>qaqcMode</code> (<code>quick</code> | <code>normal</code> | <code>full</code>, absent = Normal; nothing migrates, every existing project reads Normal) and <code>test</code> (one line, 1 to 500 characters, run with <code>/bin/sh -c</code> in the repository; orch's own is <code>npm test</code>). <code>jo project update alpha --qaqc-mode full</code> prints <code>Alpha's QAQC mode is now Full.</code> Only the owner sets a mode, on the page or from their own terminal; every agent, R&amp;D and Setup Agent key included, gets <code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code> (also on <code>project.create</code> and on <code>project.import</code> of a folder whose <code>config.json</code> holds a mode). Quick needs the test command. The Setup Agent proposes both and passes <code>jo setup done --qaqc-mode --test</code>.</td><td><code>lib/config.mjs</code> PROJECT_KEYS, <code>lib/home.mjs</code>, <code>lib/server.mjs</code>, <code>lib/projects.mjs</code>, <code>roles/setup.md</code>, <code>docs/config.html</code></td></tr>
+    <tr><td><code>jo release mode</code></td><td><code>jo release mode [&lt;version&gt;] &lt;quick|normal|full&gt; --why "..." [--risk logins,tokens]</code> by the release's product owner or the owner, until tasking starts; prints <code>1.8.0 QAQC: Full · touches logins, tokens</code>. Naming a risk word (money, customer-data, logins, tokens, owner-check, file-routes) makes it Full for good; the product owner cannot go below the project default or a mode the owner set; a patch keeps its parent's mode or goes higher. With none set, planning ends on the project default. 12 refusals; the mode shows in <code>jo show</code> (<code>QAQC: Normal · project default</code>) and as a thread line.</td><td><code>lib/commands.mjs</code> release.mode, <code>bin/jo.mjs</code>, <code>roles/product-owner.md</code>, <code>docs/cli.html</code></td></tr>
+    <tr><td>Quick test runs</td><td>The developer finishes with <code>jo task done T1 --paths ... --text "..."</code>; the lead runs the test command at nice 11 in the repository (30 min limit, log <code>&lt;project state&gt;/tests/&lt;v&gt;/run-&lt;n&gt;.log</code>, kept 7 days) and posts <code>Test command passed on 1.8.0 (try 1 of 3): exit 0 in 2 min 10 s.</code> with the log as a file chip. A failure goes back to the developer with the last 50 log lines. orch stopping during a try is never a result: the same try runs again at the next start. No process of a run outlives it (ended within 10 s, also after <code>setsid</code>).</td><td><code>lib/lead.mjs</code> runTests, stopTests, <code>docs/cli.html</code> #quick</td></tr>
+    <tr><td>Stopped and Try again</td><td>After the 3rd failed try (or with no test command) the release stops and the Lead room says <code>1.8.0 stopped: its test command failed 3 times. Try again (jo release retry 1.8.0) or drop it.</code> (unread and the bell). Owner only: <code>jo release retry 1.8.0</code> or Try again on the page gives 3 more tries (<code>1.8.0 goes on: test command now (try 4 of 6).</code>); Drop works as in 1.4.0.</td><td><code>lib/commands.mjs</code> release.retry, <code>web/app.js</code> stoppedBanner</td></tr>
+    <tr><td>The status file and <code>jo status</code></td><td><code>ORCH_HOME/status.md</code> and <code>status.json</code> (mode 0600), written only by the engine within 10 s of any change, at most 40 lines and 4 KB: <code>Needs you: N</code>, a version line, one block per project with needs or an open release (state, release, agents, mode, the last release, each need with its id), then one Idle line. Never a token, path, address or message body. <code>jo status</code> prints <code>orch 1.7.2 running · pid ... · up ...</code> and the text; with orch down it prints the last file and when it was written; <code>--json</code> gives the fields; the old project detail is <code>jo status --detail</code>. Route <code>GET /api/status</code> (root only).</td><td><code>lib/status.mjs</code> (new), <code>lib/engine.mjs</code>, <code>bin/jo.mjs</code>, <code>docs/concepts.html</code> #status</td></tr>
+    <tr><td>One needs list and the bell</td><td>One list per scope drives the status, the bell and the amber count: forms Q<i>n</i>, talks A<i>n</i>, R&amp;D messages RM<i>n</i> waiting, a restart due O<i>n</i> (an operation marked <code>"restart": true</code>, done after the running engine started), a stopped Quick release. The bell now also rings for an R&amp;D message, a restart due and a stopped release, with the need lines as <code>$BELL_TEXT</code>. Release opened, started, deployed, achieved, shipped, patched and the story go to the release thread and the status only: no Lead room message, no unread, no bell.</td><td><code>lib/status.mjs</code> needsOf, <code>lib/bell.mjs</code>, <code>lib/commands.mjs</code> release.story, <code>docs/concepts.html</code> #bell</td></tr>
+    <tr><td>The page</td><td>Project Settings &gt; QAQC (third section, after Major; order Engine, Major, QAQC, Ship, Knowledge, Commit): three mode cards and the Test command field with its own Save. A mode chip in the head of the release document (<code>QAQC: Full · touches logins</code>) with Change (queued and planning, owner only); the sidebar per mode (Quick: DEV T1 and a TEST group with <code>Test command</code>, no QAQC, no DEPLOY); a test view <code>#/r/&lt;v&gt;/test</code> with one line per try and its log; a stopped banner with Try again and Drop release. Before the restart: no chip, Settings &gt; QAQC disabled with <code>Restart orch to use QAQC modes.</code></td><td><code>web/app.js</code> qaqcSection, qmodeChip, testView, stoppedBanner, <code>web/app.css</code>, <code>docs/projects.html</code> #qaqc-section</td></tr>
+    <tr><td>Carried fixes</td><td>C1 to C6 close 1.6.x later items: the <code>ORCH_HOME</code> layout names <code>status.md</code>, <code>status.json</code> and <code>owner-tests/</code>; every tests-only variable is in <code>docs/config.html</code> #env; owner-files uses <code>os.tmpdir()</code>; the owner-test docs name <code>OT_PS</code> and limit E3a; no process of an owner-test run outlives it (an end sweep asks the kernel which processes are in the run's sandbox), and a run can no longer remove its own folder; owner-test G4 measures from jo's first failed call.</td><td><code>lib/ownertest.mjs</code>, <code>docs/projects.html</code>, <code>docs/cli.html</code>, <code>test/owner-test.test.mjs</code></td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk mock" style="width:100%;max-width:860px;height:auto;padding:0;display:flex;flex-direction:column;background:#0e1116;color:#e6e8eb">
+        <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid #2a313c">
+          <span>&#8801;</span><span style="color:#8a94a2">Alpha</span> / <b>Settings</b></div>
+        <div style="display:flex;min-height:300px">
+          <div style="flex:1;padding:10px 14px;line-height:1.6;border-right:1px solid #2a313c">
+            <span style="color:#8a94a2;font-size:12px">Engine &middot; Major</span><br>
+            <b style="font-size:14px">QAQC</b><br>
+            <span style="color:#8a94a2;font-size:12px">How much checking a release gets. A release that touches money, customer data, logins, tokens, the owner check or file routes is always Full.</span>
+            <div role="radiogroup" style="display:flex;flex-direction:column;gap:6px;margin:8px 0">
+              <div style="border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21"><b>Quick</b> <span style="color:#8a94a2">&middot; one developer, the test command, no QAQC</span></div>
+              <div style="border:2px solid #f0a43c;border-radius:8px;padding:5px 9px;background:#1b212a" aria-checked="true"><b>Normal</b> <span style="color:#8a94a2">&middot; the team, one QAQC check: behaviour</span></div>
+              <div style="border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21"><b>Full</b> <span style="color:#8a94a2">&middot; the team, two QAQC checks: behaviour and security</span></div></div>
+            <span style="font-size:12px;color:#8a94a2">Test command</span>
+            <div style="display:flex;gap:6px;align-items:center">
+              <div style="flex:1;border:1px solid #2a313c;border-radius:6px;padding:4px 6px;background:#0e1116">npm test</div>
+              <span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px;color:#8a94a2">Save</span></div>
+            <span style="color:#8a94a2;font-size:12px">Ship &middot; Knowledge &middot; Commit</span></div>
+          <div style="flex:1;padding:10px 14px">
+            <div style="border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21;font-family:ui-monospace,monospace;font-size:11px;line-height:1.6">
+              $ jo status<br>
+              orch 1.7.2 running &middot; pid 4242 &middot; up 2 h 10 min<br>
+              <b style="color:#f0a43c">Needs you: 2</b><br>
+              orch 1.7.2 &middot; written 18:04:12 on 28 Dec 2026 &middot; jo status --json for fields<br><br>
+              Alpha &middot; running 1.8.0 build &middot; 3 agents &middot; Normal<br>
+              &nbsp;&nbsp;Last: 1.7.2 shipped 17:20<br>
+              &nbsp;&nbsp;- Q12 form: 3 decisions before 1.9.0 (since 17:50)<br><br>
+              Beta &middot; running 0.6.0 build &middot; stopped &middot; Quick<br>
+              &nbsp;&nbsp;Last: 0.5.0 shipped 26 Dec 11:02<br>
+              &nbsp;&nbsp;- 0.6.0 stopped: the test command failed 3 times (since 17:30)</div>
+            <div style="margin-top:8px;border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21;font-family:ui-monospace,monospace;font-size:11px;line-height:1.6">
+              $ jo show 1.8.0<br>
+              <span style="color:#8a94a2">1.8.0 ...</span><br>
+              QAQC: Normal &middot; project default</div></div>
+        </div></div>
+    </div>
+    <figcaption>1.7.x on screen: project Settings &gt; QAQC of the placeholder project Alpha with the three mode cards (Normal chosen) and the Test command field, beside the <code>jo status</code> output the owner or Claude reads with no agent run (Alpha's 1.8.0 on the project default Normal, Beta's Quick 0.6.0 stopped), and the mode line of <code>jo show</code>.</figcaption>
+  </figure>
+
   <h2>The areas</h2>
   <div class="cards">
     <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, orch-wide settings.</a>
@@ -383,32 +440,39 @@
   <h2>Who it is for, and what they do</h2>
   <ul>
     <li><b>The owner</b> creates a project (a repository), writes a feature in its Lead room, presses Start engine in the
-    project's Settings &gt; Engine, answers forms, talks to agents that join the room, approves or rejects R&amp;D messages,
-    sets orch-wide settings on home, reports bugs, drops a release it no longer wants, raises a project's major, tries each
-    achieved release, reads what QAQC found but did not block on in <code>jo later</code>, and turns the owner-test runner on or off in home Settings &gt; Owner-test runner (off by default).</li>
-    <li><b>The agents</b> (product owner, task manager, developers, QAQC with one agent per aspect, behaviour and security,
-    main orch, R&amp;D, Main agent, Setup Agent) do the work through <code>jo</code>; QAQC runs its owner-only test scripts with <code>jo owner-test run</code> when the owner turned the runner on, and asks the owner in the room only when it is refused; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
+    project's Settings &gt; Engine, chooses the project's QAQC mode and test command in Settings &gt; QAQC (or lowers a
+    release's mode with Change), answers forms, talks to agents that join the room, approves or rejects R&amp;D messages,
+    sets orch-wide settings on home, reports bugs, retries or drops a stopped Quick release, drops a release it no longer
+    wants, raises a project's major, tries each achieved release, reads what QAQC found but did not block on in
+    <code>jo later</code>, turns the owner-test runner on or off in home Settings &gt; Owner-test runner (off by default),
+    and reads <code>jo status</code> (or <code>ORCH_HOME/status.md</code>) to see in one place what needs them.</li>
+    <li><b>The agents</b> (product owner, task manager, developers, QAQC with one agent per aspect of the release's mode,
+    main orch, R&amp;D, Main agent, Setup Agent) do the work through <code>jo</code>: the product owner picks each
+    release's mode by risk with <code>jo release mode</code>, the task manager plans exactly the mode's aspects, a Quick
+    release's developer finishes T1 with <code>jo task done T1 --paths</code>, the Setup Agent proposes a mode and a test
+    command; QAQC runs its owner-only test scripts with <code>jo owner-test run</code> when the owner turned the runner on;
+    every agent reads <code>jo status</code>. Their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
   </ul>
 
   <h2>orch builds orch</h2>
   <p class="note">This project is orch itself. The live engine (launchd job <code>dev.orch.engine</code>) runs
   <code>lib/engine.mjs</code> from this repository. Node loads <code>lib/</code> once, so code changes take effect only when
-  the owner restarts the engine; only the owner restarts it, the team never does. 1.4.0's restart happened: the live
-  engine sends <code>releaseDrop</code>, so it runs <code>jo release drop</code>, a new major and <code>--flag=value</code>. A
-  restart is due again: 1.6.0 to 1.6.2 changed <code>lib/</code> (new <code>lib/ownertest.mjs</code>, <code>lib/commands.mjs</code>,
-  <code>lib/engine.mjs</code>, <code>lib/server.mjs</code>, <code>lib/home.mjs</code>, <code>lib/settings.mjs</code>,
-  <code>lib/config.mjs</code>; 1.6.3 did not). Whether the owner restarted since 1.5.0 is not in the records, so this restart
-  may load 1.5.0 too. The 1.6.3 O1 told the owner once, in the main room (C223) and the 1.6.3 thread (M1013): "Restart orch
-  to load 1.6.3: QAQC can then run its owner-only test scripts itself, closed off from the network, your projects and orch
-  data. It stays off until you turn it on in home Settings &gt; Owner-test runner. This also loads 1.5.0 if orch was not
-  restarted since it shipped. Nothing migrates. Reload every open orch tab after the restart." After it, home
-  <code>/api/state</code> carries <code>ownerTestRunner: true</code> and <code>jo settings</code> lists 19 keys with
-  <code>ownerTests</code> off. <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read
-  live, per job or per request, so the 1.6.x briefs and the Settings section are already in use. Until the restart (W1) the
-  old engine answers <code>jo owner-test</code> with its unknown command refusal (exit 1), has 18 keys and sends no
-  <code>ownerTestRunner</code>: QAQC reads the refusal and asks the owner in the room as before, and home Settings shows the
-  section with a disabled switch and "Restart orch to use the owner-test runner." 1.5.0 grading (two aspects, kinds, later
-  filing) applies only once 1.5.0 is loaded. The owner's steps from the 1.4.0 note stay the owner's: on the project named in C137,
+  the owner restarts the engine; only the owner restarts it, the team never does. The live engine runs 1.7.2 (restarted
+  04:21, after the build commit); the post-restart check (an R&amp;D key's <code>project.import</code> gets the owner text)
+  is the owner's to see. <code>jo status</code> reads "orch 1.7.2 running", so 1.5.0, 1.6.x and 1.7.x are all loaded: the
+  owner-test runner, QAQC modes and the status file are live. All three 1.7.x releases changed <code>lib/</code> (1.7.0:
+  new <code>lib/status.mjs</code>, <code>lib/lead.mjs</code>, <code>lib/engine.mjs</code>, <code>lib/flow.mjs</code>,
+  <code>lib/commands.mjs</code> and more; 1.7.2: <code>lib/commands.mjs</code>, <code>lib/projects.mjs</code>). The 1.7.2 O1
+  ("Restart orch to load 1.7.2 (replaces 1.7.1 O1 and 1.7.0 O1)", <code>restart: true</code>) told the owner once, in the
+  main room (C254) and the 1.7.2 thread (M1122): "Restart orch to load 1.7.2: R&amp;D and Setup Agent keys now get the
+  owner text when they try to set a QAQC mode. If orch was not restarted since 1.7.0 shipped, this also loads QAQC modes
+  (every project is Normal unless you choose Quick or Full in project Settings &gt; QAQC; a Quick project also needs its
+  test command there), the status file (jo status), 1.6.x (the owner-test runner, off until you turn it on in home
+  Settings) and 1.5.0. Nothing migrates. Reload every open orch tab after the restart." The status file still lists
+  <code>O1 restart due</code> for orch, because the operation was marked done after that start; it clears at the next
+  start. That restart also stopped owner test OT5 (the gate was rerun as OT6). <code>roles/</code>, <code>skills/</code>,
+  <code>templates/</code> and <code>web/</code> are read live, per job or per request, and <code>bin/jo.mjs</code> per call.
+  The owner's steps from the 1.4.0 note stay the owner's: on the project named in C137,
   <code>jo release drop 1.1.0 --why "..."</code>, <code>jo release drop 1.0.1 --why "..."</code>,
   <code>jo project update &lt;id&gt; --major 2</code>, Start engine; the next feature opens 2.0.0.</p>
 </main>

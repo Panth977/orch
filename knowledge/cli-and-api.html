@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.6.3</p>
+  <p class="sub">Orch · CLI and API · as of 1.7.2</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
@@ -40,13 +40,19 @@
     <tr><td>Drop a release</td><td><code>jo release drop &lt;version&gt; --why "..."</code> (API <code>release.drop { version, why, cid }</code>), the owner only: stops the release's agents, withdraws their open questions, closes their talks and marks it <code>dropped</code> for good. Nothing in git changes. 7 refusals in a fixed order (below).</td><td><code>release.drop</code> in <code>lib/commands.mjs</code>, <code>endRun</code> in <code>lib/runner.mjs</code>, owner rule in <code>lib/server.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td>A new major</td><td><code>jo project update &lt;id&gt; --major N</code> (home <code>project.update</code> with <code>settings.major</code>): once the project has a release, the owner only, higher only, every release achieved, patched or dropped; answer <code>{ "id": "proja", "major": 2, "next": "2.0.0" }</code>.</td><td><code>project.update</code> in <code>lib/home.mjs</code></td></tr>
     <tr><td><code>--flag=value</code></td><td>The same as <code>--flag value</code>, split at the first <code>=</code> only; a bare flag given a value is refused before sending (<code>--all takes no value</code>).</td><td><code>bin/jo.mjs</code></td></tr>
-    <tr><td>QAQC plan</td><td><code>jo qaqc plan --file aspects.json</code> (API <code>qaqc.plan</code>), the task manager: exactly two aspects, ids <code>behaviour</code> and <code>security</code>, any order, each with a title and why. Three refusals (below).</td><td><code>qaqc.plan</code> in <code>lib/commands.mjs</code></td></tr>
+    <tr><td>QAQC plan</td><td><code>jo qaqc plan --file aspects.json</code> (API <code>qaqc.plan</code>), the task manager: the aspects of the release's QAQC mode, each with a title and why: Full (and releases from before modes) exactly <code>behaviour</code> and <code>security</code>, Normal exactly <code>behaviour</code>, Quick no plan. Refusals per mode (below).</td><td><code>qaqc.plan</code> in <code>lib/commands.mjs</code></td></tr>
     <tr><td>QAQC verdict</td><td><code>jo qaqc verdict</code> (API <code>qaqc.verdict</code>): every finding in the failures file has a <code>kind</code>, one of 8; only <code>broken</code>, <code>data</code>, <code>security</code> block. Nine refusals G1a to G4b, exit 1 / 400, nothing stored. Each non-blocking finding of an accepted verdict becomes one <code>jo later</code> item.</td><td><code>checkFinding</code>, <code>fileLater</code>, <code>qaqc.verdict</code> in <code>lib/commands.mjs</code>; <code>KINDS</code>, <code>isReal</code> in <code>lib/flow.mjs</code></td></tr>
     <tr><td>Bug confirm</td><td><code>jo bug confirm --failures-file f.json</code> (API <code>bug.confirm</code>): the failures carry a kind; the owner's bug opens a patch whatever its kind, a lessons job only if real.</td><td><code>bug.confirm</code> in <code>lib/commands.mjs</code></td></tr>
-    <tr><td><code>jo show</code></td><td>A QAQC line per aspect: <code>behaviour pass 3 to later (L4-L6)</code>.</td><td><code>bin/jo.mjs</code></td></tr>
+    <tr><td><code>jo show</code></td><td>Second line: the QAQC mode (<code>QAQC: Normal · project default</code>, <code>QAQC: Full · touches logins, tokens · set by the product owner</code>, <code>QAQC: Full · before modes</code>); a Quick release adds <code>Test command: passed (try 1 of 3, exit 0, 2 min 10 s)</code>. A QAQC line per aspect: <code>behaviour pass 3 to later (L4-L6)</code>.</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Owner tests</td><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code>: a QAQC agent of a release in qaqc runs one owner-only test script at normal priority in a confined run folder, waits, prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125 stopped). <code>jo owner-test list</code>, <code>jo owner-test log &lt;OTn&gt; [--tail N]</code>. Off until the owner turns <code>ownerTests</code> on. 16 refusals in a fixed order (below).</td><td><code>ownerTest.run|show|list|log</code> in <code>lib/commands.mjs</code>, the runner in <code>lib/ownertest.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td><code>jo show</code> owner tests</td><td>One line when the release has runs: <code>Owner tests: OT3 passed, OT4 failed (exit 1), OT5 running</code>.</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Home payload for the runner</td><td><code>ownerTestRunner: true</code>, <code>ownerTestRuns</code> (last 5 over every project), <code>orch.settings.ownerTests</code>, <code>markOff</code>.</td><td><code>lib/server.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>QAQC mode of a release</td><td><code>jo release mode [&lt;version&gt;] &lt;quick|normal|full&gt; --why "..." [--risk logins,tokens]</code> (API <code>release.mode { version, mode, why, risks }</code>): the release's product owner or the owner, until tasking starts. 12 refusals in a fixed order (below). Accepted: <code>1.8.0 QAQC: Full · touches logins, tokens</code>.</td><td><code>release.mode</code> in <code>lib/commands.mjs</code>, <code>modeOf</code> in <code>lib/flow.mjs</code>, <code>bin/jo.mjs</code></td></tr>
+    <tr><td>A project's QAQC mode and test command</td><td><code>jo project update &lt;id&gt; --qaqc-mode &lt;quick|normal|full&gt; --test "&lt;cmd&gt;"</code> (home <code>project.update { id, settings: { qaqcMode, test } }</code>); <code>jo setup done --qaqc-mode --test</code> for the Setup Agent. <code>qaqcMode</code> only the owner (every agent key, R&amp;D and Setup Agent included, gets the owner text); <code>test</code> like <code>ship</code>. Project keys are 6.</td><td><code>project.update</code> in <code>lib/home.mjs</code>, <code>holdsMode</code> in <code>lib/commands.mjs</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
+    <tr><td>Quick releases</td><td><code>jo task done T1 --paths a b --text "..."</code> (API <code>task.done</code>): the developer finishes a Quick release's one task; the lead runs the test command. <code>jo release retry &lt;version&gt;</code> (API <code>release.retry { version }</code>), the owner only: a stopped Quick release gets 3 more tries.</td><td><code>task.done</code>, <code>release.retry</code> in <code>lib/commands.mjs</code>, <code>runTests</code> in <code>lib/lead.mjs</code></td></tr>
+    <tr><td>Status</td><td><code>jo status [--json] [--detail]</code>, everyone: the orch-wide status (<code>ORCH_HOME/status.md</code>, written by the engine), also when orch is down; <code>--detail</code> is the old project detail. Route <code>GET /api/status</code> (<code>?json=1</code>), root only.</td><td><code>lib/status.mjs</code>, <code>lib/engine.mjs</code>, <code>bin/jo.mjs</code></td></tr>
+    <tr><td>1.7.x payload</td><td><code>qaqcModes: true</code> at the top of every <code>/api/state</code> (the capability flag), <code>needs</code> (the owner's needs list), release <code>qaqcMode</code>, <code>stopped</code>, <code>tests</code>, settings <code>qaqcMode</code>, <code>test</code>; the test log at <code>/p/&lt;id&gt;/api/test-log/&lt;v&gt;/&lt;n&gt;</code>. <code>testRun</code> is internal, not in the payload contract.</td><td><code>lib/server.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>jo's own refusals</td><td>With <code>--qaqc-mode</code> or <code>--test</code>, jo reads the scope's <code>/api/state</code> first and, without <code>qaqcModes: true</code> (an engine before 1.7.0 <code>lib/</code>), exits 1 with nothing sent (below).</td><td><code>needModes</code> in <code>bin/jo.mjs</code></td></tr>
     <tr><td>Answer rules deploy step</td><td><code>bin/answer-rules.mjs</code> appends R1-R5 to every Persona Memory once.</td><td><code>bin/answer-rules.mjs</code></td></tr>
   </table>
 
@@ -63,15 +69,16 @@
     <tr><td>1.4.0</td><td><code>jo release drop</code> / <code>release.drop</code>; a new major with <code>jo project update --major</code> once nothing is open; <code>--flag=value</code>; the <code>setup done --major</code> text <code>Major 1 does not match this project's major 2. Use --major 2.</code>; <code>releaseDrop</code> and <code>dropped</code> in <code>/api/state</code>.</td></tr>
     <tr><td>1.5.0</td><td><code>jo qaqc plan</code> takes exactly the two aspects <code>behaviour</code> and <code>security</code>; <code>jo qaqc verdict</code> and <code>jo bug confirm</code> take a <code>kind</code> (and <code>repeats</code>) per finding, with the G1a to G4b refusals; non-blocking findings filed as <code>jo later</code> items; the <code>jo show</code> aspect line; <code>jo release start</code> refused while setup is open (C1, 1.2.9 later L1).</td></tr>
     <tr><td>1.6.0 to 1.6.3</td><td><code>jo owner-test run|list|log</code> and <code>ownerTest.run|show|list|log</code>; the <code>ownerTests</code> setting (19th key); the <code>jo show</code> "Owner tests:" line; home <code>ownerTestRunner</code> and <code>ownerTestRuns</code>. 1.6.1: refusal 1 worded <code>jo owner-test is a project command.</code>, the main orch may no longer read a log, jo's 15 s wait when orch goes away. 1.6.2: that wait cut exactly at 15 s. 1.6.3 changed test files only.</td></tr>
+    <tr><td>1.7.0</td><td><code>jo release mode</code> / <code>release.mode</code> (with refusal 10b), <code>jo release retry</code> / <code>release.retry</code>, <code>jo task done T1 --paths</code> / <code>task.done</code>, <code>--qaqc-mode</code> and <code>--test</code> on <code>jo project create|update</code> and <code>jo setup done</code>, <code>jo qaqc plan</code> by mode, <code>jo ops plan</code> <code>restart</code>, the Quick refusals (Q9), <code>jo status</code> as the orch-wide status (<code>--json</code>, <code>--detail</code>), <code>GET /api/status</code>, the test-log route, <code>qaqcModes</code>, <code>needs</code> and the release fields in <code>/api/state</code>.</td></tr>
+    <tr><td>1.7.1</td><td>K3: jo refuses <code>--qaqc-mode</code>/<code>--test</code> itself on an old engine; K4: <code>release.story</code> posts in the release thread only; K5: <code>project.import</code> with a folder <code>qaqcMode</code> needs the owner (the main orch and project agents get the owner text); the <code>restart</code> refusal ends in a full stop.</td></tr>
+    <tr><td>1.7.2</td><td>R1: R&amp;D and Setup Agent keys get the owner text on all four <code>qaqcMode</code> writers (before: the R&amp;D guard text, or <code>unknown command project.create</code>); the folder <code>config.json</code> is read only if it is a regular file up to 1 MB.</td></tr>
   </table>
-  <p class="note">A restart is due: the live engine loads the 1.6.0 to 1.6.2 <code>lib/</code> changes only when the owner restarts
-  orch (the 1.6.3 note was posted once, main room C223 and the 1.6.3 thread M1013; it also loads 1.5.0 if orch was not
-  restarted since it shipped). Until then the old engine answers <code>jo owner-test</code> with its unknown command refusal
-  (<code>error: unknown command ownerTest.list</code>, exit 1), <code>jo settings</code> lists 18 keys (no <code>ownerTests</code>)
-  and home <code>/api/state</code> sends no <code>ownerTestRunner</code>; QAQC reads the refusal and asks the owner in the room as
-  before. If 1.5.0 was not loaded either, a verdict's <code>kind</code> and <code>repeats</code> are dropped, no later items are
-  filed and <code>jo release start</code> is still accepted while setup is open. After the restart home <code>/api/state</code>
-  carries <code>ownerTestRunner: true</code> and <code>jo settings</code> lists <code>ownerTests off</code>.</p>
+  <p class="note">The live engine runs 1.7.2 (restarted 04:21, after the build commit); the post-restart check (an R&amp;D key's
+  <code>project.import</code> gets the owner text) is the owner's to see. So every command on this page is live, the owner-test
+  runner, QAQC modes and the status file included. An engine before 1.7.0 <code>lib/</code> answers <code>jo release mode</code> and
+  <code>jo release retry</code> with <code>unknown command release.mode</code> / <code>release.retry</code> (400, nothing stored),
+  <code>jo status</code> prints the old output plus <code>Restart orch to get the status file.</code>, and jo refuses the QAQC flags itself
+  (below).</p>
 
   <h2>jo</h2>
   <p><code>bin/jo.mjs</code> (wrapper <code>bin/jo</code>) is the one command for the owner and every agent. Its header
@@ -80,15 +87,15 @@
   <code>docs/cli.html</code>.</p>
   <table>
     <tr><th>Who</th><th>Commands</th></tr>
-    <tr><td>Every agent</td><td><code>show</code>, <code>todo</code>, <code>thread post</code>, <code>remark</code>, <code>ask</code>, <code>wait</code>, <code>room join|say|wait|leave</code>, <code>read</code>, <code>doc new|check</code>, <code>video</code>, <code>settings</code> (read), <code>owner-test list</code> (its own project)</td></tr>
-    <tr><td>Product owner</td><td><code>roadmap set</code>, <code>release start|update</code>, <code>engine done</code>, <code>later add</code></td></tr>
-    <tr><td>Task manager</td><td><code>task add|update</code>, <code>qaqc plan</code> (the two aspects), <code>ops plan</code>, <code>story facts</code>, <code>release story</code></td></tr>
-    <tr><td>Developer</td><td><code>task reject|remark</code>, <code>ops done|fail</code></td></tr>
+    <tr><td>Every agent</td><td><code>show</code>, <code>todo</code>, <code>thread post</code>, <code>remark</code>, <code>ask</code>, <code>wait</code>, <code>room join|say|wait|leave</code>, <code>read</code>, <code>doc new|check</code>, <code>video</code>, <code>settings</code> (read), <code>owner-test list</code> (its own project), <code>status [--json] [--detail]</code> (also R&amp;D, Setup and Main agent sessions and the main orch)</td></tr>
+    <tr><td>Product owner</td><td><code>roadmap set</code>, <code>release start|update</code>, <code>release mode</code> (its own release, until tasking), <code>engine done</code>, <code>later add</code></td></tr>
+    <tr><td>Task manager</td><td><code>task add|update</code>, <code>qaqc plan</code> (the aspects of the mode), <code>ops plan</code> (with <code>restart</code>), <code>story facts</code>, <code>release story</code> (posts in the release thread)</td></tr>
+    <tr><td>Developer</td><td><code>task reject|remark</code>, <code>task done T1 --paths</code> (a Quick release), <code>ops done|fail</code></td></tr>
     <tr><td>QAQC</td><td><code>qaqc verdict</code>, <code>bug confirm</code> (each finding with a kind), <code>owner-test run</code> (its own release, in qaqc), <code>owner-test log</code></td></tr>
-    <tr><td>Setup Agent</td><td><code>setup done [--from &lt;x.y.z&gt;] [--major N] --summary</code> (<code>--major</code> may be left out with <code>--from</code>)</td></tr>
+    <tr><td>Setup Agent</td><td><code>setup done [--from &lt;x.y.z&gt;] [--major N] [--qaqc-mode &lt;m&gt;] [--test "&lt;cmd&gt;"] --summary</code> (<code>--major</code> may be left out with <code>--from</code>; the two QAQC flags only while its setup is open)</td></tr>
     <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code>, <code>attach</code></td></tr>
     <tr><td>The Main agent, the Setup Agent</td><td><code>attach</code> (in their own thread)</td></tr>
-    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>release drop</code>, <code>project update --major</code> (a new major), <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code>, <code>settings set ownerTests on|off</code> (on the page or from their own terminal), <code>owner-test list|log</code></td></tr>
+    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>release drop</code>, <code>release mode</code> (any mode, any release until tasking), <code>release retry</code>, <code>project update --qaqc-mode|--test</code>, <code>project update --major</code> (a new major), <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code>, <code>settings set ownerTests on|off</code> (on the page or from their own terminal), <code>owner-test list|log</code></td></tr>
   </table>
 
   <h3>Setup with a version of its own</h3>
@@ -147,6 +154,10 @@ ownerTests is on or off.
 $ jo project update proja --model sonnet
 model is an orch-wide setting: set it in orch Settings (jo settings set model sonnet)
 $ jo project update proja --ship ''   # empty removes a project setting: its default again
+$ jo project update proja --qaqc-mode full     # the owner only
+Alpha's QAQC mode is now Full.
+$ jo project update proja --test "npm test"
+$ jo project update proja --qaqc-mode ''       # Normal again
 
 $ jo url                           # the secure name first, when there is one
 https://&lt;secure name&gt;:4791/
@@ -156,7 +167,7 @@ $ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, e
     <tr><th>Command</th><th>What</th></tr>
     <tr><td><code>jo settings</code></td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests: 19 keys, the same list as the <code>jo help</code> header, <code>docs/cli.html</code> and <code>orch.settings</code> in <code>docs/api.html</code>. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
     <tr><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only. Saved into <code>ORCH_HOME/config.json</code>; applies to every project from its next job, no restart. A refused value prints the rule and nothing changes. <code>ownerTests</code> follows the owner rule (below): the owner on the page or from a terminal they opened; anyone else gets <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>, and with the agent mark off <code>Restart orch at normal priority to turn the owner-test runner on or off.</code> (engine.log <code>settings.set ownerTests refused: tokenless sender is &lt;agent|main|...&gt;</code>). The same on a project URL. Turning it off does not stop a running run.</td></tr>
-    <tr><td><code>jo project create|update</code></td><td>A project sets only <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code> (plus name, repo, logo, colour, description, brief). A flag of an orch-wide setting is refused with the line above. Once the project has a release, <code>--major</code> is the owner's new major (higher only, nothing open, below).</td></tr>
+    <tr><td><code>jo project create|update</code></td><td>A project sets only <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code>, <code>--qaqc-mode</code>, <code>--test</code> (the 6 project keys, plus name, repo, logo, colour, description, brief). <code>--qaqc-mode</code> and <code>--test</code>: below. A flag of an orch-wide setting is refused with the line above. Once the project has a release, <code>--major</code> is the owner's new major (higher only, nothing open, below).</td></tr>
     <tr><td><code>jo url</code></td><td>The secure name first (<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, where install and offline work), then the home, demo and current project addresses.</td></tr>
     <tr><td><code>jo project open &lt;id&gt;</code></td><td>The project's page on the secure name when there is one, else the local http address.</td></tr>
   </table>
@@ -164,7 +175,7 @@ $ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, e
   <h3>Value flags and bare flags</h3>
   <p><code>bin/jo.mjs</code> knows which flags take a value (<code>--ship</code>, <code>--major</code>, <code>--commit</code>,
   <code>--knowledge</code>, <code>--name</code>, <code>--repo</code>, <code>--logo</code>, <code>--paths</code>,
-  <code>--title</code>, <code>--why</code>, ...) and which are bare (such as <code>--all</code>, <code>--fix</code>). A value flag with no value,
+  <code>--title</code>, <code>--why</code>, <code>--qaqc-mode</code>, <code>--test</code>, <code>--risk</code>, ...) and which are bare (such as <code>--all</code>, <code>--fix</code>). A value flag with no value,
   or followed straight by another flag, is refused before anything is sent (<code>test/jo-flags.test.mjs</code>).
   <code>--flag=value</code> is <code>--flag value</code>, split at the first <code>=</code> only; a bare flag given a value is
   refused before sending, exit 1; a positional word with <code>=</code> (<code>jo chat "a=b"</code>) stays as it is:</p>
@@ -274,24 +285,170 @@ $ jo show --all=1
   next release is 2.0.0.</code>; engine.log <code>project.update major 1 -&gt; 2 by owner (project &lt;id&gt;)</code>. Nothing
   starts at a major change.</p>
 
+  <h2 id="modes">QAQC modes: jo release mode, --qaqc-mode, --test</h2>
+  <p>Every release has a QAQC mode by risk: Quick (no QAQC; the project's test command checks it), Normal (one aspect,
+  behaviour), Full (behaviour and security). It is fixed at the end of planning: the mode set with <code>jo release mode</code>, else
+  the project default <code>qaqcMode</code> (absent = Normal). A release with no stored mode reads the project default in queued or
+  planning and Full ("before modes") after. Full reference: <code>docs/cli.html</code>, <code>docs/api.html</code>. Tests:
+  <code>test/qaqc-mode.test.mjs</code>, <code>test/jo-flags.test.mjs</code>.</p>
+
+  <h3>jo release mode</h3>
+  <pre><code>$ jo release mode 1.8.0 full --why "Changes the sign-in form" --risk logins,tokens
+1.8.0 QAQC: Full · touches logins, tokens
+$ jo release mode normal --why "Everyday feature, no logins"   # the sender's own release (product owner) or the one in planning (owner)
+1.8.0 QAQC: Normal</code></pre>
+  <p>Who: the release's product owner or the owner (on the page or from their own terminal), until tasking starts; API
+  <code>release.mode { version, mode, why, risks }</code> on <code>/p/&lt;id&gt;/api/cmd</code>. A second call replaces mode and why;
+  risks are only ever added. Risk words, stored in this order: <code>money</code>, <code>customer-data</code>, <code>logins</code>,
+  <code>tokens</code>, <code>owner-check</code>, <code>file-routes</code>; naming any makes the release Full for good, the owner included.
+  Floors: the product owner may not go below the project default (default quick: any; normal: normal or full; full: full only) or
+  below a mode the owner set on the release; the owner may set any mode. A patch copies its parent's mode and risks and may only go
+  higher. Accepted: release thread line <code>QAQC mode of 1.8.0: Full, touches logins (set by the product owner). Why: Changes the
+  sign-in form.</code> Refusals in this order, exit 1 / 400, nothing stored:</p>
+  <table>
+    <tr><th>#</th><th>Case</th><th>Text</th></tr>
+    <tr><td>1</td><td>Not the release's product owner and not the owner (developer, task manager, QAQC, lead, main orch, R&amp;D, Main agent, Setup Agent, another project's product owner, an agent claiming to be the owner); checked before 2</td><td><code>Only the product owner of 1.8.0 or the owner sets a release's QAQC mode.</code></td></tr>
+    <tr><td>2</td><td>No such release</td><td><code>No release 1.9.0.</code></td></tr>
+    <tr><td>3</td><td>Dropped</td><td><code>1.8.0 was dropped.</code></td></tr>
+    <tr><td>4</td><td>Past planning</td><td><code>1.8.0 is in build: its QAQC mode is fixed once tasking starts.</code></td></tr>
+    <tr><td>5</td><td>Mode word</td><td><code>QAQC mode is quick, normal or full.</code></td></tr>
+    <tr><td>6</td><td><code>--why</code> missing, empty, over 300</td><td><code>--why needs one line on the risk, up to 300 characters.</code></td></tr>
+    <tr><td>7</td><td>Unknown risk word</td><td><code>risk "pay" is not one of money, customer-data, logins, tokens, owner-check, file-routes</code></td></tr>
+    <tr><td>8</td><td>Any risk (new or stored) and a mode other than full</td><td><code>1.8.0 touches logins: it is always Full.</code></td></tr>
+    <tr><td>9</td><td>A patch going below its kept mode</td><td><code>1.8.1 is a patch of 1.8.0: it keeps Normal or goes higher.</code></td></tr>
+    <tr><td>10</td><td>Product owner below the project default</td><td><code>Quick is below Alpha's default Normal: only the owner can lower it, on the page or from their own terminal.</code></td></tr>
+    <tr><td>10b</td><td>Product owner below a mode the owner set on the release</td><td><code>Normal is below the owner's Full for 1.8.0: only the owner can lower it, on the page or from their own terminal.</code></td></tr>
+    <tr><td>11</td><td>quick and no test command</td><td><code>Quick needs the project's test command: the owner sets it in Settings &gt; QAQC (jo project update alpha --test "npm test").</code></td></tr>
+  </table>
+  <p>The owner's call goes through the owner rule; with the agent mark off it gets
+  <code>Restart orch at normal priority to change a QAQC mode.</code> An engine before 1.7.0 <code>lib/</code>: <code>unknown command release.mode</code>.</p>
+
+  <h3>A project's qaqcMode and test</h3>
+  <pre><code>$ jo project update alpha --qaqc-mode full
+Alpha's QAQC mode is now Full.
+$ jo setup done --major 1 --qaqc-mode normal --test "npm test" --summary "..."   # the Setup Agent, setup open</code></pre>
+  <p><code>qaqcMode</code>: <code>quick</code>, <code>normal</code> or <code>full</code> (lower case), absent = Normal; <code>''</code> removes it.
+  Used by every release that leaves planning from then on. No Lead room line, no bell; engine.log
+  <code>project.update qaqcMode full by owner (project &lt;id&gt;)</code>. <code>test</code>: one line, 1 to 500 characters, run with
+  <code>/bin/sh -c</code> in the repository (orch's own is <code>npm test</code>); who sets it: the owner, the main orch, the Main agent
+  (home <code>project.update</code>), the Setup Agent through <code>jo setup done --test</code>; anyone else gets
+  <code>error: only the owner or the Main agent changes projects</code>. A folder <code>config.json</code> with only <code>test</code>
+  imports as before.</p>
+  <table>
+    <tr><th>Refusal (exit 1 / 400, nothing changes)</th><th>Text</th></tr>
+    <tr><td>Not the owner (table below)</td><td><code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code></td></tr>
+    <tr><td>Tokenless sender with the agent mark off (engine at nice 10 or more)</td><td><code>Restart orch at normal priority to change a QAQC mode.</code></td></tr>
+    <tr><td>Bad value (also <code>Full</code>, <code>Fast</code>, <code>QUICK</code>)</td><td><code>qaqcMode is quick, normal or full.</code></td></tr>
+    <tr><td>Quick with no test command (also when the same call removes it)</td><td><code>Quick needs the project's test command: set it first (jo project update alpha --test "npm test").</code></td></tr>
+    <tr><td><code>--test</code> over 500 characters, or with a line break</td><td><code>--test is one command line, up to 500 characters.</code></td></tr>
+    <tr><td>Removing the test command while the mode is Quick</td><td><code>Alpha's QAQC mode is Quick, which needs the test command: choose another mode first.</code></td></tr>
+  </table>
+
+  <h3 id="qaqcmode-who">Who may set qaqcMode, by sender and writer</h3>
+  <p>Four commands can write a project's <code>qaqcMode</code>. "Owner text" is
+  <code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code>; "mark-off text" is
+  <code>Restart orch at normal priority to change a QAQC mode.</code> The R&amp;D and Setup Agent check is the first line of
+  <code>apply()</code> in <code>lib/commands.mjs</code> (<code>holdsMode</code>), before the R&amp;D guard and before
+  <code>unknown command</code>. A call holds a mode when: <code>project.update</code> has the key at all; <code>project.create</code> and
+  <code>setup.done</code> a non-empty value; <code>project.import</code> a non-empty value in the folder's <code>config.json</code>, read only
+  if it is a regular file up to 1 MB (a FIFO, folder or bigger file holds none).</p>
+  <table>
+    <tr><th>Sender</th><th><code>project.update</code></th><th><code>project.create</code></th><th><code>project.import</code> (folder config holds a mode)</th><th><code>setup.done --qaqc-mode</code></th></tr>
+    <tr><td>The owner (page or own terminal; the tokenless lookup says owner)</td><td>Saved</td><td>Saved</td><td>Imported with the value checks</td><td>-</td></tr>
+    <tr><td>Setup Agent of the project, setup open</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>Saved with the setup</td></tr>
+    <tr><td>Setup Agent after setup done, or of another project</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>Owner text / 401</td></tr>
+    <tr><td>R&amp;D key</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>Owner text</td></tr>
+    <tr><td>Main orch (<code>x-jo-actor: main</code>)</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>-</td></tr>
+    <tr><td>Project agent keys (product owner, task manager, developer, QAQC)</td><td>Owner text</td><td><code>unknown command project.create</code> (open, 1.7.2 L1)</td><td>Owner text</td><td>-</td></tr>
+    <tr><td>Tokenless process an agent started (mark on)</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>Owner text</td></tr>
+    <tr><td>Tokenless, agent mark off (engine at nice 10 or more)</td><td>Mark-off text (on <code>/p/&lt;id&gt;</code>: the owner text, open 1.7.2 L2)</td><td>Mark-off text</td><td>Mark-off text</td><td>-</td></tr>
+  </table>
+  <p>An R&amp;D or Setup Agent key is a known agent, so it gets the owner text with the mark off too. With no mode in the call, R&amp;D
+  keys get the R&amp;D guard text as for every other command: <code>R&amp;D changes nothing in the release flow; its key keeps only its
+  own task list (jo todo)</code>. On <code>project.import</code> the owner check runs only when the folder config holds a mode, before
+  <code>only the owner imports a project</code> and before the value checks. Known gap (1.7.2 L3): the owner's import of a folder whose
+  <code>config.json</code> is over 1 MB or not a regular file copies no setting at all, with no message.</p>
+
+  <h3 id="jo-refusals">jo's own refusals before an old engine</h3>
+  <p>Only when <code>--qaqc-mode</code> or <code>--test</code> is given (also <code>--qaqc-mode=normal</code>), jo first GETs the scope's
+  <code>/api/state</code> (<code>jo setup done</code>: the project scope with <code>JO_TOKEN</code>; <code>jo project update</code>: home).
+  Without <code>qaqcModes: true</code> it exits 1, sends no command, stores nothing, and setup stays open:</p>
+  <table>
+    <tr><th>Command</th><th>Text</th></tr>
+    <tr><td><code>jo setup done</code></td><td><code>--qaqc-mode and --test need the restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings &gt; QAQC after the restart.</code></td></tr>
+    <tr><td><code>jo project update</code></td><td><code>--qaqc-mode and --test need the restarted orch. Set them in project Settings &gt; QAQC after the restart.</code></td></tr>
+    <tr><td>Engine not answering</td><td><code>The engine is not answering at &lt;url&gt;. Start it with: jo up</code> (exit 1)</td></tr>
+  </table>
+
+  <h2 id="quick">Quick releases: jo task done, jo release retry</h2>
+  <p>A Quick release has one task, T1 <code>Build 1.8.0: &lt;title&gt;</code>, made by the engine. The developer finishes it with its paths;
+  the lead then runs the project's test command (3 tries, 30 min each), commits on a pass and skips qaqc and deploy. Tests:
+  <code>test/quick-release.test.mjs</code>.</p>
+  <pre><code>$ jo task done T1 --paths src/date.js test/date.test.js --text "Dates in local time"
+$ jo release retry 1.8.0          # the owner, after a stop
+1.8.0 goes on: test command now (try 4 of 6).</code></pre>
+  <table>
+    <tr><th>Command</th><th>Refusal (exit 1 / 400, nothing changes)</th></tr>
+    <tr><td><code>jo task done T1</code> / <code>task.done { task, paths, text }</code>, the developer of a Quick T1 (a second call replaces the paths)</td><td>No paths: <code>Quick T1 needs --paths: every file it changed, by exact path.</code>; a bad path: the <code>jo task add</code> texts; <code>--paths</code> on a Normal or Full task: <code>--paths is only for a Quick release's T1; tasks own their paths from jo task add.</code>; no <code>--paths</code> on a Normal or Full task: <code>jo task done is for a Quick release's T1; a task of a Normal or Full release is done when your job finishes done.</code></td></tr>
+    <tr><td><code>jo release retry &lt;v&gt;</code> / <code>release.retry { version }</code>, the owner only (page "Try again" or own terminal): clears <code>stopped</code>, 3 more tries, runs the test at once</td><td><code>Only the owner can retry a stopped release, on the page or from their own terminal.</code> · <code>1.8.0 is not stopped.</code> · <code>1.8.0 was dropped.</code> · <code>No test command: set one in Settings &gt; QAQC first.</code> · mark off: <code>Restart orch at normal priority to retry a stopped release.</code> · before 1.7.0 <code>lib/</code>: <code>unknown command release.retry</code></td></tr>
+    <tr><td>On a Quick release: <code>jo task add</code> (also <code>--blocker</code>)</td><td><code>1.8.0 is Quick: it has one task, T1.</code></td></tr>
+    <tr><td><code>jo qaqc plan</code></td><td><code>1.8.0 is Quick: it has no QAQC plan; the test command checks it</code></td></tr>
+    <tr><td><code>jo ops plan</code></td><td><code>1.8.0 is Quick: it has no release operations.</code></td></tr>
+    <tr><td><code>jo remark --to task-manager|qaqc</code></td><td><code>1.8.0 is Quick: there is no task manager or QAQC; send it to the product owner.</code></td></tr>
+  </table>
+
+  <h2 id="status">Status: jo status and GET /api/status</h2>
+  <p>The engine writes <code>ORCH_HOME/status.md</code> and <code>status.json</code> (mode 0600) within 10 s of any change; they hold
+  only names, ids, versions, stages, counts and short titles, never a token, path or message body. <code>jo status</code> is that
+  status; the old project detail moved to <code>jo status --detail</code>. Anyone may read it: the owner, the main orch, the Main
+  agent, every project agent, R&amp;D and Setup sessions. Tests: <code>test/status-file.test.mjs</code>.</p>
+  <pre><code>$ jo status
+orch 1.7.2 running · pid 4242 · up 2 h 10 min
+Needs you: 1
+orch 1.7.2 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
+
+Alpha · running 1.8.0 build · 3 agents · Normal
+  Last: 1.7.2 shipped 17:20
+  - Q12 form: 3 decisions before 1.9.0 (since 17:50)
+
+Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
+  <table>
+    <tr><th>Case</th><th>Prints</th><th>Exit</th></tr>
+    <tr><td>orch running</td><td><code>orch 1.7.2 running · pid 4242 · up 2 h 10 min</code>, then the status text</td><td>0</td></tr>
+    <tr><td>Not running (no answer in 2 s), file there</td><td><code>orch is not running · status written 18:04 on 27 Dec (2 h 5 min ago)</code>, then <code>status.md</code></td><td>0</td></tr>
+    <tr><td>Not running, no file</td><td><code>orch is not running and has written no status yet.</code></td><td>1</td></tr>
+    <tr><td>An engine before 1.7.0 <code>lib/</code></td><td>The old output, then <code>Restart orch to get the status file.</code> (also for <code>--json</code>)</td><td>0</td></tr>
+    <tr><td><code>jo status --json</code></td><td><code>status.json</code> plus <code>engine { running, version, pid, startedAt }</code>; down: <code>engine { running: false }</code> and the file's fields; no file: <code>{"engine":{"running":false},"written":null}</code>, exit 1</td><td>0</td></tr>
+    <tr><td><code>jo status --detail</code></td><td>The old output unchanged (pid, heartbeat, releases, agents, room, questions, escalations; no project: the project list)</td><td>as before</td></tr>
+  </table>
+  <p><code>status.json</code> keys: <code>written</code>, <code>needs</code>, <code>cut</code>, <code>home { needs }</code>, <code>projects[] { id, name,
+  state, mode, release { version, stage, mode, agents, stopped }, last { version, result, at, line }, needs[] { id, kind, text, since,
+  release } }</code>; need kinds <code>form</code>, <code>talk</code>, <code>rd</code>, <code>restart</code>, <code>stopped</code>.
+  Route: <code>GET /api/status</code> (text) and <code>GET /api/status?json=1</code> on the root URL only, headers <code>x-orch-pid</code>,
+  <code>x-orch-started-at</code>, <code>x-orch-version</code>; <code>/p/&lt;id&gt;/api/status</code>, a POST and encoded forms answer 404
+  <code>no such endpoint</code>; not written yet: 500 <code>status: not written yet</code>.</p>
+
   <h2 id="qaqc">QAQC: plan, verdict, bug confirm</h2>
-  <p>QAQC runs two aspects, behaviour and security, one QAQC agent each; every finding has a kind and only a real one blocks.
-  Full reference: <code>docs/cli.html</code> (<code>#qaqc</code>) and <code>docs/api.html</code>. Tests:
-  <code>test/qaqc-grading.test.mjs</code>.</p>
+  <p>QAQC runs the aspects of the release's mode, one QAQC agent each (Normal: behaviour; Full: behaviour and security; Quick: none);
+  every finding has a kind and only a real one blocks. Full reference: <code>docs/cli.html</code> (<code>#qaqc</code>) and
+  <code>docs/api.html</code>. Tests: <code>test/qaqc-grading.test.mjs</code>, <code>test/qaqc-mode.test.mjs</code>.</p>
 
   <h3>jo qaqc plan</h3>
   <pre><code>$ jo qaqc plan --file aspects.json
 [{ "id": "behaviour", "title": "Behaviour", "why": "..." }, { "id": "security", "title": "Security", "why": "..." }]</code></pre>
-  <p>The task manager only. Exactly two entries, ids <code>behaviour</code> and <code>security</code>, any order, each with a
-  non-empty <code>title</code> and <code>why</code>. Refused in this order, exit 1 / 400, nothing stored:</p>
+  <p>The task manager only; it reads the mode on <code>jo show</code>'s second line. Each entry has a non-empty <code>title</code> and
+  <code>why</code>, any order. Refused in this order, exit 1 / 400, nothing stored (the empty title or why gets the missing-field text):</p>
   <table>
-    <tr><th>Case</th><th>Text</th></tr>
-    <tr><td>Another id</td><td><code>aspect "perf" is not one of behaviour, security: QAQC has two aspects</code></td></tr>
-    <tr><td>One of the two missing</td><td><code>the QAQC plan needs both aspects: behaviour and security</code></td></tr>
-    <tr><td>An id twice</td><td><code>aspect "behaviour" is listed twice</code></td></tr>
-    <tr><td>Empty title or why</td><td>The missing-field text, as before</td></tr>
+    <tr><th>Mode</th><th>Takes</th><th>Refusals</th></tr>
+    <tr><td>Full (and before modes)</td><td>Exactly <code>behaviour</code> and <code>security</code></td><td><code>aspect "perf" is not one of behaviour, security: QAQC has two aspects</code> · <code>the QAQC plan needs both aspects: behaviour and security</code> · <code>aspect "behaviour" is listed twice</code></td></tr>
+    <tr><td>Normal</td><td>Exactly one entry, <code>behaviour</code></td><td>The unknown-aspect text · <code>1.8.0 is Normal: the QAQC plan has one aspect, behaviour</code> · listed twice</td></tr>
+    <tr><td>Quick</td><td>Nothing</td><td><code>1.8.0 is Quick: it has no QAQC plan; the test command checks it</code></td></tr>
   </table>
-  <p>A plan stored before 1.5.0 keeps its aspects.</p>
+  <p>A plan stored before 1.5.0 (or before 1.7.0) keeps its aspects.</p>
+  <p><code>jo ops plan --file ops.json</code> (<code>[{ title, what, verify, restart }]</code>): <code>"restart": true</code> marks an
+  operation that needs the owner's restart (optional, absent = false; else <code>operation 1: restart is true or false.</code>). Once it
+  is done while the running engine started earlier, the owner's needs list shows <code>O1 restart due</code> until the next start.
+  <code>release.story</code> (task manager) posts in the release thread only, never the Lead room.</p>
 
   <h3>jo qaqc verdict and the failures file</h3>
   <pre><code>$ jo qaqc verdict --verdict pass --summary "..." --doc qaqc/behaviour.html --failures-file f.json
@@ -617,6 +774,8 @@ $ echo $?
     <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE). Every scope but the demo carries <code>orch: { settings, found, secure, httpPort, httpsPort }</code>: the orch-wide settings, whether the four tool paths exist, the secure name (<code>{ url, until }</code> or <code>null</code>), the ports. Home adds <code>projects[]</code> with the counts below, and <code>ownerTestRunner</code> and <code>ownerTestRuns</code> (below); a project's <code>state.leadMessages</code> lists its R&amp;D messages.</td></tr>
     <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid? }</code>: every change. Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a cid already applied, or 400 <code>{ error }</code>; a refusal whose text names a time (<code>RM3 is already sent (18:06).</code>) also carries <code>at</code> (ISO), so the page shows it in browser time. A refused command that carried a video leaves no <code>q-*.html</code> in <code>state/media/</code>. A cross-site POST answers 403 (below).</td></tr>
     <tr><td><code>/api/log/&lt;agent&gt;</code></td><td>An agent's run log, readable.</td></tr>
+    <tr><td><code>GET /api/status</code>, <code>/api/status?json=1</code></td><td>The orch-wide status text or fields (1.7.0), root URL only, every root sender; 404 <code>no such endpoint</code> on <code>/p/&lt;id&gt;/</code> (above).</td></tr>
+    <tr><td><code>GET /p/&lt;id&gt;/api/test-log/&lt;v&gt;/&lt;n&gt;</code></td><td>A Quick release's test log, try n (1.7.0), project scope, read like <code>/api/log</code>: <code>text/plain</code>, only for a try stored in <code>releases[].tests</code> (404 else, 400 for a bad path), streamed (the file closes when the reader goes away).</td></tr>
     <tr><td><code>/api/docs</code>, <code>/api/persona</code>, <code>/api/memory</code></td><td>Document pages, a persona's starter context, memory files.</td></tr>
     <tr><td><code>/file/&lt;name&gt;</code>, <code>/media/&lt;name&gt;</code></td><td>Thread files and media pages, on the root and on <code>/p/&lt;id&gt;/</code>; see the table below.</td></tr>
     <tr><td><code>/api/upload</code>, <code>/api/upload/rename</code></td><td>Attachments (trusted addresses only).</td></tr>
@@ -629,6 +788,7 @@ $ echo $?
     <tr><th>Field</th><th>Value</th></tr>
     <tr><td><code>projects[].running</code> (home)</td><td>Agents with a live session plus agents waiting for the owner in the room (status <code>waiting</code>, talk open); the same number as the sidebar, top bar, switcher, Settings &gt; Engine and home card</td></tr>
     <tr><td><code>projects[].waiting</code> (home)</td><td>Open questions + agents waiting in the room + waiting R&amp;D messages; <code>asks</code> without the messages, <code>lead_waiting</code> the messages alone</td></tr>
+    <tr><td><code>needs</code> (project, top level), <code>projects[].needs</code> (home)</td><td>Since 1.7.0 the owner's needs list <code>[{ id, kind, text, since, release }]</code>: forms <code>Q&lt;n&gt;</code>, talks <code>A&lt;n&gt;</code>, R&amp;D messages <code>RM&lt;n&gt;</code>, restart due <code>O&lt;n&gt;</code>, a stopped Quick release. The amber count is its length; the home summary <code>waiting</code> is <code>needs.length</code></td></tr>
     <tr><td><code>chat[].files</code>, <code>rnd.sessions[].messages[].files</code></td><td><code>[{ name, url, bytes, kind }]</code> beside the stored path strings in <code>attachments</code>: <code>name</code> without the upload time, <code>url</code> absolute (<code>/p/&lt;id&gt;/file/&lt;name&gt;</code> or <code>/media/</code>), <code>bytes</code> null when missing, <code>kind</code> image, video, page, pdf, text, archive or file</td></tr>
     <tr><td><code>videoFile</code></td><td>The same object (kind video) on chat items, questions, R&amp;D messages and release stories with a video page</td></tr>
     <tr><td><code>state.leadMessages[].files</code></td><td>Objects only</td></tr>
@@ -654,6 +814,10 @@ $ echo $?
     <tr><td><code>ownerTestRunner</code> (home)</td><td><code>true</code> on a 1.6.0 or later <code>lib/</code>; absent on an older engine, where home Settings &gt; Owner-test runner shows <code>Restart orch to use the owner-test runner.</code> and a disabled switch</td></tr>
     <tr><td><code>ownerTestRuns</code> (home)</td><td>The last 5 runs over every project, newest first: <code>{ id, project, projectName, release, aspect, script, state, exit, queuedAt, startedAt, endedAt, timeoutMin }</code> (<code>project</code> is the project id). The page reads <code>id</code>, <code>project</code>, <code>projectName</code>, <code>release</code>, <code>script</code>, <code>state</code>, <code>exit</code>, <code>queuedAt</code>, <code>startedAt</code>, <code>endedAt</code> (it also accepts <code>project</code> as <code>{ id, name }</code>); <code>aspect</code> and <code>timeoutMin</code> are sent and not read. No field: the runs list is not drawn</td></tr>
     <tr><td><code>orch.settings.ownerTests</code></td><td><code>'on'</code> or <code>'off'</code> (default); the switch's stored value. With <code>markOff: true</code> the switch is disabled with <code>Restart orch at normal priority to use the owner-test runner.</code></td></tr>
+    <tr><td><code>qaqcModes</code></td><td><code>true</code> at the top level of every <code>/api/state</code> (home and project) on a 1.7.0 or later <code>lib/</code>: the capability flag jo and the page check; absent on an older engine</td></tr>
+    <tr><td>release <code>qaqcMode</code>, <code>stopped</code>, <code>tests</code></td><td><code>qaqcMode: { mode, why, risks, by: 'product-owner'|'owner'|'default'|'parent', at }</code> (absent on old releases); <code>stopped: { at, why, tries }</code> on a stopped Quick release; <code>tests: [{ n, exit, ms, at, log }]</code>, the test runs (<code>log</code> = <code>tests/&lt;v&gt;/run-&lt;n&gt;.log</code>)</td></tr>
+    <tr><td><code>settings.qaqcMode</code>, <code>settings.test</code>; home <code>projects[].qaqcMode</code></td><td>The project default (absent = normal) and the test command</td></tr>
+    <tr><td>Internal, not in the payload contract</td><td><code>testRun { status: due|running, n, pid, started_at }</code>, <code>testMax</code> (3, plus 3 per retry), <code>state.rung</code> (the bell's clock), <code>state.ownerTests[].sweptAt</code></td></tr>
     <tr><td><code>cids</code></td><td>The client ids already applied; the page ties an outbox row to its stored message by the send's id, never by the words</td></tr>
     <tr><td>chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code>: the lead took the owner's feature or bug (in place of a "noted" text)</td></tr>
     <tr><td>chat item <code>to</code>, <code>toRole</code></td><td>The agent id and its persona a message went to</td></tr>
@@ -732,25 +896,30 @@ $ echo $?
     <tr><td><code>ownerTest.show</code> (<code>id</code>) &rarr; the record plus <code>text</code> (the result line), <code>running</code> <code>[{ id, project, projectName }]</code>, <code>exitCode</code></td><td>Every agent of the project, the main orch, the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code>; <code>No owner-test run OT9.</code></td></tr>
     <tr><td><code>ownerTest.list</code> &rarr; <code>{ runs, lines }</code>, newest first, up to 20</td><td>Every agent of the project, the main orch, the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code></td></tr>
     <tr><td><code>ownerTest.log</code> (<code>id</code>, <code>tail</code>) &rarr; <code>{ id, state, text }</code></td><td>QAQC agents of the project, the owner</td><td><code>Only a QAQC agent or the owner can read an owner-test log.</code>; the tail, unknown id and deleted log texts above</td></tr>
-    <tr><td><code>project.update</code> settings</td><td>Owner, main, Main agent; only major, commit, ship, knowledge</td><td><code>&lt;key&gt; is an orch-wide setting: set it in orch Settings (jo settings set &lt;key&gt; &lt;value&gt;)</code></td></tr>
+    <tr><td><code>project.update</code> settings</td><td>Owner, main, Main agent; only major, commit, ship, knowledge, qaqcMode, test</td><td><code>&lt;key&gt; is an orch-wide setting: set it in orch Settings (jo settings set &lt;key&gt; &lt;value&gt;)</code>; others: <code>error: only the owner or the Main agent changes projects</code></td></tr>
+    <tr><td><code>project.update</code> / <code>project.create</code> <code>qaqcMode</code></td><td>The owner only, on the page or from their own terminal</td><td><code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code>; mark off: <code>Restart orch at normal priority to change a QAQC mode.</code> (table above)</td></tr>
     <tr><td><code>project.update</code> major, once the project has a release</td><td>The owner only, on the page or from their own terminal, on the home <code>/api/cmd</code></td><td><code>Only the owner can set a new major, on the page or from their own terminal.</code> (also on <code>/p/&lt;id&gt;/api/cmd</code>); then refusals 2 to 4 above</td></tr>
     <tr><td><code>release.drop</code> (<code>version</code>, <code>why</code>, <code>cid</code>)</td><td>The owner only, on the page or from their own terminal, on <code>/p/&lt;id&gt;/api/cmd</code></td><td><code>Only the owner can drop a release, on the page or from their own terminal.</code>; the owner at home: <code>release.drop is a project command: /p/&lt;id&gt;/api/cmd</code></td></tr>
     <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused; <code>chat.send</code> with an unknown <code>to</code>: <code>No such agent: A99</code></td></tr>
     <tr><td><code>attach</code></td><td>An R&amp;D, Main agent or Setup session (its session token); the Main agent on the root <code>/api/cmd</code></td><td><code>jo attach is for R&amp;D, Main agent and Setup threads. Use jo room say --file.</code></td></tr>
-    <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main</td><td>Refused</td></tr>
+    <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main; an import whose folder <code>config.json</code> holds a <code>qaqcMode</code> the owner only</td><td>Refused; with a mode in the folder config: the owner text (R&amp;D and Setup Agent keys included)</td></tr>
     <tr><td><code>release.start</code> (<code>title</code>, <code>goal</code>)</td><td>The product owner</td><td><code>&lt;role&gt; may not do this</code>; while setup is open: <code>Setup isn't done yet. Finish it in the Setup thread, then start a release.</code> (400, nothing changes)</td></tr>
-    <tr><td><code>qaqc.plan</code> (<code>aspects</code>)</td><td>The task manager</td><td><code>&lt;role&gt; may not do this</code>; a wrong plan gets one of the three texts above</td></tr>
+    <tr><td><code>qaqc.plan</code> (<code>aspects</code>)</td><td>The task manager</td><td><code>&lt;role&gt; may not do this</code>; a wrong plan gets the text of its mode above</td></tr>
     <tr><td><code>qaqc.verdict</code> (<code>verdict, summary, doc, failures, metrics</code>)</td><td>QAQC</td><td><code>&lt;role&gt; may not do this</code>; a wrong failures file or verdict gets one of G1a to G4b</td></tr>
     <tr><td><code>bug.confirm</code> (<code>failures</code>)</td><td>QAQC</td><td><code>&lt;role&gt; may not do this</code>; G1a to G2c</td></tr>
-    <tr><td><code>setup.done</code> (<code>major</code>, <code>from</code>, <code>summary</code>)</td><td>The Setup Agent, the owner</td><td>Refused; a bad <code>from</code> gets one of the four texts above (400)</td></tr>
+    <tr><td><code>setup.done</code> (<code>major</code>, <code>from</code>, <code>qaqcMode</code>, <code>test</code>, <code>summary</code>)</td><td>The Setup Agent, the owner; <code>qaqcMode</code> only the project's own Setup Agent while setup is open</td><td>Refused; a bad <code>from</code> gets one of the four texts above (400); <code>qaqcMode</code> from anyone else: the owner text</td></tr>
+    <tr><td><code>release.mode</code> (<code>version</code>, <code>mode</code>, <code>why</code>, <code>risks</code>)</td><td>The release's product owner or the owner, until tasking</td><td><code>Only the product owner of 1.8.0 or the owner sets a release's QAQC mode.</code>; then refusals 2 to 11 above</td></tr>
+    <tr><td><code>release.retry</code> (<code>version</code>)</td><td>The owner only, on the page or from their own terminal</td><td><code>Only the owner can retry a stopped release, on the page or from their own terminal.</code></td></tr>
+    <tr><td><code>task.done</code> (<code>task</code>, <code>paths</code>, <code>text</code>)</td><td>The developer of a Quick release's T1</td><td>The Quick texts above</td></tr>
+    <tr><td><code>ops.plan</code> (<code>ops</code> with <code>restart</code>), <code>release.story</code></td><td>The task manager</td><td><code>&lt;role&gt; may not do this</code>; <code>operation 1: restart is true or false.</code>; on a Quick release <code>1.8.0 is Quick: it has no release operations.</code></td></tr>
     <tr><td>Role commands (task.*, qaqc.*, ops.*, roadmap.set, release.*, ...)</td><td>The persona of the role (<code>docs/api.html</code>)</td><td><code>&lt;role&gt; may not do this</code></td></tr>
     <tr><td><code>lead.message</code>, <code>lead.list</code></td><td>A project's R&amp;D thread (its session token)</td><td><code>Only a project's R&amp;D thread sends a message to a Lead room.</code></td></tr>
     <tr><td><code>lead.approve</code>, Edit then approve, <code>lead.reject</code></td><td>The owner only, on the page or with jo from a terminal they opened</td><td>Agents: <code>Only the owner approves a message to a Lead room.</code>; Main agent, main orch, tokenless from an agent's process: <code>Only the owner can decide an R&amp;D message, on the page.</code></td></tr>
     <tr><td>Any write</td><td>An agent token, 127.0.0.1, the Tailscale range; from a browser only the orch page's own Origin</td><td>403 <code>read only from this network</code>; 403 <code>Writes come only from the orch page itself.</code>; an unknown token: 401 <code>unknown agent token</code></td></tr>
   </table>
-  <p>Project commands: chat.send, engine.start|pause|done, roadmap.set, release.start|update|story|stage|git|drop, todo.set|mark,
+  <p>Project commands: chat.send, engine.start|pause|done, roadmap.set, release.start|update|story|stage|git|drop|mode|retry, todo.set|mark,
   thread.post, remark.resolve, question.answer|withdraw, room.join|say|leave|close, setup.done|reopen, rnd.* (new, send,
-  rename, pin, order, folder.*, move, stop, delete), tts.set, task.add|update|reject|remark, later.add, qaqc.plan|verdict,
+  rename, pin, order, folder.*, move, stop, delete), tts.set, task.add|update|reject|remark|done, later.add, qaqc.plan|verdict,
   ops.plan|done|fail, bug.confirm, escalation.close, agent.spawn|retry, lead.message|list|approve|reject, attach, ownerTest.run|show|list|log; settings.show and settings.set are answered in every
   scope. Home commands: project.*, settings.show|set, rnd.*, tts.set, todo.*; <code>lead.*</code> and <code>release.drop</code> at home are refused with the
   texts above (R&amp;D messages and releases live in a project); every <code>ownerTest.*</code> at home gets <code>jo owner-test is a project command.</code> <code>jo story facts</code> prints <code>questions_to_owner</code> and

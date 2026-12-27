@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.7.2 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.7.2 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>fa6a77f02</code> · checked 2026-12-28 on <code>git archive fa6a77f02</code> · owner-test run OT6 at nice 0 (OT5 stopped by an orch restart) · load 150 to 390</p>
+
+  <iframe class="video" title="Video: 1.7.2 QAQC behaviour" src="assets/behaviour.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Behaviour result: pass, 0 real failures, 1 docs finding">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.7.2 behaviour: pass (0 real failures)</text>
+    <rect x="20" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="32" y="80" fill="#f2e9dc" font-size="15">T1 gate</text><text x="32" y="106" fill="#b8f2c4" font-size="12">3 of 3 runs, 709 tests</text>
+    <rect x="175" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="187" y="80" fill="#f2e9dc" font-size="15">R1 tests</text><text x="187" y="106" fill="#b8f2c4" font-size="12">19/19; 3 fail on 1.7.1</text>
+    <rect x="330" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="342" y="80" fill="#f2e9dc" font-size="15">V1 DOC O1</text><text x="342" y="106" fill="#b8f2c4" font-size="12">all pass</text>
+    <rect x="485" y="52" width="140" height="80" rx="10" fill="#3a331d"/><text x="497" y="80" fill="#f2e9dc" font-size="15">To later</text><text x="497" y="106" fill="#f2e2b8" font-size="12">1 docs</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th><th>Checks</th></tr>
+    <tr><td>behaviour</td><td>pass</td><td>0</td><td>1 (docs)</td><td>17: 16 pass, 1 docs finding</td></tr>
+  </table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Row</th><th>How</th></tr>
+    <tr><td>T1</td><td><code>jo owner-test run gate.sh</code> (OT6): whole <code>npm test</code> 3 times in the run's clean archive at nice 0, then test/qaqc-mode and test/answer-rules 3 times each. test/quick-release.test.mjs and test/settings-routing.test.mjs also run 3 times each in the agent session on <code>git archive fa6a77f02</code>.</td></tr>
+    <tr><td>R1 tests</td><td>Mutation: a copy of the build with lib/commands.mjs and lib/projects.mjs from 98d1f4d71 (1.7.1); only test/qaqc-mode.test.mjs run on build and mutant. The test drives a real scratch engine with real R&amp;D and Setup Agent tokens over HTTP (root URL and /p/&lt;id&gt;). The R1 and R2 cells themselves are the security aspect's gate.</td></tr>
+    <tr><td>Code review</td><td><code>git show fa6a77f02 -- lib</code>: holdsMode() and the first line of apply(); readConfig() in lib/projects.mjs; a node probe of importProject() on build and mutant (/tmp/a533/p/big.mjs).</td></tr>
+    <tr><td>V1</td><td><code>git ls-tree</code> / <code>git cat-file -e</code> on fa6a77f02; grep for 1.7.2 over lib, bin, web, roles, skills, templates, test, docs.</td></tr>
+    <tr><td>DOC</td><td>docs/api.html rows of project.import, project.create, project.update, setup.done in the build.</td></tr>
+    <tr><td>O1</td><td>The note in the release document's &lt;pre&gt; against the O1 text in <code>jo show 1.7.2</code>, whitespace folded, compared as strings.</td></tr>
+    <tr><td>W1</td><td>Not probed on the live engine (by design); all grading on scratch engines of the build.</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>T1.a whole npm test, nice 0, 3 runs (OT6)</td><td>all pass except the known quick-release-in-runner item</td><td>run 1: 709 tests, 689 pass, 5 fail, 15 skip (load 391); run 2: 690 pass, 4 fail (load 147); run 3: 689 pass, 5 not ok (load 196). Every fail in test/quick-release.test.mjs (spawn EPERM / timed out inside the runner) except run 1's settings-routing:69</td><td>yes</td><td></td></tr>
+    <tr><td>T1.b quick-release outside the runner</td><td>passes</td><td>3 of 3 runs, 7 pass, 0 fail (agent session, build archive)</td><td>yes</td><td></td></tr>
+    <tr><td>T1.c settings-routing load fail re-run</td><td>passes alone</td><td>passed whole-suite runs 2 and 3 in OT6; alone 3 of 3 (2 pass, 0 fail). Known load flake (Product Knowledge, Tests row)</td><td>yes</td><td></td></tr>
+    <tr><td>T1.d changed test files, nice 0</td><td>pass 3 of 3</td><td>qaqc-mode 19/19 x3, answer-rules 13/13 x3</td><td>yes</td><td></td></tr>
+    <tr><td>T1.e leftovers after OT6</td><td>0 stand-ins, 0 test-run processes</td><td>0 processes under the OT6 run folder 5 s after its end</td><td>yes</td><td></td></tr>
+    <tr><td>T1.f nothing on ~/.orch or 4790/4791</td><td>no test reaches them</td><td>the runner's wall 1 (sandbox: loopback only, never 4790/4791, writes only in the run folder, no reads of ORCH_HOME) held every run; no run failed on a denied write to them</td><td>yes</td><td></td></tr>
+    <tr><td>R1.m new tests fail on 1.7.1 lib</td><td>R1 tests red on the old files</td><td>build 19/19; mutant 16 pass, 3 fail (R1 table, R1 mark off, R1 FIFO/over 1 MB)</td><td>yes</td><td></td></tr>
+    <tr><td>CR.1 holdsMode() and apply() order</td><td>owner text only when the call holds a mode; Setup Agent's own setup.done excluded; before the R&amp;D guard and unknown command</td><td>lib/commands.mjs:1405-1418 as the Decided rows say; no bug found</td><td>yes</td><td></td></tr>
+    <tr><td>CR.2 readConfig() (lib/projects.mjs:250)</td><td>a FIFO or device never blocks the engine</td><td>O_NONBLOCK open, fstat regular file, at most 1 MB; tested in R1 review case</td><td>yes</td><td></td></tr>
+    <tr><td>CR.3 owner import of a config over 1 MB</td><td>docs say what happens</td><td>importProject() drops every setting: see F1 below</td><td>finding</td><td>docs</td></tr>
+    <tr><td>V1.a package.json version</td><td>1.7.2, the only place</td><td>package.json "1.7.2"; other 1.7.2 hits are comments, test fixtures (status-file "Last: 1.7.2 shipped") and answer-rules V1</td><td>yes</td><td></td></tr>
+    <tr><td>V1.b release records in fa6a77f</td><td>1.7.2 index.html, assets/doc.css, assets/index.html; 1.7.1 qaqc/*; 1.7.1 what-happened.html and assets video</td><td>5 of 5 named files present; 1.7.1/qaqc: behaviour.html, security.html, assets/behaviour.html, assets/security.html (every file in the tree)</td><td>yes</td><td></td></tr>
+    <tr><td>V1.c known-gaps planning edits</td><td>in the commit</td><td>knowledge/known-gaps.html +2, knowledge/assets/known-gaps.html in fa6a77f; git status clean</td><td>yes</td><td></td></tr>
+    <tr><td>DOC.a project.import row</td><td>names R&amp;D and Setup Agent keys</td><td>"R&amp;D and Setup Agent keys included (outside the Setup Agent's own setup done) (1.7.2 R1)"</td><td>yes</td><td></td></tr>
+    <tr><td>DOC.b project.create, project.update, setup.done rows</td><td>same</td><td>all three carry the same words</td><td>yes</td><td></td></tr>
+    <tr><td>O1 restart note</td><td>release document text, word for word</td><td>identical strings (497 characters)</td><td>yes</td><td></td></tr>
+    <tr><td>W1 old engine until restart</td><td>graded on scratch engines only</td><td>done; live engine not probed</td><td>yes</td><td></td></tr>
+  </table>
+
+  <h2>Findings</h2>
+  <h3>F1 docs (minor): owner import of a config.json over 1 MB silently drops every setting</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>where</td><td>lib/projects.mjs:244-259 (importConfig via readConfig, CONFIG_MAX) used by importProject() at :269; docs/api.html project.import row</td></tr>
+    <tr><td>proof</td><td><code>node /tmp/a533/p/big.mjs &lt;tree&gt;</code>: importProject() of a folder whose config.json is {"major":3,"ship":"echo ship", pad}. Build: 39 bytes gives settings {"major":3,"ship":"echo ship"}; 1048615 bytes gives settings {}. Same probe on 1.7.1 lib: {"major":3,"ship":"echo ship"} for both.</td></tr>
+    <tr><td>expected</td><td>docs/api.html says what the owner's import does with an unreadable or over-1 MB config.json (the limit is the developer's, M1106; the product owner has the non-blocking confirm M1111).</td></tr>
+    <tr><td>actual</td><td>The docs name the limit only for R&amp;D keys ("an R&amp;D key still gets the R&amp;D refusal"); the owner's import then copies no setting, no repo, with no message.</td></tr>
+  </table>
+  <p>Graded docs, not data: the limit and its "cannot be read" reading are accepted by the task manager under the Decided row "Order against other refusals", and a project config.json is a few hundred bytes.</p>
+
+  <h2>Notes</h2>
+  <ul>
+    <li>OT5 (first gate run) was marked "stopped: orch stopped" at 04:21 when orch restarted, but 12 of its processes (gate.sh reparented to pid 1, 3 scratch engines, 5 stand-ins, a script/sh pair) kept running until QAQC ended them. 1.6.x runner behaviour, not a 1.7.2 row; posted in the thread for the next plan.</li>
+    <li>15 skips per whole run inside the runner is the runner norm (1.7.1 OT3: 15).</li>
+  </ul>
+</main>
+</body>
+</html>

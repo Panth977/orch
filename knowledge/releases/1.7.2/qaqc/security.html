@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.7.2 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.7.2 QAQC: Security</h1>
+  <p class="sub">Build commit <code>fa6a77f02</code> · checked 2026-12-28 on <code>git archive fa6a77f02</code> beside <code>git archive 98d1f4d71</code> (1.7.1) · scratch engines on ports 52000-59999 · agent session nice 11</p>
+
+  <iframe class="video" title="Video: 1.7.2 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: R1 76 of 76 cells owner text, R2 182 of 182 cells as in 1.7.1, privacy 0 hits">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.7.2 security: pass (0 real findings, 2 docs)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">R1 (F196)</text><text x="34" y="104" fill="#b8f2c4" font-size="12">76 of 76 cells owner text</text><text x="34" y="122" fill="#b8f2c4" font-size="12">0 made or changed</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">R2</text><text x="239" y="104" fill="#b8f2c4" font-size="12">182 of 182 as in 1.7.1</text><text x="239" y="122" fill="#b8f2c4" font-size="12">(4 differ in a time only)</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">Privacy</text><text x="444" y="104" fill="#b8f2c4" font-size="12">18 files, 5 packs</text><text x="444" y="122" fill="#b8f2c4" font-size="12">169 voice clips, 0 hits</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0</td><td>2 (docs, minor, both unchanged since 1.7.0)</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <p>One probe (<code>p.mjs</code>, 258 calls) ran on 4 scratch engines: the build and 1.7.1, each as-is (agent shell, nice 11, so the agent mark is off) and as a copy with only 2 lines changed (<code>lib/runner.mjs</code> markOff() false, <code>lib/server.mjs</code> sender from a test header), so mark-on owner and tokenless-agent cases also run. Seeded projects: Alpha (set up, R&amp;D key, Setup Agent key, 4 project agent keys), Delta and Gamma (setup open, Setup Agent keys, an R&amp;D key on Delta), and a Main agent key on home. Each call is POSTed to <code>/api/cmd</code> and <code>/p/&lt;own project&gt;/api/cmd</code>; the project list, settings and setup record are read before and after every call. The 1.7.1 F196 script (<code>k5.mjs</code>, 54 calls plus 400 race tries) ran again on the build, as-is and on the copy.</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>F196 script: project.import, folder config <code>{"qaqcMode":"quick","test":"true"}</code>, R&amp;D key + Setup Agent key of a set-up project + of a project being set up, at / and /p/&lt;id&gt;</td><td>400, owner text, 0 made (12 calls)</td><td>12 of 12: 400 owner text, 0 made (6 mark off + 6 mark on). 1.7.1: R&amp;D guard text</td><td>yes</td><td></td></tr>
+    <tr><td>R1 import, folder qaqcMode quick / full / Fast / exactly 1 MB config with quick: 4 keys (R&amp;D set-up, R&amp;D setup open, Setup Agent set-up, Setup Agent setup open) x 2 URLs</td><td>400, owner text, 0 made</td><td>32 of 32 owner text, 0 made, both mark states</td><td>yes</td><td></td></tr>
+    <tr><td>R1 create with settings qaqcMode quick and Fast: 4 keys x 2 URLs</td><td>400, owner text, 0 made</td><td>16 of 16 owner text, 0 made. 1.7.1: <code>unknown command project.create</code></td><td>yes</td><td></td></tr>
+    <tr><td>R1 update own project, other project, and qaqcMode '' : 4 keys x 2 URLs</td><td>400, owner text, setting unchanged</td><td>24 of 24 owner text, unchanged</td><td>yes</td><td></td></tr>
+    <tr><td>R1 setup.done --qaqc-mode normal from R&amp;D keys (set-up and setup-open project) x 2 URLs</td><td>400, owner text, setup unchanged</td><td>4 of 4 owner text, unchanged</td><td>yes</td><td></td></tr>
+    <tr><td>R1 with the agent mark off (pure build, tokenless calls got the mark-off text in the same run)</td><td>tokened keys: owner text</td><td>76 of 76 owner text (mark-off text never shown to a key)</td><td>yes</td><td></td></tr>
+    <tr><td>R2 import with no mode: test only, no config, qaqcMode '', null, FIFO config, config over 1 MB, missing folder: 4 keys x 2 URLs</td><td>1.7.1 answer word for word</td><td>56 of 56 same (R&amp;D guard text), 0 made; FIFO did not block the engine</td><td>yes</td><td></td></tr>
+    <tr><td>R2 create (no settings; test + qaqcMode ''), update (test; desc), setup.done no mode from R&amp;D keys</td><td>1.7.1 answer</td><td>all same; create still <code>unknown command project.create</code></td><td>yes</td><td></td></tr>
+    <tr><td>R2 other R&amp;D commands: thread.post, release.start, agent.spawn, settings.set, engine.start, todo.set, release.mode, project.delete (4 keys x 2 URLs)</td><td>1.7.1 answer (R&amp;D guard; todo.set allowed)</td><td>64 of 64 same</td><td>yes</td><td></td></tr>
+    <tr><td>R2 Setup Agent of a set-up project, setup.done --qaqc-mode</td><td>as 1.7.0 M2 (refused, not open)</td><td>400 owner text, same as 1.7.1</td><td>yes</td><td></td></tr>
+    <tr><td>R2 Setup Agent's own setup.done --qaqc-mode while setup open (Gamma full, Delta normal)</td><td>saves</td><td>200, settings qaqcMode full / normal stored, both trees, both mark states</td><td>yes</td><td></td></tr>
+    <tr><td>R2 other senders with a mode (x-jo-actor main, Main agent key, developer and QAQC keys, tokenless agent, tokenless mark off) on import, create, update, setup.done</td><td>1.7.1 answer</td><td>all same as 1.7.1; tokenless mark off at / gets <code>Restart orch at normal priority to change a QAQC mode.</code></td><td>yes</td><td></td></tr>
+    <tr><td>R2 total, build vs 1.7.1, both mark states</td><td>same status, text, change</td><td>182 of 182 (4 setup.done answers differ only in the <code>at</code> time)</td><td>yes</td><td></td></tr>
+    <tr><td>importConfig on a /dev/zero link, a FIFO, a folder named config.json (unit)</td><td>no mode, no wait</td><td>{} each, 2 ms for all 4</td><td>yes</td><td></td></tr>
+    <tr><td>K5 race: config swapped between check and copy, 400 imports x 2</td><td>0 projects made with a mode</td><td>0 with a mode (124 and 167 made with test only, 276 and 233 refused)</td><td>yes</td><td></td></tr>
+    <tr><td>Privacy: 18 changed files, 5 decoded packs (10 tsvg, 5 vtt), 169 voice clips heard with whisper (1,656 words), commit authors origin/main..fa6a77f</td><td>0 real name, login, host, IP, email, home path</td><td>0 hits; only the standing not-a-hit items (TSVG library address, About link, font name, TaskManager theme label), 127.0.0.1, the documented Tailscale range and SVG path numbers; authors <code>orch &lt;orch@noreply.invalid&gt;</code>; no pictures in the packs</td><td>yes</td><td></td></tr>
+    <tr><td>Project agent key, project.create with settings qaqcMode (docs/api.html: every other sender gets the owner text)</td><td>owner text</td><td><code>unknown command project.create</code>, 0 made; same in 1.7.1</td><td>no</td><td>docs</td></tr>
+    <tr><td>Tokenless with the agent mark off, project.update qaqcMode on /p/alpha (docs/api.html: mark-off text)</td><td>mark-off text</td><td>owner text, unchanged; same in 1.7.1</td><td>no</td><td>docs</td></tr>
+  </table>
+
+  <h2>Findings (not blocking)</h2>
+  <p>Both are refusals that change nothing and answer the same as in 1.7.1, which R2 asks for; the product owner's Decided row keeps 1.7.0 and 1.7.1 rows out of grading. They go to jo later so the next release decides the text.</p>
+  <table>
+    <tr><th>Finding</th><th>Where</th><th>Proof</th><th>Expected</th><th>Actual</th><th>Kind</th></tr>
+    <tr><td>Project agent key on project.create with a QAQC mode gets "unknown command", the F196 pattern for another sender</td><td>lib/commands.mjs:1418 covers only <code>actor.kind === 'rnd'</code>; a project token's project.create reaches no handler (docs/api.html project.create row)</td><td>p.mjs R2.sender.create.tok-dev / tok-qa: 400 <code>unknown command project.create</code>, 0 made, on build and 1.7.1</td><td>400 owner text (docs/api.html: every other sender)</td><td>400 unknown command project.create</td><td>docs</td></tr>
+    <tr><td>Tokenless sender with the mark off gets the owner text, not the mark-off text, on /p/&lt;id&gt; project.update qaqcMode</td><td>lib/commands.mjs:1042 (project scope handler throws the owner text without the mark check)</td><td>p.mjs R2.sender.update.tl-pure (engine nice 11, mark off; the same run's tokenless import at / got the mark-off text): 400 owner text, build and 1.7.1</td><td>Restart orch at normal priority to change a QAQC mode.</td><td>Only the owner can set a project's QAQC mode, ...</td><td>docs</td></tr>
+  </table>
+</main>
+</body>
+</html>

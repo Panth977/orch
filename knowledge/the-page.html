@@ -10,9 +10,9 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.6.3</p>
+  <p class="sub">Orch · The page · as of 1.7.2</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
-  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings with the Owner-test runner, install and offline, the drawing editor; then in short.</p>
+  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, Settings &gt; QAQC, the QAQC mode chip with its Change dialog, the TEST group and test view, the stopped banner, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings with the Owner-test runner, install and offline, the drawing editor; then in short.</p>
 
   <h2>Summary</h2>
   <table>
@@ -21,10 +21,13 @@
     <tr><td>Look</td><td>"Refined dark": 14 colour tokens on <code>:root</code>, the system font, type sizes 12 / 13 / 14 / 16 / 20 px (a Target), radii 6 / 10 / 14 / 50%, space on a 4 px grid.</td><td><code>web/app.css</code></td></tr>
     <tr><td>Top bar</td><td>One sticky 48 px bar per view: menu, breadcrumb, view actions ("Files N" where a rail draws).</td><td><code>web/index.html</code>, <code>web/app.js</code></td></tr>
     <tr><td>Sidebar</td><td>Fixed order: project row, Lead room (or Setup Agent), R&amp;D, Releases, Memory, Knowledge, Activity, Settings. 260 px from 820 px, a drawer below (inert while closed).</td><td><code>web/app.js</code>, <code>web/app.css</code></td></tr>
-    <tr><td>Releases group</td><td>No colour bar. One row per minor ("1.3.x") newest first, its chip the chip of its last patch; v rows inside (v0, v1, ...) with Release document, Thread, DEV, QAQC, DEPLOY. The minor label opens the newest release document.</td><td><code>web/app.js</code>, <code>localStorage</code> <code>orch.groups.&lt;project&gt;</code></td></tr>
-    <tr><td>Status badge</td><td>On every project logo: amber waiting, green running, grey paused; "99+"; pulses once when waiting goes up.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>Releases group</td><td>No colour bar. One row per minor ("1.3.x") newest first, its chip the chip of its last patch; v rows inside (v0, v1, ...) with Release document, Thread, DEV, then by the release's QAQC mode: QAQC (two rows in Full, one in Normal) and DEPLOY, or for Quick a TEST group in their place. The minor label opens the newest release document.</td><td><code>web/app.js</code>, <code>localStorage</code> <code>orch.groups.&lt;project&gt;</code></td></tr>
+    <tr><td>Status badge</td><td>On every project logo: amber waiting (the number of things that need the owner: the project's <code>needs</code> list, the same list that rings the bell and fills <code>jo status</code>), green running, grey paused; "99+"; pulses once when waiting goes up.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Switcher</td><td>Home's order: Starred, a divider "Others", the rest. Starring puts a project at the end of Starred, unstarring first in Others.</td><td><code>web/app.js</code>, <code>lib/projects.mjs</code></td></tr>
-    <tr><td>Settings &gt; Engine</td><td>First section of a project's Settings: state line, Pause engine / Start engine, one row per running agent.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>Settings &gt; Engine</td><td>First section of a project's Settings (order: Engine, Major, QAQC, Ship, Knowledge, Commit): state line, Pause engine / Start engine, one row per running agent.</td><td><code>web/app.js</code></td></tr>
+    <tr><td>Settings &gt; QAQC</td><td>Third section, after Major: three mode cards (Quick, Normal, Full; Quick locked without a test command) and the Test command field with its own Save. <a href="#qaqc-section">Below</a>.</td><td><code>qaqcSection</code>, <code>qaqcFields</code> in <code>web/app.js</code>; <code>settings.qaqcMode</code>, <code>settings.test</code></td></tr>
+    <tr><td>QAQC mode chip</td><td>In the head of <code>#/r/&lt;v&gt;/doc</code>: "QAQC: Normal", "QAQC: Full · touches logins", "QAQC: not set (default Normal)", "QAQC: Full · before modes"; a Change button and dialog for the owner in queued and planning. <a href="#qaqc-mode">Below</a>.</td><td><code>qmodeChip</code>, <code>openQmode</code> in <code>web/app.js</code>; <code>releases[].qaqcMode</code></td></tr>
+    <tr><td>TEST group, test view, stopped banner</td><td>A Quick release has a TEST group (one row "Test command" and its chip) and <code>#/r/&lt;v&gt;/test</code>, one line per try with its log chip; a stopped Quick release has a banner with Try again and Drop release. <a href="#test-view">Below</a>.</td><td><code>testGroup</code>, <code>testView</code>, <code>stoppedBanner</code> in <code>web/app.js</code>; <code>releases[].tests</code>, <code>stopped</code></td></tr>
     <tr><td>Running count</td><td>Agents with a live session plus agents waiting for the owner in the room; one rule, the same number in 6 places.</td><td><code>running()</code> in <code>web/app.js</code>, <code>lib/engine.mjs</code></td></tr>
     <tr><td>Threads and rail</td><td>A 320 px right rail (Files, People or Agent, Progress) from 1280 px on rooms, R&amp;D threads, release threads, agent and task views; a sheet below.</td><td><code>web/app.js</code>, <code>web/files.js</code></td></tr>
     <tr><td>Files</td><td>Every attachment, and every page or video an agent puts in a message (R&amp;D answer, <code>VIDEO:</code> line, form video), is a 48 px chip; it opens in a lightbox that steps through every file of the thread, oldest first, by arrows, keys or swipe. Pages and video pages opened once open offline (up to 64 MB).</td><td><code>web/files.js</code> (<code>window.orchFiles</code>), <code>web/files.css</code></td></tr>
@@ -34,17 +37,17 @@
     <tr><td>Lead's thumbs-up</td><td>The lead takes a feature or bug with a thumbs-up mark under the owner's message (an SVG, "Lead: taken"), not a "Feature noted." text.</td><td><code>web/app.js</code>, <code>reactions</code> in <code>/api/state</code></td></tr>
     <tr><td>No autofill pop-up</td><td>Every text box carries the six no-autofill attributes, <code>web/draw.html</code> included.</td><td><code>web/*.js</code>, <code>web/*.html</code></td></tr>
     <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1; the checkbox tick in <code>--accent-ink</code>.</td><td><code>web/app.css</code></td></tr>
-    <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (19 orch-wide settings, the last section the Owner-test runner); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Home, Settings, install, offline</td><td>Home projects (the project form with QAQC mode and Test command) and Main agent; home Settings (no new section in 1.7.x; 19 orch-wide settings, the last section the Owner-test runner); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Setup gate</td><td>While a project's setup is open: the Setup Agent row in the Lead room's place, <code>#/chat</code> opens <code>#/setup</code>, the home card's second pill "needs setup", the switcher "Setting up"; a feature or bug to the lead is refused with one text.</td><td><code>fresh()</code> and <code>card()</code> in <code>web/app.js</code>, <code>setupOpen</code> in <code>/api/state</code></td></tr>
     <tr><td>Drop release</td><td>A "Drop release" button in the head of <code>#/r/&lt;v&gt;/doc</code> for a release from queued to knowledge; a dialog (a sheet under 820 px) asks why, then sends <code>release.drop</code>. Owner only; drawn only on a 1.4.0 <code>lib/</code> or later (<code>releaseDrop</code>).</td><td><code>openDrop</code> in <code>web/app.js</code>, <code>web/app.css</code>, <code>releaseDrop</code> in <code>/api/state</code></td></tr>
     <tr><td>A dropped release</td><td>DROPPED chip, muted title, a grey banner in its document head, one grey dock line, its agents "stopped"; left out of the roadmap head, the home card, the switcher and the badge.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Settings &gt; Major</td><td>Editable with no release, read only while a release is open, higher only with a confirm once every release is achieved, patched or dropped; the next release is N.0.0.</td><td><code>openMajor</code>, <code>nextVersion</code> in <code>web/app.js</code></td></tr>
-    <tr><td>QAQC views</td><td>For a release from 1.5.0 on, the QAQC group and <code>#/r/&lt;v&gt;/qaqc</code> hold two aspects, behaviour and security (<code>/q/behaviour</code>, <code>/q/security</code>); older releases keep the aspects they ran. An aspect card counts only real failures (broken, data, security): <code>realFail = f.real !== false</code>, so a cosmetic, tidiness, docs, target or repeat finding is not a failure there, and an older payload without <code>real</code> counts every failure. The <code>jo later</code> items QAQC files and the thread lines about them are drawn as any later item and thread line; there is no new view. The team legend and the QAQC section state the same rule (since 1.6.0, <a href="#qaqc-texts">below</a>).</td><td><code>web/app.js</code> (aspect card, <code>realFail</code>)</td></tr>
+    <tr><td>QAQC views</td><td>The QAQC group and <code>#/r/&lt;v&gt;/qaqc</code> hold the aspects of the release's mode: Full (and every release from before modes) two, behaviour and security (<code>/q/behaviour</code>, <code>/q/security</code>); Normal one, behaviour; Quick none (no QAQC group). Releases from before 1.5.0 keep the aspects they ran. An aspect card counts only real failures (broken, data, security): <code>realFail = f.real !== false</code>, so a cosmetic, tidiness, docs, target or repeat finding is not a failure there, and an older payload without <code>real</code> counts every failure. The <code>jo later</code> items QAQC files and the thread lines about them are drawn as any later item and thread line; there is no new view. The team legend and the QAQC section state the same rule (since 1.6.0, <a href="#qaqc-texts">below</a>).</td><td><code>web/app.js</code> (aspect card, <code>realFail</code>)</td></tr>
     <tr><td>Owner-test runner</td><td>The 7th and last home Settings section: one switch, Off by default, that lets QAQC run its owner-only test scripts itself (<code>jo owner-test</code>); owner only, a confirm dialog to turn it on; the last 5 runs over every project, live. <a href="#owner-tests">Below</a>.</td><td><code>web/settings.js</code>, <code>web/app.js</code>; <code>ownerTestRunner</code>, <code>ownerTestRuns</code> in home <code>/api/state</code></td></tr>
     <tr><td>Owner test line</td><td>Each started owner-test run ends with one plain orch line in its release thread, "Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s."; no new view, rail entry or file chip.</td><td>Release thread <code>#/r/&lt;v&gt;/thread</code></td></tr>
   </table>
 
-  <h3>What 1.2.x to 1.6.3 added</h3>
+  <h3>What 1.2.x to 1.7.2 added</h3>
   <table>
     <tr><th>Release</th><th>On the page</th></tr>
     <tr><td>1.2.0</td><td>The redesign: tokens, one top bar, the sidebar order, the badge, the switcher divider, Settings &gt; Engine, the right rail, file chips and the lightbox, the form card, the R&amp;D approval card, motion.</td></tr>
@@ -60,6 +63,7 @@
     <tr><td>1.4.0</td><td>"Drop a release and a new major" (owner C137): the Drop release button and dialog, the dropped look everywhere, Settings &gt; Major with its states and confirm, "N more planned" with the real major and without dropped numbers (<code>web/app.js</code>, <code>web/app.css</code>; <code>web/settings.js</code> unchanged, Major lives in the project form). Pinned by <code>test/page-drop.test.mjs</code> (23 cases) and <code>test/releases-group.test.mjs</code>.</td></tr>
     <tr><td>1.5.0</td><td>"QAQC grades only real failures" (owner C95): the QAQC aspect card counts only real failures (<code>realFail</code> in <code>web/app.js</code>); new releases show two aspects, behaviour and security. Nothing else on the page changed.</td></tr>
     <tr><td>1.6.0 to 1.6.3</td><td>"Owner-test runner" with its patches, achieved at 1.6.3: home Settings &gt; Owner-test runner (switch, confirm dialog, limits line, last runs) in <code>web/settings.js</code>; the release thread's "Owner test OT..." line; the corrected team legend and QAQC section texts (1.5.0 later L1) in <code>web/app.js</code>. <code>web/app.css</code> unchanged; 1.6.1 to 1.6.3 changed no page text. Pinned by <code>test/page-owner-test.test.mjs</code> (14 cases) and <code>test/home-settings.test.mjs</code> (seven sections, 19 keys).</td></tr>
+    <tr><td>1.7.0 to 1.7.2</td><td>"QAQC modes and a status file" with its patches, achieved at 1.7.2: project Settings &gt; QAQC (cards and Test command), the QAQC mode chip and Change dialog, the sidebar per mode (TEST group for Quick), the test view <code>#/r/&lt;v&gt;/test</code>, the stopped banner with Try again, the amber count from the <code>needs</code> list, QAQC mode and Test command in the home project form (<code>web/app.js</code>, <code>web/app.css</code>; home Settings in <code>web/settings.js</code> unchanged). 1.7.1 made the Change dialog cards plain and fixed the Settings order (Engine, Major, QAQC, Ship, Knowledge, Commit); 1.7.2 changed no page text. Pinned by <code>test/page-qaqc-mode.test.mjs</code> (24 cases). The status file is not on the page.</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -92,13 +96,17 @@
     <tr><td><code>cids</code></td><td>The send ids (<code>cid</code>) of stored messages</td><td>Hides an outbox row only when its own send is stored: one row per frame</td></tr>
     <tr><td>Chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code></td><td>The lead's thumbs-up mark under the owner's message</td></tr>
     <tr><td>Chat item <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code></td><td>Where an owner message went</td><td>"To Developer A187", "To Product owner A51 · added to its request", the rerouted line</td></tr>
-    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."; a refused drop or major shows "Restart orch at normal priority to drop a release or set a new major."; the Owner-test runner switch is disabled with "Restart orch at normal priority to use the owner-test runner."</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."; a refused drop or major shows "Restart orch at normal priority to drop a release or set a new major."; the Owner-test runner switch is disabled with "Restart orch at normal priority to use the owner-test runner."; the QAQC cards, Change and Try again are disabled with "Restart orch at normal priority to change a QAQC mode." / "Restart orch at normal priority to retry a stopped release." (the Test command can still be saved)</td></tr>
     <tr><td><code>releaseDrop</code></td><td><code>true</code> at the top level beside <code>setupOpen</code>, only from a 1.4.0 <code>lib/</code></td><td>Draws "Drop release" and lets Settings &gt; Major move; absent (an older engine): no Drop control, Major reads "Fixed once a release exists"</td></tr>
     <tr><td>Release <code>stage: 'dropped'</code>, <code>dropped: { at, why, stage }</code></td><td>A dropped release: when (ISO), the reason, the stage it was in</td><td>The DROPPED chip, the doc head banner in browser time, the dock line</td></tr>
     <tr><td><code>setupOpen</code>, <code>running</code></td><td>Setup open; the running count</td><td>The setup gate; the badge and Settings &gt; Engine</td></tr>
     <tr><td><code>ownerTestRunner</code> (home)</td><td><code>true</code>, only from a 1.6.0 <code>lib/</code> or later</td><td>Enables the Owner-test runner switch; absent: the switch is disabled with "Restart orch to use the owner-test runner."</td></tr>
     <tr><td><code>ownerTestRuns</code> (home)</td><td>The last 5 runs over every project, newest first: <code>{ id, project, projectName, release, aspect, script, state, exit, queuedAt, startedAt, endedAt, timeoutMin }</code></td><td>The Last runs list; the page reads every field but <code>aspect</code> and <code>timeoutMin</code> (it also accepts <code>project</code> as <code>{ id, name }</code>); absent: no list</td></tr>
     <tr><td><code>orch.settings.ownerTests</code> (home)</td><td><code>'on'</code> or <code>'off'</code> (default)</td><td>The switch's side</td></tr>
+    <tr><td><code>qaqcModes</code></td><td><code>true</code> at the top level of every <code>/api/state</code> (home and project), only from a 1.7.0 <code>lib/</code> or later</td><td>Draws the mode chip, Change, the TEST group and enables Settings &gt; QAQC; absent: none of them, Settings &gt; QAQC disabled with "Restart orch to use QAQC modes.", the amber count as before</td></tr>
+    <tr><td><code>needs</code> (project), <code>projects[].needs</code> (home)</td><td><code>[{ id, kind, text, since, release }]</code>, kind <code>form</code>, <code>talk</code>, <code>rd</code>, <code>restart</code> or <code>stopped</code></td><td>The amber count: <code>needs.length</code> for the own project, <code>projects[].needs.length</code> on home</td></tr>
+    <tr><td><code>settings.qaqcMode</code>, <code>settings.test</code>; home <code>projects[].qaqcMode</code></td><td>The project default mode (absent = normal) and the test command</td><td>Settings &gt; QAQC, the home project form, "(default Normal)" on the chip</td></tr>
+    <tr><td>Release <code>qaqcMode</code>, <code>stopped</code>, <code>tests</code></td><td><code>{ mode, why, risks, by, at }</code> (absent for releases from before modes); <code>{ at, why, tries }</code>; <code>[{ n, exit, ms, at, log }]</code></td><td>The chip and its title, the stopped banner, the TEST chip and the test view</td></tr>
   </table>
 
   <h3>Times, the owner, names</h3>
@@ -170,9 +178,9 @@
     <tr><td>Project</td><td><code>#/r/&lt;v&gt;/thread</code></td><td>A release thread</td><td>Yes</td></tr>
     <tr><td>Project</td><td><code>#/r/&lt;v&gt;/t/&lt;T&gt;</code></td><td>A task view</td><td>Yes</td></tr>
     <tr><td>Project</td><td><code>#/a/&lt;agent&gt;</code></td><td>An agent view</td><td>Yes</td></tr>
-    <tr><td>Project</td><td><code>#/r/&lt;v&gt;/doc</code>, <code>/tasks</code>, <code>/qaqc</code>, <code>/q/&lt;aspect&gt;</code>, <code>/deploy</code></td><td>Release document, DEV, QAQC, an aspect, DEPLOY</td><td>No</td></tr>
+    <tr><td>Project</td><td><code>#/r/&lt;v&gt;/doc</code>, <code>/tasks</code>, <code>/qaqc</code>, <code>/q/&lt;aspect&gt;</code>, <code>/deploy</code>, <code>/test</code></td><td>Release document, DEV, QAQC, an aspect, DEPLOY, the test view (Quick)</td><td>No</td></tr>
     <tr><td>Project</td><td><code>#/k/&lt;path&gt;</code>, <code>#/m/&lt;persona&gt;</code>, <code>#/activity</code></td><td>Product Knowledge, a persona's memory, events</td><td>No</td></tr>
-    <tr><td>Project</td><td><code>#/settings</code></td><td>Engine, then Major, Commit, Ship, Knowledge</td><td>No</td></tr>
+    <tr><td>Project</td><td><code>#/settings</code></td><td>Engine, Major, QAQC, Ship, Knowledge, Commit</td><td>No</td></tr>
     <tr><td>Both</td><td><code>#/tts</code> (old link)</td><td>Opens home <code>/#/settings/voice</code></td><td>No</td></tr>
     <tr><td>Demo</td><td><code>/demo/</code></td><td>The project page on made-up data</td><td>As above</td></tr>
   </table>
@@ -193,10 +201,11 @@
     <tr><td>2</td><td>Lead room</td><td><code>#/chat</code></td><td>Unread: Lead room messages from anyone but the owner newer than the newest the owner saw on this device (<code>localStorage</code> <code>orch.seen.&lt;project&gt;</code>, no server state); 0 on first visit, reset on opening, "99+" over 99, a muted chip; join and leave lines not counted. The warn mark while an agent waits stays. Open questions are in the logo badge, not here.</td></tr>
     <tr><td>2</td><td>Setup Agent row</td><td><code>#/setup</code>, in the Lead room's place while setup is open</td><td>Same unread rule; becomes the Lead room once setup is done, back after <code>jo setup reopen</code></td></tr>
     <tr><td>3</td><td>R&amp;D group</td><td>One row per R&amp;D thread (<code>#/rnd/&lt;thread&gt;</code>), starred first; last row "New R&amp;D thread"</td><td>Amber count of the thread's waiting R&amp;D messages; a starred row's star sits at its right end, the title cut with an ellipsis before it</td></tr>
-    <tr><td>4</td><td>Releases group</td><td>Head "Releases", "roadmap N of M"; one row per minor, a v row per release inside it: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, QAQC, DEPLOY; "N more planned · &lt;version&gt;"</td><td>Chips per row, thread count; see <a href="#releases-group">The Releases group</a>; none (or only dropped ones): "No release yet"</td></tr>
+    <tr><td>4</td><td>Releases group</td><td>Head "Releases", "roadmap N of M"; one row per minor, a v row per release inside it: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, then QAQC and DEPLOY, or TEST for a Quick release; "N more planned · &lt;version&gt;"</td><td>Chips per row, thread count; see <a href="#releases-group">The Releases group</a>; none (or only dropped ones): "No release yet"</td></tr>
     <tr><td>4a</td><td>DEV group</td><td>One row per task, <code>/t/&lt;T&gt;</code></td><td>done / total; open while building</td></tr>
-    <tr><td>4b</td><td>QAQC group</td><td>One row per aspect, <code>/q/&lt;aspect&gt;</code>; from 1.5.0 two rows, behaviour and security</td><td>done / total; open while building</td></tr>
-    <tr><td>4c</td><td>DEPLOY group</td><td>Name opens <code>#/r/&lt;v&gt;/deploy</code>; one row per operation ("O1 Restart due"), a click scrolls to it and highlights it 2 s</td><td>done / total; chips todo, running, done, failed; none: "0/0" and "No operations planned"; collapsed until the deploy stage</td></tr>
+    <tr><td>4b</td><td>QAQC group</td><td>One row per aspect of the release's mode, <code>/q/&lt;aspect&gt;</code>: Full or before modes two rows, behaviour and security; Normal one row, behaviour; Quick no QAQC group</td><td>done / total; open while building</td></tr>
+    <tr><td>4c</td><td>DEPLOY group</td><td>Name opens <code>#/r/&lt;v&gt;/deploy</code>; one row per operation ("O1 Restart due"), a click scrolls to it and highlights it 2 s</td><td>done / total; chips todo, running, done, failed; none: "0/0" and "No operations planned"; collapsed until the deploy stage; a Quick release has no DEPLOY group</td></tr>
+    <tr><td>4d</td><td>TEST group (Quick only)</td><td>One row "Test command", <code>#/r/&lt;v&gt;/test</code> (a Quick release's DEV holds only T1)</td><td>The TEST chip: "not yet", "running", "passed", "failed 2 of 3", "stopped" (<a href="#test-view">below</a>)</td></tr>
     <tr><td>5</td><td>Memory group</td><td>One row per persona, <code>#/m/&lt;persona&gt;</code></td><td>Collapsed by default; hidden when there are no memory files</td></tr>
     <tr><td>6</td><td>Knowledge</td><td><code>#/k/</code> opens <code>knowledge/index.html</code></td><td>No index: a page "No Product Knowledge yet"</td></tr>
     <tr><td>7</td><td>Activity</td><td><code>#/activity</code></td><td>-</td></tr>
@@ -212,7 +221,7 @@
   <table>
     <tr><th>Row</th><th>Shows</th><th>A click</th></tr>
     <tr><td>Minor row, one per MAJOR.MINOR, newest first</td><td>Chevron, bold "1.3.x", the title of its .0 release ("One Send and live agents"), and the chip of its newest release (its last patch). A failed release being patched shows the patch's chip (BUILDING), never a red PATCHED. A minor with only its .0 still gets a row, with v0 inside.</td><td>The label opens the newest release document (<code>#/r/1.3.3/doc</code>); the chevron only opens or closes</td></tr>
-    <tr><td>v row inside, newest first</td><td>Bold "v3", the muted title, its own chip (a dropped release: "DROPPED" in <code>--muted</code> on <code>--raised</code>, the title muted, never open by default; a minor whose newest release is dropped takes that chip); the accessible name and title are whole ("1.3.3 Patch of 1.3.2"); inside: Release document, Thread (count), DEV, QAQC, DEPLOY</td><td>The label opens <code>#/r/&lt;id&gt;/doc</code>; the chevron only opens or closes</td></tr>
+    <tr><td>v row inside, newest first</td><td>Bold "v3", the muted title, its own chip (a dropped release: "DROPPED" in <code>--muted</code> on <code>--raised</code>, the title muted, never open by default; a minor whose newest release is dropped takes that chip); the accessible name and title are whole ("1.3.3 Patch of 1.3.2"); inside: Release document, Thread (count), DEV, QAQC, DEPLOY (by mode: Normal one QAQC row; Quick DEV with T1 and TEST, no QAQC, no DEPLOY)</td><td>The label opens <code>#/r/&lt;id&gt;/doc</code>; the chevron only opens or closes</td></tr>
     <tr><td>Under 820 px</td><td>Every minor and v row at least 44 px tall</td><td>Same</td></tr>
   </table>
   <table>
@@ -229,15 +238,15 @@
     <tr><th>Nothing open</th><th>A patch building</th><th>The owner opened an older minor</th></tr>
     <tr>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
-        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 7 of 8</span></div>
-        <div>v <b>1.6.x</b> <span style="color:#8a94a2">Owner-test runner</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="padding-left:14px">&gt; <b>v3</b> <span style="color:#8a94a2">Patch of 1.6.2</span></div>
-        <div style="padding-left:14px">&gt; <b>v2</b> <span style="color:#8a94a2">Patch of 1.6.1</span></div>
-        <div style="padding-left:14px">&gt; <b>v1</b> <span style="color:#8a94a2">Patch of 1.6.0</span></div>
-        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">Owner-test runner</span></div>
+        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 8 of 9</span></div>
+        <div>v <b>1.7.x</b> <span style="color:#8a94a2">QAQC modes and a...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div style="padding-left:14px">&gt; <b>v2</b> <span style="color:#8a94a2">Patch of 1.7.1</span></div>
+        <div style="padding-left:14px">&gt; <b>v1</b> <span style="color:#8a94a2">Patch of 1.7.0</span></div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">QAQC modes and a status file</span></div>
+        <div>&gt; <b>1.6.x</b> <span style="color:#8a94a2">Owner-test runner</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
         <div>&gt; <b>1.5.x</b> <span style="color:#8a94a2">QAQC grades only...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
         <div>&gt; <b>1.4.x</b> <span style="color:#8a94a2">Drop a release...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="color:#8a94a2">1 more planned · 1.7.0</div>
+        <div style="color:#8a94a2">1 more planned · 1.8.0</div>
       </div></td>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
         <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 1 of 2</span></div>
@@ -273,7 +282,7 @@
     <tr><td>Running with 0 agents, off, setting up</td><td>None</td><td>-</td><td colspan="4">No badge</td></tr>
     <tr><td>Offline</td><td>Last known state, greyed</td><td>Ends "as of 17:42"</td><td colspan="4">Same everywhere</td></tr>
   </table>
-  <p>Waiting = open questions + agents waiting in the room + waiting R&amp;D messages. Running: see the running count below. Over 99
+  <p>Waiting = the project's <code>needs</code> list (since 1.7.0): open forms to the owner (Q), agents waiting for the owner in a room (A), R&amp;D messages waiting for Approve or Reject (RM), a restart due (O, an operation marked <code>"restart": true</code> done after the running engine started; cleared at the next start) and a stopped Quick release. The same list rings the bell (a form or talk as before; an R&amp;D message, a restart due and a stopped release at once, then every <code>bellEveryMin</code> while it lasts) and fills <code>jo status</code>; release opened, started, deployed, achieved, shipped, patched and the story ring nothing and count nothing (they go to the release thread). With an engine older than 1.7.0 (no <code>qaqcModes</code>) the old count. Running: see the running count below. Over 99
   shows "99+". The badge follows a change within 2 s (measured 0.33 s p50) and pulses once (1 to 1.25 to 1, 400 ms) when the waiting
   count goes up, never on load. With an old <code>lib/</code> that sends no <code>running</code>, it shows waiting or paused only. Agents stopped by a drop never count, in
   the badge or in the running count.</p>
@@ -445,12 +454,12 @@
       <figcaption>A dropped patch: the grey banner with the reason, DROPPED chips on its v row and its minor, the dock line, a stopped agent.</figcaption>
     </figure>
   </div>
-  <p>On an older <code>lib/</code> (no <code>releaseDrop</code>, the live engine until the owner restarts it, W1) the page draws no Drop
+  <p>On an engine older than 1.4.0 (no <code>releaseDrop</code>) the page draws no Drop
   control and Settings &gt; Major reads "Fixed once a release exists". A drop cannot be undone; the owner sends the work again as a new
   feature (<a href="known-gaps.html">Known gaps</a>).</p>
 
   <h2>Settings &gt; Engine and the running count</h2>
-  <p>A project's <code>#/settings</code> opens with <b>Engine</b>, above Major, Commit, Ship, Knowledge. Its last line, "Model, voice,
+  <p>A project's <code>#/settings</code> draws six sections in this order: <b>Engine</b>, Major, QAQC, Ship, Knowledge, Commit. Its last line, "Model, voice,
   bell and the other orch-wide settings are in orch Settings", links to home Settings (<code>/#/settings</code> on the root). An emptied
   field returns to its default. Major follows the rules in <a href="#major">Settings &gt; Major</a> (on an older <code>lib/</code>:
   "Fixed once a release exists").</p>
@@ -471,7 +480,7 @@
           QAQC A124 · Security · 3 min · <span style="color:#8a94a2">Run npm test</span><br>
           Product owner A4 · <span style="color:#f2c14e">waiting for you in the room</span>
         </div><br>
-        <span style="color:#8a94a2">Major · Commit · Ship · Knowledge</span><br>
+        <span style="color:#8a94a2">Major · QAQC · Ship · Knowledge · Commit</span><br>
         <span style="color:#8a94a2">Model, voice, bell and the other orch-wide settings are in</span> <span style="color:#f0a43c">orch Settings</span>
       </div>
       <figcaption>Project Settings: Engine first, three counted agents, one of them waiting in the room.</figcaption>
@@ -567,6 +576,182 @@
     </figure>
   </div>
 
+  <h2 id="qaqc-section">Settings &gt; QAQC (1.7.0)</h2>
+  <p>The third section of a project's <code>#/settings</code>, after Major (<code>qaqcSection</code>, <code>qaqcFields</code> in
+  <code>web/app.js</code>). It sets the project's default QAQC mode (<code>qaqcMode</code>, absent = Normal) and its test command
+  (<code>test</code>). Every release that leaves planning from then on takes the default unless its product owner or the owner set a
+  mode; a release past planning keeps its own. Saving sends one home <code>project.update</code> with only the changed keys.</p>
+  <table>
+    <tr><th>Part</th><th>What it shows</th></tr>
+    <tr><td>Title and line</td><td>"QAQC"; "How much checking a release gets. A release that touches money, customer data, logins, tokens, the owner check or file routes is always Full."</td></tr>
+    <tr><td>Cards (a radiogroup: one Tab stop, arrow keys, roving tabindex, each at least 44 px on a phone)</td><td>"Quick · one developer, the test command, no QAQC" (locked without a command: "Needs a test command"); "Normal · the team, one QAQC check: behaviour"; "Full · the team, two QAQC checks: behaviour and security"</td></tr>
+    <tr><td>Test command</td><td>A text field, placeholder <code>npm test</code>, the six no-autofill attributes; its own "Save", disabled until a change. One line, 1 to 500 characters, run with <code>/bin/sh -c</code> in the repository (only by a Quick release)</td></tr>
+  </table>
+  <table>
+    <tr><th>State</th><th>Cards</th><th>Test command</th><th>Line</th></tr>
+    <tr><td>Default</td><td>The project's mode chosen (absent: Normal); Quick enabled as soon as a command is typed</td><td>Editable</td><td>-</td></tr>
+    <tr><td>Saving</td><td colspan="2">"Saving..."</td><td>-</td></tr>
+    <tr><td>Saved</td><td colspan="2">Toast "QAQC saved"; the payload within 2 s, no reload</td><td>-</td></tr>
+    <tr><td>Refused</td><td colspan="2">As before the press</td><td>The engine's text word for word under the section in <code>--bad</code>, for example "Only the owner can set a project's QAQC mode, on the page or from their own terminal.", "Quick needs the project's test command: set it first (jo project update alpha --test "npm test").", "--test is one command line, up to 500 characters.", "Alpha's QAQC mode is Quick, which needs the test command: choose another mode first."</td></tr>
+    <tr><td>Old engine (no <code>qaqcModes</code>, older than 1.7.0)</td><td colspan="2">Drawn, every control disabled</td><td>"Restart orch to use QAQC modes."</td></tr>
+    <tr><td>Offline</td><td colspan="2">Disabled</td><td>"Needs orch to be running"</td></tr>
+    <tr><td>Agent mark off (<code>markOff: true</code>)</td><td>Disabled</td><td>Can still be saved</td><td>"Restart orch at normal priority to change a QAQC mode."</td></tr>
+  </table>
+  <p>The same from a terminal: <code>jo project update alpha --qaqc-mode full</code> ("Alpha's QAQC mode is now Full.") and
+  <code>--test "npm test"</code> (<a href="cli-and-api.html">CLI and API</a>). Only the owner sets the mode; the test command also the main
+  orch and the Main agent. Nothing migrates: every existing project reads Normal.</p>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:10px">
+          <b>QAQC</b><br>
+          <span style="color:#8a94a2">How much checking a release gets. A release that touches money, customer data, logins, tokens, the owner check or file routes is always Full.</span>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:6px 8px;margin-top:6px">Quick · one developer, the test command, no QAQC</div>
+          <div style="border:2px solid #f0a43c;border-radius:10px;padding:6px 8px;margin-top:6px;background:rgba(240,164,60,.08)">Normal · the team, one QAQC check: behaviour</div>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:6px 8px;margin-top:6px">Full · the team, two QAQC checks: behaviour and security</div>
+          <div style="margin-top:8px">Test command</div>
+          <div style="display:flex;gap:6px"><span style="flex:1;background:#1b212a;border:1px solid #2a313c;border-radius:6px;padding:3px 8px">npm test</span><span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px;color:#8a94a2">Save</span></div>
+        </div>
+      </div>
+      <figcaption>Default: Alpha on Normal with a test command, so Quick can be chosen; Save waits for a change.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:300px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:10px;opacity:.6">
+          <b>QAQC</b>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Quick · one developer, the test command, no QAQC<br><span style="font-size:11px">Needs a test command</span></div>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Normal · the team, one QAQC check: behaviour</div>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Full · the team, two QAQC checks: behaviour and security</div>
+          <div style="margin-top:6px;display:flex;gap:6px"><span style="flex:1;background:#1b212a;border-radius:6px;padding:3px 8px;color:#8a94a2">npm test</span><span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px;color:#8a94a2">Save</span></div>
+        </div>
+        <div style="color:#8a94a2;margin-top:4px">Restart orch to use QAQC modes.</div>
+      </div>
+      <figcaption>Old engine: drawn, every control disabled.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:300px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="background:#2a2113;color:#f2c14e;border-radius:6px;padding:3px 8px;margin-bottom:6px">Offline · showing what was saved at 17:42 (3 min ago)</div>
+        <div style="background:#151a21;border:1px solid #2a313c;border-radius:10px;padding:10px;opacity:.6">
+          <b>QAQC</b>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Quick · one developer, the test command, no QAQC</div>
+          <div style="border:2px solid #8a94a2;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Normal · the team, one QAQC check: behaviour</div>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Full · the team, two QAQC checks: behaviour and security</div>
+          <div style="margin-top:6px;display:flex;gap:6px"><span style="flex:1;background:#1b212a;border-radius:6px;padding:3px 8px;color:#8a94a2">npm test</span><span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px;color:#8a94a2">Save</span></div>
+        </div>
+        <div style="color:#8a94a2;margin-top:4px">Needs orch to be running</div>
+      </div>
+      <figcaption>Offline: the saved values, disabled.</figcaption>
+    </figure>
+  </div>
+
+  <h2 id="qaqc-mode">The QAQC mode on a release (1.7.0)</h2>
+  <p>The head of <code>#/r/&lt;v&gt;/doc</code> carries a mode chip beside the stage, before "Drop release" (<code>qmodeChip</code>). Its title
+  (hover and screen reader) reads "Why: &lt;why&gt; · set by the product owner" (or "project default", "kept from 1.8.0"). An engine older
+  than 1.7.0 draws no chip.</p>
+  <table>
+    <tr><th>Chip</th><th>Look</th><th>When</th></tr>
+    <tr><td>"QAQC: Quick"</td><td>Grey outline</td><td>Mode Quick</td></tr>
+    <tr><td>"QAQC: Normal"</td><td>Accent outline</td><td>Mode Normal</td></tr>
+    <tr><td>"QAQC: Full · touches logins"</td><td>Accent, the risk words after the dot</td><td>Mode Full (no risk: "QAQC: Full")</td></tr>
+    <tr><td>"QAQC: not set (default Normal)"</td><td>Grey; names the project default ("(default Quick)" and so on)</td><td>Queued or planning, no mode set yet</td></tr>
+    <tr><td>"QAQC: Full · before modes"</td><td>Grey</td><td>Any later stage with no stored mode (releases made before 1.7.0)</td></tr>
+  </table>
+  <p><b>Change</b>: a text button after the chip, only in queued and planning, only with <code>qaqcModes</code>, never for agents. It opens a
+  dialog (the 1.4.0 dialog, 480 px wide, a sheet under 820 px): title "QAQC mode for 1.8.0"; three plain cards, the name plus a lock line
+  only ("Quick", "Normal", "Full"; "Touches logins: always Full"; no test command: Quick "Needs a test command"); "Why" (required, 1 to
+  300 characters, counter "24 / 300"); "Cancel" focused first; "Save". Save sends <code>release.mode { version, mode, why }</code> once,
+  "Saving...", toast "1.8.0 QAQC: Quick", the chip within 2 s. A refusal shows the engine's text in the dialog (for example "1.8.0
+  touches logins: it is always Full."). Offline or mark off: Change disabled with "Needs orch to be running" / "Restart orch at normal
+  priority to change a QAQC mode."</p>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px;line-height:1.7">
+        <div><b style="font-size:16px">1.8.0 Sign-in form</b></div>
+        <div style="margin:4px 0 10px"><span style="color:#f2c14e">PLANNING</span> <span style="border:1px solid #8a94a2;color:#8a94a2;border-radius:6px;padding:1px 6px">QAQC: not set (default Normal)</span> <span style="color:#f0a43c">Change</span> <span style="float:right;border:1px solid #363e4a;border-radius:6px;padding:1px 8px">Drop release</span></div>
+        <div style="background:#1b212a;border:1px solid #2a313c;border-radius:14px;padding:12px">
+          <div style="font-size:14px;font-weight:600">QAQC mode for 1.8.0</div>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Quick<br><span style="font-size:11px">Touches logins: always Full</span></div>
+          <div style="border:1px solid #2a313c;border-radius:10px;padding:5px 8px;margin-top:6px;color:#8a94a2">Normal<br><span style="font-size:11px">Touches logins: always Full</span></div>
+          <div style="border:2px solid #f0a43c;border-radius:10px;padding:5px 8px;margin-top:6px">Full</div>
+          <div style="margin-top:6px">Why <span style="float:right;color:#8a94a2">24 / 300</span></div>
+          <div style="background:#151a21;border:1px solid #2a313c;border-radius:6px;padding:3px 8px">Changes the sign-in form</div>
+          <div style="text-align:right;margin-top:8px"><span style="border:2px solid #f0a43c;border-radius:6px;padding:3px 10px">Cancel</span> <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:4px 10px">Save</span></div>
+        </div>
+      </div>
+      <figcaption>Alpha 1.8.0 in planning: the chip names the default; the Change dialog with plain cards and a risk lock.</figcaption>
+    </figure>
+  </div>
+
+  <h2 id="test-view">The TEST group, the test view, the stopped banner (1.7.0)</h2>
+  <p>A Quick release has one developer and one task, T1; when T1 is done the lead runs the project's test command (3 tries, then
+  stopped). The sidebar shows it under the v row as Release document, Thread, DEV (T1) and <b>TEST</b>, one row "Test command" with its
+  chip; no QAQC, no DEPLOY. Releases from before modes and engines older than 1.7.0 draw no TEST group.</p>
+  <table>
+    <tr><th>TEST chip</th><th>Colour</th><th>When</th></tr>
+    <tr><td>"not yet"</td><td>Grey</td><td>No try yet</td></tr>
+    <tr><td>"running"</td><td><code>--accent</code></td><td>In build with T1 done and a try under way</td></tr>
+    <tr><td>"passed"</td><td><code>--ok</code></td><td>The last try exited 0, or the release is past build</td></tr>
+    <tr><td>"failed 2 of 3"</td><td><code>--bad</code></td><td>The last try failed, tries left</td></tr>
+    <tr><td>"stopped"</td><td><code>--bad</code></td><td>Three failures, or no test command when a run was due</td></tr>
+  </table>
+  <p>The <b>test view</b> <code>#/r/&lt;v&gt;/test</code> (<code>testView</code>): the command, then one line per try, newest last,
+  "Try 1 · exit 1 · 40 s · 17:02", each with its log as a file chip that opens in the lightbox
+  (<code>${BASE}/api/test-log/&lt;v&gt;/&lt;n&gt;</code>, only for a try stored in <code>releases[].tests</code>). Empty: "The test command runs
+  when T1 is done." Offline it draws from the saved payload. The release thread carries the same runs as lines, the end line with the
+  log chip <code>test-&lt;v&gt;-run-&lt;n&gt;.log</code> (<a href="#threads-lines">below</a>).</p>
+  <p>The <b>stopped banner</b> (<code>stoppedBanner</code>) sits at the top of <code>#/r/&lt;v&gt;/doc</code> and <code>#/r/&lt;v&gt;/test</code>:
+  "Stopped at 17:30: the test command failed 3 times." / "Look at the last log, fix it or let a developer try again.", or "Stopped at
+  17:30: Alpha has no test command." with the link "Set one in Settings &gt; QAQC." (<code>#/settings</code>). Buttons: <b>Try again</b>
+  (<code>release.retry</code> once, "Trying...", toast "0.6.0 goes on", the banner gone within 2 s; owner only, 3 more tries) and
+  <b>Drop release</b> (the 1.4.0 Drop dialog). Offline or mark off: disabled with "Needs orch to be running" / "Restart orch at normal
+  priority to retry a stopped release." A stopped release is a need: amber count, bell, a Lead room line.</p>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px;line-height:1.7">
+        <div style="color:#8a94a2">Alpha / 0.6.0 / Test command</div>
+        <div style="font-size:16px;font-weight:600">Test command</div>
+        <div style="background:#1b212a;border-radius:6px;padding:2px 8px;display:inline-block;font-family:monospace">npm test</div>
+        <div style="margin-top:8px">Try 1 · exit 1 · 40 s · 17:02 <span style="float:right;border:1px solid #2a313c;border-radius:6px;padding:0 6px">test-0.6.0-run-1.log</span></div>
+        <div>Try 2 · exit 0 · 2 min 10 s · 17:20 <span style="float:right;border:1px solid #2a313c;border-radius:6px;padding:0 6px">test-0.6.0-run-2.log</span></div>
+        <div style="margin-top:8px;border-top:1px solid #2a313c;padding-top:6px;font-size:11px;color:#8a94a2">Sidebar: v0 · Release document · Thread · DEV 1/1 · TEST <span style="color:#4cc38a">passed</span></div>
+      </div>
+      <figcaption>Default: Alpha 0.6.0 (Quick) passed on try 2; each try's log is a chip for the lightbox.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:440px;background:#0e1116;font-size:12px;line-height:1.7">
+        <div style="background:rgba(239,107,107,.12);border:1px solid #ef6b6b;border-radius:10px;padding:8px">
+          <b>Stopped at 17:30: the test command failed 3 times.</b><br>
+          <span style="color:#c9ced6">Look at the last log, fix it or let a developer try again.</span>
+          <div style="margin-top:6px"><span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:3px 10px">Try again</span> <span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px">Drop release</span></div>
+        </div>
+        <div style="margin-top:8px">Try 3 · exit 1 · 38 s · 17:30 <span style="float:right;border:1px solid #2a313c;border-radius:6px;padding:0 6px">test-0.6.0-run-3.log</span></div>
+        <div style="margin-top:8px;font-size:11px;color:#8a94a2">TEST <span style="color:#ef6b6b">stopped</span></div>
+      </div>
+      <figcaption>Stopped after 3 failures: Try again gives 3 more tries (owner only).</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:300px;background:#0e1116;font-size:12px;line-height:1.7">
+        <div style="font-size:16px;font-weight:600">Test command</div>
+        <div style="color:#8a94a2">The test command runs when T1 is done.</div>
+        <div style="margin-top:8px;font-size:11px;color:#8a94a2">TEST not yet</div>
+        <div style="margin-top:10px;border-top:1px solid #2a313c;padding-top:6px;color:#8a94a2">Old engine (no <code>qaqcModes</code>): no TEST group, no chip, no Change.</div>
+      </div>
+      <figcaption>Empty before T1 is done; an old engine draws none of it.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:300px;background:#0e1116;font-size:12px;line-height:1.7">
+        <div style="background:#2a2113;color:#f2c14e;border-radius:6px;padding:3px 8px;margin-bottom:6px">Offline · showing what was saved at 17:42 (3 min ago)</div>
+        <div style="background:rgba(239,107,107,.12);border:1px solid #ef6b6b;border-radius:10px;padding:8px">
+          <b>Stopped at 17:30: Alpha has no test command.</b><br>
+          <span style="color:#f0a43c">Set one in Settings &gt; QAQC.</span>
+          <div style="margin-top:6px;opacity:.5"><span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px">Try again</span> <span style="border:1px solid #363e4a;border-radius:6px;padding:3px 10px">Drop release</span></div>
+          <div style="color:#8a94a2">Needs orch to be running</div>
+        </div>
+      </div>
+      <figcaption>Offline: banner and tries from the saved payload, buttons disabled.</figcaption>
+    </figure>
+  </div>
+
   <h2>Threads and the right rail</h2>
   <table>
     <tr><th>Window width</th><th>Sidebar</th><th>Messages</th><th>Right rail</th></tr>
@@ -586,6 +771,13 @@
   <p>Files: up to 12 chips, then "Show all N". Empty parts say so: "No files yet", "No one else here", "No agent yet", "No task list
   yet". "Files N" shows only on a view that draws a rail and always opens it. The composer sits at the bottom of the message column,
   never under the rail; a release thread has no composer.</p>
+  <p id="threads-lines">Since 1.7.0 the lead's release lines (release opened, started, deployed, achieved, shipped, patched) and the story
+  ("The story of 1.0.0: ..." with its video chip) are posted in the release thread only: no Lead room message, no unread, no bell. The
+  Lead room keeps the owner's own messages, forms, talks, R&amp;D messages and a stopped Quick release ("1.8.0 stopped: its test command
+  failed 3 times. Try again (jo release retry 1.8.0) or drop it."). The thread also shows the mode ("QAQC mode of 1.8.0: Normal (project
+  default).") and, for a Quick release, each test run: "Test command for 1.8.0 started (try 1 of 3): npm test", then "Test command passed
+  on 1.8.0 (try 1 of 3): exit 0 in 2 min 10 s." or "Test command failed on 1.8.0 (try 1 of 3): exit 1 in 40 s. T1 goes back to A512 with
+  the last 50 log lines.", the end line with the log as a file chip <code>test-1.8.0-run-1.log</code>.</p>
   <p>A release thread also carries one orch line per started owner-test run, posted when the run ends (after an engine stop, at the
   next start, once): "Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s." The other
   endings read "... failed, exit 1 in 2 min 3 s.", "... timed out after 30 min.", "... stopped (1.6.0 left QAQC)." and "... failed (it
@@ -899,7 +1091,7 @@
     <tr><td>End talk</td><td>The End talk button is in the Lead room head</td></tr>
     <tr><td>Offline</td><td>The dropdown shows the saved room agents and product owner jobs greyed with "may have ended"; one "Waiting to send" row; the outbox item carries <code>to</code> and <code>kind</code>. An older item without <code>to</code> goes to the lead with its kind.</td></tr>
     <tr><td>What it sends</td><td><code>chat.send</code> with <code>{ text, files, kind: 'feature' | 'bug', to? }</code>; <code>to</code> is one agent id, sent only for an announced agent (in the room or in <code>openRequests</code>); <code>kind</code> always</td></tr>
-    <tr><td>An older <code>lib/</code> (the live engine until the owner restarts it)</td><td>The page works: no "Working on your request" entries, no <code>to</code> unless announced, and no thumbs-up yet (that lead still posts its texts)</td></tr>
+    <tr><td>An older <code>lib/</code></td><td>The page works: no "Working on your request" entries, no <code>to</code> unless announced, and no thumbs-up yet (that lead still posts its texts)</td></tr>
   </table>
 
   <h3 id="thumbs-up">The lead's thumbs-up</h3>
@@ -978,7 +1170,7 @@
   <p>Home <code>#/projects</code> shows every project in the switcher's order: "Starred", a divider "Others", the rest; star and drag to
   order (dragging stays within its part). Each card has the logo badge, "3 agents working" when agents run, and what waits for the
   owner (a dropped release is skipped for the second pill); while a project's setup is open its second pill reads "needs setup" (<a href="#setup-gate">The setup gate on the page</a>). <code>#/projects/new</code> and <code>#/projects/&lt;id&gt;/edit</code> are the project form: name, repository, description, logo
-  (Upload picture), colour, enabled, and the four project settings (Major as in <a href="#major">Settings &gt; Major</a>). <code>#/rnd/&lt;thread&gt;</code> are the Main agent threads.</p>
+  (Upload picture), colour, enabled, and the six project settings (Major as in <a href="#major">Settings &gt; Major</a>); in Release settings, beside Ship, a <b>QAQC mode</b> select (Quick, Normal, Full; Normal first chosen) and a <b>Test command</b> text, with the rules and texts of <a href="#qaqc-section">Settings &gt; QAQC</a>. <code>#/rnd/&lt;thread&gt;</code> are the Main agent threads.</p>
   <p><code>web/settings.js</code> draws home Settings (<code>#/settings</code>, <code>#/settings/&lt;section&gt;</code>), seven sections in this
   order, each with an anchor. A field saves when it loses focus, on Enter, or at once for a switch or a choice; "Saved" shows beside it
   for 2 s. A value outside the rule shows the rule in red ("Between 1 and Agents at once (8). Not saved.") and nothing is stored. Saving
@@ -994,9 +1186,9 @@
     <tr><td>Address</td><td>Read only: the secure name (or "None"), its certificate's end date, the http and https ports, how to set one up</td></tr>
     <tr><td>Owner-test runner</td><td>One switch (<code>ownerTests</code>, Off by default) and the last runs (<a href="#owner-tests">below</a>)</td></tr>
   </table>
-  <p>19 orch-wide settings (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>); the same with <code>jo settings set</code>. A restart is due to load
-  1.6.3: until then the live engine knows 18 (no <code>ownerTests</code>), sends no <code>ownerTestRunner</code>, and the section shows
-  "Restart orch to use the owner-test runner." with a disabled switch; nothing else on the page changes.</p>
+  <p>19 orch-wide settings (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>); the same with <code>jo settings set</code>; 1.7.x added none. The live
+  engine runs 1.7.2 (restarted 04:21, after the build commit), so the Owner-test runner, Settings &gt; QAQC, the mode chip and the TEST
+  group are live; on an engine older than 1.6.0 the section shows "Restart orch to use the owner-test runner." with a disabled switch.</p>
 
   <h3 id="owner-tests">Home Settings &gt; Owner-test runner (1.6.0)</h3>
   <p>The 7th and last section, after Commit author, anchor <code>#/settings/owner-tests</code>. One switch, <b>Off</b> by default: when On,
@@ -1027,7 +1219,7 @@
   <table>
     <tr><th>Section state</th><th>Switch</th><th>Line</th></tr>
     <tr><td>Before the first payload</td><td>Not drawn</td><td>"Loading..."</td></tr>
-    <tr><td>Old engine (no <code>ownerTestRunner</code>; the live engine until the owner restarts it)</td><td>Disabled, shows the stored value</td><td>"Restart orch to use the owner-test runner."</td></tr>
+    <tr><td>Old engine (no <code>ownerTestRunner</code>, older than 1.6.0)</td><td>Disabled, shows the stored value</td><td>"Restart orch to use the owner-test runner."</td></tr>
     <tr><td>Offline</td><td>Disabled</td><td>"Needs orch to be running"</td></tr>
     <tr><td>Agent mark off (<code>markOff: true</code>)</td><td>Disabled</td><td>"Restart orch at normal priority to use the owner-test runner."</td></tr>
     <tr><td>No <code>ownerTestRuns</code> field</td><td>As its state</td><td>The runs list is not drawn</td></tr>

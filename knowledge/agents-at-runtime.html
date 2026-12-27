@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime · as of 1.6.3</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.7.2</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
   <h2>Summary</h2>
@@ -21,15 +21,20 @@
     <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 19 keys (<code>commitAuthor</code> and <code>ownerTests</code> included) with <code>jo settings</code>, only the owner changes one</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
     <tr><td>The owner as an actor</td><td>Kind <code>owner</code>: agents, <code>jo show</code> and the main room name the owner so; an agent token (R&amp;D included) is never the owner, and neither is a tokenless request from any process an agent session started or any process of an owner-test run</td><td><code>lib/commands.mjs</code>, <code>lib/home.mjs</code>, <code>originOf</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup, Main agent, main orch) runs at nice 11 above the engine, and so do the git and ship commands the engine runs; the kernel passes it to every child, so <code>originOf</code> reads it. An engine at nice 10 or more turns the mark off and refuses every tokenless decision</td><td><code>SESSION_NICE</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
-    <tr><td>Owner tests</td><td>A QAQC agent of a release in QAQC runs its owner-only test scripts itself with <code>jo owner-test run</code>, in the background with a log and <code>jo wait</code>; the engine runs them at its own priority, confined to a run folder (loopback only, no projects, no orch data). It asks the owner in the room only when the run is refused (runner off, an older engine, no confinement, nice)</td><td><code>skills/qaqc.md</code> "Owner test", <code>roles/qaqc.md</code>, <code>lib/ownertest.mjs</code></td></tr>
+    <tr><td>QAQC agents by mode</td><td>A release's QAQC mode decides which QAQC agents start: Quick none (the lead runs the project's test command), Normal one (behaviour), Full two (behaviour and security). The qaqc stage starts one agent per planned aspect; in Normal the behaviour agent files a security problem it meets as kind security</td><td><code>modeOf</code>, <code>aspectsOf</code> in <code>lib/flow.mjs</code>, <code>roles/qaqc.md</code>, <a href="#modes">below</a></td></tr>
+    <tr><td>Quick: one developer</td><td>orch makes one task T1; one developer builds the whole document and finishes with <code>jo task done T1 --paths ...</code>; a failed test run comes back to it as a remark with the last 50 log lines. No task manager, QAQC, story or lessons job</td><td><code>roles/developer.md</code> "A Quick release (T1)", <code>lib/lead.mjs</code></td></tr>
+    <tr><td>Needs and the bell</td><td>One "needs the owner" list per scope (forms, room talks, waiting R&amp;D messages, a restart due, a stopped Quick release) drives the bell, the amber count and the status file. The bell never rings for a release started, achieved, shipped, patched or dropped, nor for an agent starting or ending</td><td><code>needsOf</code> in <code>lib/status.mjs</code>, <code>lib/bell.mjs</code>, <a href="#bell">below</a></td></tr>
+    <tr><td>Lead release lines</td><td>Release opened, started, deployed, achieved, shipped, patched and the story go to the release thread only (and the status file's Last line): no Lead room message, no unread, no bell. A stopped Quick release goes to the Lead room, unread, with the bell</td><td><code>lib/lead.mjs</code>, <code>lib/commands.mjs</code> (<code>release.story</code>)</td></tr>
+    <tr><td><code>jo status</code></td><td>The orch-wide status (the engine's <code>ORCH_HOME/status.md</code>); every agent, the main orch, the Main agent, R&amp;D and Setup sessions may read it; <code>jo status --detail</code> is the old project detail</td><td><code>bin/jo.mjs</code>, <code>roles/_common.md</code></td></tr>
+    <tr><td>Owner tests</td><td>A QAQC agent of a release in QAQC runs its owner-only test scripts itself with <code>jo owner-test run</code>, in the background with a log and <code>jo wait</code>; the engine runs them at its own priority, confined to a run folder (loopback only, no projects, no orch data). It asks the owner in the room only when the run is refused (runner off, an older engine, no confinement, nice). At the end the engine ends every process found in the run's sandbox</td><td><code>skills/qaqc.md</code> "Owner test", <code>roles/qaqc.md</code>, <code>lib/ownertest.mjs</code></td></tr>
     <tr><td>R&amp;D messages</td><td>An R&amp;D thread sends a message to any project's Lead room; the owner approves it on the page; delivered once, routed to the product owner like the owner's own item</td><td><code>lib/commands.mjs</code>, <code>leadPort</code> in <code>lib/engine.mjs</code>, <code>ROUTED_FROM</code> in <code>lib/flow.mjs</code></td></tr>
-    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 662 tests in 59 files; the gate is the whole run at normal priority (661 pass, 1 skipped)</td><td><code>test/test-env.mjs</code></td></tr>
+    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 709 tests; the gate is the whole run at normal priority as an owner test (1.7.2: OT6 passed, 3 of 3 runs, 15 skipped per run inside the runner)</td><td><code>test/test-env.mjs</code></td></tr>
     <tr><td>Something goes wrong</td><td>Stopped and resumed, or the main orch is woken</td><td><code>runTimeoutMin</code> 120, <code>maxResumes</code> 4</td></tr>
     <tr><td>Files for the owner</td><td>Every file goes as an attachment (<code>jo room say --file</code>, <code>jo ask --video</code>, <code>jo attach</code>); a message naming an unattached local path is refused</td><td><code>roles/_common.md</code>, <code>lib/commands.mjs</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>The main room</td><td>Agents join to talk to the owner; a message reaches a working agent live, a waiting one through <code>jo room wait</code>, an ended one by resume; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
     <tr><td>The doctor</td><td>Every 2 minutes: restarts a dead engine, renews the certificate, wakes the main orch</td><td><code>lib/doctor.mjs</code></td></tr>
     <tr><td>R&amp;D clones</td><td><code>rndClones</code> is <code>&lt;repo&gt;</code> plus a name ending; clones land beside the repository, in <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> by default</td><td><code>lib/rnd.mjs</code>, <code>bin/rnd-guard.mjs</code></td></tr>
-    <tr><td>Setup Agent</td><td>Runs only <code>setup.done</code> and todo; finds the project's own version (newest <code>vX.Y.Z</code> tag, else <code>package.json</code>/<code>jsr.json</code>/<code>deno.json</code>) and passes it as <code>--from</code></td><td><code>roles/setup.md</code>, <code>lib/rnd.mjs</code></td></tr>
+    <tr><td>Setup Agent</td><td>Runs only <code>setup.done</code> and todo; finds the project's own version (newest <code>vX.Y.Z</code> tag, else <code>package.json</code>/<code>jsr.json</code>/<code>deno.json</code>) and passes it as <code>--from</code>; proposes a test command and a QAQC mode, asks the owner, and passes <code>--qaqc-mode</code> and <code>--test</code></td><td><code>roles/setup.md</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>Memory and knowledge</td><td>Persona Memory per project with the answer rules; Product Knowledge in the repository</td><td><code>templates/memory/</code>, <code>knowledge/</code></td></tr>
   </table>
 
@@ -48,21 +53,73 @@
   commit folders over them, so a test writes only into its own temp folders and never into the live inbox or state
   (<code>test/test-env.test.mjs</code>). Tests use stand-ins for <code>claude</code> (<code>test/fake-claude.mjs</code>,
   <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>) that read every stream-json line and end by <code>SIGKILL</code>
-  within 500 ms once their engine is gone, so none outlives a test. On the 1.6.3 build <code>2aff03c</code> the whole <code>npm test</code> at normal priority (nice 0, on a
-  git archive of the build) gave 662 tests in 59 files, 661 pass, 0 fail, 1 skipped by design, 3 of 3 runs. Inside an agent session
-  (nice 11 to 20, the mark off) the tokenless owner cases are skipped, so an agent session run is never the gate: that is what
+  within 500 ms once their engine is gone, so none outlives a test. On the 1.7.2 build <code>fa6a77f</code> the whole <code>npm test</code> at normal
+  priority ran as owner test OT6 (passed, exit 0 in 33 min 50 s): 709 tests, 3 of 3 runs, 689 or 690 pass and 15 skipped per run; every
+  failure was <code>quick-release</code> inside the runner, where <code>/bin/ps</code> is denied (it passes 7 of 7 outside, 3 of 3; open
+  F197), plus one known flaky <code>settings-routing</code> case that passes alone 3 of 3. The developer's own run in its agent session
+  gave 690 tests, 668 pass, 0 fail, 22 skipped. Inside an agent session (nice 11 to 20, the mark off) the tokenless owner cases are
+  skipped, so an agent session run is never the gate: that is what
   <code>jo owner-test</code> is for (<a href="#owner-tests">below</a>). <code>JO_ORIGIN_MS</code> (environment variable, 1000 to
   600000, default 1000) sets the tokenless sender lookup limit for tests; the live engine keeps 1000 ms.</p>
   <p>The engine runs the <code>lib/</code> it loaded at its start; <code>roles/</code>, <code>skills/</code> and
-  <code>templates/</code> are read live, per job. 1.4.0's restart happened, so live agents carry the mark and get live input.
-  1.5.0 and 1.6.0 to 1.6.2 changed <code>lib/</code> again: a restart by the owner is due (1.6.3 O1, posted once in the main room
-  C223 and the 1.6.3 thread M1013: "Restart orch to load 1.6.3: QAQC can then run its owner-only test scripts itself, closed off
-  from the network, your projects and orch data. It stays off until you turn it on in home Settings &gt; Owner-test runner. This
-  also loads 1.5.0 if orch was not restarted since it shipped. Nothing migrates. Reload every open orch tab after the restart.").
-  Until then the live engine answers <code>jo owner-test</code> with <code>unknown command</code> (exit 1) and lists 18 keys, and
-  the 1.6.x QAQC brief tells the agent to ask the owner in the room, as before. A state from before 1.1.0 or 1.3.0 is still
-  rewritten once at its first load (old actor kind to <code>owner</code>, the talk field to <code>owner_at</code>, each with its
-  copy).</p>
+  <code>templates/</code> are read live, per job, and <code>bin/jo.mjs</code> per call. The live engine runs 1.7.2 (restarted by the owner
+  at 04:21 on 28 Dec, after the build commit; <code>jo status</code> reads <code>orch 1.7.2 running</code>), so live agents have the
+  owner-test runner, QAQC modes, Quick releases and <code>jo status</code>. The post-restart check (an R&amp;D key's
+  <code>project.import</code> with a folder <code>qaqcMode</code> gets the owner text) is the owner's to see. The team never restarts orch.
+  On an engine before 1.7.0 the briefs fall back: the product owner writes the mode on the document only, the task manager plans both
+  aspects (no <code>QAQC:</code> line in <code>jo show</code>, or <code>the QAQC plan needs both aspects: behaviour and security</code>), and the
+  Setup Agent sets up without the QAQC flags. A state from before 1.1.0 or 1.3.0 is still rewritten once at its first load (old actor
+  kind to <code>owner</code>, the talk field to <code>owner_at</code>, each with its copy).</p>
+
+  <h2 id="modes">QAQC agents by mode</h2>
+  <p>Every release has a QAQC mode, chosen by risk: the product owner runs <code>jo release mode &lt;quick|normal|full&gt; --why "..."
+  [--risk ...]</code> in planning, or the project default (<code>qaqcMode</code>, the owner's, absent = Normal) applies when planning ends;
+  from then on it never changes. Naming any risk word (money, customer-data, logins, tokens, owner-check, file-routes) makes the release
+  Full for good. The mode is the second line of <code>jo show &lt;v&gt;</code>, for example <code>QAQC: Full · touches owner-check · set by the
+  product owner</code> (1.7.2 itself) or <code>QAQC: Full · before modes</code> (a release made before 1.7.0). Rules, floors and refusals:
+  <a href="release-team-and-flow.html">Release team and flow</a>.</p>
+  <table>
+    <tr><th>Mode</th><th>Who builds</th><th>QAQC agents</th><th><code>jo qaqc plan</code> takes</th><th>Release operations, story, lessons</th></tr>
+    <tr><td>Quick</td><td>One developer, one task T1 made by the engine; no task manager job</td><td>None: the lead runs the project's test command (3 tries)</td><td>Nothing: <code>1.8.0 is Quick: it has no QAQC plan; the test command checks it</code></td><td>None (no deploy stage); the knowledge stage stays</td></tr>
+    <tr><td>Normal</td><td>The team</td><td>One: behaviour</td><td>Exactly one entry, behaviour (<code>1.8.0 is Normal: the QAQC plan has one aspect, behaviour</code>)</td><td>As before</td></tr>
+    <tr><td>Full</td><td>The team</td><td>Two: behaviour and security</td><td>Exactly behaviour and security (<code>the QAQC plan needs both aspects: behaviour and security</code>)</td><td>As before</td></tr>
+  </table>
+  <p>Grading is the same in every mode: only a real failure (broken, data, security) blocks. The qaqc stage ends when every planned
+  aspect has a verdict. An owner bug while the last achieved release is Quick starts no QAQC bug job: the lead opens the Quick patch at
+  once with the owner's words as its failure.</p>
+  <h3>A Quick release at runtime</h3>
+  <p>orch makes T1 <code>Build 1.8.0: &lt;title&gt;</code> (what: <code>Build everything knowledge/releases/1.8.0/index.html asks for.</code>)
+  and posts <code>Quick: orch made T1 Build 1.8.0: &lt;title&gt;. No task manager job.</code> One developer builds it, runs the test command
+  (its prompt says <code>The project's test command: &lt;cmd&gt;</code>) and finishes with
+  <code>jo task done T1 --paths src/date.js test/date.test.js --text "..."</code>: every file it changed, by exact path (a second call
+  replaces the list). The engine then runs the test command at nice 11 (<a href="engine-and-projects.html#quick-runs">Engine and
+  projects</a>). Passed: the build commit and <code>1.8.0 passed its test command; Quick has no QAQC. Product Knowledge next.</code>
+  Failed: the session is resumed (a new developer job if it is gone) with the lead's remark:</p>
+  <pre><code>Test command failed (exit 1) on try 1 of 3. Last 50 lines: ... Fix it, then jo task done T1 --paths ... again.</code></pre>
+  <table>
+    <tr><th>On a Quick release</th><th>Refused with (exact)</th></tr>
+    <tr><td><code>jo task add</code> (also <code>--blocker</code>)</td><td><code>1.8.0 is Quick: it has one task, T1.</code></td></tr>
+    <tr><td><code>jo task done T1</code> without <code>--paths</code></td><td><code>Quick T1 needs --paths: every file it changed, by exact path.</code></td></tr>
+    <tr><td><code>jo ops plan</code></td><td><code>1.8.0 is Quick: it has no release operations.</code></td></tr>
+    <tr><td><code>jo remark --to task-manager|qaqc</code></td><td><code>1.8.0 is Quick: there is no task manager or QAQC; send it to the product owner.</code></td></tr>
+    <tr><td><code>jo owner-test run</code></td><td><code>1.8.0 is in build: owner tests run only while the release is in QAQC.</code> (a developer: <code>Only a QAQC agent can run an owner test.</code>)</td></tr>
+  </table>
+  <p>On a Normal or Full task <code>--paths</code> is refused (<code>--paths is only for a Quick release's T1; tasks own their paths from jo
+  task add.</code>), and so is <code>jo task done</code> itself (<code>jo task done is for a Quick release's T1; a task of a Normal or Full release
+  is done when your job finishes done.</code>).</p>
+
+  <h3 id="briefs">What the briefs say (read live)</h3>
+  <table>
+    <tr><th>Who</th><th>Brief</th><th>Says</th></tr>
+    <tr><td>Product owner</td><td><code>roles/product-owner.md</code>, <code>skills/product-owner.md</code>, <code>templates/memory/product-owner.md</code></td><td>Pick the mode by risk and run <code>jo release mode</code> with <code>--why</code> and every risk word that applies (a missed risk is a real security failure); write <code>QAQC: &lt;Mode&gt;. Why: ...</code> on <code>index.html</code>; below the project default, ask the owner; a Quick document is short and names the test command; a release that needs an operation (restart, migration, server change) is not Quick</td></tr>
+    <tr><td>Task manager</td><td><code>roles/task-manager.md</code>, <code>skills/task-manager.md</code>, the tasking prompt in <code>lib/prompts.mjs</code></td><td>Read the mode in <code>jo show</code>'s second line and plan exactly its aspects; mark an operation that restarts orch <code>"restart": true</code> in <code>jo ops plan</code></td></tr>
+    <tr><td>Developer</td><td><code>roles/developer.md</code>, <code>skills/developer.md</code>, the task prompt</td><td>Run the project's test command (in the prompt) before finishing; the section "A Quick release (T1)": build the whole document, finish with <code>--paths</code>, a failed test's remark carries the log lines</td></tr>
+    <tr><td>QAQC</td><td><code>roles/qaqc.md</code>, <code>skills/qaqc.md</code>, the QAQC prompt</td><td>In Normal only the behaviour agent runs; it reports security problems as kind security</td></tr>
+    <tr><td>Setup Agent</td><td><code>roles/setup.md</code>, <code>templates/memory/setup.md</code></td><td>Step 8 "Test command and QAQC mode" (<a href="#setup-qaqc">below</a>)</td></tr>
+    <tr><td>Everyone</td><td><code>roles/_common.md</code>, <code>main.md</code>, <code>rnd.md</code>, <code>home.md</code>, <code>skills/main.md</code>, <code>templates/memory/main.md</code></td><td><code>jo status</code> is the orch-wide status, <code>jo status --detail</code> the old project detail; the lead posts release lines in the release thread and the status</td></tr>
+  </table>
+  <p>Open: the story prompt (<code>lib/prompts.mjs</code>) still says the lead posts the story to the owner, though it goes to the release
+  thread only (F198).</p>
 
   <h2>Live input into a running session</h2>
   <p>Every session (release jobs, R&amp;D, Main agent, Setup, main orch) reads its standard input from a FIFO
@@ -174,7 +231,9 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
   <p>The result counts as proof like a run in the owner's terminal: QAQC cites the run id (<code>OT3</code>) in the finding's where
   (<code>roles/qaqc.md</code> "Owner-only tests"). <code>jo show &lt;v&gt;</code> adds <code>Owner tests: OT3 passed, OT4 failed (exit 1),
   OT5 running</code>, and orch posts one line in the release thread when a started run ends. A script never tries to reach the live
-  engine, the network or the owner's data.</p>
+  engine, the network or the owner's data. When a run ends, the engine ends every process still in the run's own sandbox (asked of
+  the kernel, so <code>setsid</code>, nice 11 or a parent exit do not hide one), and a run cannot remove or rename its own folder
+  (<a href="engine-and-projects.html#sweep">Engine and projects</a>). On a Quick release there is no QAQC and no owner test.</p>
   <h3>When QAQC still asks the owner in the room</h3>
   <p>Only when the run is refused. <code>templates/memory/qaqc.md</code> says it in one line: <code>Owner-only tests: jo owner-test run
   first; the room only when it is refused (1.6.0).</code> Then it is one script and one talk, as before 1.6.0.</p>
@@ -204,8 +263,9 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
     <tr><td>Priority</td><td>The engine's own (nice 0 at a normal start), never nice 11. An engine at nice 10 or more refuses every run.</td></tr>
     <tr><td>The owner setting</td><td>A run process cannot turn <code>ownerTests</code> on or off (it cannot reach the engine, and would be an agent if it could).</td></tr>
   </table>
-  <p>Inside a run <code>git</code> prints one xcrun cache warning, then works. <code>test/owner-files.test.mjs</code> writes the real
-  <code>/tmp</code> and so fails inside a run (known gap). Tests lift the network, file and hand-off walls with
+  <p>Inside a run <code>git</code> prints one xcrun cache warning, then works. <code>test/owner-files.test.mjs</code> uses
+  <code>os.tmpdir()</code>, and its <code>/tmp</code> cases skip with <code>/tmp is not writable here</code>. <code>test/quick-release.test.mjs</code>
+  fails inside a run, because <code>/bin/ps</code> is denied there (open, F197; it passes outside). Tests lift the network, file and hand-off walls with
   <code>JO_OWNER_TEST_CONFINE=off</code> to test the owner check alone; the live engine never sets it.</p>
 
   <h3 id="run-owner-check">The owner check by process</h3>
@@ -225,15 +285,16 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
     <tr><td>Fast escape (M899)</td><td>A run process that within 1 s double-forks with <code>setsid</code>, closes its inherited descriptors and leaves the run folder may go untracked. It stays sandboxed (network and file walls).</td></tr>
     <tr><td>Raw sysctl (E3a)</td><td>A program in a run making a raw <code>sysctl</code> (<code>KERN_PROCARGS2</code>, from perl, python or a compiled binary) can read same-user environments, <code>JO_TOKEN</code> included. Kept: the script is the project QAQC agent's own (its shell can already read them), an agent token gives agent rights only, and the process is still an agent. Denying sysctl would break perl and node.</td></tr>
     <tr><td>Late command lines</td><td>A run that lies to the probe can see the command line of an outside process started after the run began, never its environment.</td></tr>
-    <tr><td>nice-11 orphan (1.6.2 L1)</td><td>A nice-11 <code>setsid</code> orphan whose parent exited is neither ended by the run's sweep nor tracked (open).</td></tr>
+    <tr><td>Stop that leaves processes (M1116)</td><td>The orch restart at 04:21 on 28 Dec marked OT5 stopped, but 12 of its processes ran on until QAQC ended them by hand; likely a stop the engine could not clean up after. Open, for the next plan. (The nice-11 <code>setsid</code> orphan of 1.6.2 is ended by the 1.7.0 sandbox sweep.)</td></tr>
   </table>
 
   <h2>Settings at each job</h2>
   <p>Model, team size and the other agent settings are orch-wide: one value for every project, set by the owner on
   home Settings or with <code>jo settings set</code>, stored in <code>ORCH_HOME/config.json</code>. The engine reads that file
   again when it changes, so a change applies from each project's next job, without a restart; a job already running
-  keeps the values it started with. A project keeps only <code>major</code>, <code>ship</code>, <code>commit</code>,
-  <code>knowledge</code>. There are 19 orch-wide keys; the agent ones are below.</p>
+  keeps the values it started with. A project keeps six keys: <code>major</code>, <code>ship</code>, <code>commit</code>,
+  <code>knowledge</code>, <code>qaqcMode</code> (only the owner sets it) and <code>test</code> (the test command, shown in developer prompts as
+  <code>The project's test command: &lt;cmd&gt;</code>). There are 19 orch-wide keys (1.7.x added none); the agent ones are below.</p>
   <table>
     <tr><th>Setting</th><th>Default</th><th>Used for</th></tr>
     <tr><td><code>model</code> / <code>rndModel</code></td><td>opus / same as model</td><td>every job / R&amp;D threads</td></tr>
@@ -299,8 +360,29 @@ Only the owner changes orch-wide settings.</pre>
   <p>The lead no longer answers a feature or bug in words: it adds a thumbs-up reaction (<code>reactions: [{ by: 'lead', kind:
   'thumbsup' }]</code>) to the owner's item, also when a message is added to a request or rerouted. An approved R&amp;D message
   gets none.</p>
-  <p>The bell (<code>lib/bell.mjs</code>) rings on this machine while a form or a talk waits, then every
-  <code>bellEveryMin</code> (60), but not within 5 minutes of the owner's last message in that talk.</p>
+  <h3 id="bell">Needs, the bell and the lead's lines</h3>
+  <p>Each scope keeps one list of what needs the owner (<code>needsOf(state)</code> in <code>lib/status.mjs</code>, items
+  <code>{ id, kind, text, since, release }</code>). The same list is the amber count on the page, the status file's need lines and
+  <code>Needs you: N</code>, and what the bell rings for.</p>
+  <table>
+    <tr><th>Need</th><th>Id</th><th>The bell (<code>lib/bell.mjs</code>)</th></tr>
+    <tr><td>Form: an open question to the owner</td><td><code>Q12</code></td><td>At once, then every <code>bellEveryMin</code> (60); a home form does not ring</td></tr>
+    <tr><td>Talk: an agent waiting for the owner in a room</td><td><code>A512</code></td><td>At once, then every <code>bellEveryMin</code>, not within 5 min of the owner's last message in that talk</td></tr>
+    <tr><td>R&amp;D message waiting for Approve or Reject</td><td><code>RM3</code></td><td>At once, then every <code>bellEveryMin</code> while it lasts</td></tr>
+    <tr><td>Restart due: an operation marked <code>"restart": true</code>, done after the running engine started</td><td><code>O1</code></td><td>The same; cleared at the next engine start, no command</td></tr>
+    <tr><td>A stopped Quick release (3 failed tries, or no test command)</td><td><code>0.6.0</code></td><td>The same</td></tr>
+  </table>
+  <p>The ring clock is <code>state.rung['&lt;kind&gt;:&lt;release&gt;:&lt;id&gt;'] = { at, n }</code>. <code>$BELL_TEXT</code> for <code>bellCmd</code> is the
+  project name line, then the need lines of what rang, for example <code>Alpha</code> / <code>- Q1 form: Pick a colour (since 18:02)</code>
+  (no name line when the scope has no project). The bell never rings for a release started, achieved, shipped, patched or dropped, an
+  agent started or done, or a thumbs-up. Escalations stay with the main orch and are not owner needs.</p>
+  <p>The lead's release lines go to the release thread only, and set the status file's Last line: release opened, started
+  (<code>Release X started: title (n of m).</code>), deployed (<code>1.0.0 is deployed: O1 done...</code>), achieved, shipped, patched
+  (<code>QAQC says 1.0.0 needs a patch (2 real failures). Opened 1.0.1.</code>) and the story (<code>release.story</code> posts
+  <code>The story of 1.0.0: &lt;text&gt;</code> with the video chip). No Lead room message, no unread, no bell. A stopped Quick release
+  goes to the Lead room, unread, with the bell: <code>1.8.0 stopped: its test command failed 3 times. Try again (jo release retry 1.8.0)
+  or drop it.</code> The Lead room keeps the owner's own messages, forms, talks, R&amp;D messages and the thumbs-up; old story messages in
+  Lead rooms stay.</p>
 
   <h2>Files for the owner: attach, never a path</h2>
   <p>The owner reads on the page or a phone and cannot open a path on this machine. Every brief (<code>roles/_common.md</code>,
@@ -349,6 +431,17 @@ Only the owner changes orch-wide settings.</pre>
   characters without a video is sent back once to be made a video. Each of the three posts files with <code>jo attach</code> (above). A project's R&amp;D thread may also run
   <code>jo lead-message</code> (below). R&amp;D, Setup and Main agent sessions start through the same nice 11
   (<code>lib/rnd.mjs</code>).</p>
+  <p id="setup-qaqc">Setup step 8, "Test command and QAQC mode" (<code>roles/setup.md</code>, <code>templates/memory/setup.md</code>): the
+  Setup Agent proposes a test command (<code>scripts.test</code> in <code>package.json</code>, a Makefile <code>test</code> target,
+  <code>tasks.test</code> in <code>deno.json</code>; none: it asks) and a mode (Normal; Full for money, customer data or logins; Quick for a
+  side project with a fast test), asks the owner, and passes both:</p>
+  <pre><code>jo setup done --major 1 --qaqc-mode normal --test "npm test" --summary "..."</code></pre>
+  <p>Only the Setup Agent of the project, while setup is open, may pass <code>--qaqc-mode</code>; on every other project command an
+  R&amp;D or Setup Agent key that sets a QAQC mode gets <code>Only the owner can set a project's QAQC mode, on the page or from their own
+  terminal.</code> On an engine before 1.7.0, <code>jo</code> refuses the flags before sending anything: <code>--qaqc-mode and --test need the
+  restarted orch. Run jo setup done without them; the owner sets the QAQC mode and test command in project Settings &gt; QAQC after the
+  restart.</code> The Setup Agent then runs <code>jo setup done</code> again without the two flags and says in the Setup thread
+  <code>After the restart, set the QAQC mode and the test command in Settings &gt; QAQC: I propose &lt;mode&gt; and &lt;command&gt;.</code></p>
   <p><code>rndClones</code> takes exactly one form: <code>&lt;repo&gt;</code> at the start, once, then a name ending of 1 to 64
   letters, digits, <code>-</code>, <code>_</code> or <code>.</code> (not <code>.</code> or <code>..</code> alone, no <code>/</code>). The
   clones folder is the repository's path with the ending added, so it is always beside the repository at every depth.</p>
@@ -400,7 +493,9 @@ Only the owner changes orch-wide settings.</pre>
   <p>Persona Memory: <code>ORCH_HOME/projects/&lt;id&gt;/memory/&lt;persona&gt;.md</code>, started from
   <code>templates/memory/</code> (each with the section "How {{OWNER}} reads (orch 1.0.0)", the answer rules R1 to R5),
   snapshotted at each planning (<code>state/memory-snap/&lt;v&gt;</code>). Agents read it before every job and add lessons as
-  they go; the QAQC template has the line "Owner-only tests: jo owner-test run first; the room only when it is refused (1.6.0)." Product Knowledge: <code>knowledge/</code> in the repository, read as compact Markdown with <code>jo read</code>
+  they go; the QAQC template has the line "Owner-only tests: jo owner-test run first; the room only when it is refused (1.6.0)."
+  Since 1.7.0 the product owner, task manager, developer, QAQC, Setup and Main agent templates carry the QAQC mode rules and
+  <code>jo status</code> (<a href="#briefs">above</a>). Product Knowledge: <code>knowledge/</code> in the repository, read as compact Markdown with <code>jo read</code>
   (<code>lib/mdfy.mjs</code>). Documents start from <code>templates/doc/</code> (<code>jo doc new</code>); every page carries its
   own video (<code>jo video x.tsvg --html &lt;doc&gt;/assets/&lt;page&gt;.html</code>), and voice bakes run one at a time.</p>
 
