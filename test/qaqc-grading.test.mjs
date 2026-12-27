@@ -260,7 +260,7 @@ function scratch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-qaqc-grading-'));
   const home = path.join(dir, 'home');
   fs.mkdirSync(home, { recursive: true });
-  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, maxAgents: 6, maxDevs: 2 }, null, 2) + '\n');
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, maxAgents: 10, maxDevs: 2 }, null, 2) + '\n');
   const now = new Date().toISOString();
   const seed = (id, name, fn) => {
     const repo = path.join(dir, 'repos', id);
@@ -312,25 +312,18 @@ function scratch() {
   const none = file('none.json', []);
   const verdictJo = (v, f) => ['qaqc', 'verdict', '--verdict', v, '--summary', 's', '--doc', 'knowledge/releases/1.5.0/qaqc/x.html', '--failures-file', f];
   const plan = path.join(dir, 'plan.json');
-  // test/fake-claude.mjs ends each jo call after 30 s, and under a loaded whole suite the first verdict came later
-  // than that (the second sender then went first): six waits in a row hold up to 3 min, and once the line is there
-  // each returns at once.
-  const waitFor = (id, re) => Array.from({ length: 6 }, () => ['wait', '--log', path.join(home, 'projects', id, 'state', 'state.json'), '--until', re, '--max', '1']);
-  const firstWait = (id) => waitFor(id, '"verdict": "pass"');
   // The engine starts behaviour (A4) then security (A5) in each running project; every other session waits.
   fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(200).fill('hang'), by: {
-    // 1.6.0 C2 (F164): the two verdicts of a project come in a fixed order, one project each way. The second sender
-    // waits until its project's state holds the first verdict (a pass: the older 1.4.0 aspect is a fail).
-    'projp-A4': [{ do: 'done', jo: [verdictJo('pass', pass3), verdictJo('pass', pass3)] }], // sent twice: filed once
-    // projp's security waits for both behaviour sends (two thread lines): sent after the first only, both aspects had
-    // passed and the lead could move on before the resend (1 line of 2 in a whole suite).
-    'projp-A5': [{ do: 'done', jo: [...waitFor('projp', 'QAQC behaviour: pass\\. 3 findings[\\s\\S]*QAQC behaviour: pass\\. 3 findings'), verdictJo('pass', passRepeat)] }],
-    'projq-A4': [{ do: 'done', jo: [...firstWait('projq'), verdictJo('pass', pass3), verdictJo('pass', pass3)] }],
-    'projq-A5': [{ do: 'done', jo: [verdictJo('pass', passRepeat)] }],
+    // projp (G5) and projq (C2): the test sends their verdicts itself, through jo with each agent's token, and checks
+    // each one landed (1.6.1 E7, F171). A stand-in's jo call ends after 30 s and its errors are swallowed, so a verdict
+    // lost under load left projp with 1 behaviour line of 2. These two hang until the test ends them, and the engine
+    // resumes each into a plain done.
+    'projp-A4': ['hang', 'done'], 'projp-A5': ['hang', 'done'],
+    'projq-A4': ['hang', 'done'], 'projq-A5': ['hang', 'done'],
     'projf-A4': [{ do: 'done', jo: [verdictJo('fail', fail3)] }],
     'projf-A5': [{ do: 'done', jo: [verdictJo('pass', none)] }],
   } }));
-  return { dir, home, plan, file };
+  return { dir, home, plan, file, pass3, passRepeat, verdictJo };
 }
 
 function engine(home, port, plan) {
@@ -357,8 +350,12 @@ async function engineOn(home, plan) {
 }
 const standIns = (plan) => spawnSync('ps', ['-E', '-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n').filter((l) => l.includes('test/fake-claude.mjs') && l.includes(`FAKE_PLAN=${plan}`)).map((l) => Number(l.trim().split(/\s+/)[0]));
 
-test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show on a scratch engine', { timeout: 600_000 }, async (t) => {
-  const { dir, home, plan, file } = scratch();
+// The one limit of a case that waits for the engine and its stand-ins (1.6.1 E7): a slow run passes, only a missing,
+// doubled or wrong line fails. The whole test holds three such cases.
+const CASE_MS = 600_000;
+
+test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show on a scratch engine', { timeout: 3 * CASE_MS }, async (t) => {
+  const { dir, home, plan, file, pass3, passRepeat, verdictJo } = scratch();
   const { eng, port } = await engineOn(home, plan);
   const ROOT = `http://127.0.0.1:${port}`;
   const P = (id) => `${ROOT}/p/${id}`;
@@ -371,6 +368,38 @@ test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show
   const jo = (args, id, token) => spawnSync(process.execPath, [JO, ...args], { encoding: 'utf8', timeout: 60_000, env: cleanEnv({ ORCH_HOME: home, JO_URL: P(id), JO_TOKEN: token, PATH: process.env.PATH }) });
   // what a refusal must leave as it was: the releases (failures, later items, stage, plan) and the id counters
   const facts = async (id) => { const s = await state(id); return JSON.stringify({ releases: s.releases, seq: s.seq, agents: s.agents.map((a) => [a.id, a.job, a.status]) }); };
+  // The verdicts of one project, sent in the given order by its QAQC stand-ins' tokens (the API hides tokens; the
+  // scratch state.json holds them). Each send is checked: jo exit 0, or its "QAQC <aspect>:" line stored. One that did
+  // not land is sent again only once 5 s show no new line, so a slow answer is never sent twice. Then the two hanging
+  // stand-ins are ended and the engine resumes each into its done step. Every wait uses what is left of the case's
+  // limit; step times are printed, never asserted.
+  const sendVerdicts = async (st, id, sends, end) => {
+    const t0 = Date.now();
+    const step = (what) => st.diagnostic(`${id} ${what} at ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    const left = () => Math.max(0, end - Date.now());
+    const disk = () => JSON.parse(fs.readFileSync(path.join(home, 'projects', id, 'state', 'state.json'), 'utf8'));
+    const lines = async (aspect) => (await state(id)).releases[1].thread.filter((m) => m.text.startsWith(`QAQC ${aspect}: `)).length;
+    const ags = await until(`${id} QAQC stand-ins running`, async () => {
+      const by = Object.fromEntries(disk().agents.filter((a) => a.job === 'qaqc' && a.status === 'running' && a.pid && a.token).map((a) => [a.aspect, a]));
+      return by.behaviour && by.security && by;
+    }, left());
+    step(`stand-ins ${ags.behaviour.id} and ${ags.security.id} running`);
+    for (const [aspect, verdict, f] of sends) {
+      const before = await lines(aspect);
+      for (let n = 1; ; n++) {
+        if (!left()) throw new Error(`timed out: ${id} ${aspect} verdict ${n}`);
+        const j = jo(verdictJo(verdict, f), id, ags[aspect].token);
+        const landed = j.status === 0 || await until(`${id} ${aspect} line`, async () => (await lines(aspect)) > before, Math.min(5000, left())).catch(() => false);
+        if (landed) { step(`${aspect} ${verdict} stored (try ${n})`); break; }
+        step(`${aspect} ${verdict} not stored (try ${n}): ${j.error?.code ?? j.stderr.trim()}`);
+      }
+    }
+    for (const a of [ags.behaviour, ags.security]) {
+      assert.ok(standIns(plan).includes(a.pid), `${a.id} pid ${a.pid} is a stand-in of this run`);
+      process.kill(a.pid, 'SIGKILL');
+    }
+    step('stand-ins ended');
+  };
   try {
     await t.test('G1a-G4b: each refusal word for word, 400 in the API, exit 1 in jo, nothing changes', async () => {
       const cases = [
@@ -459,8 +488,11 @@ test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show
       assert.notEqual(h.body.error, C1);
     });
 
-    await t.test('G5, G6, G7, G10: two stand-ins pass with 4 findings (one verdict sent twice): knowledge, no patch, no lessons, jo show', async () => {
-      const s = await until('projp reaches knowledge', async () => { const x = await state('projp'); return x.releases[1].stage === 'knowledge' && x; });
+    await t.test('G5, G6, G7, G10: two stand-ins pass with 4 findings (one verdict sent twice): knowledge, no patch, no lessons, jo show', async (st) => {
+      const end = Date.now() + CASE_MS;
+      await sendVerdicts(st, 'projp', [['behaviour', 'pass', pass3], ['behaviour', 'pass', pass3], ['security', 'pass', passRepeat]], end); // sent twice: filed once
+      const s = await until('projp reaches knowledge', async () => { const x = await state('projp'); return x.releases[1].stage === 'knowledge' && x; }, Math.max(0, end - Date.now()));
+      st.diagnostic(`projp knowledge, ${CASE_MS - (end - Date.now())} ms into the case`);
       const r = s.releases[1];
       assert.equal(s.releases.length, 2, 'no patch');
       assert.ok(!s.agents.some((a) => a.job === 'lessons'), 'no lessons agent');
@@ -478,8 +510,11 @@ test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show
       for (const l of r.later) assert.ok(shown.stdout.includes(`- ${l.id} (qaqc) ${l.title}: ${l.why}`), l.id);
     });
 
-    await t.test('C2: the same with security first: the later items of each aspect and lines by content, the ids in arrival order', async () => {
-      const s = await until('projq reaches knowledge', async () => { const x = await state('projq'); return x.releases[1].stage === 'knowledge' && x; });
+    await t.test('C2: the same with security first: the later items of each aspect and lines by content, the ids in arrival order', async (st) => {
+      const end = Date.now() + CASE_MS;
+      await sendVerdicts(st, 'projq', [['security', 'pass', passRepeat], ['behaviour', 'pass', pass3], ['behaviour', 'pass', pass3]], end);
+      const s = await until('projq reaches knowledge', async () => { const x = await state('projq'); return x.releases[1].stage === 'knowledge' && x; }, Math.max(0, end - Date.now()));
+      st.diagnostic(`projq knowledge, ${CASE_MS - (end - Date.now())} ms into the case`);
       const r = s.releases[1];
       assert.equal(s.releases.length, 2, 'no patch');
       assert.ok(!s.agents.some((a) => a.job === 'lessons'), 'no lessons agent');

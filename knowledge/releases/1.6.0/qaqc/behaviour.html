@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.0 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.6.0 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>2a84ad0f4</code> (T1, T2, T3) · checked 2026-12-27 on <code>git archive 2a84ad0f4</code>, W1 on <code>git archive 0616aac</code> (1.5.0) · agent session (nice 11) plus one owner run at nice 0 (talk K21) · machine load 90 to 300</p>
+
+  <iframe class="video" title="Video: 1.6.0 behaviour QAQC" src="assets/behaviour.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the engine crash, the jo exit on an orch stop, and the G5 race that C2 did not close.</p>
+
+  <h2>Result: fail, 3 real failures</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real (broken, data, security)</th><th>Non-blocking</th><th>Checks</th></tr>
+    <tr><td>Behaviour (R1-R10, P1-P5, B1-B3, C1-C5, T1, V1, DOC, W1, targets)</td><td>Fail</td><td>3 (broken: 1 critical, 2 major)</td><td>0</td><td>204</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 130" width="100%" role="img" aria-label="Runner probe 99 of 100, page 48 of 48, static rows 29 of 31, owner gate 2 of 3 suites green">
+    <g font-size="13" text-anchor="middle">
+      <rect x="5" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="90" y="55">Runner: 99 of 100</text>
+      <rect x="185" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="270" y="55">Page: 48 of 48</text>
+      <rect x="365" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor"/><text x="450" y="55">Static rows: 29 of 31</text>
+      <rect x="545" y="20" width="170" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="630" y="55">Owner gate: 2 of 3 green</text>
+      <text x="360" y="112">Plus the engine crash found while probing (3 of 4 probe engines died on an EPIPE).</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>Failures</h2>
+  <table>
+    <tr><th>#</th><th>Kind</th><th>Title</th><th>Where</th></tr>
+    <tr><td>F1</td><td>broken, critical</td><td>Starting an owner test can crash the whole engine (uncaught EPIPE)</td><td><code>lib/ownertest.mjs:413-421</code></td></tr>
+    <tr><td>F2</td><td>broken, major</td><td>jo prints "engine is not answering ... jo up", exit 1, when orch stops a run</td><td><code>bin/jo.mjs:428-439</code></td></tr>
+    <tr><td>F3</td><td>broken, major</td><td>C2 not fixed: qaqc-grading G5 still fails in a whole suite at normal priority</td><td><code>test/qaqc-grading.test.mjs:471</code></td></tr>
+  </table>
+
+  <h3>F1 Engine crash on git archive | tar</h3>
+  <table>
+    <tr><th>Part</th><th>Detail</th></tr>
+    <tr><td>Where</td><td><code>lib/ownertest.mjs:413-421</code>: <code>git.stdout.pipe(tar.stdin)</code>, with error handlers on <code>git</code> and <code>tar</code> but none on <code>tar.stdin</code>.</td></tr>
+    <tr><td>Steps</td><td>Scratch engine from the build with only <code>markOff()</code> forced false (my shell is nice 11), placeholder repository with 2 files, QAQC token, <code>jo owner-test run ok.sh</code> and more runs.</td></tr>
+    <tr><td>Proof</td><td>3 of 4 probe engines died right after "owner test proja OTn started", no "down" line in engine.log; stderr: <code>Error: write EPIPE ... Emitted 'error' event on Socket instance ... code: 'EPIPE', syscall: 'write'</code>. The pipe alone (<code>/tmp/a447/epipe/rep.mjs</code>): 13 uncaught EPIPE in 50 runs on the 2-file repository, 0 in 20 on the orch repository. bsdtar exits after the end-of-archive blocks while git still writes its padding. With <code>tar.stdin.on('error')</code> added, 31 runs and no crash.</td></tr>
+    <tr><td>Expected</td><td>A run starts (R1, R3) and never takes the engine down (Out: never touches the live engine).</td></tr>
+    <tr><td>Actual</td><td>About 1 start in 4 for a small repository kills the engine process: every project loses its engine.</td></tr>
+  </table>
+
+  <h3>F2 jo on an orch stop</h3>
+  <table>
+    <tr><th>Part</th><th>Detail</th></tr>
+    <tr><td>Where</td><td><code>bin/jo.mjs:428-439</code> polls <code>ownerTest.show</code> every 1 s; <code>api()</code> dies on a failed fetch (<code>bin/jo.mjs:237</code>).</td></tr>
+    <tr><td>Proof</td><td>A run with background sleeps, then SIGTERM to the scratch engine (exit took 1.03 s): jo printed <code>OT4 started: ...</code> then <code>The engine is not answering at http://127.0.0.1:47751/p/proja. Start it with: jo up</code>, exit 1. 6 of 6 tries. The record is right: stopped, why "orch stopped", exit 125; no process left.</td></tr>
+    <tr><td>Expected</td><td>R5: <code>OT3 stopped: orch stopped.</code>, exit 125.</td></tr>
+    <tr><td>Actual</td><td>Exit 1 and a line telling the QAQC agent to run <code>jo up</code>.</td></tr>
+  </table>
+
+  <h3>F3 G5 race still there (C2, fix of 1.5.0 F164)</h3>
+  <table>
+    <tr><th>Run</th><th>Conditions</th><th>Result</th></tr>
+    <tr><td>Whole npm test x3</td><td>Owner gate, nice 0, not an agent session, clean archive, load 146-240</td><td>0, 0, 2 fail: run 3 <code>G5 ... once per verdict sent 1 !== 2</code> at :471, 177 s</td></tr>
+    <tr><td>Whole npm test x1</td><td>Agent session, nice 11, load 240</td><td>2 fail, same line</td></tr>
+    <tr><td>File alone x10</td><td>Owner gate, nice 0</td><td>10 of 10 pass</td></tr>
+    <tr><td>File alone x10, 6 parallel</td><td>Agent session, load 100-305</td><td>5 of 10 fail, 2 of 6 fail; each failing run 185-192 s (projp security waits out its six 30 s waits, :324-327)</td></tr>
+  </table>
+  <p>C2 asks for 0 failures in both. A fix that still fails is real.</p>
+
+  <h2>How</h2>
+  <table>
+    <tr><th>Part</th><th>How it was checked</th><th>Result</th></tr>
+    <tr><td>T1, C2</td><td>Owner ran <code>/tmp/a447/gate.sh</code> (talk K21, nice 0): whole <code>npm test</code> 3 times on a clean archive, each new file 3 times alone, qaqc-grading 10 times, stand-in and run process count 5 s after each</td><td>632 tests, 631 pass + 1 skip (the mark-off case) in runs 1-2; run 3 G5 fail (F3); owner-test 14/14, confine 12/12, page 14/14, settings-routing 2/2, each 3 of 3; 0 stand-ins of the gate left</td></tr>
+    <tr><td>R1-R10</td><td>Scratch engine from a build copy with <code>markOff()</code> forced false (nice 11 here; the engine runs the same code) and, after F1, a guard on <code>tar.stdin</code>; real QAQC, developer, task manager, product owner, R&amp;D, Setup and Main agent tokens; each refusal through the archive's <code>bin/jo.mjs</code> and HTTP; state, ids, folders and thread diffed before and after</td><td>99 of 100 (F2)</td></tr>
+    <tr><td>P1-P5, W1 page</td><td>Headless Chromium on a scratch engine; payload states rewritten in the stream, <code>/api/cmd</code> stubbed for saving and refusal; real Tab and Space; boxes at 390, 480, 819, 1440</td><td>48 of 48</td></tr>
+    <tr><td>C1, C3-C5, B1-B3, DOC, V1, W1 CLI</td><td>grep and fence counts on the archive, the build's <code>systemPrompt()</code>, a story-facts fixture, docs against R2 by script, <code>git ls-tree</code>, 1.5.0 archive engine</td><td>29 of 31 (both misses are C2, F3)</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>R1</td><td>.sh with /bin/sh, .mjs with the engine's node, --with into input/</td><td>runs, node = engine's</td><td>same node path; input env.sh, helper.txt</td><td>yes</td></tr>
+    <tr><td>R2 1</td><td>Home scope (Main agent on the root URL)</td><td>exact text, exit 1, nothing stored</td><td>exact, nothing stored</td><td>yes</td></tr>
+    <tr><td>R2 2</td><td>developer, task manager, product owner, R&amp;D, Setup, no token, x-jo-actor main, Main agent token</td><td>Only a QAQC agent can run an owner test.</td><td>8 of 8 exact, 400 / exit 1, nothing stored</td><td>yes</td></tr>
+    <tr><td>R2 3-6</td><td>off, dropped, in build, no build commit; order 2 before 3, 3 before 4, 3 before 9, 4 before 9</td><td>exact texts in order</td><td>8 of 8</td><td>yes</td></tr>
+    <tr><td>R2 9-14</td><td>no script, missing file and --with, .py, 1 MB, 11 files, 22 MB, two names, outside roots, hard link, token file; order 9 and 10 before 15</td><td>exact texts, nothing stored</td><td>14 of 14</td><td>yes</td></tr>
+    <tr><td>R2 15</td><td>--timeout 0, 61, 1.5, abc, --timeout=0</td><td>--timeout is whole minutes from 1 to 60.</td><td>5 of 5</td><td>yes</td></tr>
+    <tr><td>R2 16</td><td>2 running + 10 queued, one more</td><td>10 owner-test runs are waiting; try again later.</td><td>exact, nothing stored</td><td>yes</td></tr>
+    <tr><td>R2 7, 8</td><td>nice 11 engine; no sandbox-exec</td><td>refusals 7, 8</td><td>owner gate: owner-test.test.mjs 3 of 3</td><td>yes</td></tr>
+    <tr><td>R3</td><td>pwd, env names, PATH, homes, ports, OT_*, LANG, ls build = ls-tree, no .git, uncommitted file absent, layout, result.json</td><td>as R3</td><td>all as R3; nice = engine's (owner gate NICE check 3 of 3)</td><td>yes</td></tr>
+    <tr><td>R4</td><td>--timeout 1 with sleep &amp;, setsid, nohup children</td><td>timed-out 60-70 s, exit 124, no process 5 s later</td><td>60.4 s, 124, 0 processes (2 of 2)</td><td>yes</td></tr>
+    <tr><td>R4</td><td>6 MB output</td><td>cut line last, logCut, &lt;= 5 MB + line</td><td>5,242,921 bytes, cut line, passed</td><td>yes</td></tr>
+    <tr><td>R4</td><td>three runs</td><td>2 running, third queued then started</td><td>OT8, OT9 running, OT10 queued then passed</td><td>yes</td></tr>
+    <tr><td>R5</td><td>queued, started, passed, failed, timed out, left QAQC lines and exits</td><td>R5 table</td><td>all exact; exits 0, 3, 124, 125</td><td>yes</td></tr>
+    <tr><td>R5</td><td>orch stopped</td><td>OT3 stopped: orch stopped. / 125</td><td>engine not answering / 1 (6 of 6)</td><td>no (F2)</td></tr>
+    <tr><td>R6</td><td>passed, failed, timed out, left QAQC, orch stopped lines; only started runs; once after restarts</td><td>R6 texts</td><td>all exact; 2 of 12 left-QAQC runs had started: 2 lines; orch lines once over 2 restarts</td><td>yes</td></tr>
+    <tr><td>R7</td><td>list (developer, owner), log, --tail, unknown id, developer refused</td><td>R7</td><td>all as R7</td><td>yes</td></tr>
+    <tr><td>R8</td><td>record 8 days old with folder, engine start</td><td>folder gone, deletedAt, deleted text</td><td>gone, set, "OT1's log was deleted on 27 Dec (kept 7 days)."</td><td>yes</td></tr>
+    <tr><td>R9</td><td>runner off; release to deploy; orch stops</td><td>running on, queued stay; all stopped in 10 s; nothing left; no resume</td><td>2 running 10 queued; 12 stopped in 1.1 s; 0 processes; 0 resumed</td><td>yes</td></tr>
+    <tr><td>R10</td><td>record fields, jo show line, ids, home ownerTestRunner and 5 runs</td><td>R10</td><td>17 fields; "Owner tests: OT1 passed, ..., OT5 failed (exit 3), ..."; true, 5</td><td>yes</td></tr>
+    <tr><td>Target</td><td>start within 15 s; jo back within 5 s</td><td>15 s, 5 s</td><td>0.21 s (2-file repo), orch archive 6.9 s at load 118; 0.54 s</td><td>yes</td></tr>
+    <tr><td>Gate</td><td>a stop ends every process within 10 s</td><td>10 s</td><td>1.1 s (release left QAQC), 1.03 s (orch stop)</td><td>yes</td></tr>
+    <tr><td>P1</td><td>section last, texts, Off, route, 44 x 44 at 390/480/819, Tab stop, Space</td><td>P1</td><td>all; 44 x 44 at each width</td><td>yes</td></tr>
+    <tr><td>P2</td><td>dialog 480 px / sheet, texts, Cancel first, Escape and Cancel send 0, Turn on 1, Off at once, held presses, refusal</td><td>P2</td><td>480 x 206; sheet 374 px; 0, 0, 1 send; toasts exact</td><td>yes</td></tr>
+    <tr><td>P3</td><td>6 states, colours, 5 newest, click, live, 24 h</td><td>P3</td><td>all; live 47 ms</td><td>yes</td></tr>
+    <tr><td>P4, P5</td><td>loading, old engine, offline, mark off, no runs field; R6 line as an orch line</td><td>P4, P5</td><td>all</td><td>yes</td></tr>
+    <tr><td>B1-B3</td><td>runner first, room only when refused; 4 "normal priority / ask the owner" hits all runner first</td><td>B rows</td><td>all</td><td>yes</td></tr>
+    <tr><td>C1, C3, C4, C5</td><td>texts, fences (2), line 58, story facts lines</td><td>C rows</td><td>all exact</td><td>yes</td></tr>
+    <tr><td>C2</td><td>0 failures, alone x10 and suite x3, agent and nice 0</td><td>0</td><td>see F3</td><td>no (F3)</td></tr>
+    <tr><td>V1, DOC</td><td>1.6.0 only in package.json; 16 files in the commit; docs pieces; 16 refusal texts in cli.html</td><td>V1, DOC</td><td>all; node --check 19 of 19</td><td>yes</td></tr>
+    <tr><td>W1</td><td>1.5.0 engine: jo owner-test refused; 18 keys; no ownerTestRunner; page line and disabled switch</td><td>W1</td><td>"unknown command ownerTest.run", exit 1; 18 keys; absent; as W1</td><td>yes</td></tr>
+  </table>
+
+  <h2>Notes, not graded</h2>
+  <ul>
+    <li>A QAQC token on the root URL is routed to its project (engine routing since 1.0.1), so the run goes ahead there; refusal 1 answers home actors.</li>
+    <li><code>--timeout ''</code> runs with the default 30 min (the 1.1.0 rule: an empty value removes the flag).</li>
+    <li>The stopped colour is <code>--text3</code>; <code>--ink3</code> is not a token (decision M871). The run link is <code>/p/&lt;id&gt;/#/r/&lt;v&gt;/thread</code> and opens the thread.</li>
+    <li>Inside a run, <code>git</code> prints one xcrun cache warning (the cache file is not writable, M894) and then works.</li>
+  </ul>
+
+  <h2>Screens</h2>
+  <p>Placeholder projects Alpha and Beta, owner "Owner". In <code>shots/</code>: gP-off-1440, gP-off-390, gP-dialog-1440, gP-dialog-390, gP-on-5runs-1440, gP-p4-*, gP-p5-thread-1440, gP-w1-*.</p>
+  <img src="shots/gP-on-5runs-1440.png" alt="Home Settings, Owner-test runner on with 5 runs" width="720">
+</main>
+</body>
+</html>

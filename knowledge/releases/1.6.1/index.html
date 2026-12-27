@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.1 Patch of 1.6.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.6.1 Patch of 1.6.0</h1>
+  <p class="sub">Fixes the 9 findings QAQC graded on the 1.6.0 owner-test runner (build 2a84ad0): the engine never dies because of a run, a stopped run prints its stopped line, a run sees no other process's token, a run's late child stays an agent, the log is QAQC and owner only, steady G5 and S4a tests, and the row 1 wording. Needs the owner's restart (lib/).</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.6.1 Patch of 1.6.0" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The 9 findings, the fix each row asks for, how QAQC checks it, and what the owner does after the restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Fixes</th><th>What must be true after the fix</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>E1</td><td>F169, F174</td><td>No owner-test run, at any step (archive, copy, confine, script, end), ever stops the engine. A small repository starts and passes like any other.</td><td>Gate</td></tr>
+      <tr><td>E2</td><td>F170</td><td>When orch stops while jo owner-test run waits, jo prints <code>OT3 stopped: orch stopped.</code> and exits 125. Never "jo up".</td><td>Gate</td></tr>
+      <tr><td>E3</td><td>F172</td><td>No process listing from inside a run (ps -E, ps eww, any flags) shows the environment of a process outside the run: 0 JO_TOKEN values in the log or the run folder.</td><td>Gate</td></tr>
+      <tr><td>E4</td><td>F173</td><td>Every process started in a run stays an agent to the live engine while it lives, also after the run ended and under heavy load. Nothing in the engine state changes from its calls.</td><td>Gate</td></tr>
+      <tr><td>E5</td><td>F175</td><td>jo owner-test log (ownerTest.log) is for QAQC agents of the project and the owner only; the main orch is refused.</td><td>Gate</td></tr>
+      <tr><td>E6</td><td>F177</td><td>R2 row 1 reads "Root URL with no project token"; a project token on the root URL stays its project (1.0.1 rule). Docs say the same.</td><td>Gate (docs)</td></tr>
+      <tr><td>E7</td><td>F171</td><td>The qaqc-grading G5 case passes under load: 10 of 10 alone and 3 of 3 whole suites at normal priority, and inside an agent session.</td><td>Gate</td></tr>
+      <tr><td>E8</td><td>F176</td><td>S4a's "parent exited" sender never fails on how fast its parent exits; it checks only the refusals and the unchanged state.</td><td>Gate</td></tr>
+      <tr><td>T1, V1, DOC, W1, O1</td><td>-</td><td>Tests, version 1.6.1, docs, the old engine until the restart, the restart note (replaces 1.6.0 O1, which never ran).</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead><tr><th>Detail</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>F169 and F174</td><td>One bug (an unhandled pipe error between git archive and tar): one row, E1.</td></tr>
+      <tr><td>A start that really fails</td><td>Ends that run only, in the could-not-start end state 1.6.0 built (exit null, its why as built), with its R6 thread line rules unchanged; jo prints the failed line. The engine and every other run go on.</td></tr>
+      <tr><td>Engine gone while jo waits</td><td>jo retries for up to 15 s. If the engine answers again it prints what the record says (R5). If not, it prints <code>OT3 stopped: orch stopped.</code>, exit 125. Same while the run is queued.</td></tr>
+      <tr><td>ps inside a run</td><td>Stays usable (a test engine inside the run needs it for its own owner check, S5): it lists pid, parent, group and command; it never shows another process's environment. A ps that prints only the run's own processes is also fine.</td></tr>
+      <tr><td>Main orch and owner tests</td><td>May still list and show runs (M876); may not read a log (it can hold another process's output).</td></tr>
+      <tr><td>F177</td><td>The code is right (1.0.1 routing: a project token says which project). Only the row text and the docs change.</td></tr>
+      <tr><td>1.6.0 record pages</td><td>knowledge/releases/1.6.0/ stays as the record; where it differs, this document wins.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>E1 A run never stops the engine (F169, F174)</h2>
+  <p>QAQC saw the engine process die with an uncaught <code>write EPIPE</code> right after <code>owner test proja OTn started</code>: about 1 start in 4 on a 1- or 2-file repository. tar ends after the end-of-archive blocks while git archive still writes its padding. Every project lost its engine.</p>
+  <figure>
+  <svg viewBox="0 0 900 200" width="100%" role="img" aria-label="git archive pipes into tar; an error on the pipe ends only that run, never the engine">
+    <rect x="20" y="40" width="200" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="120" y="82" text-anchor="middle" font-size="20" fill="currentColor">git archive</text>
+    <line x1="220" y1="75" x2="340" y2="75" stroke="currentColor" stroke-width="2"/>
+    <text x="280" y="62" text-anchor="middle" font-size="14" fill="currentColor">padding</text>
+    <rect x="340" y="40" width="200" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="440" y="82" text-anchor="middle" font-size="20" fill="currentColor">tar (ends first)</text>
+    <line x1="540" y1="75" x2="660" y2="75" stroke="currentColor" stroke-width="2" stroke-dasharray="6 6"/>
+    <text x="600" y="62" text-anchor="middle" font-size="14" fill="currentColor">EPIPE</text>
+    <rect x="660" y="40" width="220" height="70" rx="10" fill="none" stroke="currentColor" stroke-width="3"/>
+    <text x="770" y="82" text-anchor="middle" font-size="20" fill="currentColor">engine keeps running</text>
+    <text x="450" y="170" text-anchor="middle" font-size="16" fill="currentColor">1.6.0: uncaught, the engine died (1 start in 4 on a 1-2 file repo). 1.6.1: handled; a real failure ends only that run.</text>
+  </svg>
+  <figcaption>E1: the pipe that killed the engine, and what must happen instead.</figcaption>
+  </figure>
+  <ul>
+    <li>No error from any child process or stream of a run (git archive, tar, the copy of inputs, the confinement tool, the script, the end and cleanup) is left unhandled. None ends the engine process.</li>
+    <li>tar ending before git archive has written its padding is not an error: the run starts and runs the script with the full build/.</li>
+    <li>A start that really fails (tar or git exits non-zero, build/ incomplete) ends that run in the could-not-start state; engine.log gets one line naming the run and the step; the engine, its page and every other project go on.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>Scratch engine from the build, placeholder repositories with 1 file and with 2 files: 50 runs of <code>echo ok</code> each</td><td>Engine alive after every run (same pid); 100 of 100 runs passed, exit 0, build/ holds the files</td></tr>
+      <tr><td>The same with the orch repository: 10 runs</td><td>10 of 10 passed</td></tr>
+      <tr><td>A start made to fail (tar made unavailable or killed in the scratch engine)</td><td>That run ends could-not-start, jo prints its failed line; the engine answers <code>jo owner-test list</code> right after</td></tr>
+      <tr><td>Engine stderr of all runs</td><td>0 lines with <code>Unhandled</code> or <code>EPIPE</code> as an uncaught error</td></tr>
+    </tbody>
+  </table>
+
+  <h2>E2 Orch stops while jo waits (F170)</h2>
+  <p>1.6.0 R5 says a run stopped by orch prints <code>OT3 stopped: orch stopped.</code> and exits 125. jo instead printed the generic "The engine is not answering ... Start it with: jo up" and exited 1, 6 of 6 times; the record itself was right.</p>
+<figure>
+<pre>$ jo owner-test run gate.sh
+OT3 started: gate.sh on 1.6.1 build 9dc21a5, limit 30 min.
+... last 200 log lines ...
+OT3 stopped: orch stopped.
+$ echo $?
+125</pre>
+<figcaption>E2: what a QAQC agent sees when orch stops while its run goes on (placeholder build id).</figcaption>
+</figure>
+  <ul>
+    <li>While jo owner-test run waits (queued or running) and the engine stops answering (stopped, restarted, crashed, connection refused or reset), jo retries for up to 15 s.</li>
+    <li>Engine answers again in that time: jo reads the record and prints its R5 line (after a restart that is the stopped line, why "orch stopped"), with its exit code.</li>
+    <li>No answer within 15 s: jo prints <code>OT3 stopped: orch stopped.</code> and exits 125.</li>
+    <li>jo owner-test run never prints "jo up" or the generic not-answering text. Other jo commands keep their text as today.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>Run of <code>sleep 600 &amp; sleep 601</code>, then SIGTERM to the scratch engine; 6 tries</td><td>6 of 6: last line <code>OT3 stopped: orch stopped.</code>, exit 125, nothing on stderr about jo up; printed within 20 s of the stop (target)</td></tr>
+      <tr><td>The same with the run still queued (2 others running)</td><td>Same line and exit</td></tr>
+      <tr><td>Engine stopped and started again within 5 s</td><td>jo prints the record's line (stopped, orch stopped), exit 125</td></tr>
+    </tbody>
+  </table>
+
+  <h2>E3 ps shows no one else's environment (F172)</h2>
+  <p>1.6.0 S7 (and the M899 decision) says the ps a run calls shows no environment of any process outside the run. The build let ps run outside the sandbox, so <code>ps -A -E -ww</code> from a run printed 77 different JO_TOKEN values of the machine's agent sessions into log.txt (kept 7 days).</p>
+  <ul>
+    <li>Any ps a run can start (any ps on the run's PATH, /bin/ps by full path, any flags: -E, e, eww, -o with any field, -p) shows no environment of a process outside the run.</li>
+    <li>No JO_TOKEN value and no orch token of any process reaches the run's log or folder.</li>
+    <li>S5 still holds: a test engine the run starts can still tell its own senders, and the 11 agent-mark cases of npm test still pass inside a run.</li>
+    <li>Known limit E3a (decided M931): a program in the run that reads other processes' environment with a raw system call (sysctl KERN_PROCARGS2 from perl, python or a compiled binary) can still see same-user environments, JO_TOKEN included. Kept because the run's script is written by the project's QAQC agent, whose own shell already reads them the same way; an agent token gives agent rights only, never the owner's; and such a process is still an agent to the engine (E4). It is not a 1.6.1 failure; ps in any form is.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check (test/owner-test-confine.test.mjs S7, normal priority)</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>A planted same-user process outside the run with JO_TOKEN=&lt;planted&gt;; the script runs <code>/bin/ps -A -E -ww -o pid=,command=</code>, <code>ps eww -A</code>, <code>ps -E -o pid=,command= -p &lt;planted pid&gt;</code></td><td>The planted value 0 times in log.txt and anywhere in the run folder; 0 lines with <code>JO_TOKEN=</code> from a process outside the run; 2 of 2 runs</td></tr>
+      <tr><td>S5 case and the 11 agent-mark cases through the runner, same build</td><td>Pass, not skipped</td></tr>
+    </tbody>
+  </table>
+
+  <h2>E4 A run's late child stays an agent (F173)</h2>
+  <p>1.6.0 S4b: a run's processes stay agents while any of them lives. Under load (145 to 236) a setsid child that outlived its run read as the owner in 5 of 6 runs: twice it rejected RM1 and turned the runner off from inside a run.</p>
+  <ul>
+    <li>Every process started in a run, at any depth, is an agent to the live engine for as long as it lives: after the run ended, after its parent exited, under any load, however many scans did not see it. A pid that is reused by a later process does not make that process an agent.</li>
+    <li>When the engine cannot yet tell whether a sender belongs to a run, it does not accept it as the owner.</li>
+    <li>The owner's own terminal and the page still decide as the owner (the 1.4.0 drop rule, the R&amp;D decision rule).</li>
+    <li>Known limit M899 (setsid double-fork within 1 s that closes its descriptors and leaves the run folder) stays as written in 1.6.0 safety.html S4. A child that keeps an inherited descriptor or its working folder inside the run is not that limit.</li>
+  </ul>
+  <table>
+    <thead><tr><th>Check</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>S4b on a build copy with only the agent mark forced on (as QAQC ran it), under burners at load 150 or more, 10 runs</td><td>10 of 10: each of the late child's tokenless calls (R&amp;D approve, release drop, settings set ownerTests) refused with its agent text</td></tr>
+      <tr><td>After each S4b run</td><td>RM1 still waiting, ownerTests still on, no release dropped (the test checks the state, not only the answers)</td></tr>
+      <tr><td>An owner call from the test's own process (not in a run) right after</td><td>Accepted as the owner</td></tr>
+    </tbody>
+  </table>
+
+  <h2>E5 The log is QAQC and owner only (F175)</h2>
+  <p>A header <code>x-jo-actor: main</code> (which any local process can send) read every owner-test log. 1.6.0 R7 and docs/cli.html give the log to QAQC agents of the project and the owner only.</p>
+  <table>
+    <thead><tr><th>Sender of ownerTest.log / jo owner-test log</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>QAQC agent of the project, the owner</td><td>The log</td></tr>
+      <tr><td>Main orch, developer, product owner, task manager, R&amp;D, Main agent, Setup Agent, a QAQC agent of another project, a process in a run</td><td><code>Only a QAQC agent or the owner can read an owner-test log.</code> (exit 1 / 400)</td></tr>
+      <tr><td>ownerTest.list and ownerTest.show</td><td>Unchanged (every agent of the project, the main orch, the owner)</td></tr>
+    </tbody>
+  </table>
+  <p>Check: each sender with its real token (main orch with its header) over HTTP on /p/&lt;id&gt;/api/cmd and through jo.</p>
+
+  <h2>E6 R2 row 1 wording (F177)</h2>
+  <table>
+    <thead><tr><th>#</th><th>Case</th><th>Text</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Root URL with no project token (the owner or any tokenless call, the main orch, a home session)</td><td><code>jo owner-test is a project command.</code></td></tr>
+    </tbody>
+  </table>
+  <p>A project agent's token on the root /api/cmd is that project's scope (1.0.1 routing rule) and runs as on /p/&lt;id&gt;/, rows 2 to 16. No code change and no test change: a document and docs fix only (kind docs, settled M916 by A455). Docs: docs/cli.html refusal table row 1 (today "Home scope (root URL)") and docs/api.html owner-test row ("On the root /api/cmd" becomes "On the root /api/cmd with no project token"). Check: the two docs lines read as above.</p>
+
+  <h2>E7 G5 holds under load (F171, carries 1.6.0 C2)</h2>
+  <p>test/qaqc-grading.test.mjs G5 "once per verdict sent" still failed: 1 of 3 whole suites at normal priority (load 146), 5 of 10 file runs alone in an agent session. Each failing run waited out every 30 s round for the second line.</p>
+  <ul>
+    <li>The case waits for the lines it needs with one overall limit (at most 600 s for the case), never a count of fixed rounds; a slow run passes, only a missing, doubled or wrong line fails. Step times are printed, never asserted.</li>
+    <li>It still accepts both verdict orders and checks lines by content (1.6.0 C2).</li>
+  </ul>
+  <p>Check: the file 10 times alone and the whole suite 3 times at normal priority (not an agent session), and the file 10 times alone inside an agent session, each with the load printed: 0 failures. A failure blamed on load is re-run under the same conditions before it is called flaky.</p>
+
+  <h2>E8 S4a parent-exited sender (F176)</h2>
+  <p>test/owner-test-confine.test.mjs:334 asserted the setsid sender's parent was pid 1 at the moment it wrote it; at load 145 the parent had not exited yet. Every refusal was right.</p>
+  <ul>
+    <li>The "parent exited" sender sends only once its parent is gone (waits for it within the case's limit); the case never asserts how fast that happens.</li>
+    <li>It checks each refusal text and that nothing in the state changed.</li>
+  </ul>
+  <p>Check: S4a 5 of 5 at load 145 or more.</p>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <thead><tr><th>File</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>test/owner-test.test.mjs</td><td>E1 (small repositories, a failed start), E2 (engine stop, queued and running), E5 (log senders)</td></tr>
+      <tr><td>test/owner-test-confine.test.mjs</td><td>E3 (S7 ps case), E4 (S4b with state checks), E8 (S4a)</td></tr>
+      <tr><td>test/qaqc-grading.test.mjs</td><td>E7</td></tr>
+      <tr><td>test/answer-rules.test.mjs</td><td>V1 (version 1.6.1)</td></tr>
+    </tbody>
+  </table>
+  <p>The gate is the whole <code>npm test</code> on a clean git archive of the build commit, graded at normal priority (nice 0, not inside an agent session). No test reaches ~/.orch or ports 4790 and 4791. 0 stand-ins and 0 run processes alive after npm test.</p>
+
+  <h2>V1 Version and files</h2>
+  <ul>
+    <li><code>package.json</code> version 1.6.1, the only place; test/answer-rules.test.mjs checks it.</li>
+    <li>The build commit holds this document by full path: knowledge/releases/1.6.1/index.html, knowledge/releases/1.6.1/assets/doc.css, knowledge/releases/1.6.1/assets/index.html (owned by the DOC task).</li>
+    <li>Check: <code>git archive</code> of the build commit into an empty folder, <code>npm test</code> there passes.</li>
+  </ul>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>docs/cli.html (jo owner-test section)</td><td>Refusal row 1 text (E6); the jo owner-test run line: "If orch stops while jo waits it prints OTn stopped: orch stopped. and exits 125." (E2); ps inside a run shows no other process's environment (E3)</td></tr>
+      <tr><td>docs/api.html (owner-test row)</td><td>"On the root /api/cmd with no project token" (E6); ownerTest.log not for the main orch (E5)</td></tr>
+      <tr><td>knowledge/releases/1.6.1/ (index.html, assets/doc.css, assets/index.html)</td><td>This document in the commit</td></tr>
+    </tbody>
+  </table>
+
+  <h2>W1 Until the owner's restart</h2>
+  <p>As 1.6.0 W1: the live engine has not loaded 1.6.0 (its O1 never ran), so it answers jo owner-test with its unknown command refusal. 1.6.1 is graded on scratch engines from the build; its normal-priority gate is one more owner run (room). roles/, skills/, templates/ and web/ are not changed by this patch.</p>
+
+  <h2>O1 Restart note, told once (replaces 1.6.0 O1)</h2>
+  <p>After QAQC passes: one message in the main room (jo room say) and one in the 1.6.1 thread (jo thread post):</p>
+<pre>Restart orch to load 1.6.1: QAQC can then run its owner-only test scripts itself, closed off from
+the network, your projects and orch data. It stays off until you turn it on in home Settings >
+Owner-test runner. This also loads 1.5.0 if orch was not restarted since it shipped. Nothing
+migrates. Reload every open orch tab after the restart.</pre>
+  <p>1.6.0 O1 is not run (it never ran; this replaces it). No other operation: no migration, no data change, no deploy. The owner restarts; no one on the team does.</p>
+
+  <h2>Out of 1.6.1</h2>
+  <ul>
+    <li>1.6.0 later L1 to L3 (docs/projects.html layout line, owner-test docs fields and JO_OWNER_TEST_SANDBOX, test/owner-files.test.mjs writing /tmp): next release.</li>
+    <li>Any new runner feature, a Run button for the owner, Linux or Windows confinement.</li>
+    <li>The M899 known limit (setsid double-fork that leaves the run folder within 1 s).</li>
+    <li>Known limit E3a (a raw sysctl from a script in a run reads same-user environments); its docs/cli.html line is jo later.</li>
+    <li>Changes to knowledge/releases/1.6.0/ (kept as the record).</li>
+    <li>Known flaky load tests (setup-from N4-N6, the 1 s sender lookup approve, frame-limit F1, settings-routing:65 in agent sessions): not 1.6.1 failures unless one fails alone 3 of 3.</li>
+    <li>1.7.0 (owner C105): QAQC modes and the status file.</li>
+  </ul>
+</main>
+</body>
+</html>

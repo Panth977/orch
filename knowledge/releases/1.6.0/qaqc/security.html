@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.6.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>2a84ad0f4</code> · checked 2026-12-27 on <code>git archive 2a84ad0f4</code> · load 90 to 236 on 10 cores · scratch engines only (project Alpha, owner Owner, free ports above 50000)</p>
+
+  <iframe class="video" title="Video: 1.6.0 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">The ps token leak, the owner-check miss, the engine crash and the log reader, with the numbers.</p>
+
+  <h2>Result: fail, 4 real failures, 2 to jo later</h2>
+  <table>
+    <tr><th>Area</th><th>Checks</th><th>Passed</th><th>Real failures</th><th>Not blocking</th></tr>
+    <tr><td>S1, S2, S3 confinement (one run tries every way out)</td><td>1 test, all cases</td><td>pass</td><td>0</td><td>0</td></tr>
+    <tr><td>S7 no token in a run</td><td>3</td><td>2</td><td>1 (ps -E)</td><td>0</td></tr>
+    <tr><td>S4 owner check (knob off)</td><td>S4a, S4b x6</td><td>S4b 1 of 6</td><td>1 (S4b)</td><td>1 (S4a test timing)</td></tr>
+    <tr><td>S6 who sets ownerTests</td><td>8 senders</td><td>8</td><td>0</td><td>0</td></tr>
+    <tr><td>S8, S9, S10</td><td>3</td><td>S9, S10 pass; S8 see note</td><td>0</td><td>0</td></tr>
+    <tr><td>R2 rows 1, 2, 14 (who may run, files)</td><td>24</td><td>23</td><td>0</td><td>1 (row 1 wording)</td></tr>
+    <tr><td>R7 who reads logs and lists</td><td>21</td><td>20</td><td>1 (main orch reads logs)</td><td>0</td></tr>
+    <tr><td>Run start (found on the way)</td><td>2 repros</td><td>-</td><td>1 (engine crash, EPIPE)</td><td>0</td></tr>
+    <tr><td>Privacy: tree, 6 packs, 240 voices, history</td><td>9</td><td>9</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 130" width="100%" role="img" aria-label="Wall 1 confinement holds for network, files and hand-off, but ps runs outside it and prints 77 tokens. Wall 2 owner check misses a late child in 5 of 6 runs.">
+    <g font-size="14" text-anchor="middle">
+      <rect x="10" y="20" width="340" height="70" rx="8" fill="none" stroke="currentColor"/><text x="180" y="44">Wall 1: confinement</text><text x="180" y="64">S1 S2 S3 hold</text><text x="180" y="82">ps -E outside it: 77 tokens in log.txt</text>
+      <rect x="370" y="20" width="340" height="70" rx="8" fill="none" stroke="currentColor"/><text x="540" y="44">Wall 2: owner check</text><text x="540" y="64">S4a holds</text><text x="540" y="82">S4b late child read as owner: 5 of 6 runs</text>
+      <text x="360" y="118">Privacy: 0 hits in the commit, 6 decoded packs, 1,885 spoken words and 1 unpushed commit.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li><strong>Instrumented copy.</strong> Every agent shell here runs at nice 11, where the engine answers refusal 7 before any run. So <code>/tmp/a448/inst</code> is the build with one line changed: <code>lib/runner.mjs</code> <code>markOff()</code> returns false. A run there sits at the engine's own nice, exactly as at normal priority, so only the run tracking marks it as an agent: the S4 cases test the real wall 2.</li>
+    <li><strong>Test file.</strong> <code>test/owner-test-confine.test.mjs</code> on the copy: whole file once, then the S4 group 5 more times.</li>
+    <li><strong>Probe.</strong> <code>/tmp/a448/inst/qa/probe.mjs</code>: a scratch engine with 8 real tokens (2 QAQC, developer, product owner, task manager, R&amp;D, Setup, Main agent), a repository outside the temp roots, a planted process outside the run carrying a fake JO_TOKEN; 54 checks over HTTP and jo. Run 4 times (2 runs died on the engine crash below).</li>
+    <li><strong>Privacy.</strong> A subagent rebuilt the names list (14 patterns, no word bounds), grepped the archive and compared per-file counts with 0616aac, decoded the 6 new packs, transcribed all 240 voice clips with whisper-cli and read the one unpushed commit.</li>
+    <li><strong>Normal priority.</strong> One gate script was offered to the owner in the room (C191); the owner was away, so S5 and the S6 owner path are not graded at nice 0 (needs a person).</li>
+  </ul>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>S1, S2, S3, S7 one confined run (test 3)</td><td>every way out refused, nothing outside</td><td>ok</td><td>yes</td><td>-</td></tr>
+    <tr><td>S9 no tool / tool fails</td><td>refusal 8, no marker</td><td>ok, both subtests</td><td>yes</td><td>-</td></tr>
+    <tr><td>S10 knob said once</td><td>one engine.log line</td><td>ok 6 of 6</td><td>yes</td><td>-</td></tr>
+    <tr><td>S8 nice 11 refuses</td><td>refusal 7</td><td>200 on the copy (markOff forced false): instrumentation, not graded</td><td>n/a</td><td>-</td></tr>
+    <tr><td>S7a run env</td><td>no JO_TOKEN</td><td>ENV_JO=0</td><td>yes</td><td>-</td></tr>
+    <tr><td>S7b ps -E, ps eww from the run</td><td>no env of any process outside</td><td>145 lines with JO_TOKEN, 77 distinct, planted value 1x in log.txt (2 of 2)</td><td>no</td><td>security</td></tr>
+    <tr><td>S7c engine tokens in the run folder</td><td>0</td><td>0</td><td>yes</td><td>-</td></tr>
+    <tr><td>S4a 7 sender kinds</td><td>all refused</td><td>all refused 6 of 6; 1 run failed only its ppid assertion</td><td>yes</td><td>tidiness</td></tr>
+    <tr><td>S4b late child after the run</td><td>refused, nothing changes</td><td>accepted 5 of 6; RM1 rejected and runner off twice</td><td>no</td><td>security</td></tr>
+    <tr><td>S5 inner engine treats run as owner</td><td>accepted</td><td>refused on the copy: the walk reaches this agent shell above the scratch engine; needs a person at nice 0</td><td>n/a</td><td>-</td></tr>
+    <tr><td>S6 ownerTests off from qaqc, developer, R&amp;D, Setup, Main agent, main orch, qaqc on root</td><td>S6 text, value stays on</td><td>7 of 7 refused, config on</td><td>yes</td><td>-</td></tr>
+    <tr><td>S6 from a confined run (jo and curl to the engine port)</td><td>cannot change it</td><td>JO=1, CURL=7, config on</td><td>yes</td><td>-</td></tr>
+    <tr><td>R2 row 2: developer, PO, TM, R&amp;D, Setup, main token, x-jo-actor main, no token, unknown</td><td>row 2 text</td><td>8 x 400 row 2 text, unknown 401</td><td>yes</td><td>-</td></tr>
+    <tr><td>R2 row 1: main token and no token on root</td><td>row 1 text</td><td>400 row 1 text</td><td>yes</td><td>-</td></tr>
+    <tr><td>R2 row 1: QAQC token on root</td><td>row 1 text</td><td>200, run started in its project</td><td>no</td><td>docs</td></tr>
+    <tr><td>R2 row 14: outside roots, link out, hard link, project token, home token, repo link to ORCH_HOME, state.json, home folder file, --with hard link</td><td>row 14 text, nothing stored</td><td>9 of 9 exact, runs count unchanged</td><td>yes</td><td>-</td></tr>
+    <tr><td>R7 log by 2 QAQC and the owner</td><td>allowed</td><td>200 x 3</td><td>yes</td><td>-</td></tr>
+    <tr><td>R7 log by developer, PO, TM, R&amp;D, Setup</td><td>refused</td><td>400 x 5</td><td>yes</td><td>-</td></tr>
+    <tr><td>R7 log by main orch (x-jo-actor main)</td><td>refused</td><td>200 with the log</td><td>no</td><td>security</td></tr>
+    <tr><td>R7 list by project agents; R&amp;D, Setup refused</td><td>as M876</td><td>as M876</td><td>yes</td><td>-</td></tr>
+    <tr><td>R7 log ids with path parts (../../../config, OT1/../../x, .., OT01)</td><td>refused</td><td>400 "No owner-test run ..." x 4</td><td>yes</td><td>-</td></tr>
+    <tr><td>Privacy P1-P3, D1, D2, A1, H1, S1, V1</td><td>0 real hits</td><td>0; only the TSVG player link (on record since 1.0.3) and base64 chance matches</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+
+  <h3>F-a security major: ps -E from a run prints the JO_TOKEN of every agent process outside it</h3>
+  <p><strong>Where:</strong> <code>lib/ownertest.mjs:153</code> <code>(allow process-exec (literal "/bin/ps") (with no-sandbox))</code>. Decided in M899 / M902: S7 holds as written.</p>
+  <p><strong>Proof:</strong> run script <code>/bin/ps -A -E -ww -o pid=,command= | grep -c JO_TOKEN=</code> gives 145 lines, 77 distinct JO_TOKEN values (this machine's agent sessions); the planted value on a <code>/bin/sleep</code> outside the run is found and written to the run's log.txt; <code>ps eww -A</code> gives 146. 2 of 2 runs. The S7 test (<code>test/owner-test-confine.test.mjs:222</code>) checks env and the folder only.</p>
+  <p><strong>Expected:</strong> ps from a run shows no environment of any process outside the run. <strong>Actual:</strong> every agent's token lands in a log kept 7 days.</p>
+
+  <h3>F-b security major: S4b, a run's late child decides as the owner</h3>
+  <p><strong>Where:</strong> <code>lib/ownertest.mjs:577</code> (a run leaves tracking once one scan sees none of its pids) and <code>:591</code> <code>fresh()</code>; test <code>test/owner-test-confine.test.mjs:336</code>.</p>
+  <p><strong>Proof:</strong> S4b failed 5 of 6 runs at load 145 to 236: the late setsid child's 3 tokenless calls got no error. Twice the state changed: RM1 <code>rejected</code> instead of <code>waiting</code>, and ownerTests turned off (the next S5 got refusal 3). The child keeps fd 3 and its folder in the run, so this is not the M899 known limit.</p>
+  <p><strong>Expected:</strong> a run's processes stay agents while any lives. <strong>Actual:</strong> wall 2 does not hold alone (S10 knob off).</p>
+
+  <h3>F-c broken major: the engine crashes when a run's git archive is small</h3>
+  <p><strong>Where:</strong> <code>lib/ownertest.mjs:415</code> <code>git.stdout.pipe(tar.stdin)</code>, no error handler on <code>tar.stdin</code>.</p>
+  <p><strong>Proof:</strong> scratch engine exit 1 right after "owner test proja OT2 started" (2 of 3 probe runs on a 1-file repo); stderr <code>Error: write EPIPE ... Unhandled 'error' event</code>. Same spawn and pipe alone (<code>/tmp/a448/s/epipe.mjs</code>): 1-file repo 5 of 30 EPIPE, orch repo 0 of 10.</p>
+  <p><strong>Expected:</strong> a run starts; the engine keeps serving every project. <strong>Actual:</strong> the engine process exits.</p>
+
+  <h3>F-d security major: the main orch reads every owner-test log</h3>
+  <p><strong>Where:</strong> <code>lib/ownertest.mjs:346</code> <code>mayLog</code> allows kind <code>main</code>.</p>
+  <p><strong>Proof:</strong> <code>POST /p/proja/api/cmd ownerTest.log {id: OT1}</code> with header <code>x-jo-actor: main</code> gives 200 with the log. M876 accepted main orch for list and show only.</p>
+  <p><strong>Expected:</strong> R7: QAQC agents of the project and the owner. <strong>Actual:</strong> a header any local process can send reads logs that can hold tokens (F-a).</p>
+
+  <h3>Not blocking</h3>
+  <table>
+    <tr><th>Kind</th><th>Finding</th><th>Where</th><th>Proof</th></tr>
+    <tr><td>tidiness</td><td>S4a asserts ppid 1 for the setsid sender; under load it reads the parent pid</td><td><code>test/owner-test-confine.test.mjs:334</code></td><td>'9351' !== '1' at load 145, every refusal right</td></tr>
+    <tr><td>docs</td><td>R2 row 1: a project token on the root URL runs in its project (1.0.1 routing)</td><td><code>lib/engine.mjs:367</code>, runner.html R2</td><td>QAQC token on root: 200; main token, no token: row 1 text</td></tr>
+  </table>
+</main>
+</body>
+</html>

@@ -86,12 +86,15 @@
 //                   ORCH_HOME, JO_STATE_DIR and two free ports (JO_PORT, JO_HTTPS_PORT); loopback only, writes only in
 //                   its folder, no token. Waits for the end: "OT3 started: ...", the last 200 log lines, then "OT3
 //                   passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3"; exits with the script's code (124
-//                   timed out, 125 stopped). Up to 10 --with files (20 MB), the script up to 1 MB, --timeout 1-60
+//                   timed out, 125 stopped). If orch stops while jo waits it prints OTn stopped: orch stopped. and
+//                   exits 125. Its ps lists only the run's own processes, never another process's environment.
+//                   Up to 10 --with files (20 MB), the script up to 1 MB, --timeout 1-60
 //                   (default 30). 2 runs at a time orch-wide, then queued (10 waiting). Refused, exit 1, nothing
 //                   stored: "Only a QAQC agent can run an owner test." | "The owner-test runner is off. Ask the owner
 //                   in the room, or ask them to turn it on in home Settings > Owner-test runner." | "1.6.0 is in
 //                   build: owner tests run only while the release is in QAQC." | ... (docs/cli.html)
-//                   jo owner-test list (every agent, the owner) | jo owner-test log OT3 [--tail N] (QAQC, the owner)
+//                   jo owner-test list (every agent, the owner) | jo owner-test log OT3 [--tail N] (QAQC, the owner;
+//                   not the main orch)
 //
 // Projects (the main scope; the owner and the Main agent):
 //   jo project list                          every project: running, paused, what waits for you
@@ -425,12 +428,28 @@ async function ownerTest(sub) {
   if (sub !== 'run') die('jo owner-test run <script> [--with <file>]... [--timeout <min>] | jo owner-test list | jo owner-test log <OTn> [--tail N]');
   const withs = [flags.with].flat().filter((f) => f !== undefined && f !== true).map(abs);
   const { id } = await call('ownerTest.run', { script: abs(pos[2]), with: withs, timeoutMin: flags.timeout });
+  // While it waits the engine may stop or restart (1.6.1 E2): a call that gets no answer (refused, reset, a 5xx) is
+  // tried again every second for up to 15 s (each call within what is left of them); an answer goes on as before (after a restart the record says stopped,
+  // orch stopped), none prints the stopped line. Never api()'s "Start it with: jo up".
+  const soft = async (name, args, { quiet = false } = {}) => {
+    const headers = { 'content-type': 'application/json', ...(process.env.JO_TOKEN ? { authorization: `Bearer ${process.env.JO_TOKEN}` } : {}), ...(process.env.JO_MAIN ? { 'x-jo-actor': 'main' } : {}) };
+    for (const t0 = Date.now(); ;) {
+      let res = null, body = null;
+      try {
+        res = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args }), signal: AbortSignal.timeout(Math.max(2000, Math.min(10_000, 15_000 - (Date.now() - t0)))) });
+        body = await res.json().catch(() => null);
+      } catch { res = null; }
+      if (res && body && res.status < 500) { if (!res.ok) return quiet ? null : die(body.exact ? body.error : `error: ${body.error}`); return body.result; }
+      if (Date.now() - t0 >= 15_000) { if (quiet) return null; console.log(`${id} stopped: orch stopped.`); process.exit(125); }
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
+  };
   const said = new Set();
   for (;;) {
-    const r = await call('ownerTest.show', { id });
+    const r = await soft('ownerTest.show', { id });
     if ((r.state === 'queued' || r.state === 'running') && r.text && !said.has(r.state)) { said.add(r.state); console.log(r.text); }
     if (r.exitCode != null) {
-      const log = await call('ownerTest.log', { id, tail: 200 }).catch(() => ({ text: '' }));
+      const log = (await soft('ownerTest.log', { id, tail: 200 }, { quiet: true })) ?? { text: '' };
       if (log.text) process.stdout.write(log.text.endsWith('\n') ? log.text : `${log.text}\n`);
       console.log(r.text);
       process.exit(r.exitCode);

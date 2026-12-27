@@ -184,7 +184,7 @@ commands of their role.</p>
 <code>failure N is broken: its severity is critical or major</code> and <code>failure N is cosmetic: its severity is minor</code> (the kind named),
 <code>a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass</code>,
 <code>failure N is real (broken): send --verdict fail</code> (the first real one, its kind named).</td></tr>
-<tr><td>QAQC, and for reading every agent and the owner (1.6.0)</td><td><a href="#owner-test">Owner tests</a>: <code>ownerTest.run</code> (<code>script, with: [paths], timeoutMin</code>; QAQC agents of a release in qaqc, the runner on) answers <code>{ id, state }</code>; <code>ownerTest.show</code> (<code>id</code>) the record; <code>ownerTest.list</code> newest first, up to 20 (every agent of the project and the owner); <code>ownerTest.log</code> (<code>id, tail</code>) the log text (QAQC agents of the project and the owner). On the root <code>/api/cmd</code>: <code>jo owner-test is a project command.</code></td></tr>
+<tr><td>QAQC; list and show every agent of the project, the main orch and the owner; log QAQC of the project and the owner (1.6.0)</td><td><a href="#owner-test">Owner tests</a>: <code>ownerTest.run</code> (<code>script, with: [paths], timeoutMin</code>; QAQC agents of a release in qaqc, the runner on) answers <code>{ id, state }</code>; <code>ownerTest.show</code> (<code>id</code>) the record; <code>ownerTest.list</code> newest first, up to 20 (every agent of the project, the main orch and the owner); <code>ownerTest.log</code> (<code>id, tail</code>) the log text (QAQC agents of the project and the owner, never the main orch: <code>400 Only a QAQC agent or the owner can read an owner-test log.</code>). On the root <code>/api/cmd</code> with no project token: <code>jo owner-test is a project command.</code> (a project agent's token on the root URL is that project's scope)</td></tr>
 </table></div>
 
 <h3 id="lead">R&amp;D messages to a Lead room (<code>lib/commands.mjs</code>)</h3>
@@ -210,9 +210,9 @@ off by default) must be on.</p>
 <div class="tbl"><table>
 <tr><th>Command</th><th>Args</th><th>Answers</th><th>Who</th></tr>
 <tr><td><code>ownerTest.run</code></td><td><code>script</code> (path), <code>with: [paths]</code> (up to 10), <code>timeoutMin</code> (1 to 60, default 30)</td><td><code>{ id, state }</code>, state <code>queued</code> or <code>running</code>; jo then waits on <code>ownerTest.show</code></td><td>QAQC agents of a release in qaqc</td></tr>
-<tr><td><code>ownerTest.show</code></td><td><code>id</code></td><td>The record (below)</td><td>every agent of the project and the owner</td></tr>
-<tr><td><code>ownerTest.list</code></td><td>-</td><td>The records, newest first, up to 20</td><td>every agent of the project and the owner</td></tr>
-<tr><td><code>ownerTest.log</code></td><td><code>id, tail</code> (1 to 100000 lines)</td><td>The log text (the whole <code>log.txt</code>, or its last <code>tail</code> lines; while running the log so far)</td><td>QAQC agents of the project and the owner</td></tr>
+<tr><td><code>ownerTest.show</code></td><td><code>id</code></td><td>The record (below)</td><td>every agent of the project, the main orch and the owner</td></tr>
+<tr><td><code>ownerTest.list</code></td><td>-</td><td>The records, newest first, up to 20</td><td>every agent of the project, the main orch and the owner</td></tr>
+<tr><td><code>ownerTest.log</code></td><td><code>id, tail</code> (1 to 100000 lines)</td><td>The log text (the whole <code>log.txt</code>, or its last <code>tail</code> lines; while running the log so far)</td><td>QAQC agents of the project and the owner; anyone else, the main orch included: <code>400 Only a QAQC agent or the owner can read an owner-test log.</code></td></tr>
 </table></div>
 <p><code>ownerTest.run</code> is refused (400, nothing stored, no run id used, no folder) with the 16 texts of
 <a href="cli.html#owner-test">the CLI page</a>, in that order. The record, written only by the engine:</p>

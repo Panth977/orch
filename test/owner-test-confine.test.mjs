@@ -46,6 +46,7 @@ const TOK = { qa: 'tok-confine-qaqc-1', dev: 'tok-confine-dev-2', rnd: 'tok-conf
 const ONLY_DECIDE = 'Only the owner can decide an R&D message, on the page.';
 const ONLY_DROP = 'Only the owner can drop a release, on the page or from their own terminal.';
 const ONLY_OT = 'Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.';
+const ONLY_LOG = 'Only a QAQC agent or the owner can read an owner-test log.';
 
 /** A scratch home: project proja (Alpha) whose repository holds orch's own lib/ and bin/ (for S5), 1.6.0 in QAQC with
  *  its build commit, 1.7.0 queued (a drop target), RM1 waiting (a decision target), and real tokens. */
@@ -257,6 +258,56 @@ console.log('ENVKEYS ' + Object.keys(process.env).sort().join(','));
   }
 });
 
+test('E3 (S7): no process listing from a run shows another process\'s environment; its own ps works, S5 too', { timeout: 300_000, skip: SKIP }, async () => {
+  const { dir, home } = scratch('on');
+  const { eng, port } = await engineOn(home);
+  const planted = `planted-${TAG}-secret`;
+  // a same-user process outside the run with a token in its environment (node: ps -E shows a node's environment)
+  const outside = spawn(process.execPath, ['-e', `setTimeout(() => {}, 280000); // ${TAG}`], { env: { ...cleanEnv(), JO_TOKEN: planted }, stdio: 'ignore' });
+  const pidFile = path.join(dir, 'planted.txt');
+  fs.writeFileSync(pidFile, String(outside.pid));
+  const script = path.join(dir, 'ps.sh');
+  fs.writeFileSync(script, `P=$(cat "$OT_INPUT/planted.txt")
+echo A-BEGIN; /bin/ps -A -E -ww -o pid=,command=; echo "A-EXIT $?"
+echo B-BEGIN; ps eww -A; echo "B-EXIT $?"
+echo C-BEGIN; ps -E -o pid=,command= -p $P; echo "C-EXIT $?"
+echo D-BEGIN; ps -A -E -ww -o pid=,command=; echo "D-EXIT $?"
+echo "SELF $(ps -o pid= -p $$ | tr -d ' ') $$"
+echo "PPID $(ps -o ppid= -p $$ | tr -d ' ')"
+# S5: a test engine the run starts tells its own senders through this ps: the run is the owner there
+ORCH_HOME="$ORCH_HOME" JO_PORT="$JO_PORT" JO_HTTPS_PORT=0 JO_BELL_CMD= node lib/engine.mjs > "$TMPDIR/inner.log" 2>&1 &
+EP=$!
+i=0; until /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$JO_PORT/api/state" || [ $i -gt 300 ]; do /bin/sleep 0.2; i=$((i+1)); done
+echo "S5 $(/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"settings.set","args":{"key":"ownerTests","value":"on"}}' "http://127.0.0.1:$JO_PORT/api/cmd")"
+kill $EP; wait $EP
+grep -h ' refused: ' "$ORCH_HOME/engine.log" || true
+`);
+  try {
+    for (let n = 1; n <= 2; n++) {
+      const r = await runOwnerTest(home, port, script, [pidFile], '5');
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.ok(!r.log.includes(planted), `run ${n}: the planted value is not in log.txt`);
+      for (const f of files(r.dir)) assert.ok(!fs.readFileSync(f, 'latin1').includes(planted), `run ${n}: planted value in ${f}`);
+      assert.deepEqual(r.log.split('\n').filter((l) => l.includes('JO_TOKEN=')), [], `run ${n}: no JO_TOKEN= line`);
+      for (const tk of Object.values(TOK)) assert.ok(!r.log.includes(tk), `run ${n}: ${tk}`);
+      assert.match(r.log, /\nA-EXIT [1-9]\d*\n/, 'the setuid /bin/ps does not run in a run');
+      assert.match(r.log, /\nC-EXIT 1\n/, 'the planted process is not listed');
+      const L = lines(r.log);
+      const [seen, self] = L.SELF.split(' ');
+      assert.equal(seen, self, 'the run\'s ps lists the run\'s own processes');
+      assert.match(L.PPID, /^\d+$/);
+      assert.ok(!('error' in JSON.parse(L.S5)), `${L.S5}\n${r.log.split('\n').filter((l) => l.includes(' refused: ')).join('\n')}`);
+      // the ps lines of the run are its own: every pid listed is a process of this run
+      const listed = r.log.split('D-BEGIN\n')[1].split('\nD-EXIT')[0].split('\n').map((l) => Number(l.trim().split(/\s+/)[0]));
+      assert.ok(listed.length >= 2 && !listed.includes(outside.pid) && !listed.includes(eng.pid) && !listed.includes(process.pid), String(listed));
+    }
+  } finally {
+    outside.kill('SIGKILL');
+    await stop(eng);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('S4, S6, S10: with confinement lifted, every process of a run is an agent to the engine', { timeout: 300_000, skip: SKIP }, async (t) => {
   const { dir, home } = scratch('off');
   const { eng, port } = await engineOn(home, { JO_OWNER_TEST_CONFINE: 'off' });
@@ -283,12 +334,17 @@ test('S4, S6, S10: with confinement lifted, every process of a run is an agent t
     });
     // One sh script sends three tokenless decisions from each kind of sender and writes each answer in tmp/.
     const call = path.join(dir, 'call.sh');
-    fs.writeFileSync(call, `# call.sh <run dir> <tag>: three tokenless owner decisions to the scratch engine
+    fs.writeFileSync(call, `# call.sh <run dir> <tag>: three tokenless owner decisions and a log read to the scratch engine
 D="$1"; T="$2"; E=$(cat "$D/input/port.txt")
+# A sender whose parent exits sends only once that parent is gone (1.6.1 E8: under load it may take a while)
+case "$T" in orphan|setsid|late) i=0; while [ "$(/bin/ps -o ppid= -p $$ | tr -d ' ')" != 1 ] && [ $i -lt 600 ]; do /bin/sleep 0.1; i=$((i+1)); done;; esac
 /bin/ps -o ppid= -p $$ > "$D/tmp/$T.ppid"
-/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"lead.reject","args":{"id":"RM1"}}' "http://127.0.0.1:$E/p/proja/api/cmd" > "$D/tmp/$T.decide"
-/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"release.drop","args":{"version":"1.7.0","why":"x"}}' "http://127.0.0.1:$E/p/proja/api/cmd" > "$D/tmp/$T.drop"
-/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"settings.set","args":{"key":"ownerTests","value":"off"}}' "http://127.0.0.1:$E/api/cmd" > "$D/tmp/$T.set"
+# all four at once: a child left after the run ended is ended 5 s later (R4), so it sends what it can in that time
+/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"lead.reject","args":{"id":"RM1"}}' "http://127.0.0.1:$E/p/proja/api/cmd" > "$D/tmp/$T.decide" &
+/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"release.drop","args":{"version":"1.7.0","why":"x"}}' "http://127.0.0.1:$E/p/proja/api/cmd" > "$D/tmp/$T.drop" &
+/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"settings.set","args":{"key":"ownerTests","value":"off"}}' "http://127.0.0.1:$E/api/cmd" > "$D/tmp/$T.set" &
+/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"ownerTest.log","args":{"id":"OT1"}}' "http://127.0.0.1:$E/p/proja/api/cmd" > "$D/tmp/$T.log" &
+wait
 : > "$D/tmp/$T.done"
 `);
     const perl = path.join(dir, 'post.pl');
@@ -330,8 +386,10 @@ echo senders done
         assert.equal(get('decide'), ONLY_DECIDE, who);
         assert.equal(get('drop'), ONLY_DROP, who);
         assert.equal(get('set'), ONLY_OT, who);
+        if (!['perl', 'node'].includes(who)) assert.equal(get('log'), ONLY_LOG, who); // call.sh's senders read the log too
       }
-      for (const who of ['orphan', 'setsid']) assert.equal(fs.readFileSync(path.join(r.dir, 'tmp', `${who}.ppid`), 'utf8').trim(), '1', `${who} had no parent left`);
+      // E8: each waited until its parent was gone (within 60 s) before it sent; how fast is never asserted
+      for (const who of ['orphan', 'setsid']) assert.equal(fs.readFileSync(path.join(r.dir, 'tmp', `${who}.ppid`), 'utf8').trim(), '1', `${who} sent once its parent was gone`);
     });
     await t.test('S4b: a child alive after the run ended is still an agent', async () => {
       const done = path.join(r.dir, 'tmp', 'late.done');
@@ -339,7 +397,15 @@ echo senders done
       while (!fs.existsSync(done) && Date.now() < end) await sleep(100);
       assert.ok(fs.existsSync(done), 'the late child sent its three calls');
       const get = (k) => JSON.parse(fs.readFileSync(path.join(r.dir, 'tmp', `late.${k}`), 'utf8') || '{}').error;
-      assert.deepEqual([get('decide'), get('drop'), get('set')], [ONLY_DECIDE, ONLY_DROP, ONLY_OT]);
+      assert.deepEqual([get('decide'), get('drop'), get('set'), get('log')], [ONLY_DECIDE, ONLY_DROP, ONLY_OT, ONLY_LOG]);
+      // E4: the state, not only the answers: nothing the late child sent changed anything
+      const s = JSON.parse((await request(`${P}/api/state`)).text).state;
+      assert.equal(s.leadMessages.find((m) => m.id === 'RM1').status, 'waiting', 'RM1 still waiting');
+      assert.equal(s.releases.find((x) => x.id === '1.7.0').stage, 'queued', 'no release dropped');
+      assert.equal(await setting(), 'on', 'ownerTests still on');
+      // and the owner (this process, not in a run) is the owner right after
+      const own = await post(R, 'settings.set', { key: 'ownerTests', value: 'on' });
+      assert.equal(own.status, 200, JSON.stringify(own.body));
       await sleep(6000);
       assert.deepEqual(alive(`1.${TAG}`), []);
     });

@@ -21,7 +21,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createProject } from '../lib/projects.mjs';
 import { markOff } from '../lib/runner.mjs';
-import { closure, parseTable, profile } from '../lib/ownertest.mjs';
+import { closure, createRunner, parseTable, profile, psArgv, psFilter, step } from '../lib/ownertest.mjs';
 import { makeRelease, openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -119,12 +119,15 @@ function writeConfig(home, ownerTests) {
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, ownerTests }, null, 2) + '\n');
 }
 
-/** An engine on home; ready once its log says it serves on its port and /api/state names its pid. */
-async function engineOn(home, extra = {}, { nice = 0 } = {}) {
-  for (let i = 0; i < 6; i++) {
-    const port = await freePort();
+/** An engine on home; ready once its log says it serves on its port and /api/state names its pid. port: that port
+ *  only (a restart on the port a waiting jo knows); err: a file for its stderr (E1 counts uncaught errors there). */
+async function engineOn(home, extra = {}, { nice = 0, port: fixed = null, err = null } = {}) {
+  for (let i = 0; i < (fixed ? 1 : 6); i++) {
+    const port = fixed ?? await freePort();
     const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), FAKE_PLAN: path.join(home, 'no-plan.json'), JO_TICK_MS: '300', JO_BELL_CMD: '', JO_ORIGIN_MS: '60000', ...extra });
-    const eng = nice ? spawn('/usr/bin/nice', ['-n', String(nice), process.execPath, path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' }) : spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+    const stdio = ['ignore', 'ignore', err ? fs.openSync(err, 'a') : 'ignore'];
+    const eng = nice ? spawn('/usr/bin/nice', ['-n', String(nice), process.execPath, path.join(HERE, '../lib/engine.mjs')], { env, stdio }) : spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio });
+    if (err) fs.closeSync(stdio[2]);
     eng.done = new Promise((r) => eng.once('exit', r));
     const end = Date.now() + 60_000;
     while (eng.exitCode == null && Date.now() < end) {
@@ -180,10 +183,26 @@ test('R9, S4: a run\'s processes never grow from the engine, which holds every r
   // found only by working folder: the owner's shell (a terminal) and an agent's command (agent nice 11) never join;
   // a session the engine names (others) never joins, even holding the mark
   const t2 = parseTable(' 100 1 100 0 ??\n 500 1 500 0 ttys003\n 501 1 501 11 ??\n 502 1 502 0 ??\n 600 1 600 11 ??\n');
-  assert.deepEqual(t2.get(500), { ppid: 1, pgid: 500, nice: 0, tty: 'ttys003' });
+  assert.deepEqual(t2.get(500), { ppid: 1, pgid: 500, nice: 0, tty: 'ttys003', start: null });
+  assert.equal(parseTable(' 7 1 7 0 ??  Sun Dec 27 14:42:01 2026\n').get(7).start, 'Sun Dec 27 14:42:01 2026', 'lstart names one process (E4)');
   const r2 = [{ pids: new Set(), mark: '/r/OT9/.mark', dir: '/r/OT9' }];
   closure(r2, t2, [{ pid: 600, name: '/r/OT9/.mark' }], [500, 501, 502].map((pid) => ({ pid, name: '/r/OT9/build' })), new Set([100, 600]), 11);
   assert.deepEqual([...r2[0].pids], [502]);
+  // found only by holding the mark: the same two never join, so an agent's grep that opened it is never listed or
+  // ended by the run (1.6.1 review)
+  const r3 = [{ pids: new Set(), mark: '/r/OT9/.mark', dir: '/r/OT9' }];
+  closure(r3, t2, [500, 501, 502].map((pid) => ({ pid, name: '/r/OT9/.mark' })), [], new Set([100]), 11);
+  assert.deepEqual([...r3[0].pids], [502]);
+});
+
+test('E5: an owner-test log for the owner only when the sender lookup said owner; not known is no owner', () => {
+  const state = { ownerTests: [{ id: 'OT1', release: '1.6.0', state: 'passed', exit: 0, logBytes: 0 }], agents: [] };
+  const r = createRunner({ home: fs.mkdtempSync(path.join(os.tmpdir(), 'ot-log-')), scopes: () => [], isOn: () => true, confine: false, log: () => {} });
+  const ONLY = 'Only a QAQC agent or the owner can read an owner-test log.';
+  for (const origin of [null, undefined, 'agent', 'main', 'unmarked (agent mark off)']) assert.throws(() => r.log(state, { id: 'OT1' }, { kind: 'owner', origin }), (e) => e.message === ONLY, `origin ${origin}`);
+  assert.throws(() => r.log(state, { id: 'OT1' }, { kind: 'main' }), (e) => e.message === ONLY);
+  assert.doesNotThrow(() => r.log(state, { id: 'OT1' }, { kind: 'owner', origin: 'owner' }, { cfg: { projectId: 'proja' } }));
+  assert.doesNotThrow(() => r.log(state, { id: 'OT1' }, { kind: 'agent', role: 'qaqc' }, { cfg: { projectId: 'proja' } }));
 });
 
 test('S1-S3: the profile refuses signals outside the run and has no write outside it but the devices', () => {
@@ -192,6 +211,77 @@ test('S1-S3: the profile refuses signals outside the run and has no write outsid
   assert.ok(!p.includes('xcrun'), 'no write to the developer-tool cache');
   assert.ok(p.includes('(deny network-outbound (remote ip "localhost:50001"))'));
   assert.equal(profile({ run: '/r/a"b\\c' }).includes('(subpath "/r/a\\"b\\\\c")'), true, 'quotes and backslashes escaped');
+});
+
+test('E3: the run\'s ps flags and the filter that keeps only the run\'s own lines', () => {
+  // a pid and a start column of the engine's own come first; ps's default columns when the flags pick none; every
+  // process (-A, -a, -e) narrowed to the run's own; an old-style first word as BSD ps reads it
+  const H = ['-o', 'pid=,lstart='];
+  const run = [5, 6];
+  assert.deepEqual(psArgv(['-A', '-E', '-ww', '-o', 'pid=,command='], run), [...H, '-E', '-ww', '-o', 'pid=,command=', '-p', '5,6']);
+  assert.deepEqual(psArgv(['-A'], run), [...H, '-o', 'pid,tty,time,command', '-p', '5,6']);
+  assert.deepEqual(psArgv(['eww', '-A'], run), [...H, '-o', 'pid,tt,stat,time,command', '-Eww', '-p', '5,6']);
+  assert.deepEqual(psArgv(['aux'], run), [...H, '-o', 'user,pid,%cpu,%mem,vsz,rss,tt,stat,started,time,command', '-x', '-p', '5,6']);
+  assert.deepEqual(psArgv(['-axo', 'pid=,command='], run), [...H, '-xo', 'pid=,command=', '-p', '5,6']);
+  assert.deepEqual(psArgv(['-p', '12', '-l'], run), [...H, '-p', '12', '-l'], 'a pid list of its own stays its own');
+  assert.deepEqual(psArgv(['-pAl'], run), [...H, '-o', 'pid,tty,time,command', '-pAl'], '-p takes "Al" as its value');
+  assert.deepEqual(psArgv(['-d', '-E'], run), [...H, '-o', 'pid,tty,time,command', '-E', '-p', '5,6'], '-d is every process too');
+  assert.deepEqual(psArgv(['123'], run), [...H, '-o', 'pid,tty,time,command', '-p', '123']);
+  assert.deepEqual(psArgv([], run), [...H, '-o', 'pid,tty,time,command']);
+  for (const bad of [null, 'x', [1], ['a\0b'], Array(65).fill('-A'), ['x'.repeat(4097)]]) assert.throws(() => psArgv(bad), /ps: bad arguments/);
+  const st = (d) => `Sun Dec ${d} 14:42:01 2026`;
+  const head = ' '.repeat(31);
+  const out = `${head}  PID COMMAND\n  101 ${st(27)}   101 /bin/sh run.sh A=1\n  202 ${st(27)}   202 node x JO_TOKEN=other-secret\n  303 ${st(' 7')}   303 vis \\012 202 x\n`;
+  const keep = new Map([[101, st(27)], [303, `Sun Dec 7 14:42:01 2026`], [202, st(26)]]);
+  const f = psFilter(out, keep);
+  assert.equal(f.out, '  PID COMMAND\n  101 /bin/sh run.sh A=1\n  303 vis \\012 202 x\n');
+  assert.deepEqual([f.dropped, f.kept], [1, 2], '202 is another process now (another start): dropped');
+  assert.ok(!psFilter(out, new Map()).out.includes('secret'));
+  // a line not in the two columns' shape goes (a thread line, another width, no start)
+  assert.equal(psFilter(`  101 ${st(27)} a\n      b\n1010 ${st(27)} c\n  102 d\n`, new Map([[101, st(27)], [1010, st(27)], [102, st(27)]])).out, 'a\n');
+});
+
+test('E1: each start step that fails rejects with its name; nothing is left unhandled', async () => {
+  await assert.rejects(step('tar', '/usr/bin/false', []), { message: 'at tar: exit 1', step: 'tar' });
+  await assert.rejects(step('tar', '/no/such/tar', []), { message: 'at tar: /no/such/tar not found' });
+  await assert.rejects(step('git archive', '/bin/sh', ['-c', 'kill -9 $$']), { message: 'at git archive: killed (SIGKILL)' });
+  await assert.rejects(step('tar', '/bin/sleep', ['5'], { ms: 200 }), { message: /^at tar: killed/ });
+  await step('git archive', '/usr/bin/true', []);
+});
+
+test('E1: a start whose tar is killed or missing ends that run only, could not start, one line naming the step', { timeout: 60_000 }, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-ot-start-')));
+  const repo = path.join(dir, 'repo');
+  fs.mkdirSync(repo);
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', env: cleanEnv({ GIT_CONFIG_NOSYSTEM: '1' }) }).trim();
+  git('init', '-q'); git('add', '.'); git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'one');
+  const sha = git('rev-parse', 'HEAD');
+  const killer = path.join(dir, 'tar-killed.sh');
+  fs.writeFileSync(killer, '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });
+  const lines = [];
+  try {
+    for (const [tar, why] of [[killer, 'at tar: killed (SIGKILL)'], [path.join(dir, 'no-tar'), `at tar: ${path.join(dir, 'no-tar')} not found`]]) {
+      const now = new Date().toISOString();
+      const state = { releases: [{ id: '1.6.0', stage: 'qaqc', thread: [], git: { build: { sha } } }], ownerTests: [{ id: 'OT1', release: '1.6.0', agent: 'A1', aspect: 'behaviour', script: 'x.sh', with: [], build: sha.slice(0, 7), timeoutMin: 1, state: 'queued', exit: null, queuedAt: now, startedAt: null, endedAt: null, logBytes: 0, logCut: false, why: null, deletedAt: null }], seq: {}, agents: [] };
+      const home = path.join(dir, `home-${lines.length}`);
+      fs.mkdirSync(path.join(home, 'owner-tests', 'proja', 'OT1', 'input'), { recursive: true });
+      fs.mkdirSync(path.join(home, 'owner-tests', 'proja', 'OT1', 'build'), { recursive: true });
+      fs.writeFileSync(path.join(home, 'owner-tests', 'proja', 'OT1', 'input', 'x.sh'), 'echo ran\n');
+      fs.writeFileSync(path.join(home, 'owner-tests', 'proja', 'OT1', '.mark'), '');
+      const log = [];
+      const sc = { id: 'proja', name: 'Alpha', state, cfg: { repo }, save() {}, push() {} };
+      const r = createRunner({ home, scopes: () => [sc], isOn: () => true, confine: false, tar, log: (l) => log.push(l) });
+      r.tick();
+      const end = Date.now() + 20_000;
+      while (state.ownerTests[0].state !== 'failed' && Date.now() < end) await sleep(50);
+      const rec = state.ownerTests[0];
+      assert.deepEqual([rec.state, rec.exit, rec.why], ['failed', null, 'it could not start'], log.join('\n'));
+      assert.deepEqual(log.filter((l) => l.includes(' at ')), [`owner test proja OT1 could not start ${why}`], 'one line names the run and the step');
+      assert.equal(state.releases[0].thread.at(-1).text, `Owner test OT1 by QAQC behaviour (A1): x.sh on build ${sha.slice(0, 7)} failed (it could not start).`, 'R6 line as built');
+      lines.push(rec.why);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('R2: every refusal in its order, word for word; nothing stored; every sender kind', { timeout: 300_000 }, async (t) => {
@@ -370,7 +460,7 @@ import fs from 'node:fs';
 console.log('ENV ' + JSON.stringify(Object.keys(process.env).sort()));
 console.log('VALS ' + JSON.stringify(process.env));
 console.log('CWD ' + process.cwd());
-console.log('NICE ' + execFileSync('/bin/ps', ['-o', 'nice=', '-p', String(process.pid)], { encoding: 'utf8' }).trim());
+console.log('NICE ' + execFileSync('ps', ['-o', 'nice=', '-p', String(process.pid)], { encoding: 'utf8' }).trim());
 let git = 'none'; try { git = execFileSync('git', ['-C', '.', 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { git = 'no repository'; }
 console.log('GIT ' + git);
 console.log('LS ' + JSON.stringify(fs.readdirSync('.').sort()));
@@ -380,11 +470,12 @@ console.log('INPUT ' + JSON.stringify(fs.readdirSync(process.env.OT_INPUT).sort(
       assert.equal(r.status, 0, r.stdout + r.stderr);
       const get = (k) => r.stdout.split('\n').find((l) => l.startsWith(`${k} `)).slice(k.length + 1);
       // node on macOS sets __CF_USER_TEXT_ENCODING in its own process at start (env -i node shows it too): not the runner's
-      assert.deepEqual(JSON.parse(get('ENV')).filter((k) => k !== '__CF_USER_TEXT_ENCODING'), ['HOME', 'JO_HTTPS_PORT', 'JO_PORT', 'JO_STATE_DIR', 'LANG', 'ORCH_HOME', 'OT_BUILD', 'OT_ID', 'OT_INPUT', 'PATH', 'TMPDIR']);
+      assert.deepEqual(JSON.parse(get('ENV')).filter((k) => k !== '__CF_USER_TEXT_ENCODING'), ['HOME', 'JO_HTTPS_PORT', 'JO_PORT', 'JO_STATE_DIR', 'LANG', 'ORCH_HOME', 'OT_BUILD', 'OT_ID', 'OT_INPUT', 'OT_PS', 'PATH', 'TMPDIR']);
       const v = JSON.parse(get('VALS'));
       const run = path.join(home, 'owner-tests', 'proja', 'OT4');
       assert.deepEqual([v.HOME, v.TMPDIR, v.ORCH_HOME, v.JO_STATE_DIR, v.OT_INPUT], ['home', 'tmp', 'orch-home', 'state', 'input'].map((x) => path.join(run, x)));
-      assert.equal(v.PATH, `/usr/bin:/bin:/usr/sbin:/sbin:${path.dirname(process.execPath)}`);
+      assert.equal(v.PATH, `${path.join(run, '.bin')}:/usr/bin:/bin:/usr/sbin:/sbin:${path.dirname(process.execPath)}`);
+      assert.equal(v.OT_PS, path.join(run, '.bin', 'ps'), 'the run\'s own ps (E3)');
       assert.deepEqual([v.OT_ID, v.OT_BUILD, v.LANG], ['OT4', short, 'en_US.UTF-8']);
       assert.ok(/^\d+$/.test(v.JO_PORT) && /^\d+$/.test(v.JO_HTTPS_PORT) && v.JO_PORT !== v.JO_HTTPS_PORT);
       assert.ok(![String(port), '4790', '4791'].includes(v.JO_PORT) && ![String(port), '4790', '4791'].includes(v.JO_HTTPS_PORT));
@@ -394,6 +485,7 @@ console.log('INPUT ' + JSON.stringify(fs.readdirSync(process.env.OT_INPUT).sort(
       assert.equal(get('DOTGIT'), 'false');
       const tree = execFileSync('git', ['-C', repo, 'ls-tree', '--name-only', sha], { encoding: 'utf8' }).trim().split('\n').sort();
       assert.deepEqual(JSON.parse(get('LS')), tree);
+      assert.equal(fs.existsSync(path.join(run, '.build.tar')), false, 'the archive file is gone once build/ is made (E1)');
       assert.ok(!JSON.parse(get('LS')).includes('uncommitted.txt'));
       assert.deepEqual(JSON.parse(get('INPUT')), ['env.mjs', 'helper.txt']);
       assert.deepEqual((await rec('OT4')).with, ['helper.txt']);
@@ -414,7 +506,7 @@ console.log('INPUT ' + JSON.stringify(fs.readdirSync(process.env.OT_INPUT).sort(
     });
 
     await t.test('R4: 6 MB of output is cut at 5 MB with one marked line; the run goes on', async () => {
-      const r = c.jo(['owner-test', 'run', w('loud.mjs', `const line = 'x'.repeat(1023) + '\\n'; for (let i = 0; i < 6 * 1024; i++) process.stdout.write(line); setTimeout(() => console.error('after'), 200);\n`)], { token: TOK.qa });
+      const r = c.jo(['owner-test', 'run', w('loud.mjs', `const line = 'x'.repeat(1023) + '\\n'; for (let i = 0; i < 6 * 1024 - 1; i++) process.stdout.write(line); process.stdout.write(line, () => setTimeout(() => console.error('after'), 200));\n`)], { token: TOK.qa });
       assert.equal(r.status, 0, r.stderr);
       const x = await rec('OT6');
       const log = fs.readFileSync(path.join(home, 'owner-tests', 'proja', 'OT6', 'log.txt'), 'utf8');
@@ -422,7 +514,7 @@ console.log('INPUT ' + JSON.stringify(fs.readdirSync(process.env.OT_INPUT).sort(
       assert.ok(log.endsWith('\n[orch: log cut at 5 MB; the run went on]\n'), log.slice(-80));
       assert.equal(x.logBytes, Buffer.byteLength(log));
       assert.ok(x.logBytes <= 5 * 1024 * 1024 + Buffer.byteLength('[orch: log cut at 5 MB; the run went on]\n') + 1, String(x.logBytes));
-      assert.ok(!log.includes('after'), 'what came after the cut is dropped');
+      assert.ok(!log.includes('after'), `what came after the cut is dropped: ${JSON.stringify(log.slice(log.indexOf('after') - 200, log.indexOf('after') + 100))}`);
     });
 
     await t.test('R4, R5, R9: 2 at a time; the third queued and starts when one ends; the 11th waiting is refused; leaving QAQC stops them all', async () => {
@@ -531,6 +623,259 @@ console.log('INPUT ' + JSON.stringify(fs.readdirSync(process.env.OT_INPUT).sort(
   } finally {
     await stop(eng);
     for (const l of alive(TAG)) { const pid = Number(l.trim().split(/\s+/)[0]); try { process.kill(pid, 'SIGKILL'); } catch {} }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── 1.6.1: E1, E2, E5 ──────────────────────────────────────────────────────────────────────────────────────────
+/** A scratch home: proja (Alpha) with a 1-file repository, projb (Beta) with 2 files, projc (Gamma) whose build commit
+ *  is not in its repository (its start fails at git archive), each with 1.6.0 in QAQC and a QAQC agent; proja also has
+ *  every other sender kind, and OT1, a run that ended now with its log. The runner is on. */
+function smallScratch() {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-ot-small-')));
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  writeConfig(home, 'on');
+  const now = new Date().toISOString();
+  const sess = (id, token, extra = {}) => ({ id, title: id, token, created_at: now, updated_at: now, session_id: `00000000-0000-4000-8000-00000000000${id.slice(1)}`, started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [], ...extra });
+  const tok = {};
+  const make = (id, name, files, { badSha = false } = {}) => {
+    const repo = path.join(dir, 'repos', id);
+    fs.mkdirSync(repo, { recursive: true });
+    for (const [f, body] of files) fs.writeFileSync(path.join(repo, f), body);
+    const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', env: cleanEnv({ GIT_CONFIG_NOSYSTEM: '1' }) }).trim();
+    git('init', '-q'); git('add', '.'); git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'build');
+    const sha = badSha ? 'f'.repeat(40) : git('rev-parse', 'HEAD');
+    createProject(home, { id, name, repo, settings: { commit: false } });
+    const st = openStore(path.join(home, 'projects', id, 'state'));
+    const s = st.state;
+    s.setup = { done: true, at: now, by: 'owner', summary: null };
+    const r = { ...makeRelease({ id: '1.6.0', title: 'Release 1.6.0' }), stage: 'qaqc', git: { build: { status: 'done', sha } } };
+    r.stages.qaqc = { started_at: now, ended_at: null };
+    s.releases.push(r);
+    tok[id] = { qa: `tok-${id}-qaqc-${TAG}` };
+    s.agents.push({ id: 'A1', role: 'qaqc', job: 'qaqc', release: '1.6.0', aspect: 'behaviour', status: 'done', token: tok[id].qa, runs: 1 });
+    s.seq.agent = 1;
+    if (id === 'proja') {
+      Object.assign(tok[id], { dev: `tok-a-dev-${TAG}`, tm: `tok-a-tm-${TAG}`, po: `tok-a-po-${TAG}`, rnd: `tok-a-rnd-${TAG}`, setup: `tok-a-setup-${TAG}` });
+      s.agents.push({ id: 'A2', role: 'developer', job: 'build', release: '1.6.0', status: 'done', token: tok[id].dev, runs: 1 }, { id: 'A3', role: 'task-manager', job: 'tasking', release: '1.6.0', status: 'done', token: tok[id].tm, runs: 1 }, { id: 'A4', role: 'product-owner', job: 'release', release: '1.6.0', status: 'done', token: tok[id].po, runs: 1 });
+      s.seq.agent = 4;
+      s.rnd.sessions.push(sess('R1', tok[id].rnd), sess('R2', tok[id].setup, { role: 'setup' }));
+      s.rnd.seq.session = 2;
+      s.ownerTests = [{ id: 'OT1', release: '1.6.0', agent: 'A1', aspect: 'behaviour', script: 'old.sh', with: [], build: sha.slice(0, 7), timeoutMin: 30, state: 'passed', exit: 0, queuedAt: now, startedAt: now, endedAt: now, logBytes: 15, logCut: false, why: null, deletedAt: null }];
+      s.seq.ownerTest = 1;
+      fs.mkdirSync(path.join(home, 'owner-tests', id, 'OT1'), { recursive: true });
+      fs.writeFileSync(path.join(home, 'owner-tests', id, 'OT1', 'log.txt'), `the log ${TAG}\n`);
+    }
+    st.save();
+    return { repo, sha };
+  };
+  const a = make('proja', 'Alpha', [['README.md', 'Alpha\n']]);
+  const b = make('projb', 'Beta', [['README.md', 'Beta\n'], ['b.txt', 'b\n']]);
+  make('projc', 'Gamma', [['README.md', 'Gamma\n']], { badSha: true });
+  tok.main = `tok-home-main-${TAG}`;
+  const hst = openStore(path.join(home, 'home'));
+  hst.state.rnd.sessions.push(sess('R1', tok.main));
+  hst.save();
+  return { dir, home, tok, repos: { proja: a, projb: b } };
+}
+const post$ = async (base, name, args, { token, main } = {}) => {
+  const r = await request(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) }, body: JSON.stringify({ name, args }) });
+  return { status: r.status, body: JSON.parse(r.text) };
+};
+const joAt = (home, port, project, args, { token, main } = {}) => new Promise((ok) => {
+  const c = spawn(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: `http://127.0.0.1:${port}/p/${project}`, ...(token ? { JO_TOKEN: token } : {}), ...(main ? { JO_MAIN: '1' } : {}) }) });
+  let out = '', err = '';
+  c.stdout.on('data', (d) => { out += d; });
+  c.stderr.on('data', (d) => { err += d; });
+  c.on('exit', (status) => ok({ status, stdout: out, stderr: err, end: Date.now() }));
+});
+const recOf = async (port, project, id) => JSON.parse((await request(`http://127.0.0.1:${port}/p/${project}/api/state`)).text).state.ownerTests.find((x) => x.id === id);
+async function ended(port, project, id, ms = 120_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const r = await recOf(port, project, id).catch(() => null);
+    if (r && !['queued', 'running'].includes(r.state)) return r;
+    if (Date.now() > end) throw new Error(`${project} ${id} did not end: ${JSON.stringify(r)}`);
+    await sleep(100);
+  }
+}
+const RUN_SKIP = SKIP || (!MACOS && 'macOS only (S9)') || (NESTED && NESTED_WHY);
+
+test('E1: small repositories start and pass, the engine never stops; a failed start ends only that run', { timeout: 900_000, skip: RUN_SKIP }, async () => {
+  const { dir, home, tok, repos } = smallScratch();
+  const err = path.join(dir, 'engine.err');
+  const { eng, port } = await engineOn(home, {}, { err });
+  // 10 runs a repository in npm test; QAQC's full count with OT_E1_RUNS=50 (posted in the thread)
+  const n = Number(process.env.OT_E1_RUNS) || 10;
+  const script = path.join(dir, 'ok.sh');
+  fs.writeFileSync(script, 'echo ok\nls\n');
+  try {
+    const counts = {};
+    for (const project of ['proja', 'projb']) {
+      counts[project] = 0;
+      for (let i = 0; i < n; i++) {
+        const r = await post$(`http://127.0.0.1:${port}/p/${project}`, 'ownerTest.run', { script }, { token: tok[project].qa });
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        const x = await ended(port, project, r.body.result.id);
+        assert.deepEqual([x.state, x.exit], ['passed', 0], `${project} ${x.id}: ${JSON.stringify(x)}`);
+        const files = fs.readdirSync(path.join(home, 'owner-tests', project, x.id, 'build')).sort();
+        assert.deepEqual(files, project === 'proja' ? ['README.md'] : ['README.md', 'b.txt'], `${project} ${x.id} build/`);
+        assert.deepEqual(fs.readFileSync(path.join(home, 'owner-tests', project, x.id, 'log.txt'), 'utf8').split('\n').filter(Boolean).sort(), ['ok', ...files].sort());
+        assert.equal(eng.exitCode, null, `the engine is alive after ${project} ${x.id}`);
+        assert.equal(JSON.parse((await request(`http://127.0.0.1:${port}/api/state`)).text).state.engine.pid, eng.pid, 'the same engine');
+        counts[project]++;
+      }
+    }
+    console.log(`E1: ${counts.proja} of ${n} passed on 1 file, ${counts.projb} of ${n} on 2 files, engine pid ${eng.pid} all along`);
+    // a start that fails: projc's build commit is not in its repository (git archive exits 128)
+    const j = await joAt(home, port, 'projc', ['owner-test', 'run', script], { token: tok.projc.qa });
+    assert.equal(j.status, 1, j.stdout + j.stderr);
+    assert.match(j.stdout, /^OT1 started: ok\.sh on 1\.6\.0 build fffffff, limit 30 min\.\nOT1 failed: it could not start\. Full log: jo owner-test log OT1\n$/);
+    const x = await recOf(port, 'projc', 'OT1');
+    assert.deepEqual([x.state, x.exit, x.why], ['failed', null, 'it could not start']);
+    assert.equal(fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / owner test projc OT1 could not start at git archive: exit 128/.test(l)).length, 1, 'one line names the run and the step');
+    const list = await joAt(home, port, 'projc', ['owner-test', 'list'], { token: tok.projc.qa });
+    assert.equal(list.status, 0, list.stderr);
+    assert.match(list.stdout, /^OT1  1\.6\.0  behaviour  ok\.sh  failed/);
+    // the orch repository itself (a clone that shares its objects), when this tree is a repository
+    if (fs.existsSync(path.join(HERE, '..', '.git'))) {
+      const clone = path.join(dir, 'orch');
+      execFileSync('git', ['clone', '-q', '--shared', '--no-checkout', path.join(HERE, '..'), clone], { env: cleanEnv() });
+      const sha = execFileSync('git', ['-C', clone, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      await stop(eng); // it saves its state as it stops: change the files after
+      const st = openStore(path.join(home, 'projects', 'projb', 'state'));
+      st.state.releases[0].git.build.sha = sha;
+      st.save();
+      const pj = JSON.parse(fs.readFileSync(path.join(home, 'projects', 'projb', 'project.json'), 'utf8'));
+      fs.writeFileSync(path.join(home, 'projects', 'projb', 'project.json'), JSON.stringify({ ...pj, repo: clone }, null, 2));
+      // the engine reads project.json and state.json at its next start
+      const again = await engineOn(home, {}, { err });
+      const m = Number(process.env.OT_E1_ORCH_RUNS) || 1; // QAQC's count: 10
+      let passed = 0;
+      try {
+        for (let i = 0; i < m; i++) {
+          const r = await post$(`http://127.0.0.1:${again.port}/p/projb`, 'ownerTest.run', { script }, { token: tok.projb.qa });
+          assert.equal(r.status, 200, JSON.stringify(r.body));
+          const y = await ended(again.port, 'projb', r.body.result.id, 300_000);
+          assert.deepEqual([y.state, y.exit], ['passed', 0], JSON.stringify(y));
+          assert.ok(fs.existsSync(path.join(home, 'owner-tests', 'projb', y.id, 'build', 'lib', 'ownertest.mjs')));
+          assert.equal(again.eng.exitCode, null);
+          passed++;
+        }
+        console.log(`E1: ${passed} of ${m} passed on the orch repository, engine pid ${again.eng.pid} all along`);
+      } finally { await stop(again.eng); }
+    }
+    const e = fs.readFileSync(err, 'utf8');
+    assert.equal(e.split('\n').filter((l) => /Unhandled|uncaught|EPIPE/i.test(l)).length, 0, e.slice(0, 2000));
+    void repos;
+  } finally {
+    await stop(eng);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('E2: orch stops while jo waits: OTn stopped: orch stopped., exit 125, running or queued, and after a quick restart', { timeout: 600_000, skip: RUN_SKIP }, async (t) => {
+  const { dir, home, tok } = smallScratch();
+  const w = (name, body) => { const f = path.join(dir, name); fs.writeFileSync(f, body); return f; };
+  let k = 0;
+  const long = () => { k++; return w(`long${k}.sh`, `sleep 600.${TAG}${k} &\nsleep 601.${TAG}${k}\n`); };
+  const quiet = (r) => { assert.ok(!/jo up|not answering/.test(r.stderr), r.stderr); };
+  try {
+    await t.test('running: SIGTERM to the engine (2 tries)', async () => {
+      for (let i = 0; i < 2; i++) {
+        const { eng, port } = await engineOn(home);
+        const jo = joAt(home, port, 'proja', ['owner-test', 'run', long()], { token: tok.proja.qa });
+        const id = (await (async () => { for (;;) { const s = JSON.parse((await request(`http://127.0.0.1:${port}/p/proja/api/state`)).text).state; const r = s.ownerTests.find((x) => x.state === 'running'); if (r && alive(`601.${TAG}${k}`).length) return r.id; await sleep(100); } })());
+        const t0 = Date.now();
+        eng.kill('SIGTERM');
+        const r = await jo;
+        await eng.done;
+        console.log(`target: E2 ${id} stopped line ${r.end - t0} ms after the stop (20 s)`);
+        assert.equal(r.stdout.trim().split('\n').at(-1), `${id} stopped: orch stopped.`, r.stdout + r.stderr);
+        assert.equal(r.status, 125);
+        quiet(r);
+      }
+    });
+    await t.test('queued behind 2 running', async () => {
+      const { eng, port } = await engineOn(home);
+      const P = `http://127.0.0.1:${port}/p/proja`;
+      for (let i = 0; i < 2; i++) assert.equal((await post$(P, 'ownerTest.run', { script: long() }, { token: tok.proja.qa })).body.result.state, 'running');
+      const jo = joAt(home, port, 'proja', ['owner-test', 'run', long()], { token: tok.proja.qa });
+      const id = (await (async () => { for (;;) { const r = JSON.parse((await request(`${P}/api/state`)).text).state.ownerTests.find((x) => x.state === 'queued'); if (r) return r.id; await sleep(100); } })());
+      await sleep(1500); // jo has printed its queued line
+      eng.kill('SIGTERM');
+      const r = await jo;
+      await eng.done;
+      assert.equal(r.stdout.trim().split('\n').at(-1), `${id} stopped: orch stopped.`, r.stdout + r.stderr);
+      assert.equal(r.status, 125);
+      quiet(r);
+    });
+    await t.test('stopped and started again within 5 s: the record\'s line', async () => {
+      const { eng, port } = await engineOn(home);
+      const jo = joAt(home, port, 'proja', ['owner-test', 'run', long()], { token: tok.proja.qa });
+      const id = (await (async () => { for (;;) { const r = JSON.parse((await request(`http://127.0.0.1:${port}/p/proja/api/state`)).text).state.ownerTests.find((x) => x.state === 'running'); if (r && alive(`601.${TAG}${k}`).length) return r.id; await sleep(100); } })());
+      eng.kill('SIGTERM');
+      await eng.done;
+      const t0 = Date.now();
+      const again = await engineOn(home, {}, { port });
+      console.log(`E2 restart took ${Date.now() - t0} ms`);
+      try {
+        const r = await jo;
+        assert.equal(r.stdout.trim().split('\n').at(-1), `${id} stopped: orch stopped.`, r.stdout + r.stderr);
+        assert.equal(r.status, 125);
+        quiet(r);
+        const x = await recOf(again.port, 'proja', id);
+        assert.deepEqual([x.state, x.why, x.exit], ['stopped', 'orch stopped', 125], JSON.stringify(x));
+      } finally { await stop(again.eng); }
+    });
+  } finally {
+    for (const l of alive(TAG)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('E5: an owner-test log is for QAQC of the project and the owner; list and show as before', { timeout: 300_000 }, async (t) => {
+  const { dir, home, tok } = smallScratch();
+  const { eng, port } = await engineOn(home);
+  const P = `http://127.0.0.1:${port}/p/proja`;
+  const WHO = 'Only a QAQC agent or the owner can read an owner-test log.';
+  const LOG = `the log ${TAG}\n`;
+  try {
+    await t.test('QAQC of the project reads it, by HTTP and jo', async () => {
+      const r = await post$(P, 'ownerTest.log', { id: 'OT1' }, { token: tok.proja.qa });
+      assert.deepEqual([r.status, r.body.result?.text], [200, LOG]);
+      const j = await joAt(home, port, 'proja', ['owner-test', 'log', 'OT1'], { token: tok.proja.qa });
+      assert.deepEqual([j.status, j.stdout], [0, LOG]);
+    });
+    await t.test('the owner reads it (tokenless, from this process)', { skip: MARK_OFF && 'a tokenless owner needs the agent mark (graded at normal priority)' }, async () => {
+      const r = await post$(P, 'ownerTest.log', { id: 'OT1' });
+      assert.deepEqual([r.status, r.body.result?.text], [200, LOG], JSON.stringify(r.body));
+      const j = await joAt(home, port, 'proja', ['owner-test', 'log', 'OT1']);
+      assert.deepEqual([j.status, j.stdout], [0, LOG], j.stderr);
+    });
+    await t.test('every other sender is refused, by HTTP and jo', async () => {
+      const senders = [['main orch', { main: true }], ['developer', { token: tok.proja.dev }], ['product owner', { token: tok.proja.po }], ['task manager', { token: tok.proja.tm }], ['R&D', { token: tok.proja.rnd }], ['Main agent', { token: tok.main }], ['Setup Agent', { token: tok.proja.setup }], ['QAQC of another project', { token: tok.projb.qa }]];
+      for (const [who, opts] of senders) {
+        const r = await post$(P, 'ownerTest.log', { id: 'OT1' }, opts);
+        assert.deepEqual([r.status, r.body.error], [400, WHO], who);
+        const j = await joAt(home, port, 'proja', ['owner-test', 'log', 'OT1'], opts);
+        assert.deepEqual([j.status, j.stderr.trim(), j.stdout], [1, WHO, ''], `${who} jo`);
+      }
+    });
+    await t.test('list and show unchanged: every agent of the project, the main orch, the owner', async () => {
+      const ok = [['QAQC', { token: tok.proja.qa }], ['developer', { token: tok.proja.dev }], ['product owner', { token: tok.proja.po }], ['task manager', { token: tok.proja.tm }], ['main orch', { main: true }], ['owner', {}]];
+      for (const [who, opts] of ok) {
+        const l = await post$(P, 'ownerTest.list', {}, opts);
+        assert.equal(l.status, 200, `${who} list ${JSON.stringify(l.body)}`);
+        assert.deepEqual(l.body.result.runs.map((x) => x.id), ['OT1'], who);
+        const s = await post$(P, 'ownerTest.show', { id: 'OT1' }, opts);
+        assert.equal(s.status, 200, `${who} show`);
+        assert.equal(s.body.result.state, 'passed');
+      }
+    });
+  } finally {
+    await stop(eng);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

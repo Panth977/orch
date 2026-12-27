@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.6.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="runner.html">Runner</a><a href="safety.html">Safety</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.6.0</h1>
+  <p class="sub">1.6.0 "Owner-test runner" · patched · QAQC 0 of 2 aspects passed, 7 real failures (F169-F175), 2 minor · patch 1.6.1 open · 2.3 h, $65.65</p>
+
+  <iframe class="video" title="Video: what happened in 1.6.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about four and a half minutes: a clean 3-task build, but a safety answer landed 10 s after the build commit, the safety walls had unnamed holes, and a small repository crashes the engine.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 of 3 done on the first attempt, 0 reworked, 0 rejected</td></tr>
+    <tr><td>Time</td><td>2.3 h opened to patched: planning 0.4 h, tasking 3 min, build 1.2 h, QAQC 0.6 h</td></tr>
+    <tr><td>Cost</td><td>$65.65: build $27.38 (3 runs), QAQC $19.92 (2 runs), plan $9.38, task manager remarks $3.62, product owner remarks $3.05, tasking $1.36, developer remarks $0.95</td></tr>
+    <tr><td>QAQC</td><td>Behaviour fail (3 broken: F169-F171), security fail (4: F172-F175); one problem (the EPIPE crash) reported by both, F169 and F174; 2 minor (F176, F177)</td></tr>
+    <tr><td>Thread</td><td>47 items: 9 developer decisions (all accepted), 12 lessons, 3 later items (L1-L3)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 2 talks: K21 behaviour gate run at nice 0, K22 security gate (owner away, not run)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.6.0 built <code>jo owner-test run</code>: QAQC runs owner-only test scripts itself in a sandbox with its own ORCH_HOME and ports, turned on once by the owner in home Settings &gt; Owner-test runner. The build was clean, but both aspects failed, so 1.6.1 "Patch of 1.6.0" is open with all 9 findings.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>3 tasks planned once, none added, none reworked, all done on the first attempt (build 1.2 h).</li>
+    <li>The owner's gate run at normal priority: 632 tests, 0 failures in 2 of 3 whole runs, 0 stand-ins left.</li>
+    <li>Runner rows R2-R10, page P1-P5, briefs, docs, version and W1 passed; privacy clean.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>An answer 10 s too late</td><td>1 security failure (F172: ps -E from a run prints every agent's JO_TOKEN)</td><td>part of the patch</td><td>Reported mid-build at 07:53 (M893), routed to the product owner 24 min later (M899), answered at 08:18:43; the build was committed at 08:18:53.</td></tr>
+    <tr><td>Safety walls not named at planning</td><td>2 security failures (F173 a late child decides as owner, F175 main orch reads every log)</td><td>part of the patch</td><td>The safety rows named network and files, not process listings, signals, the owner check's timing or who reads logs.</td></tr>
+    <tr><td>Fragile engine</td><td>1 critical crash reported twice (F169 = F174), 1 major (F170 wrong exit code on stop)</td><td>part of the patch</td><td>git archive | tar has no handler for a broken pipe; a small repository kills the engine.</td></tr>
+    <tr><td>Carried fix did not hold</td><td>1 major (F171: G5 order race, 1 of 3 whole runs)</td><td>part of the patch</td><td>The 1.5.0 L2 race was fixed in the file but not in the whole suite at normal priority.</td></tr>
+  </table>
+
+  <h2>How each is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>Late answer</td><td>Task manager: send such a question while the task still runs; check jo show for the build commit before telling QAQC it is being built. Product owner: before answering "build it now", look for "Build committed".</td></tr>
+    <tr><td>Unnamed walls</td><td>Product owner: a confinement row names every wall up front (process listings, signals, the owner check's timing against scans, known limits by what the engine can see), every payload field by name and every tests-only knob in the DOC row.</td></tr>
+    <tr><td>Crash</td><td>QAQC: capture the scratch engine's stderr and give the scratch repository real content (that is how F169 was found); rerun S4b 5 times.</td></tr>
+    <tr><td>Docs before engine decisions (L2)</td><td>Developer: a docs task written before the engine posts its decisions posts one decision naming every guessed name. Task manager: make docs API-field lines depend on the engine task's posts.</td></tr>
+    <tr><td>Not fixed</td><td>No developer rule on broken pipes in spawned pipelines; no new rule for the order race. Patch 1.6.1 carries both.</td></tr>
+  </table>
+
+  <h2>How the documents changed</h2>
+  <p>The release document (5 pages: overview, runner, safety, page and briefs, carried and ship) did not change during the build: safety row S7 already said no token reaches a run, so the product owner kept it (M907). The Product Knowledge did not change; it is updated when a release is achieved.</p>
+
+  <h2>What is next</h2>
+  <p>1.6.1 is planning with the 9 findings. Once it passes, the owner restarts orch to load it (lib/ changed). Then 1.7.0, QAQC modes.</p>
+</main>
+</body>
+</html>
