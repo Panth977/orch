@@ -34,9 +34,10 @@ why, where.
 
 ## QAQC plans that catch things
 
-- The QAQC plan is always the two aspects, behaviour and security. Behaviour holds every expectation a user meets
-  (screens, commands, refusal texts, numbers, data, the build, code review, performance gates); security holds who
-  may run what, tokens, routes, input, secrets and privacy.
+- The QAQC plan has the aspects of the release's mode (`jo show` second line; orch 1.7.0): Normal behaviour only,
+  Full behaviour and security, Quick none; an older engine refuses one aspect, so there plan both. Behaviour holds
+  every expectation a user meets (screens, commands, refusal texts, numbers, data, the build, code review,
+  performance gates); security holds who may run what, tokens, routes, input, secrets and privacy.
 - Each aspect's `why` names the expectation rows it checks, and every row of the document is in one of them, so
   QAQC knows what to measure.
 - Rows graded on published builds cannot pass before the deploy stage: plan release candidates QAQC builds without

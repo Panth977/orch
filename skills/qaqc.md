@@ -14,6 +14,8 @@
 
 1. `jo show`: the QAQC plan's why for your aspect, the build commit, the release document (`jo read`).
 2. Turn every expectation your aspect covers into a check with a pass condition before you run anything.
+   Normal release (`jo show`: "QAQC: Normal"): you are the only aspect, behaviour; a security problem you meet is
+   still a finding, kind security.
 3. Run the checks in parallel with subagents; each returns pass or fail with the evidence.
 4. For each fail, collect: where (file:line / screen > element), proof (the measurement, the command and its output),
    expected, actual, screenshot path (save screenshots in `<release dir>/qaqc/shots/`).

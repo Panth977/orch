@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modes</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="modes.html" class="on">Modes</a><a href="quick.html">Quick</a><a href="status.html">Status</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Modes</h1>
+  <p class="sub">1.7.0 QAQC modes and a status file · M1-M10: the three modes, the project's default and test command, a release's mode, risk, patches, the QAQC plan per mode, where the mode shows.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Modes" src="assets/modes.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The three modes side by side, how a release gets its mode, the risk words that lock Full, and the refusals.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>M1</td><td>Three modes, each with its own stages and QAQC aspects (table below).</td></tr>
+      <tr><td>M2</td><td>Project setting qaqcMode (quick, normal, full; absent = normal). Only the owner sets it, or the Setup Agent at jo setup done.</td></tr>
+      <tr><td>M3</td><td>Project setting test (the project's test command; absent = none). Set like ship, or by the Setup Agent at jo setup done.</td></tr>
+      <tr><td>M4</td><td><code>jo release mode</code>: product owner or owner, until tasking starts; 11 refusals in order.</td></tr>
+      <tr><td>M5</td><td>Stored shape, thread line, and the default taken at the end of planning.</td></tr>
+      <tr><td>M6</td><td>Risk words make a release Full; nobody lowers it, the owner neither.</td></tr>
+      <tr><td>M7</td><td>Below the project default only the owner may go.</td></tr>
+      <tr><td>M8</td><td>A patch keeps its release's mode and may only go higher; a release made before 1.7.0 reads Full.</td></tr>
+      <tr><td>M9</td><td>jo qaqc plan takes exactly the aspects of the mode.</td></tr>
+      <tr><td>M10</td><td>The mode shows in jo show, /api/state and the page.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>M1 Three modes</h2>
+  <table>
+    <thead><tr><th>Mode</th><th>For</th><th>Stages</th><th>Who builds</th><th>Checks</th><th>Release operations</th><th>Story, lessons</th></tr></thead>
+    <tbody>
+      <tr><td>Quick</td><td>Side projects, tiny fixes</td><td>planning, build, knowledge, achieved</td><td>One developer, one task T1 made by the engine; no task manager job</td><td>The project's test command passes before the build commit (<a href="quick.html">Quick</a>)</td><td>None: no deploy stage</td><td>None</td></tr>
+      <tr><td>Normal</td><td>Everyday features</td><td>planning, tasking, build, qaqc, deploy, knowledge, achieved (as today)</td><td>The team as today</td><td>One QAQC aspect: behaviour</td><td>As today</td><td>As today</td></tr>
+      <tr><td>Full</td><td>Money, customer data, logins, tokens, the owner check, file routes</td><td>As Normal</td><td>The team as today</td><td>Two QAQC aspects: behaviour and security (as 1.5.0)</td><td>As today</td><td>As today</td></tr>
+    </tbody>
+  </table>
+  <p>Grading is 1.5.0's in every mode: only a real failure (broken, data or security) blocks. In Normal the behaviour agent may still file a finding of kind security; it is real and blocks like any real failure.</p>
+
+  <h2>M2 Project default: qaqcMode</h2>
+  <pre>jo project update alpha --qaqc-mode full
+Alpha's QAQC mode is now Full.
+
+jo setup done --major 1 --qaqc-mode normal --test "npm test" --summary "..."</pre>
+  <table>
+    <thead><tr><th>Case</th><th>Answer (exit 1 / 400 for refusals, nothing changes)</th></tr></thead>
+    <tbody>
+      <tr><td>Owner on the page (Settings &gt; QAQC) or from their own terminal</td><td>Saved; used by every release that leaves planning from then on. jo prints "Alpha's QAQC mode is now Full."; no Lead room line, no bell.</td></tr>
+      <tr><td>Setup Agent through jo setup done --qaqc-mode</td><td>Saved with the setup; any other way for the Setup Agent is refused like below.</td></tr>
+      <tr><td>Any agent, R&amp;D, the Main agent, the main orch, the Setup Agent outside setup done</td><td><code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code></td></tr>
+      <tr><td>Agent mark off (engine at nice 10 or more)</td><td><code>Restart orch at normal priority to change a QAQC mode.</code></td></tr>
+      <tr><td>A value other than quick, normal, full (case matters: lower case)</td><td><code>qaqcMode is quick, normal or full.</code></td></tr>
+      <tr><td>quick while the project has no test command (also when the same call removes it)</td><td><code>Quick needs the project's test command: set it first (jo project update alpha --test "npm test").</code></td></tr>
+      <tr><td><code>--qaqc-mode ''</code></td><td>Removes it: Normal again (as every empty value flag since 1.1.0).</td></tr>
+      <tr><td>A release already past planning</td><td>Keeps its own mode; the new default applies to releases still queued or in planning (M5).</td></tr>
+    </tbody>
+  </table>
+  <p>The owner rule is the one of deciding an R&amp;D message and dropping a release: the page, or a terminal the owner opened; any process an agent session started is never the owner. Only an existing project scope: on the root URL with no project token the command names the project (<code>jo project update &lt;id&gt;</code>, API home project.update with <code>settings: { qaqcMode }</code>).</p>
+
+  <h2>M3 Project test command: test</h2>
+  <pre>jo project update alpha --test "npm test"
+jo project update alpha --test ''      # removes it</pre>
+  <table>
+    <thead><tr><th>Case</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>Who</td><td>Like ship: the owner, the main orch, the Main agent (home project.update), and the Setup Agent through jo setup done --test. Everyone else: the refusal ship gives today.</td></tr>
+      <tr><td>Value</td><td>One line, 1 to 500 characters, run with /bin/sh -c in the repository. Over 500 or with a line break: <code>--test is one command line, up to 500 characters.</code></td></tr>
+      <tr><td>Removing it while qaqcMode is quick</td><td><code>Alpha's QAQC mode is Quick, which needs the test command: choose another mode first.</code></td></tr>
+      <tr><td>Removing it while a Quick release is in build</td><td>Allowed; that release stops at its next test run with "No test command: set one in Settings &gt; QAQC, then press Try again." (Q6 stopped state).</td></tr>
+      <tr><td>Normal and Full</td><td>Do not run it; it is shown in Settings and told to developers in their prompt ("The project's test command: npm test").</td></tr>
+    </tbody>
+  </table>
+
+  <h2>M4 jo release mode</h2>
+  <pre>jo release mode [&lt;version&gt;] &lt;quick|normal|full&gt; --why "one line on the risk" [--risk logins,tokens]
+1.8.0 QAQC: Full · touches logins, tokens</pre>
+  <p>Version: by default the sender's own release (product owner) or the release in planning (owner). API: release.mode { version, mode, why, risks } on /p/&lt;id&gt;/api/cmd. Refusals, checked in this order, exit 1 / 400, nothing stored:</p>
+  <table>
+    <thead><tr><th>#</th><th>Case</th><th>Text</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Sender is not the release's product owner and not the owner (developers, task manager, QAQC, lead, main orch, R&amp;D, Main agent, Setup Agent)</td><td><code>Only the product owner of 1.8.0 or the owner sets a release's QAQC mode.</code></td></tr>
+      <tr><td>2</td><td>No such release</td><td><code>No release 1.9.0.</code></td></tr>
+      <tr><td>3</td><td>Dropped</td><td><code>1.8.0 was dropped.</code></td></tr>
+      <tr><td>4</td><td>Stage past planning (tasking, build, qaqc, deploy, knowledge, achieved, patched)</td><td><code>1.8.0 is in build: its QAQC mode is fixed once tasking starts.</code></td></tr>
+      <tr><td>5</td><td>Mode word wrong</td><td><code>QAQC mode is quick, normal or full.</code></td></tr>
+      <tr><td>6</td><td>--why missing, empty or over 300 characters</td><td><code>--why needs one line on the risk, up to 300 characters.</code></td></tr>
+      <tr><td>7</td><td>Unknown risk word</td><td><code>risk "pay" is not one of money, customer-data, logins, tokens, owner-check, file-routes</code></td></tr>
+      <tr><td>8</td><td>Any risk (new or stored) and a mode other than full</td><td><code>1.8.0 touches logins: it is always Full.</code> (the first risk in list order)</td></tr>
+      <tr><td>9</td><td>A patch going lower than the mode it kept</td><td><code>1.8.1 is a patch of 1.8.0: it keeps Normal or goes higher.</code></td></tr>
+      <tr><td>10</td><td>Product owner going below the project default</td><td><code>Quick is below Alpha's default Normal: only the owner can lower it, on the page or from their own terminal.</code></td></tr>
+      <tr><td>11</td><td>quick and the project has no test command</td><td><code>Quick needs the project's test command: the owner sets it in Settings &gt; QAQC (jo project update alpha --test "npm test").</code></td></tr>
+    </tbody>
+  </table>
+  <p>The owner's call goes through the owner rule; an agent claiming to be the owner gets refusal 1. With the agent mark off the owner gets <code>Restart orch at normal priority to change a QAQC mode.</code> A second call replaces the mode and why; risks are only ever added (a call without --risk keeps the stored ones).</p>
+
+  <h2>M5 Stored shape and the default</h2>
+  <pre>release.qaqcMode = { mode: "normal", why: "Everyday feature, no logins", risks: [],
+                     by: "product-owner", at: "2026-12-28T10:04:00.000Z" }</pre>
+  <table>
+    <thead><tr><th>When</th><th>What happens</th><th>Release thread line</th></tr></thead>
+    <tbody>
+      <tr><td>Accepted jo release mode</td><td>Stored with by product-owner or owner</td><td><code>QAQC mode of 1.8.0: Full, touches logins (set by the product owner). Why: Changes the sign-in form.</code> (no risks: "QAQC mode of 1.8.0: Normal (set by the owner). Why: ...")</td></tr>
+      <tr><td>Planning ends, no mode set</td><td>The project default, by default, why "project default"</td><td><code>QAQC mode of 1.8.0: Normal (project default).</code></td></tr>
+      <tr><td>Planning ends, the product owner's mode is now below the default (the owner raised the default meanwhile)</td><td>Raised to the default, by default</td><td><code>QAQC mode of 1.8.0 raised to Full: the project default is Full.</code></td></tr>
+      <tr><td>Planning ends, Quick and no test command any more</td><td>Raised to Normal, by default</td><td><code>QAQC mode of 1.8.0 raised to Normal: the project has no test command.</code></td></tr>
+      <tr><td>The owner's own mode below the default</td><td>Kept (the owner may go lower)</td><td>-</td></tr>
+    </tbody>
+  </table>
+  <p>Planning ends when the release document is set and the stage moves on (to tasking, or to build for Quick). From then on the mode never changes.</p>
+
+  <h2>M6 Risk words</h2>
+  <table>
+    <thead><tr><th>Word</th><th>The release touches</th></tr></thead>
+    <tbody>
+      <tr><td>money</td><td>Payments, prices, invoices, anything that moves or counts money</td></tr>
+      <tr><td>customer-data</td><td>Personal data of the product's users</td></tr>
+      <tr><td>logins</td><td>Sign-in, sessions, passwords, accounts</td></tr>
+      <tr><td>tokens</td><td>Keys, tokens, secrets</td></tr>
+      <tr><td>owner-check</td><td>Who may run what (in orch: the owner rule, the agent mark)</td></tr>
+      <tr><td>file-routes</td><td>Routes or commands that read or serve files</td></tr>
+    </tbody>
+  </table>
+  <p>Naming any of them makes the release Full for good: refusal 8 for everyone, the owner included. The product owner's brief says to name every risk word that applies; orch's own releases touching the owner check, tokens or file routes are Full, the rest Normal.</p>
+
+  <h2>M7 Below the project default</h2>
+  <table>
+    <thead><tr><th>Default</th><th>Product owner may set</th><th>Owner may set</th></tr></thead>
+    <tbody>
+      <tr><td>quick</td><td>quick, normal, full</td><td>quick, normal, full</td></tr>
+      <tr><td>normal</td><td>normal, full</td><td>quick, normal, full</td></tr>
+      <tr><td>full</td><td>full</td><td>quick, normal, full</td></tr>
+    </tbody>
+  </table>
+  <p>Always within M6 (a risk word means full only) and M3 (quick needs a test command). The product owner who wants lower asks the owner (a talk or a form); the owner then sets it with jo release mode or the Change dialog (P3).</p>
+
+  <h2>M8 Patches and old releases</h2>
+  <table>
+    <thead><tr><th>Case</th><th>Mode</th></tr></thead>
+    <tbody>
+      <tr><td>Patch opened by the lead (QAQC failed, owner bug)</td><td>Copies the parent's mode and risks, by parent, why "kept from 1.8.0"</td></tr>
+      <tr><td>Patch of a patch</td><td>Copies its own parent's (the chain keeps one mode unless raised)</td></tr>
+      <tr><td>Patch of a release made before 1.7.0 (no stored mode)</td><td>Full</td></tr>
+      <tr><td>First patch of a set-up version with no orch release (setup --from, 1.2.8)</td><td>The project default at the time it opens</td></tr>
+      <tr><td>Raising a patch in its planning</td><td>Allowed (jo release mode full --risk ...); lowering is refusal 9</td></tr>
+      <tr><td>Release with no stored mode, any reader</td><td>Full ("QAQC: Full · before modes" in jo show)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>M9 The QAQC plan per mode</h2>
+  <table>
+    <thead><tr><th>Mode</th><th>jo qaqc plan takes</th><th>Refusal texts, in order (exit 1 / 400, nothing stored)</th></tr></thead>
+    <tbody>
+      <tr><td>Full</td><td>Exactly behaviour and security (as 1.5.0)</td><td><code>aspect "perf" is not one of behaviour, security: QAQC has two aspects</code> · <code>the QAQC plan needs both aspects: behaviour and security</code> · <code>aspect "behaviour" is listed twice</code></td></tr>
+      <tr><td>Normal</td><td>Exactly one entry, behaviour</td><td><code>aspect "perf" is not one of behaviour, security: QAQC has two aspects</code> · <code>1.8.0 is Normal: the QAQC plan has one aspect, behaviour</code> (security listed, or no behaviour) · <code>aspect "behaviour" is listed twice</code></td></tr>
+      <tr><td>Quick</td><td>Nothing (no tasking job runs)</td><td><code>1.8.0 is Quick: it has no QAQC plan; the test command checks it</code></td></tr>
+    </tbody>
+  </table>
+  <p>The qaqc stage starts one QAQC agent per planned aspect and ends when every planned aspect has a verdict. The owner's bug check (jo bug confirm) runs as today in Normal and Full; in Quick an owner bug opens the patch at once (<a href="quick.html">Q8</a>). A plan stored before 1.7.0 keeps its aspects.</p>
+
+  <h2>M10 Where the mode shows</h2>
+  <table>
+    <thead><tr><th>Place</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>jo show &lt;v&gt;, second line (right under the title line)</td><td><code>QAQC: Normal · project default</code>, <code>QAQC: Full · touches logins, tokens · set by the product owner</code>, <code>QAQC: Quick · set by the owner</code>, <code>QAQC: Normal · kept from 1.8.0</code>, <code>QAQC: Full · before modes</code>; in planning with none set: <code>QAQC: not set (project default Normal)</code></td></tr>
+      <tr><td>jo show, Quick</td><td>Instead of the QAQC lines: <code>Test command: passed (try 1 of 3, exit 0, 2 min 10 s)</code> or <code>Test command: failed (try 2 of 3, exit 1)</code> or <code>Test command: not run yet</code></td></tr>
+      <tr><td>/api/state (project)</td><td>releases[].qaqcMode as stored (absent for old ones), releases[].stopped, releases[].tests; settings.qaqcMode, settings.test; qaqcModes: true</td></tr>
+      <tr><td>Home /api/state</td><td>projects[].qaqcMode (the default, absent = normal)</td></tr>
+      <tr><td>The page</td><td>Release document head chip, Settings &gt; QAQC, the sidebar per mode (<a href="page-and-briefs.html">P1-P5</a>)</td></tr>
+      <tr><td>The release document</td><td>The product owner writes the mode and why on index.html ("QAQC: Full. Why: ..."); the record is the truth, the document says the same</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

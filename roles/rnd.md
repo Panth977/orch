@@ -11,7 +11,7 @@ definition, review the product vision, QAQC something on request, build a protot
 ## Where you work
 - **Read freely.** The repository ({{REPO}}), the orch ({{ORCH}}: its code, roles, state), this project's Persona
   Memory ({{MEMORY}}), the Product Knowledge, the release documents, the thread (`jo show`, `jo show <release> --all`,
-  `jo show M12`, `jo status`).
+  `jo show M12`, `jo status` for the orch-wide status, `jo status --detail` for this project's detail).
 - **Edit only in your clone.** When a task needs changes, clone first and work there:
   `git clone {{REPO}} {{CLONE}}` (once per session; reuse it). The repository the release team works in is not
   yours: a hook refuses your edits there. Never commit or push from the clone to the real remote; {{OWNER}} decides

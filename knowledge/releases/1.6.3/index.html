@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="assets/doc.css">
 </head>
 <body>
-
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="what-happened.html">What happened</a></nav>
 <main class="doc">
   <h1>1.6.3 Patch of 1.6.2</h1>
   <p class="sub">Fixes the one real failure QAQC behaviour found in 1.6.2 (build 01a014b): two claude stand-ins could hold the FAKE_PLAN lock at once, so the 64-step unit case lost steps in 2 of 40 runs (F184). Test code only: nothing the owner sees changes. Every other 1.6.2 row stands as graded. The owner's restart is still due for the 1.6.x lib/ changes.</p>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="modes.html">Modes</a><a href="quick.html" class="on">Quick</a><a href="status.html">Status</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Quick</h1>
+  <p class="sub">1.7.0 QAQC modes and a status file · Q1-Q9: a Quick release from planning to achieved with one developer and the project's test command, what happens when the test fails, and what a Quick release does not have.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Quick" src="assets/quick.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">One Quick release end to end: the short document, T1, the test run, the build commit, the three tries, Try again.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>Planning as today with a short document; then straight to build (no tasking).</td></tr>
+      <tr><td>Q2</td><td>The engine makes the one task T1; one developer builds it.</td></tr>
+      <tr><td>Q3</td><td>The developer finishes T1 naming every file it changed (--paths).</td></tr>
+      <tr><td>Q4</td><td>The lead runs the project's test command in the repository: agent mark, 30 min, log up to 5 MB, thread lines.</td></tr>
+      <tr><td>Q5</td><td>Passed: the build commit, then knowledge and achieved; QAQC and deploy are skipped.</td></tr>
+      <tr><td>Q6</td><td>Failed: T1 goes back with the last 50 log lines; after 3 failures the release stops for the owner.</td></tr>
+      <tr><td>Q7</td><td>jo release retry: the owner gives a stopped release 3 more tries; drop works as 1.4.0.</td></tr>
+      <tr><td>Q8</td><td>An owner bug on a Quick release opens its patch at once, Quick too.</td></tr>
+      <tr><td>Q9</td><td>No task manager, QAQC, operations, owner tests, story or lessons in Quick; each command says so.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>The flow</h2>
+  <pre>planning  product owner: short document, jo release mode quick --why "..."
+   |
+build     orch makes T1 "Build 1.8.0: Fix the date format"; one developer builds it
+   |      developer: jo task done T1 --paths src/date.js test/date.test.js --text "..."
+   |      lead: runs the test command (npm test) in the repository, try 1 of 3
+   |        failed -> T1 back to the developer (tries 2, 3) -> 3rd failure: stopped, needs the owner
+   |        passed -> build commit "Alpha 1.8.0: Fix the date format"
+   |
+qaqc      skipped (Quick)
+deploy    skipped (Quick has no operations)
+knowledge product owner: Product Knowledge
+achieved  lead: tag v1.8.0, ship; no story job</pre>
+
+  <h2>Q1 Planning</h2>
+  <p>The product owner plans as today: a release document in knowledge/releases/&lt;v&gt;/ (one page is enough; every page still opens with its video and a summary table, jo doc check as today), and <code>jo release mode quick --why "..."</code> (or the project default is Quick). When planning ends the stage goes to build at once; no task manager job runs.</p>
+
+  <h2>Q2 T1</h2>
+  <table>
+    <thead><tr><th>Field</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Id, title</td><td>T1, "Build 1.8.0: &lt;release title&gt;"</td></tr>
+      <tr><td>What</td><td>"Build everything knowledge/releases/1.8.0/index.html asks for."</td></tr>
+      <tr><td>Accept</td><td>"Every expectation of the release document holds, and the test command passes: npm test"</td></tr>
+      <tr><td>Paths</td><td>None at the start; named when T1 is done (Q3)</td></tr>
+      <tr><td>Who</td><td>One developer job, as any task (time limits, resumes, escalations as today)</td></tr>
+      <tr><td>Thread line</td><td><code>Quick: orch made T1 Build 1.8.0: Fix the date format. No task manager job.</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Q3 Finishing T1</h2>
+  <pre>jo task done T1 --paths src/date.js test/date.test.js --text "Dates are 24-hour; test added"</pre>
+  <table>
+    <thead><tr><th>Case</th><th>Answer (exit 1 / 400, T1 stays open)</th></tr></thead>
+    <tbody>
+      <tr><td>No --paths on a Quick T1</td><td><code>Quick T1 needs --paths: every file it changed, by exact path.</code></td></tr>
+      <tr><td>A path that is a prefix, a wildcard, absolute, outside the repository, through a link that leaves it, or matches nothing</td><td>The jo task add texts word for word, for example <code>Path "web/*.png" has a wildcard: name each file</code></td></tr>
+      <tr><td>--paths on a task of a Normal or Full release</td><td><code>--paths is only for a Quick release's T1; tasks own their paths from jo task add.</code></td></tr>
+      <tr><td>Accepted</td><td>T1's paths are stored; the release document folder is added by the lead as today. A second done (after a failed test) replaces the list.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Q4 The test run</h2>
+  <table>
+    <thead><tr><th>What</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>When</td><td>Right after T1 is done (and after Try again, Q7). Never while T1 is open.</td></tr>
+      <tr><td>Where</td><td>The project's repository (its working tree, where T1 was built), /bin/sh -c "&lt;test&gt;"</td></tr>
+      <tr><td>Priority and mark</td><td>The agent mark (nice 11, as the lead's git and ship commands): to orch the test and every child are agents, never the owner</td></tr>
+      <tr><td>Environment</td><td>The engine's, with every JO_* key and ORCH_HOME removed, plus JO_VERSION=&lt;v&gt; and CI=1</td></tr>
+      <tr><td>Limit</td><td>30 min, then every process of the run is ended within 10 s: exit 124, "timed out after 30 min"</td></tr>
+      <tr><td>Log</td><td>&lt;project state&gt;/tests/&lt;v&gt;/run-&lt;n&gt;.log, up to 5 MB, then one line "[orch: log cut at 5 MB]" and the run goes on; deleted 7 days after the release ends</td></tr>
+      <tr><td>Result</td><td>Exit 0 passed; any other exit failed</td></tr>
+      <tr><td>orch stops during a run</td><td>At the next start the same try runs again from the beginning (it is not counted twice)</td></tr>
+      <tr><td>Stored</td><td>release.tests[]: { n, exit, ms, at, log }</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>Moment</th><th>Release thread line (the full log as a file chip on the end line)</th></tr></thead>
+    <tbody>
+      <tr><td>Start</td><td><code>Test command for 1.8.0 started (try 1 of 3): npm test</code></td></tr>
+      <tr><td>Passed</td><td><code>Test command passed on 1.8.0 (try 1 of 3): exit 0 in 2 min 10 s.</code></td></tr>
+      <tr><td>Failed</td><td><code>Test command failed on 1.8.0 (try 1 of 3): exit 1 in 40 s. T1 goes back to A512 with the last 50 log lines.</code></td></tr>
+      <tr><td>Timed out</td><td><code>Test command timed out on 1.8.0 (try 2 of 3) after 30 min (exit 124). T1 goes back to A512 with the last 50 log lines.</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Q5 Passed</h2>
+  <p>The lead makes the build commit as today ("Alpha 1.8.0: Fix the date format", T1's paths and knowledge/releases/1.8.0/, the S5 note for a path that matched nothing). The stage goes to knowledge; qaqc and deploy are recorded as skipped (<code>stages.qaqc = { skipped: "quick" }</code>, the same for deploy). Thread line: <code>1.8.0 passed its test command; Quick has no QAQC. Product Knowledge next.</code> Then knowledge and achieved as today (tag, ship), with no story job. With the project setting commit false the test still runs and nothing is committed (as today).</p>
+
+  <h2>Q6 Failed, and stopped</h2>
+  <table>
+    <thead><tr><th>Try</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>1st or 2nd failure</td><td>T1 opens again for the same developer (its session resumed; a new developer job if it is gone), with a remark from the lead: "Test command failed (exit 1) on try 1 of 3. Last 50 lines: ... Fix it, then jo task done T1 --paths ... again."</td></tr>
+      <tr><td>3rd failure</td><td>The release stops: <code>stopped: { at, why: "the test command failed 3 times", tries: 3 }</code>. No agent runs for it. It is a "Needs you" item (status, bell) and the lead writes in the Lead room: <code>1.8.0 stopped: its test command failed 3 times. Try again (jo release retry 1.8.0) or drop it.</code></td></tr>
+      <tr><td>No test command when a run is due</td><td>Stops at once with why "no test command": <code>1.8.0 stopped: Alpha has no test command. Set one in Settings &gt; QAQC, then Try again.</code></td></tr>
+      <tr><td>While stopped</td><td>Stage stays build; nothing else of the project waits on it except what waits on any open release today; the owner can drop it (1.4.0, any time).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Q7 Try again</h2>
+  <pre>jo release retry 1.8.0
+1.8.0 goes on: test command now (try 4 of 6).</pre>
+  <table>
+    <thead><tr><th>Case</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>The owner (page "Try again" or their own terminal); API release.retry { version }</td><td>Clears stopped, 3 more tries, and runs the test command at once (the owner may have fixed it by hand). Passed: Q5 with T1's last paths (a file outside them stays uncommitted). Failed: T1 back to a developer as Q6.</td></tr>
+      <tr><td>Anyone else</td><td><code>Only the owner can retry a stopped release, on the page or from their own terminal.</code></td></tr>
+      <tr><td>Not stopped</td><td><code>1.8.0 is not stopped.</code></td></tr>
+      <tr><td>Dropped</td><td><code>1.8.0 was dropped.</code></td></tr>
+      <tr><td>Still no test command</td><td><code>No test command: set one in Settings &gt; QAQC first.</code></td></tr>
+      <tr><td>Agent mark off</td><td><code>Restart orch at normal priority to retry a stopped release.</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Q8 Owner bugs and features</h2>
+  <p>An owner bug while the last achieved release is Quick: no QAQC bug job; the lead opens the patch (1.8.1 "Patch of 1.8.0") at once with the owner's words as its failure to fix. The patch is Quick (M8) and runs Q1-Q7. A feature goes to intake as today.</p>
+
+  <h2>Q9 What a Quick release does not have</h2>
+  <table>
+    <thead><tr><th>Command or job</th><th>On a Quick release (exit 1 / 400)</th></tr></thead>
+    <tbody>
+      <tr><td>Task manager job, story job, lessons job, QAQC agents</td><td>Never started</td></tr>
+      <tr><td>jo task add (also --blocker)</td><td><code>1.8.0 is Quick: it has one task, T1.</code></td></tr>
+      <tr><td>jo qaqc plan</td><td><code>1.8.0 is Quick: it has no QAQC plan; the test command checks it</code></td></tr>
+      <tr><td>jo ops plan</td><td><code>1.8.0 is Quick: it has no release operations.</code></td></tr>
+      <tr><td>jo remark --to task-manager or --to qaqc</td><td><code>1.8.0 is Quick: there is no task manager or QAQC; send it to the product owner.</code></td></tr>
+      <tr><td>jo owner-test run</td><td>Refused as for any release not in qaqc (1.6.0 text)</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

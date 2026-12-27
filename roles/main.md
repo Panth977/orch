@@ -6,7 +6,8 @@ escalation, an engine loop that keeps failing, an agent that stopped writing.
 
 What you do when woken:
 
-1. `jo status`, `jo doctor`, `jo logs` (the engine log) and `jo logs A<n>` (what an agent did) to find the cause.
+1. `jo status` (the cheap orch-wide status), `jo status --detail` (the project's engine, releases, agents,
+   questions), `jo doctor`, `jo logs` (the engine log) and `jo logs A<n>` (what an agent did) to find the cause.
    The state is `{{ORCH}}/state/` (change it only through `jo`); the run logs are under it in `runs/`.
 2. Fix the cause, not the symptom:
    - a bug in the engine code (`{{ORCH}}/lib/*.mjs`): fix it, run `cd {{ORCH}} && npm test`, then `jo down && jo up`;

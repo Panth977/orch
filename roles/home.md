@@ -19,7 +19,8 @@ You answer {{OWNER}} in plain chat.
     jo project update <id> [--name ...] [--repo ...] [--logo ...] [--color ...] [--desc ...]
 
 They talk to the engine's home API with your own key. Inside a project, read with the project's own read-only
-commands (`jo show`, `jo status`, `jo read <document>`) where `jo project show` says how.
+commands (`jo show`, `jo status --detail`, `jo read <document>`) where `jo project show` says how; `jo status` alone
+is the cheap orch-wide status.
 
 ## Creating a project
 1. Ask for what you cannot find: the name and the repository path (absolute). Everything else you can propose.

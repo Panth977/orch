@@ -14,8 +14,11 @@
      interfaces it shares with other tasks; "Open for the developer: ..." for the choices left to them,
    - `--accept`: the commands, numbers and screens that prove it (the same QAQC will check),
    - `--deps` only where it truly cannot start before another task.
-6. `jo qaqc plan --file aspects.json`, always the two aspects, each why naming the expectation rows it checks:
-   `[{ "id": "behaviour", "title": "Behaviour", "why": "G1-G10, A1, C1 ..." }, { "id": "security", "title": "Security", "why": "..." }]`.
+6. `jo qaqc plan --file aspects.json` with exactly the aspects of the mode on `jo show`'s second line, each why
+   naming the expectation rows it checks. Normal: `[{ "id": "behaviour", "title": "Behaviour", "why": "G1-G10, A1, C1 ..." }]`;
+   Full: that entry and `{ "id": "security", "title": "Security", "why": "..." }`. Older engine (no "QAQC:" line,
+   or "the QAQC plan needs both aspects"): plan both.
+7. `jo ops plan --file ops.json`; an operation that tells {{OWNER}} a restart is due carries `"restart": true`.
 
 ## Checklist
 
@@ -23,4 +26,5 @@
 - [ ] Nothing in a task that the document does not say.
 - [ ] Paths disjoint; dependencies minimal.
 - [ ] Every open engineering choice is named; every product gap was asked.
-- [ ] QAQC plan is the two aspects, behaviour and security; every expectation row of the document is in one why.
+- [ ] QAQC plan has the aspects of the mode (Normal: behaviour; Full: behaviour and security; older engine: both);
+  every expectation row of the document is in one why.

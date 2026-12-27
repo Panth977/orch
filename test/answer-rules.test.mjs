@@ -109,8 +109,8 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.6.3', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.6.3');
+test('V1: the version is 1.7.0', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.7.0');
 });
 
 // Release 1.6.0 C3 (1.5.0 F165): roles/qaqc.md opened its failures-file example fence and never closed it, so the
@@ -278,4 +278,37 @@ test('AR5 safety: a linked memory folder, "$&" in the name, the heading quoted i
   const q = fs.readFileSync(quoted, 'utf8');
   assert.match(q, /```\n\n## How Jo\$&x reads \(orch 1\.0\.0\)\n/);
   checkRules(section(q, 'Jo$&x'), 'qaqc');
+});
+
+// Release 1.7.0 B1-B6: the briefs follow the QAQC modes and the status file, and each keeps its fallback for an
+// engine before 1.7.0 (W1: roles/, skills/ and templates/ are read live before the owner restarts).
+test('B1-B6 (1.7.0): the briefs follow the QAQC modes, the status file and the old-engine fallbacks', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\s+/g, ' ');
+  const has = (f, ...bits) => { const t = read(f); for (const b of bits) assert.ok(t.includes(b), `${f}: ${b}`); };
+  has('roles/product-owner.md', 'jo release mode <quick|normal|full>', '--risk logins,tokens', 'money, customer-data, logins, tokens, owner-check, file-routes',
+    '"QAQC: Full. Why: ..."', 'Below the project\'s default only {{OWNER}} may go', 'names the project\'s test command',
+    'a release that needs release operations is not Quick', 'unknown command: write the mode on the document only');
+  has('skills/product-owner.md', 'jo release mode full --why', 'the line on the document only');
+  has('templates/memory/product-owner.md', 'the mode on the document only');
+  for (const f of ['roles/task-manager.md', 'skills/task-manager.md']) has(f, 'the QAQC plan needs both aspects', 'plan both', '"restart": true');
+  has('templates/memory/task-manager.md', 'an older engine refuses one aspect, so there plan both');
+  has('roles/developer.md', 'The project\'s test command: npm test', 'jo task done T1 --paths <every file you changed, by exact path>', 'last 50 log lines');
+  has('skills/developer.md', '## Recipe: a Quick T1');
+  has('templates/memory/developer.md', 'jo task done T1 --paths');
+  has('roles/qaqc.md', 'Normal has only the behaviour agent', 'with kind security (real, it blocks)');
+  has('skills/qaqc.md', 'still a finding, kind security');
+  has('templates/memory/qaqc.md', 'A Normal release has only the behaviour agent');
+  for (const f of ['roles/setup.md', 'templates/memory/setup.md']) has(f, 'package.json', 'deno.json', '--qaqc-mode', '--test', 'Settings > QAQC');
+  has('roles/setup.md', 'An older engine refuses those two flags as unknown: run the same command without them');
+  has('roles/_common.md', 'one agent per aspect of the release\'s QAQC mode', 'in the release thread and the status (`jo status`)');
+  for (const f of ['roles/main.md', 'roles/rnd.md', 'roles/home.md', 'skills/main.md', 'templates/memory/main.md']) has(f, '`jo status --detail`');
+  // The old rule words are gone from every brief: each hit states the 1.7.0 rule.
+  for (const dir of ['roles', 'skills', 'templates/memory']) {
+    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((x) => x.endsWith('.md'))) {
+      const t = read(`${dir}/${f}`);
+      for (const old of ['one of two aspects', 'always the two aspects', 'two agents, one per aspect', 'tells {{OWNER}} when a release is achieved']) {
+        assert.ok(!t.includes(old), `${dir}/${f}: ${old}`);
+      }
+    }
+  }
 });

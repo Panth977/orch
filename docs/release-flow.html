@@ -70,6 +70,70 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
 <figcaption>The stages of a release (<code>STAGES</code> in <code>lib/store.mjs</code>). Only one release is in flight at a time.</figcaption>
 </figure>
 
+<h2 id="modes">QAQC modes (1.7.0)</h2>
+<p>Every release has one of three QAQC modes, picked by risk. The project's default is its <code>qaqcMode</code>
+setting (absent = Normal; the owner sets it in project Settings &gt; QAQC, the Setup Agent proposes it,
+<a href="projects.html#settings">per-project settings</a>). Grading is 1.5.0's in every mode: only a real failure
+(broken, data or security) blocks.</p>
+<div class="tbl"><table>
+<tr><th>Mode</th><th>For</th><th>Stages</th><th>Who builds</th><th>Checks</th><th>Release operations</th><th>Story, lessons</th></tr>
+<tr><td>Quick</td><td>Side projects, tiny fixes</td><td>planning, build, knowledge, achieved</td><td>One developer, one task T1 made by the engine; no task manager job</td><td>The project's test command passes before the build commit</td><td>None: no deploy stage</td><td>None</td></tr>
+<tr><td>Normal</td><td>Everyday features</td><td>planning, tasking, build, qaqc, deploy, knowledge, achieved</td><td>The team</td><td>One QAQC aspect: behaviour</td><td>As before</td><td>As before</td></tr>
+<tr><td>Full</td><td>Money, customer data, logins, tokens, the owner check, file routes</td><td>As Normal</td><td>The team</td><td>Two QAQC aspects: behaviour and security</td><td>As before</td><td>As before</td></tr>
+</table></div>
+<ul>
+  <li><b>A release's mode.</b> The product owner (or the owner) sets it in planning with
+  <code>jo release mode &lt;quick|normal|full&gt; --why "..." [--risk logins,tokens]</code>; it is fixed once tasking
+  starts. Planning that ends with none set takes the project default ("QAQC mode of 1.8.0: Normal (project
+  default)."). Stored as <code>release.qaqcMode = { mode, why, risks, by, at }</code>; <code>jo show</code> says it on
+  its second line ("QAQC: Normal · project default").</li>
+  <li><b>Risk words</b> money, customer-data, logins, tokens, owner-check, file-routes make a release Full for good;
+  nobody lowers it, the owner neither ("1.8.0 touches logins: it is always Full.").</li>
+  <li><b>Below the project default</b> only the owner may go (page or their own terminal); the product owner asks them.
+  Quick always needs the project's test command.</li>
+  <li><b>Patches</b> keep their release's mode and risks ("kept from 1.8.0") and may only go higher. A release made
+  before 1.7.0 reads Full ("QAQC: Full · before modes").</li>
+  <li><b>The QAQC plan</b> takes exactly the aspects of the mode: Full behaviour and security, Normal one entry
+  behaviour ("1.8.0 is Normal: the QAQC plan has one aspect, behaviour"), Quick none ("1.8.0 is Quick: it has no QAQC
+  plan; the test command checks it"). A plan stored before 1.7.0 keeps its aspects.</li>
+</ul>
+<p>Refusals and every text: <a href="cli.html">jo release mode</a> in the command reference.</p>
+
+<h3 id="quick">The Quick flow</h3>
+<pre><code>planning  product owner: short document, jo release mode quick --why "..."
+   |
+build     orch makes T1 "Build 1.8.0: Fix the date format"; one developer builds it
+   |      developer: jo task done T1 --paths src/date.js test/date.test.js --text "..."
+   |      lead: runs the test command (npm test) in the repository, try 1 of 3
+   |        failed -&gt; T1 back to the developer (tries 2, 3) -&gt; 3rd failure: stopped, needs the owner
+   |        passed -&gt; build commit "Alpha 1.8.0: Fix the date format"
+   |
+qaqc      skipped (Quick)
+deploy    skipped (Quick has no operations)
+knowledge product owner: Product Knowledge
+achieved  lead: tag v1.8.0, ship; no story job</code></pre>
+<div class="tbl"><table>
+<tr><th>Step</th><th>What happens</th></tr>
+<tr><td>Planning</td><td>As always, with a short document (one page is enough, still with its video and summary table). When planning ends the stage goes to build at once: no task manager job. Thread line "Quick: orch made T1 Build 1.8.0: Fix the date format. No task manager job."</td></tr>
+<tr><td>T1</td><td>One developer builds everything the document asks for and finishes with <code>jo task done T1 --paths</code> naming every file it changed (the jo task add path rules apply).</td></tr>
+<tr><td>Test run</td><td>Right after T1 is done the lead runs the project's test command with <code>/bin/sh -c</code> in the repository, with the agent mark (nice 11), every JO_* key and ORCH_HOME removed, JO_VERSION and CI=1 set; limit 30 min (exit 124), log up to 5 MB. Exit 0 passed, anything else failed. Each start and end is a release thread line with the log as a file chip.</td></tr>
+<tr><td>Passed</td><td>The build commit as always (T1's paths and the release document folder), then knowledge and achieved. The skipped stages are recorded as <code>stages.qaqc = { skipped: "quick" }</code> and the same for deploy. Thread line "1.8.0 passed its test command; Quick has no QAQC. Product Knowledge next."</td></tr>
+<tr><td>Failed</td><td>T1 goes back to the developer with the last 50 log lines (tries 2 and 3). The 3rd failure stops the release: <code>stopped: { at, why, tries }</code>, no agent runs for it, and the lead writes in the Lead room "1.8.0 stopped: its test command failed 3 times. Try again (jo release retry 1.8.0) or drop it." It needs the owner (status file, bell). No test command when a run is due stops it at once.</td></tr>
+<tr><td>Try again</td><td>Only the owner: <code>jo release retry 1.8.0</code> or Try again on the page ("1.8.0 goes on: test command now (try 4 of 6)."): 3 more tries, the test command runs at once. Or drop the release (1.4.0).</td></tr>
+<tr><td>Not in Quick</td><td>No task manager, QAQC agents, release operations, owner tests, story or lessons; <code>jo task add</code>, <code>jo qaqc plan</code>, <code>jo ops plan</code> and remarks to the task manager or QAQC are refused with "1.8.0 is Quick: ...".</td></tr>
+</table></div>
+
+<h3 id="lines">Where the lead's release lines go</h3>
+<p>Since 1.7.0 the Lead room holds only what needs the owner; the release's own progress is in its thread and in
+the status file (<a href="concepts.html#status">jo status</a>).</p>
+<div class="tbl"><table>
+<tr><th>Lead line</th><th>Goes to</th><th>Unread, bell</th></tr>
+<tr><td>Release opened, started, deployed, achieved ("try it"), shipped, patched ("needs a patch, opened 1.8.1"), the story video post</td><td>The release thread only (and the status file's Last line)</td><td>None</td></tr>
+<tr><td>A Quick release stopped</td><td>The Lead room</td><td>Unread and bell</td></tr>
+<tr><td>The thumbs-up on the owner's feature or bug</td><td>The Lead room</td><td>None</td></tr>
+<tr><td>Forms, talks, R&amp;D message cards</td><td>As before</td><td>As before</td></tr>
+</table></div>
+
 <h2 id="steps">One release, step by step</h2>
 <ol class="steps">
   <li><b>The owner writes to the lead.</b> In the project's main room, a <i>feature</i> (or a zip, documents, mockups).
@@ -83,12 +147,16 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
   The engine snapshots the Persona Memory. The product owner writes the <b>release document</b> (HTML, in
   <code>knowledge/releases/&lt;version&gt;/</code>, each page with its own video) and sets it with
   <code>jo release update --doc &lt;path&gt;</code>. Work deferred from earlier releases (<code>jo later add</code>) is
-  handed to this plan.</li>
+  handed to this plan. It also picks the release's <b>QAQC mode</b> by risk (<code>jo release mode</code>, 1.7.0,
+  <a href="#modes">below</a>) and writes it on the document ("QAQC: Normal. Why: ..."); when planning ends with none set
+  the project's default is taken.</li>
   <li><b>tasking (task manager).</b> Splits the document into the biggest pieces that can be built at once:
-  <code>jo task add --title --desc --accept --deps --paths</code>, with disjoint <code>--paths</code>. Plans the two QAQC
-  aspects, behaviour and security (<code>jo qaqc plan --file aspects.json</code>; every expectation row of the
-  release document is in one of them) and the <b>release operations</b>: every change to production
-  once QAQC passes (<code>jo ops plan --file ops.json</code>, or <code>--none "why"</code>). All three are required.
+  <code>jo task add --title --desc --accept --deps --paths</code>, with disjoint <code>--paths</code>. Plans the QAQC
+  aspects of the release's mode: Normal one aspect, behaviour; Full two, behaviour and security
+  (<code>jo qaqc plan --file aspects.json</code>; every expectation row of the release document is in one of them) and the <b>release operations</b>: every change to production
+  once QAQC passes (<code>jo ops plan --file ops.json</code>, or <code>--none "why"</code>; an operation that only tells
+  the owner a restart is due carries <code>"restart": true</code>, 1.7.0). All three are required. A Quick release
+  has no tasking.
   Product gaps go to the product owner as remarks; engineering choices are left "Open for the developer".</li>
   <li><b>build (developers).</b> Every task whose dependencies are done and whose paths do not overlap a task being built
   gets a developer, up to <code>maxDevs</code>. A developer posts decisions (<code>jo thread post --kind decision</code>,
@@ -97,8 +165,9 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
   files). A task that fails 3 times escalates. Tasks never touch production.</li>
   <li><b>Build commit.</b> When every task is done (and no task remark to the task manager is open), the lead commits the
   release's paths and moves to <code>qaqc</code>. QAQC reviews that commit (<code>git show &lt;sha&gt;</code>).</li>
-  <li><b>qaqc (QAQC).</b> Two aspects, behaviour and security (privacy is part of security): one agent each writes a
-  QAQC document and gives a verdict
+  <li><b>qaqc (QAQC).</b> One agent per planned aspect of the mode: Normal behaviour only, Full behaviour and security
+  (privacy is part of security); a Quick release skips this stage. In Normal the behaviour agent still files any
+  security problem it meets, kind security, which blocks like any real failure. Each agent writes a QAQC document and gives a verdict
   (<code>jo qaqc verdict --verdict pass|fail --summary ... --doc ... --failures-file f.json</code>). Each finding has a
   kind, <i>where</i> (file:line, or screen &gt; element) and <i>proof</i> (the number against the budget, the command
   and its output, a screenshot); one without is refused. Only broken, data and security block: the other kinds
@@ -123,12 +192,13 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
   is not done; one that cannot be done goes to the owner in the main room, never skipped.</li>
   <li><b>knowledge (product owner).</b> Updates the Product Knowledge to what the product now is. Then
   <code>achieved</code>: the lead commits the Product Knowledge, tags <code>v&lt;version&gt;</code>, runs
-  <code>ship</code>, and tells the owner to try it.</li>
+  <code>ship</code>, and says "try it" in the release thread and the status file's Last line (1.7.0: no Lead room line,
+  no bell; <a href="#lines">where the lead's lines go</a>).</li>
   <li><b>The story (task manager).</b> At every release end, achieved or patched, the task manager tells the release's
   story as one video: <code>jo story facts</code> gives the numbers (cost by role, hours per stage, tasks planned against
   added, questions, QAQC, memory changes since planning); it writes <code>what-happened.html</code> beside the release
   document and publishes the video with <code>jo release story --video story.tsvg --text "one line"</code>. The lead posts
-  it in the main room.</li>
+  it in the release thread. A Quick release has no story job.</li>
   <li><b>What next (product owner).</b> When nothing is in flight or queued and the owner has no new message, the lead
   asks the product owner: start the next release, ask the owner, or say the roadmap is done
   (<code>jo engine done</code>). Done: the engine stops (paused) and the lead tells the owner.</li>
@@ -139,7 +209,8 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
 (<code>jo bug confirm --failures-file f.json</code>, each finding with its kind): a patch of that release opens with the
 failures whatever their kind (the owner reported it); the developers get a lessons job when a finding is real
 (broken, data or security). Not reproduced: the lead tells the owner why. If nothing is released yet, the bug is passed to the
-product owner as product input.</p>
+product owner as product input. On a Quick release (1.7.0) there is no QAQC bug job: the lead opens the patch at
+once with the owner's words as its failure to fix, and the patch is Quick too.</p>
 
 <h2 id="oneoff">One-off jobs</h2>
 <p><code>jo agent spawn --role &lt;persona&gt; [--release v] [--doc &lt;folder|page&gt;] --prompt-file f.md</code> gives a

@@ -833,10 +833,11 @@ const logoBadge = (p, cls, st, opts) => `<span class="lgw">${plogo(p, cls)}${bad
 /** This project's own counts, from its own live state (the sidebar row and the top bar). */
 function ownCounts() {
   const s = S();
-  return { waiting: needs().length + leadWaiting().length, running: running().length, paused: !!s.engine?.paused, finishing: finishing(), enabled: data.project?.enabled !== false, setup: fresh() };
+  // 1.7.0 N5: the engine's own needs list (forms, talks, R&D, restart due, stopped) when it sends one, else today's count
+  return { waiting: Array.isArray(data.needs) ? data.needs.length : needs().length + leadWaiting().length, running: running().length, paused: !!s.engine?.paused, finishing: finishing(), enabled: data.project?.enabled !== false, setup: fresh() };
 }
-/** Another project's counts, from home's summary of it (I4): waiting ?? asks (an old lib/ has no waiting). */
-const homeCounts = (p) => ({ waiting: p.waiting ?? p.asks ?? 0, running: p.running ?? 0, paused: !!p.paused, enabled: p.enabled !== false, setup: !!p.setup });
+/** Another project's counts, from home's summary of it (I4): its needs list (1.7.0 N5), else waiting ?? asks (an old lib/ has no waiting). */
+const homeCounts = (p) => ({ waiting: Array.isArray(p.needs) ? p.needs.length : p.waiting ?? p.asks ?? 0, running: p.running ?? 0, paused: !!p.paused, enabled: p.enabled !== false, setup: !!p.setup });
 
 // ── R&D messages to a Lead room (I2): absent before the owner restarts onto 1.2.0, then no cards and no counts ──
 const leadMsgs = () => (Array.isArray(S().leadMessages) ? S().leadMessages : []);
@@ -870,7 +871,6 @@ function releaseNodes(r, depth) {
   const k = `r:${r.id}`;
   const open = isOpen(k, relOpen(r)); // R4: in flight or queued
   const done = r.tasks.filter((t) => t.status === 'done').length;
-  const qdone = r.qaqc.filter((q) => q.status === 'done').length;
   const or = openRemarks(r).length;
   const live = agentsOf(r).filter((a) => a.status === 'running').length;
   const d = depth + 1;
@@ -889,12 +889,16 @@ function releaseNodes(r, depth) {
     const rows = r.tasks.map((t) => node({ to: href('r', r.id, 't', t.id), depth: d + 1, label: `<span class="tid">${esc(t.id)}</span>${esc(t.title)}`, tip: `${t.id} ${t.title}`, right: taskChip(t), on: sel('r', r.id, 't', t.id), cls: 'leaf' })).join('');
     body += group({ key: tk, open: isOpen(tk, r.stage === 'build'), depth: d, label: `${ic('tasks')}<span class="lbl">DEV</span>`, to: href('r', r.id, 'tasks'), right: `<span class="n">${done}/${r.tasks.length}</span>`, on: sel('r', r.id, 'tasks'), body: rows });
   }
-  if (r.qaqcPlan?.length) {
+  // 1.7.0 P4: a Quick release has TEST instead of QAQC and DEPLOY; a Normal one only its behaviour row (a 1.7.0 lib/)
+  const quick = !!data?.qaqcModes && modeOf(r) === 'quick';
+  const plan = (r.qaqcPlan ?? []).filter((a) => !data?.qaqcModes || aspectsOf(modeOf(r)).includes(a.id));
+  if (quick) body += testGroup(r, d);
+  else if (plan.length) {
     const qk = `qaqc:${r.id}`;
-    const rows = r.qaqcPlan.map((a) => { const run = r.qaqc.find((q) => q.aspect === a.id); return node({ to: href('r', r.id, 'q', a.id), depth: d + 1, label: esc(a.title), right: run ? (run.status === 'done' ? verdictChip(run.verdict) : statusChip('doing')) : verdictChip(null), on: sel('r', r.id, 'q', a.id), cls: 'leaf' }); }).join('');
-    body += group({ key: qk, open: isOpen(qk, r.stage === 'qaqc'), depth: d, label: `${ic('qaqc')}<span class="lbl">QAQC</span>`, to: href('r', r.id, 'qaqc'), right: `<span class="n">${qdone}/${r.qaqcPlan.length}</span>`, on: sel('r', r.id, 'qaqc'), body: rows });
+    const rows = plan.map((a) => { const run = r.qaqc.find((q) => q.aspect === a.id); return node({ to: href('r', r.id, 'q', a.id), depth: d + 1, label: esc(a.title), right: run ? (run.status === 'done' ? verdictChip(run.verdict) : statusChip('doing')) : verdictChip(null), on: sel('r', r.id, 'q', a.id), cls: 'leaf' }); }).join('');
+    body += group({ key: qk, open: isOpen(qk, r.stage === 'qaqc'), depth: d, label: `${ic('qaqc')}<span class="lbl">QAQC</span>`, to: href('r', r.id, 'qaqc'), right: `<span class="n">${r.qaqc.filter((q) => q.status === 'done' && plan.some((a) => a.id === q.aspect)).length}/${plan.length}</span>`, on: sel('r', r.id, 'qaqc'), body: rows });
   }
-  if (r.tasks.length || r.ops) body += deployGroup(r, d);
+  if (!quick && (r.tasks.length || r.ops)) body += deployGroup(r, d);
   const title = r.kind === 'patch' ? `Patch of ${r.parent}` : r.title;
   return group({ key: k, open, depth, label: `<span class="lbl"><b class="v">v${esc(ver(r.id)[2] ?? r.id)}</b> <span class="muted">${esc(title)}</span></span>`, to: href('r', r.id, 'doc'), tip: `${r.id} ${title}`, right: stageChip(r.stage), on: sel('r', r.id) && !ui.route[2], cls: `rel${r.kind === 'patch' ? ' patch' : ''}`, body });
 }
@@ -1241,6 +1245,7 @@ function view() {
     if (c === 'thread') return threadView(r);
     if (c === 'tasks') return tasksView(r);
     if (c === 'qaqc') return qaqcView(r);
+    if (c === 'test') return testView(r);
     if (c === 'deploy') {
       if (d && ui.opFlash?.key !== `${r.id}/${d}`) { ui.opFlash = { key: `${r.id}/${d}`, until: Date.now() + 2000 }; setTimeout(() => { document.getElementById(`op-${d}`)?.scrollIntoView({ block: 'center' }); }, 0); setTimeout(() => schedule(), 2050); }
       return deployView(r);
@@ -1438,9 +1443,13 @@ const droppedText = (d) => `Dropped at ${hhmm(d.at)} on ${dayMon(d.at)} by You. 
 const OWNER_MARK_OFF = 'Restart orch at normal priority to drop a release or set a new major.';
 function docHead(r) {
   if (r.stage === 'dropped') return `<div class="dochead"><div class="dhtitle"><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)} · ${esc(SHORT.dropped)}</div>${r.dropped ? `<div class="dropban" id="dropBan" tabindex="-1" role="note"><p>${esc(droppedText(r.dropped))}</p>${r.dropped.why ? `<blockquote>${esc(r.dropped.why)}</blockquote>` : ''}</div>` : ''}</div>`;
-  if (!canDrop(r)) return '';
+  // 1.7.0 P2, P3, P5: the mode chip beside the stage and Change after it (a 1.7.0 lib/ only); the stopped banner on top
+  const modes = !!data?.qaqcModes && !DEMO && !HOME;
+  if (!canDrop(r) && !modes) return '';
   const off = !!ui.offline;
-  return `<div class="dochead"><div class="dhtitle"><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)} · ${esc(SHORT[r.stage] ?? r.stage)}</div><button type="button" class="btn dropbtn" id="dropBtn" data-drop="${esc(r.id)}"${off ? ` aria-disabled="true" title="${NEEDS}"` : ''}>Drop release</button></div>`;
+  const block = !modes ? '' : off ? NEEDS : data?.markOff ? QMODE_MARK_OFF : '';
+  const chip = modes ? `${qmodeChipHtml(r)}${canChangeMode(r) ? `<button type="button" class="btn link qchange" id="qmodeBtn" data-qmode="${esc(r.id)}"${block ? ` aria-disabled="true" title="${esc(block)}"` : ''}>Change</button>` : ''}` : '';
+  return `${modes ? stoppedBanner(r) : ''}<div class="dochead"><div class="dhtitle"><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)} · ${esc(SHORT[r.stage] ?? r.stage)}</div>${chip}${canDrop(r) ? `<button type="button" class="btn dropbtn" id="dropBtn" data-drop="${esc(r.id)}"${off ? ` aria-disabled="true" title="${NEEDS}"` : ''}>Drop release</button>` : ''}</div>`;
 }
 /** What the drop stops (M798 2): its agents running, queued, due a resume or waiting; the open questions they asked. */
 function dropCounts(v) {
@@ -1561,6 +1570,355 @@ function markDropped(v, res, why) {
   for (const id of res.stopped ?? []) { const a = agent(id); if (a) { a.status = 'stopped'; a.stop_reason = 'dropped'; a.inRoom = false; } }
 }
 
+// ── 1.7.0 QAQC modes (page-and-briefs.html P1-P6). Only a 1.7.0 lib/ sends qaqcModes: an old lib/ (W1) gets no chip,
+// no Change, no TEST group, and Settings > QAQC drawn disabled. The page's own mode reader is lib/flow.mjs's rule:
+// the release's qaqcMode, else Full (a release made before modes); aspects quick none, normal behaviour, full both. ──
+const QMODES = ['quick', 'normal', 'full'];
+const QNAME = { quick: 'Quick', normal: 'Normal', full: 'Full' };
+const QASPECTS = { quick: [], normal: ['behaviour'], full: ['behaviour', 'security'] };
+const RISKS = ['money', 'customer-data', 'logins', 'tokens', 'owner-check', 'file-routes'];
+const QMODE_RESTART = 'Restart orch to use QAQC modes.';
+const QMODE_MARK_OFF = 'Restart orch at normal priority to change a QAQC mode.';
+const RETRY_MARK_OFF = 'Restart orch at normal priority to retry a stopped release.';
+const QNEEDS_TEST = 'Needs a test command';
+const QINTRO = 'How much checking a release gets. A release that touches money, customer data, logins, tokens, the owner check or file routes is always Full.';
+const QDESC = { quick: 'one developer, the test command, no QAQC', normal: 'the team, one QAQC check: behaviour', full: 'the team, two QAQC checks: behaviour and security' };
+const qaqcOn = () => !!data?.qaqcModes && !DEMO;
+const modeOf = (r) => (QMODES.includes(r?.qaqcMode?.mode) ? r.qaqcMode.mode : 'full');
+const aspectsOf = (mode) => QASPECTS[mode] ?? QASPECTS.full;
+/** The project's default mode (absent = normal) and test command (absent = none), from its settings. */
+const projQmode = (p = data?.project) => (QMODES.includes(p?.settings?.qaqcMode) ? p.settings.qaqcMode : 'normal');
+const projTest = (p = data?.project) => String(p?.settings?.test ?? '').trim();
+/** Risk words in the document's order (M6), "customer-data" read as "customer data". */
+const riskWords = (rs) => RISKS.filter((w) => (Array.isArray(rs) ? rs : []).includes(w)).map((w) => w.replace(/-/g, ' '));
+/** P2: who set the mode, as the chip's title says it. */
+function qmodeWho(m) {
+  if (m.by === 'product-owner') return 'set by the product owner';
+  if (m.by === 'owner') return 'set by the owner';
+  if (m.by === 'default') return 'project default';
+  if (m.by === 'parent') return /^kept from /.test(m.why ?? '') ? m.why : 'kept from its release';
+  return '';
+}
+/** P2: the chip's text, look (grey or accent) and title for a release. */
+function qmodeChip(r) {
+  const m = r?.qaqcMode;
+  if (!m || !QMODES.includes(m.mode)) {
+    if (r?.stage === 'queued' || r?.stage === 'planning') return { text: `QAQC: not set (default ${QNAME[projQmode()]})`, look: 'grey', tip: 'Not set yet: the project default applies when planning ends.' };
+    return { text: 'QAQC: Full · before modes', look: 'grey', tip: 'Made before QAQC modes: Full.' };
+  }
+  const risks = riskWords(m.risks);
+  const text = `QAQC: ${QNAME[m.mode]}${m.mode === 'full' && risks.length ? ` · touches ${risks.join(', ')}` : ''}`;
+  const who = qmodeWho(m);
+  const tip = [m.why ? `Why: ${m.why}` : '', who && who !== m.why ? who : ''].filter(Boolean).join(' · ');
+  return { text, look: m.mode === 'quick' ? 'grey' : 'accent', tip };
+}
+const qmodeChipHtml = (r) => { const c = qmodeChip(r); return `<span class="qchip" data-look="${c.look}" title="${esc(c.tip)}" aria-label="${esc(`${c.text}. ${c.tip}`)}">${esc(c.text)}</span>`; };
+/** P3: the owner may change a release's mode while it is queued or in planning, on a 1.7.0 lib/ only. */
+const canChangeMode = (r) => qaqcOn() && !HOME && (r?.stage === 'queued' || r?.stage === 'planning');
+/** What keeps a control from sending: offline first, then the agent mark (the engine refuses the owner then). */
+const qBlock = (markText) => (ui.offline ? NEEDS : data?.markOff ? markText : '');
+/** P3 locked cards: a risk locks Quick and Normal; no test command locks Quick. */
+function qmodeLocks(risks, test) {
+  const w = riskWords(risks);
+  if (w.length) { const t = `Touches ${w[0]}: always Full`; return { quick: t, normal: t }; }
+  return test ? {} : { quick: QNEEDS_TEST };
+}
+/** Three mode cards as one radio group: one Tab stop (the chosen card), arrow keys move, locked cards skipped. */
+function qmodeCards(group, chosen, locks = {}, { all = false, plain = false } = {}) {
+  return `<div class="qcards" role="radiogroup" aria-label="QAQC mode" data-qgroup="${group}">${QMODES.map((m) => {
+    const lock = all ? 'off' : locks[m] ?? '';
+    const on = m === chosen;
+    return `<button type="button" role="radio" class="qcard" data-qcard="${m}" aria-checked="${on}" tabindex="${on ? 0 : -1}"${lock ? ' aria-disabled="true"' : ''}><b>${QNAME[m]}</b>${plain ? '' : `<span class="qdesc"> · ${esc(QDESC[m])}</span>`}${lock && lock !== 'off' ? `<small class="qlock">${esc(lock)}</small>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+/** Arrow keys and a click choose a card in place (a redraw is skipped while the page has focus in a form). */
+function qcardPick(card) {
+  if (!card || card.getAttribute('aria-disabled') === 'true') return false;
+  const g = card.closest('[data-qgroup]');
+  for (const c of g.querySelectorAll('[data-qcard]')) {
+    const on = c === card;
+    if (c.getAttribute('aria-checked') !== String(on)) c.setAttribute('aria-checked', String(on));
+    if (c.getAttribute('tabindex') !== (on ? '0' : '-1')) c.setAttribute('tabindex', on ? '0' : '-1');
+  }
+  const mode = card.dataset.qcard;
+  if (g.dataset.qgroup === 'set' && ui.qform) { ui.qform.mode = mode; qformSync(); }
+  if (g.dataset.qgroup === 'dlg' && ui.dlg?.kind === 'qmode') { ui.dlg.mode = mode; qmodeTyped(); }
+  return true;
+}
+function qcardKey(e) {
+  const card = e.target.closest?.('[data-qcard]');
+  if (!card || !['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(e.key)) return;
+  e.preventDefault();
+  const all = [...card.closest('[data-qgroup]').querySelectorAll('[data-qcard]')].filter((c) => c.getAttribute('aria-disabled') !== 'true');
+  if (!all.length) return;
+  const i = all.indexOf(card);
+  const next = all[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+  if (qcardPick(next)) next.focus();
+}
+
+// P1 Settings > QAQC: its own part of project Settings, after Major. ui.qform keeps what is chosen and typed, so a
+// redraw draws the same; it is dropped when saved or when the stored settings change under it.
+function qformOf() {
+  const p = data.project;
+  const stored = { mode: projQmode(p), test: projTest(p) };
+  const key = `${p?.id}:${stored.mode}:${stored.test}`;
+  if (ui.qform?.key !== key) ui.qform = { key, stored, mode: stored.mode, test: p?.settings?.test ?? '', busy: false, err: '' };
+  return ui.qform;
+}
+/** The keys that changed (the only ones sent, P1 Saving), {} when nothing did. */
+function qformChanges(f) {
+  const out = {};
+  if (f.mode !== f.stored.mode && !data?.markOff) out.qaqcMode = f.mode;
+  if (f.test.trim() !== f.stored.test) out.test = f.test.trim();
+  return out;
+}
+function qaqcSection() {
+  const on = qaqcOn();
+  const f = qformOf();
+  if (!on) return `<section class="qaqc" data-key="qaqc" aria-labelledby="qaqcH"><h4 class="h tight" id="qaqcH">QAQC</h4><p class="faint small qline" id="qaqcLine">${QMODE_RESTART}</p>${qmodeCards('set', f.stored.mode, {}, { all: true, plain: true })}<label class="fl"><span>Test command</span><input id="qf-test" class="mono" value="${esc(f.test)}" placeholder="npm test" disabled name="search-qf-test" ${NOFILL}></label><div class="row gap8"><button type="button" class="btn primary" data-qsave="1" disabled>Save</button></div></section>`;
+  const off = !!ui.offline;
+  const mk = !!data.markOff;
+  const line = off ? NEEDS : mk ? QMODE_MARK_OFF : '';
+  const locks = off || mk ? {} : qmodeLocks([], f.test.trim());
+  const changed = Object.keys(qformChanges(f)).length > 0;
+  const save = off || f.busy || !changed;
+  return `<section class="qaqc" data-key="qaqc" aria-labelledby="qaqcH"><h4 class="h tight" id="qaqcH">QAQC</h4><p class="faint small qintro">${esc(QINTRO)}</p>${line ? `<p class="faint small qline" id="qaqcLine">${esc(line)}</p>` : ''}${qmodeCards('set', f.mode, locks, { all: off || mk })}<label class="fl"><span>Test command</span><input id="qf-test" class="mono" value="${esc(f.test)}" placeholder="npm test" spellcheck="false"${off ? ' disabled' : ''} name="search-qf-test" ${NOFILL}></label>${f.err ? `<p class="bad small qerr" id="qaqcErr" role="alert">${esc(f.err)}</p>` : ''}<div class="row gap8"><button type="button" class="btn primary" data-qsave="1"${save ? ' aria-disabled="true"' : ''}${off ? ` title="${NEEDS}"` : ''}>${f.busy ? 'Saving...' : 'Save'}</button></div></section>`;
+}
+/** After a card or the field changed: the Quick lock and Save follow at once, in place (the field keeps focus). */
+function qformSync() {
+  const f = ui.qform;
+  const sec = document.querySelector?.('section.qaqc');
+  if (!f || !sec || !qaqcOn() || ui.offline) return;
+  const lock = data.markOff ? '' : qmodeLocks([], f.test.trim()).quick ?? '';
+  const q = sec.querySelector('[data-qcard="quick"]');
+  if (q && !data.markOff) {
+    const was = q.getAttribute('aria-disabled') === 'true';
+    if (was !== !!lock) { if (lock) q.setAttribute('aria-disabled', 'true'); else q.removeAttribute('aria-disabled'); }
+    let s = q.querySelector('.qlock');
+    if (lock && !s) { s = document.createElement('small'); s.className = 'qlock'; s.textContent = lock; q.append(s); } else if (!lock && s) s.remove();
+  }
+  const b = sec.querySelector('[data-qsave]');
+  const off = f.busy || !Object.keys(qformChanges(f)).length;
+  if (b && (b.getAttribute('aria-disabled') === 'true') !== off) { if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
+}
+/** The engine's refusal under the section, at once, word for word (P1 Refused: the choices stay as typed). */
+function qformErr(text) {
+  if (!ui.qform) return;
+  ui.qform.err = text;
+  const sec = document.querySelector?.('section.qaqc');
+  let el = document.getElementById('qaqcErr');
+  if (!el && sec && text) { el = document.createElement('p'); el.id = 'qaqcErr'; el.className = 'bad small qerr'; el.setAttribute('role', 'alert'); sec.querySelector('#qf-test')?.closest('label')?.after(el); }
+  if (el) { if (text) el.textContent = text; else el.remove(); }
+}
+async function qaqcSave(btn) {
+  const f = ui.qform;
+  if (!f || f.busy || !qaqcOn()) return;
+  if (ui.offline) return toast(NEEDS);
+  const settings = qformChanges(f);
+  if (!Object.keys(settings).length) return;
+  f.busy = true;
+  btn.setAttribute('aria-disabled', 'true');
+  btn.textContent = 'Saving...';
+  qformErr('');
+  try {
+    await homeStrict('project.update', { id: data.project?.id ?? PROJ, settings });
+    f.busy = false;
+    // the page's own copy shows it now; the next payload brings the engine's (P1 Saved, within 2 s)
+    if (data.project) data.project.settings = { ...(data.project.settings ?? {}), ...settings };
+    ui.qform = null;
+    toast('QAQC saved');
+    ui.last.main = '';
+    render();
+  } catch (err) {
+    f.busy = false;
+    btn.textContent = 'Save';
+    qformSync();
+    qformErr(err?.error ?? 'Failed');
+  }
+}
+/** The home project form: "QAQC mode" (select) and "Test command" beside Ship, the same rules and texts. */
+function qaqcFields(p) {
+  const on = !!data?.qaqcModes;
+  const off = !!ui.offline;
+  const mk = !!data?.markOff;
+  const mode = projQmode(p);
+  const test = p?.settings?.test ?? '';
+  const line = !on ? QMODE_RESTART : off ? NEEDS : mk ? QMODE_MARK_OFF : '';
+  const noTest = !String(test).trim();
+  const opts = QMODES.map((m) => `<option value="${m}"${m === mode ? ' selected' : ''}${m === 'quick' && noTest && m !== mode ? ' disabled' : ''}>${m === 'quick' && noTest ? `Quick · ${QNEEDS_TEST}` : QNAME[m]}</option>`).join('');
+  return `<label class="fl"><span>QAQC mode</span><select id="pf-q-mode"${!on || off || mk ? ' disabled' : ''} name="search-pq-mode" ${NOFILL}>${opts}</select>${line ? `<small class="faint">${esc(line)}</small>` : ''}</label><label class="fl"><span>Test command</span><input id="pf-q-test" class="mono" value="${esc(test)}" placeholder="npm test" spellcheck="false"${!on || off ? ' disabled' : ''} name="search-pq-test" ${NOFILL}><small class="faint">Quick runs it on every release; empty = none</small></label>`;
+}
+/** What the home form sends for the two fields: only what changed from the stored values (Normal and none for a new one). */
+function qaqcFormSettings(p) {
+  if (!data?.qaqcModes) return {};
+  const out = {};
+  const sel = document.getElementById('pf-q-mode');
+  const tst = document.getElementById('pf-q-test');
+  if (sel && !sel.disabled && sel.value !== projQmode(p)) out.qaqcMode = sel.value;
+  if (tst && !tst.disabled && tst.value.trim() !== projTest(p)) out.test = tst.value.trim();
+  return out;
+}
+/** The form's Quick option follows the test command as typed. */
+function qaqcFormTyped(input) {
+  const o = document.getElementById('pf-q-mode')?.querySelector?.('option[value="quick"]');
+  if (!o) return;
+  const none = !input.value.trim();
+  const t = none ? `Quick · ${QNEEDS_TEST}` : 'Quick';
+  if (o.textContent !== t) o.textContent = t;
+  if (o.selected !== true && o.disabled !== none) o.disabled = none;
+}
+
+// P3 the Change dialog: in the 1.4.0 dialog frame (480 px, a sheet under 820 px), Cancel focused first.
+const qwhyRule = (why) => (!why.trim() ? 'Write why.' : why.trim().length > 300 ? 'At most 300 characters.' : '');
+function openQmode(v) {
+  const r = rel(v);
+  if (!r || !canChangeMode(r) || ui.inflight) return;
+  const block = qBlock(QMODE_MARK_OFF);
+  if (block) return toast(block);
+  const locks = qmodeLocks(r.qaqcMode?.risks, projTest());
+  let mode = r.qaqcMode?.mode ?? projQmode();
+  if (locks[mode]) mode = 'full';
+  const d = dlgOpen(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+    <h2 id="dlgT">QAQC mode for ${esc(v)}</h2>
+    ${qmodeCards('dlg', mode, locks)}
+    <label class="dlgfield"><span>Why</span><textarea id="dlgQwhy" rows="2" placeholder="Why this mode" name="search-qmodewhy" ${NOFILL}></textarea></label>
+    <div class="dlgrow"><p class="dlgmsg" id="dlgMsg" aria-live="polite"></p><span class="dlgcount" id="dlgCount">0 / 300</span></div>
+    <div class="dlgbtns"><button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="button" class="btn primary" data-dlg="qsave" aria-disabled="true">Save</button></div></div>`, 'qmode', () => $('#qmodeBtn'), { v, mode });
+  d.el.querySelector('[data-dlg="cancel"]').focus();
+}
+/** Counter and Save follow the box and the cards as typed. */
+function qmodeTyped() {
+  const d = ui.dlg;
+  if (d?.kind !== 'qmode') return;
+  const why = d.el.querySelector('#dlgQwhy').value;
+  const n = why.trim().length;
+  const cnt = d.el.querySelector('#dlgCount');
+  const t = `${n} / 300`;
+  if (cnt.textContent !== t) cnt.textContent = t;
+  cnt.classList.toggle('bad', n > 300);
+  if (!d.busy) d.el.querySelector('[data-dlg="qsave"]').setAttribute('aria-disabled', String(!!qwhyRule(why)));
+  const m = d.el.querySelector('#dlgMsg');
+  if (n > 300) dlgMsg('At most 300 characters.');
+  else if (m.classList.contains('bad') && ['At most 300 characters.', 'Write why.'].includes(m.textContent)) dlgMsg('', false);
+}
+async function qmodeSend() {
+  const d = ui.dlg;
+  if (d?.kind !== 'qmode' || d.busy) return; // a second press while it sends sends nothing
+  const box = d.el.querySelector('#dlgQwhy');
+  const btn = d.el.querySelector('[data-dlg="qsave"]');
+  const rule = qwhyRule(box.value);
+  if (rule) { dlgMsg(rule); box.focus({ preventScroll: true }); return; }
+  const why = box.value.trim();
+  d.busy = true;
+  ui.inflight = `qmode:${d.v}`;
+  btn.setAttribute('aria-disabled', 'true');
+  btn.textContent = 'Saving...';
+  dlgMsg('', false);
+  try {
+    await cmdStrict('release.mode', { version: d.v, mode: d.mode, why }, { cid: d.cid });
+    ui.inflight = null;
+    if (ui.dlg === d) dlgClose(false);
+    const r = rel(d.v); // the chip within 2 s: the page's copy now, the engine's with the next payload
+    if (r) r.qaqcMode = { mode: d.mode, why, risks: r.qaqcMode?.risks ?? [], by: 'owner', at: new Date().toISOString() };
+    toast(`${d.v} QAQC: ${QNAME[d.mode]}`, 3000);
+    ui.last.main = '';
+    render();
+    $('#qmodeBtn')?.focus({ preventScroll: true });
+  } catch (err) {
+    ui.inflight = null;
+    if (data?.markOff) toast(QMODE_MARK_OFF);
+    if (ui.dlg !== d) return toast(err?.error ?? 'Failed');
+    d.busy = false;
+    d.cid = newCid();
+    btn.textContent = 'Save';
+    btn.setAttribute('aria-disabled', String(!!qwhyRule(box.value)));
+    dlgMsg(err?.error ?? 'Failed');
+  }
+}
+
+// P4 the TEST group of a Quick release and its view; P5 the stopped banner.
+/** The TEST chip: [state, text]. Stopped; passed (a try with exit 0, or past build); running (build, T1 done); failed n of 3k. */
+function testState(r) {
+  const tests = (Array.isArray(r?.tests) ? [...r.tests] : []).sort((a, b) => a.n - b.n);
+  const last = tests.at(-1);
+  if (r?.stopped) return ['stopped', 'stopped'];
+  if ((last && last.exit === 0) || ['knowledge', 'achieved'].includes(r?.stage)) return ['passed', 'passed'];
+  if (r?.stage === 'build' && (r.tasks ?? []).find((t) => t.id === 'T1')?.status === 'done') return ['running', 'running'];
+  if (last) { const n = tests.filter((t) => t.exit !== 0).length; return ['failed', `failed ${n} of ${Math.max(3, Math.ceil(tests.length / 3) * 3)}`]; }
+  return ['notyet', 'not yet'];
+}
+const testChip = (r) => { const [s, t] = testState(r); return `<span class="chip tchip" data-t="${s}">${esc(t)}</span>`; };
+/** "40 s", "2 min 10 s": a test try's time. */
+const testDur = (ms) => { const s = Math.max(0, Math.round((Number(ms) || 0) / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`; };
+const testLine = (t) => `Try ${t.n} · exit ${t.exit} · ${testDur(t.ms)} · ${hhmm(t.at)}`;
+const testLogUrl = (r, t) => (typeof t.log === 'string' && t.log.startsWith('/') ? t.log : `${BASE}/api/test-log/${encodeURIComponent(r.id)}/${encodeURIComponent(t.n)}`);
+function testGroup(r, d) {
+  const k = `test:${r.id}`;
+  const row = node({ to: href('r', r.id, 'test'), depth: d + 1, label: 'Test command', right: testChip(r), on: sel('r', r.id, 'test'), cls: 'leaf' });
+  return group({ key: k, open: isOpen(k, r.stage === 'build'), depth: d, label: `${ic('qaqc')}<span class="lbl">TEST</span>`, to: href('r', r.id, 'test'), on: sel('r', r.id, 'test'), body: row });
+}
+function stoppedBanner(r) {
+  if (!qaqcOn() || !r?.stopped || r.stage === 'dropped') return '';
+  const at = hhmm(r.stopped.at);
+  const noCmd = /no test command/i.test(r.stopped.why ?? '');
+  const n = Number(String(r.stopped.why ?? '').match(/failed (\d+) times/)?.[1]) || 3;
+  const head = noCmd ? `Stopped at ${at}: ${data.project?.name ?? PROJ} has no test command.` : `Stopped at ${at}: the test command failed ${n} times.`;
+  const sub = noCmd ? '<a class="qset" href="#/settings">Set one in Settings &gt; QAQC.</a>' : 'Look at the last log, fix it or let a developer try again.';
+  const block = qBlock(RETRY_MARK_OFF);
+  const dis = block ? ` aria-disabled="true" title="${esc(block)}"` : '';
+  const busy = ui.inflight === `retry:${r.id}`;
+  return `<div class="stopban" id="stopBan" role="note" data-key="stop:${esc(r.id)}"><p><b>${esc(head)}</b></p><p class="faint">${sub}</p><div class="row gap8 wrap"><button type="button" class="btn primary" data-qretry="${esc(r.id)}"${dis || (busy ? ' aria-disabled="true"' : '')}>${busy ? 'Trying...' : 'Try again'}</button>${data.releaseDrop ? `<button type="button" class="btn dropbtn" data-drop="${esc(r.id)}"${dis}>Drop release</button>` : ''}${block ? `<span class="needs">${esc(block)}</span>` : ''}</div></div>`;
+}
+async function retrySend(btn) {
+  const v = btn.dataset.qretry;
+  const r = rel(v);
+  if (!r?.stopped || ui.inflight) return;
+  const block = qBlock(RETRY_MARK_OFF);
+  if (block) return toast(block);
+  ui.inflight = `retry:${v}`;
+  btn.setAttribute('aria-disabled', 'true');
+  btn.textContent = 'Trying...';
+  try {
+    await cmdStrict('release.retry', { version: v });
+    ui.inflight = null;
+    r.stopped = null; // the banner goes now; the next payload brings the engine's record
+    toast(`${v} goes on`, 3000);
+  } catch (err) {
+    ui.inflight = null;
+    if (data?.markOff) toast(RETRY_MARK_OFF);
+    else toast(err?.error ?? 'Failed');
+  }
+  ui.last.main = '';
+  render();
+}
+function testView(r) {
+  crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['Test command']);
+  if (!qaqcOn() || modeOf(r) !== 'quick') return empty(`${esc(r.id)} has no test command run.`);
+  const tests = [...(Array.isArray(r.tests) ? r.tests : [])].sort((a, b) => a.n - b.n);
+  const cmd = projTest();
+  const lines = tests.map((t) => `<li class="tline" data-key="try:${esc(t.n)}"><span>${esc(testLine(t))}</span>${fileChips([{ name: `run-${t.n}.log`, url: testLogUrl(r, t), kind: 'text' }], `test-${r.id}-${t.n}`)}</li>`).join('');
+  return `<div class="page testview">${stoppedBanner(r)}<div class="rhead"><div><h1 class="tight">Test command</h1><span class="muted">${esc(r.id)} · ${testChip(r)}</span></div></div>
+    <p class="mono tcmd">${cmd ? esc(cmd) : '<span class="faint">No test command set.</span>'}</p>
+    ${tests.length ? `<ol class="tlines">${lines}</ol>` : `<p class="faint">The test command runs when T1 is done.</p>`}</div>`;
+}
+// The cards, the Settings field, Save, Change and Try again: on window, so the first document listeners stay the ones
+// older page tests read (composer-send mousedown, page-drop click and keydown).
+window.addEventListener('keydown', (e) => qcardKey(e));
+window.addEventListener('input', (e) => {
+  if (e.target.id === 'dlgQwhy') return qmodeTyped();
+  if (e.target.id === 'qf-test' && ui.qform) { ui.qform.test = e.target.value; return qformSync(); }
+  if (e.target.id === 'pf-q-test') return qaqcFormTyped(e.target);
+});
+window.addEventListener('click', (e) => {
+  const t = e.target.closest?.('[data-qcard],[data-qsave],[data-qmode],[data-qretry]');
+  if (!t) return;
+  if (t.dataset.qcard) return qcardPick(t);
+  if (t.getAttribute('aria-disabled') === 'true') { if (t.title) toast(t.title); return; }
+  if (t.dataset.qsave) return qaqcSave(t);
+  if (t.dataset.qmode) return openQmode(t.dataset.qmode);
+  if (t.dataset.qretry) return retrySend(t);
+});
+
 // ── 1.4.0 M4: Settings > Major. On a 1.4.0 lib/ (releaseDrop) and a project with a release: read-only while a release
 // is open, else editable for a higher major with a confirm. An old lib/ or the home form: fixed once a release exists. ──
 /** The release that keeps the major fixed: the one in flight, else the newest queued (M2 refusal 4). */
@@ -1658,6 +2016,7 @@ document.addEventListener('click', (e) => {
   if (k === 'cancel') { if (!ui.dlg?.busy) dlgClose(); return; }
   if (k === 'drop') return dropSend();
   if (k === 'major') return majorSend();
+  if (k === 'qsave') return qmodeSend();
   if (typeof ui.dlg?.onAct === 'function') return ui.dlg.onAct(k); // a dialog another file opened (web/settings.js)
 });
 // Another view (a link, Back) closes the dialog: it belongs to the view that opened it. A request already sent keeps
@@ -1672,7 +2031,7 @@ document.addEventListener('keydown', (e) => {
   if (!d) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!d.busy) dlgClose(); return; }
   if (e.key !== 'Tab') return;
-  const f = [...d.el.querySelectorAll('textarea, button')];
+  const f = [...d.el.querySelectorAll('textarea, button')].filter((x) => x.getAttribute('tabindex') !== '-1'); // one Tab stop per card group
   const i = f.indexOf(document.activeElement);
   if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
 }, true);
@@ -3050,7 +3409,7 @@ ${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name"
       <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two" name="search-pdesc" ${NOFILL}>${v(p?.desc)}</textarea></label>
       <div class="fl"><span>Logo</span><div class="row gap12 logorow">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em" name="search-plogo" ${NOFILL}><button type="button" class="btn sm" data-plogopick="1">Upload picture</button><input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(f.color ?? p?.color ?? accentHex())}"></label></div></div>
 `}      <details class="fl"${p ? ' open' : ''}><summary>Release settings</summary>
-        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { if (k === 'major' && inProject && hasRelease && data?.releaseDrop) return majorField(st, tip.replace(/ \(fixed[^)]*\)$/, '')); const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''} name="search-ps-${k}" ${NOFILL}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
+        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { if (k === 'major' && inProject && hasRelease && data?.releaseDrop) return majorField(st, tip.replace(/ \(fixed[^)]*\)$/, '')) + qaqcSection(); const fixed = k === 'major' && hasRelease; const after = k === 'major' && inProject ? qaqcSection() : k === 'ship' && !inProject ? qaqcFields(p) : ''; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''} name="search-ps-${k}" ${NOFILL}><small class="faint">${esc(tip)}</small></label>${after}`; }).join('')}
         <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>Commit: the lead commits each release (only its own paths)</span></label>
         ${inProject ? '' : `<p class="orchline faint small">${ORCH_LINE} <a href="/#/settings">Open orch Settings</a></p>`}
         ${p && !inProject ? `<label class="fl chk"><input type="checkbox" id="pf-enabled"${p.enabled ? ' checked' : ''}><span>Enabled (off: no agent starts; running ones finish)</span></label>` : ''}</div>
@@ -3067,6 +3426,7 @@ async function saveProject(btn) {
   const typed = val('pf-logotext');
   const logo = f.logo && f.logoPreview ? f.logo : f.logo === '' && !typed ? '' : typed || undefined;
   const inProject = !document.getElementById('pf-name'); // a project's own Settings page: the release settings only
+  if (!inProject) Object.assign(settings, qaqcFormSettings((data.projects ?? []).find((x) => x.id === btn.dataset.psave) ?? null)); // 1.7.0 P1: only what changed
   const args = inProject ? { settings } : { name: val('pf-name'), repo: val('pf-repo'), desc: val('pf-desc'), color: val('pf-color'), settings, ...(logo !== undefined ? { logo } : {}) };
   if (!inProject && (!args.name || !args.repo)) return toast('A name and a repository folder, first.');
   const id = btn.dataset.psave;

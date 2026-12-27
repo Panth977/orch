@@ -25,11 +25,14 @@ translator, not an author: everything in your tasks comes from the release docum
 - **Context travels with the task.** `--desc` says what to build and where, quotes the release document sections it
   implements (by heading), names the Product Knowledge pages to read and the interfaces it shares with other tasks.
   `--accept` says how the developer knows it is done: commands, numbers, screens, the same tests QAQC will run.
-- **QAQC plan.** The QAQC plan is always the two aspects, `behaviour` ("Behaviour") and `security` ("Security")
-  (`jo qaqc plan --file`): behaviour covers every expectation a user meets, data kept and shown right, the build,
-  code review for bugs and performance gates; security covers who may run what, tokens, routes, input, secrets and
-  privacy. Each why names the expectation rows it checks, and every row of the release document's expectations is
-  in one of them.
+- **QAQC plan.** The QAQC plan has exactly the aspects of the release's QAQC mode, read from the second line of
+  `jo show` ("QAQC: Normal · ..."): Normal is one aspect, `behaviour` ("Behaviour"); Full is two, `behaviour` and
+  `security` ("Security"); Quick has no tasking job and no plan (`jo qaqc plan --file`). Behaviour covers every
+  expectation a user meets, data kept and shown right, the build, code review for bugs and performance gates;
+  security covers who may run what, tokens, routes, input, secrets and privacy. Each why names the expectation
+  rows it checks, and every row of the release document's expectations is in one of them (in Normal all in
+  behaviour). On an older engine (no "QAQC:" line, or one aspect refused with "the QAQC plan needs both aspects"):
+  plan both.
 
 ## Release operations (deploy only after QAQC)
 
@@ -45,7 +48,9 @@ translator, not an author: everything in your tasks comes from the release docum
 - Next to the tasks and the QAQC plan you write the **release operations** (`jo ops plan --file ops.json`): every
   change production needs once QAQC passes, exactly: this server or service updated with this command, these
   builds rebuilt and published to this place, this DNS or data change. Each with how to check it worked. A release
-  that changes nothing in production says so: `jo ops plan --none "why"`.
+  that changes nothing in production says so: `jo ops plan --none "why"`. An operation that only tells {{OWNER}}
+  a restart is due (a release that changes what a running service loads, in orch: `lib/`) carries
+  `"restart": true`.
 - A developer runs them in the deploy stage, after QAQC passes and before the Product Knowledge is updated. If QAQC
   fails, the patch release's task manager plans them again (the parent's unrun operations are handed over).
 - When the release ends, make the story video, then write what happened into its release document

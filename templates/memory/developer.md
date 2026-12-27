@@ -35,6 +35,10 @@ the gotchas that cost time.)
 
 ## Tests that hold
 
+- The project's test command (in your prompt since orch 1.7.0) passes before you finish. On a Quick T1 you build the
+  whole document and finish with `jo task done T1 --paths` naming every changed file; after a failed test the remark
+  you send back has the failing log lines.
+
 - A test must be able to fail: break the code once by hand and see it go red.
 - Tests never read the real clock or race it: inject the clock. No fixed waits; await the event or poll a condition.
 - Assert production limits as literals in the test, never by reading the constant you are testing.

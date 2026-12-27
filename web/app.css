@@ -1340,3 +1340,39 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .dochead { padding: 8px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .dlg-scrim, .dlg { transition: none; } }
+
+/* ── 1.7.0 QAQC modes: Settings > QAQC cards, the mode chip, Change, the TEST chip, the stopped banner, the test view ── */
+.qaqc { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 14px 0 4px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.qaqc .h { margin: 0; font-size: 14px; }
+.qaqc p { margin: 0; }
+.qcards { display: grid; gap: 8px; }
+.qcard { display: block; width: 100%; min-height: 44px; text-align: left; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface-2); color: var(--text); font: 400 14px var(--sans); cursor: pointer; transition: background-color var(--t-hover) var(--ease), border-color var(--t-hover) var(--ease); }
+.qcard b { font-weight: 600; }
+.qcard .qdesc { color: var(--muted); }
+.qcard .qlock { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.qcard:hover { background: var(--raised); }
+.qcard[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.qcard[aria-disabled="true"] { cursor: default; color: var(--muted); background: var(--surface); }
+.qcard[aria-disabled="true"] b { color: var(--muted); }
+.qcard[aria-disabled="true"][aria-checked="true"] { border-color: var(--line-2); }
+.qerr { margin: 0; color: var(--bad); }
+.qchip { display: inline-flex; align-items: center; font: 600 12px var(--sans); border-radius: 6px; padding: 2px 7px; border: 1px solid var(--line-2); color: var(--muted); white-space: nowrap; }
+.qchip[data-look="accent"] { border-color: var(--accent); color: var(--accent); }
+.btn.qchange { background: transparent; border-color: transparent; color: var(--accent); padding: 4px 8px; }
+.btn.qchange:hover { background: var(--raised); }
+.btn.qchange[aria-disabled="true"], .stopban .btn[aria-disabled="true"], .qaqc .btn[aria-disabled="true"], .qaqc .btn:disabled, select:disabled { opacity: .55; cursor: default; }
+.chip.tchip[data-t="running"] { color: var(--accent); border-color: var(--accent); }
+.chip.tchip[data-t="passed"] { color: var(--ok); border-color: var(--ok); }
+.chip.tchip[data-t="failed"], .chip.tchip[data-t="stopped"] { color: var(--bad); border-color: var(--bad); }
+.stopban { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--bad); border-radius: 10px; background: var(--raised); font-size: 14px; }
+.stopban p { margin: 0; }
+.stopban b { color: var(--text); }
+.docframe ~ .stopban, .stopban + .dochead { margin-top: 0; }
+.testview .tcmd { margin: 0 0 12px; padding: 8px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
+.tlines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tline { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+@media (max-width: 819.98px) {
+  .btn.qchange { min-height: 44px; min-width: 44px; justify-content: center; }
+  .stopban .btn { min-height: 44px; min-width: 44px; }
+  a.qset { display: inline-flex; align-items: center; min-height: 44px; }
+}

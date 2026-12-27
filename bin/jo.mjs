@@ -11,9 +11,11 @@
 //   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
 //   jo todo doing 2 | jo todo done 2 | jo todo skip 2   tick it as you go (done starts the next one)
 //   jo setup done [--major N] [--from x.y.z] --summary "..."   the Setup Agent: the project is set up; the lead takes
-//                                            over. On a project with a release (dropped ones too) --major must be
-//                                            the project's major, else exit 1: "Major 1 does not match this
-//                                            project's major 2. Use --major 2." (a higher one: jo project update --major)
+//                                            over (also [--qaqc-mode m] [--test "cmd"], 1.7.0: its QAQC mode and test
+//                                            command, with the texts of jo project update). On a project with a
+//                                            release (dropped ones too) --major must be the project's major, else
+//                                            exit 1: "Major 1 does not match this project's major 2. Use --major 2."
+//                                            (a higher one: jo project update --major)
 //                                            --from x.y.z (or vx.y.z): the version the project already has, with the
 //                                            commit tag vx.y.z points to (else HEAD); --major is then optional. The
 //                                            first feature is x.(y+1).0, a first bug patch x.y.(z+1). Refused (exit 1):
@@ -63,14 +65,17 @@
 //                   jo engine done --why "..."
 //   task manager:   jo task add --title --desc --accept --deps T1,T2 --paths dir1,dir2
 //                   jo task update T3 [--desc --accept --deps --paths]  |  jo qaqc plan --file aspects.json
-//                   aspects.json: exactly [{ id: "behaviour", title, why }, { id: "security", title, why }]
+//                   aspects.json: the release's QAQC mode (jo show, second line): Normal [{ id: "behaviour", title,
+//                   why }], Full [{ id: "behaviour", ... }, { id: "security", ... }], Quick none (refused)
 //                   each --paths entry: an existing file or folder, a new file with its extension, or a new folder
 //                   ending in /; one bad path refuses the whole command, naming the first:
 //                     Path "test/page" matches nothing: give an existing file or folder, a new file with its extension, or a new folder ending in /
 //                     Path "/x/y" must be inside the repository
 //                     Path "web/*.png" has a wildcard: name each file
-//                   jo ops plan --file ops.json ([{ title, what, verify }]) | jo ops plan --none "why nothing changes in production"
+//                   jo ops plan --file ops.json ([{ title, what, verify, restart }]) | jo ops plan --none "why nothing changes in production"
+//                   restart: true marks an operation after which orch or a service must restart (1.7.0 N3)
 //   developer:      jo task reject --why "..."  |  jo task remark "what I built"
+//                   Quick T1 only (1.7.0): jo task done T1 --paths a.js test/a.test.js --text "..." (every file it changed)
 //                   deploy job only: jo ops done O1 --text "what I did, how I checked" | jo ops fail O1 --text "why"
 //   qaqc:           jo qaqc verdict --verdict pass|fail --summary s --doc <path> [--failures-file f.json]
 //                   jo bug confirm --failures-file f.json
@@ -101,7 +106,8 @@
 //   jo project list                          every project: running, paused, what waits for you
 //   jo project create --name "X" --repo /abs/path [--logo pic.png|emoji] [--color #hex] [--desc "..."] [--major 1]
 //                     [--ship "cmd" | --ship false] [--commit false] [--knowledge dir] [--brief-file rules.md]
-//                     (a project sets only major, ship, commit, knowledge; --model, --max-devs, --bell, ... are refused:
+//                     [--qaqc-mode quick|normal|full] [--test "npm test"]
+//                     (a project sets only major, ship, commit, knowledge, qaqcMode, test; --model, --max-devs, --bell, ... are refused:
 //                     orch-wide now, `jo settings set`)
 //   jo project update <id> [same flags] [--enabled false]  |  jo project archive|unarchive|delete <id>
 //                     (--major on a project with a release: the owner only, from their own terminal; higher only, every
@@ -110,6 +116,10 @@
 //                     from 0 to 999." | "Major 1 is not higher than this project's major 1: a new major must be
 //                     higher." | "Release 1.0.1 is open (build): drop it or let it finish before a new major."; then
 //                     nothing else of the call changes either. --ship '' removes it, its default again)
+//                     (--qaqc-mode, 1.7.0: the owner only, from their own terminal; prints "Alpha's QAQC mode is now
+//                     Full."; quick needs --test: "Quick needs the project's test command: set it first (jo project
+//                     update alpha --test "npm test")." --test: one line up to 500 characters: "--test is one command
+//                     line, up to 500 characters.")
 //   jo project import --from <old orch folder> --name X [--repo /path] [--major 5]   an engine that ran on its own
 //   jo project open <id>                     its page (on the secure name when there is one)
 //
@@ -134,8 +144,15 @@
 //   jo say A28 "text" [--file x.png]          write to an agent in the main room  |  jo room close A28 ends the talk
 //   jo answer Q1 "text" | --json '{"id":"choice"}' [--note "..."]   answer a question's form (what the page's Send does)
 //   jo withdraw Q1 Q2 --why "..." [--prompt "..."] [--say "..."]   withdraw questions; the asking agent resumes
-//   jo up | down | status | url              run the engine (detached) / stop it / how it is; url: the secure name
+//   jo up | down | url                       run the engine (detached) / stop it; url: the secure name
 //                                            (https://<tailscaleCert>:<httpsPort>/) first when there is one
+//   jo status [--json]                       the status file (1.7.0): what orch is doing, what shipped, what needs you.
+//                                            Running: "orch 1.7.0 running · pid 4242 · up 2 h 10 min" + the text. Not
+//                                            answering within 2 s: "orch is not running · status written 18:04 on 27 Dec
+//                                            (2 h 5 min ago)" + ORCH_HOME/status.md; no file: "orch is not running and
+//                                            has written no status yet." (exit 1). An engine before 1.7.0: the --detail
+//                                            output + "Restart orch to get the status file."
+//   jo status --detail                       the output before 1.7.0: a project's engine, else the project list
 //   jo start | pause                         let the engine start work / stop starting new work; jo start on a
 //                                            project whose setup is open prints one more line: "Setup isn't done
 //                                            yet: the Setup Agent runs first, the lead takes features once it is done."
@@ -152,6 +169,13 @@
 //                                            release that is not achieved or patched can be dropped." (patched the
 //                                            same) | "1.1.0 was already dropped at 18:04." | "--why needs a reason: why
 //                                            you drop it (1 to 500 characters)."
+//   jo release mode [<v>] quick|normal|full --why "..." [--risk logins,tokens]   the owner or the release's product
+//                                            owner (1.7.0): the release's QAQC mode until tasking starts; prints
+//                                            "1.8.0 QAQC: Full · touches logins, tokens". Risk words money, customer-data,
+//                                            logins, tokens, owner-check, file-routes make it Full for good. Refusals:
+//                                            docs/cli.html (11, in order)
+//   jo release retry [<v>]                   the owner only: a stopped Quick release gets 3 more tries, test command now
+//                                            ("1.8.0 goes on: test command now (try 4 of 6).")
 //   jo escalation close E1 [--text "..."]  |  jo agent retry A12  |  jo release stage 5.0.0 build (never dropped)
 //   jo agent spawn --role product-owner [--release 5.0.0] [--doc <folder>] --prompt "..." | --prompt-file f.md
 //                                            a one-off job for a persona (fix a document, redo a video); --doc: done only
@@ -176,10 +200,10 @@ const die = (m) => { console.error(m); process.exit(1); };
 const VALUE_FLAGS = ['accept', 'blocker', 'brief-file', 'chat', 'color', 'commit', 'deps', 'desc', 'doc', 'enabled',
   'failures-file', 'file', 'form', 'from', 'goal', 'html', 'id', 'items', 'json', 'kind', 'knowledge', 'log', 'logo', 'major',
   'max', 'metrics-file', 'min', 'must-answer', 'n', 'name', 'none', 'note', 'options', 'pages', 'paths', 'pid', 'project',
-  'prompt', 'prompt-file', 'refs', 'release', 'repo', 'role', 'say', 'ship', 'summary', 'tail', 'task', 'text', 'title', 'to',
-  'timeout', 'topic', 'until', 'value', 'verdict', 'video', 'why', 'with'];
+  'prompt', 'prompt-file', 'qaqc-mode', 'refs', 'release', 'repo', 'risk', 'role', 'say', 'ship', 'summary', 'tail', 'task',
+  'test', 'text', 'title', 'to', 'timeout', 'topic', 'until', 'value', 'verdict', 'video', 'why', 'with'];
 // Flags that never take a value (jo show --all 1.1.0 keeps 1.1.0 as the release).
-const BARE_FLAGS = ['all', 'fix', 'list', 'product'];
+const BARE_FLAGS = ['all', 'detail', 'fix', 'list', 'product'];
 // Flags that may be given more than once (jo lead-message --file a.png --file b.png): their values make a list.
 const MANY_FLAGS = ['file', 'with'];
 function parseArgs(args) {
@@ -199,6 +223,7 @@ function parseArgs(args) {
       continue;
     }
     const k = a.slice(2);
+    if (args[0] === 'status' && k === 'json') { flags.json = true; continue; } // jo status --json takes no value (jo answer --json does)
     const has = args[i + 1] !== undefined && !args[i + 1].startsWith('--');
     if (VALUE_FLAGS.includes(k) && !has) return { error: `--${k} needs a value (use --${k} '' to remove it)` };
     if (has && !BARE_FLAGS.includes(k)) { const v = args[++i]; flags[k] = MANY_FLAGS.includes(k) && flags[k] !== undefined ? [flags[k]].flat().concat(v) : v; }
@@ -258,6 +283,8 @@ const settingsOf = () => {
   for (const [k, v] of Object.entries(flags)) if (MOVED_KEYS.includes(camel(k))) die(movedText(camel(k), v));
   const out = {};
   for (const k of ['major', 'ship', 'commit', 'knowledge']) if (flags[k] != null) out[k] = flags[k];
+  if (flags['qaqc-mode'] != null) out.qaqcMode = flags['qaqc-mode']; // 1.7.0 M2: the owner only
+  if (flags.test != null) out.test = flags.test; // M3
   return Object.keys(out).length ? out : undefined;
 };
 /** The engine's orch-wide part of the payload (settings, secure name, ports), or null when it does not answer. */
@@ -286,7 +313,11 @@ async function project(sub, id) {
     case undefined: case 'list': { const l = await homeCmd('project.list', {}); if (!l.length) console.log('No projects yet: jo project create --name "X" --repo /path/to/repo'); return l.forEach(show); }
     case 'show': return console.log(JSON.stringify(await homeCmd('project.show', { id: id ?? die('jo project show <id>') }), null, 2));
     case 'create': return console.log(JSON.stringify(await homeCmd('project.create', fields()), null, 2));
-    case 'update': return console.log(JSON.stringify(await homeCmd('project.update', { id: id ?? die('jo project update <id> --name ... --repo ...'), ...fields(), enabled: flags.enabled }), null, 2));
+    case 'update': { // a new QAQC mode prints its line (1.7.0 M2): "Alpha's QAQC mode is now Full."
+      const r = await homeCmd('project.update', { id: id ?? die('jo project update <id> --name ... --repo ...'), ...fields(), enabled: flags.enabled });
+      if (r?.said) { const { said, ...rest } = r; console.log(JSON.stringify(rest, null, 2)); return console.log(said); }
+      return console.log(JSON.stringify(r, null, 2));
+    }
     case 'archive': return console.log(JSON.stringify(await homeCmd('project.archive', { id }), null, 2));
     case 'unarchive': return console.log(JSON.stringify(await homeCmd('project.archive', { id, archived: false }), null, 2));
     case 'delete': return console.log(JSON.stringify(await homeCmd('project.delete', { id }), null, 2));
@@ -311,7 +342,7 @@ async function main() {
     'todo doing': () => cmd('todo.mark', { n: pos[2], status: 'doing' }),
     'todo done': () => cmd('todo.mark', { n: pos[2], status: 'done' }),
     'todo skip': () => cmd('todo.mark', { n: pos[2], status: 'skipped' }),
-    'setup done': () => cmd('setup.done', { summary: flags.summary ?? text(), major: flags.major, from: flags.from }),
+    'setup done': () => cmd('setup.done', { summary: flags.summary ?? text(), major: flags.major, from: flags.from, qaqcMode: flags['qaqc-mode'], test: flags.test }),
     'setup reopen': () => cmd('setup.reopen', {}),
     'thread post': () => cmd('thread.post', { kind: flags.kind, text: text(), refs: flags.refs, release: flags.release, task: flags.task }),
     'remark resolve': () => cmd('remark.resolve', { id: pos[2], text: flags.text ?? pos.slice(3).join(' '), release: flags.release }),
@@ -320,6 +351,16 @@ async function main() {
     'release update': () => cmd('release.update', { release: flags.release ?? pos[2], doc: flags.doc, title: flags.title, goal: flags.goal }),
     'release stage': () => cmd('release.stage', { release: pos[2], stage: pos[3], why: flags.why }),
     'release drop': () => cmd('release.drop', { version: pos[2], why: flags.why }),
+    // jo release mode [<version>] <quick|normal|full> --why "..." [--risk a,b] (1.7.0 M4); jo release retry <v> (Q7)
+    'release mode': async () => {
+      const [v, m] = pos[3] !== undefined ? [pos[2], pos[3]] : [undefined, pos[2]];
+      const r = await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name: 'release.mode', args: { version: v, mode: m, why: flags.why, risks: flags.risk === true ? undefined : flags.risk } }) });
+      console.log(r.result?.line ?? JSON.stringify(r.result, null, 2));
+    },
+    'release retry': async () => {
+      const r = await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name: 'release.retry', args: { version: pos[2] } }) });
+      console.log(r.result?.line ?? JSON.stringify(r.result, null, 2));
+    },
     'release story': async () => cmd('release.story', { release: flags.release ?? pos[2], text: flags.text, video_html: await videoPage() }),
     'story facts': () => storyFacts(pos[2]),
     'release git': () => cmd('release.git', { release: pos[2], step: pos[3] }),
@@ -327,6 +368,8 @@ async function main() {
     'task add': () => cmd('task.add', { release: flags.release, id: flags.id, title: flags.title, desc: flags.desc, accept: flags.accept, deps: flags.deps, paths: flags.paths, blocker: flags.blocker }),
     'later add': () => cmd('later.add', { release: flags.release, title: flags.title ?? text(), why: flags.why, refs: flags.refs }),
     'task update': () => cmd('task.update', { release: flags.release, id: pos[2], title: flags.title, desc: flags.desc, accept: flags.accept, deps: flags.deps, paths: flags.paths }),
+    // a Quick release's T1 (1.7.0 Q3): every file it changed, after --paths (space or comma separated)
+    'task done': () => cmd('task.done', { release: flags.release, task: pos[2], paths: flags.paths === undefined ? undefined : [...String(flags.paths).split(','), ...pos.slice(3)].map((x) => x.trim()).filter(Boolean), text: flags.text }),
     'task reject': () => cmd('task.reject', { release: flags.release, task: flags.task, why: flags.why ?? text() }),
     'task remark': () => cmd('task.remark', { release: flags.release, task: flags.task, text: text() }),
     'ops plan': () => cmd('ops.plan', flags.none ? { release: flags.release, none: flags.none } : { release: flags.release, ops: readJson(flags.file ?? die('--file ops.json, or --none "why"')) }),
@@ -378,7 +421,8 @@ async function main() {
     }
     case 'pause': return cmd('engine.pause', {});
     case 'show': return show(pos[1], !!flags.all);
-    case 'status': return BASE ? status() : project('list');
+    // jo status: the status file (1.7.0 S5); --detail: the output before 1.7.0 (a project's engine, else the list)
+    case 'status': return flags.detail ? (BASE ? status() : project('list')) : statusFile();
     case 'url': { // the secure name first (trusted certificate: install and offline work there), then as before
       const sec = (await orchInfo())?.secure;
       if (sec) console.log(`${sec.url}/   secure name (certificate until ${sec.until.slice(0, 10)})${BASE?.startsWith(`${HOME}/p/`) ? `   this project: ${sec.url}${BASE.slice(HOME.length)}/` : ''}`);
@@ -593,8 +637,31 @@ function aspectLine(q) {
   return `${q.aspect} ${q.verdict}${later.length ? ` ${later.length} to later (${span})` : ''}`;
 }
 
+// jo show's second line (1.7.0 M10): the release's QAQC mode, or for a Quick release its test command result. Only with
+// a 1.7.0 engine (its payload says qaqcModes).
+function modeShow(payload, r) {
+  if (!payload.qaqcModes) return null;
+  const word = { quick: 'Quick', normal: 'Normal', full: 'Full' };
+  const def = word[payload.project?.settings?.qaqcMode] ? payload.project.settings.qaqcMode : 'normal';
+  const m = r.qaqcMode;
+  if (m?.mode === 'quick') {
+    const t = (r.tests ?? []).at(-1);
+    const max = r.testMax ?? 3;
+    if (!t) return 'Test command: not run yet';
+    const s = Math.round(t.ms / 1000);
+    const dur = s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
+    return t.exit === 0 ? `Test command: passed (try ${t.n} of ${max}, exit 0, ${dur})` : `Test command: failed (try ${t.n} of ${max}, exit ${t.exit})`;
+  }
+  if (!m || !word[m.mode]) return ['queued', 'planning'].includes(r.stage) ? `QAQC: not set (project default ${word[def]})` : 'QAQC: Full · before modes';
+  const parts = [`QAQC: ${word[m.mode]}`];
+  if (m.risks?.length) parts.push(`touches ${m.risks.join(', ')}`);
+  parts.push(m.by === 'parent' ? m.why || 'kept' : m.by === 'default' ? 'project default' : `set by the ${m.by === 'owner' ? 'owner' : 'product owner'}`);
+  return parts.join(' · ');
+}
+
 async function show(id, all = false) {
-  const s = await getState();
+  const payload = await api('/api/state');
+  const s = payload.state;
   const me = process.env.JO_AGENT && s.agents.find((a) => a.id === process.env.JO_AGENT);
   if (/^M\d+$/.test(id ?? '')) { // one thread item, whole
     const m = s.releases.flatMap((x) => x.thread).find((x) => x.id === id) ?? die(`no thread item ${id}`);
@@ -613,6 +680,9 @@ async function show(id, all = false) {
   }
   const L = [];
   L.push(`# ${r.id} ${r.title}  [${r.kind}${r.parent ? ` of ${r.parent}` : ''}]  stage: ${r.stage}`);
+  const ml = modeShow(payload, r);
+  if (ml) L.push(ml);
+  if (r.stopped) L.push(`Stopped: ${r.stopped.why} (jo release retry ${r.id}, or jo release drop ${r.id} --why "...")`);
   L.push(`Goal: ${r.goal || '-'}`, `Release document: ${r.doc ?? '-'}`);
   const fl = (f) => `- ${f.id} [${f.kind ? `${f.kind}, ` : ''}${f.sev}] (${f.aspect}) ${f.title}${f.detail ? ` :: ${f.detail}` : ''}${f.where ? `\n    where: ${f.where}` : ''}${f.proof ? `\n    proof: ${f.proof}` : ''}${f.expected ? `\n    expected: ${f.expected}  actual: ${f.actual ?? '-'}` : ''}${f.shot ? `\n    screenshot: ${f.shot}` : ''}`;
   if (r.git?.build?.sha) L.push(`Build commit: ${r.git.build.sha.slice(0, 9)} (git show ${r.git.build.sha.slice(0, 9)})`);
@@ -649,6 +719,44 @@ async function show(id, all = false) {
   if (r.stage === 'build') L.push('', `Scope is frozen while ${r.id} builds: new work goes to \`jo later add\`; a task only with --blocker (${r.tasks.filter((t) => t.added_in === 'build').length}/3 used).`);
   if (qs.length) { L.push('', '## Questions to the owner'); for (const q of qs) L.push(`- ${q.id} [${q.status}] ${q.text}${q.answer ? `\n    answer: ${q.answer}` : ''}`); }
   console.log(L.join('\n'));
+}
+
+// jo status (1.7.0 S5, S6): the engine's status on the root URL (no token needed). Not answering within 2 s: the last
+// file in ORCH_HOME and how old it is. An older engine with no route: today's output, then the restart line.
+// A function declaration: the command switch above runs (top-level await) before a const here would be set.
+function ago(ms) { const m = Math.max(0, Math.round(ms / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; }
+async function statusFile() {
+  const mdF = path.join(cfg.home, 'status.md');
+  const jsF = path.join(cfg.home, 'status.json');
+  let res = null;
+  try { res = await fetch(`${HOME}/api/status${flags.json ? '?json=1' : ''}`, { signal: AbortSignal.timeout(2000) }); } catch { res = null; }
+  if (res && res.status === 404) { // an engine from before 1.7.0
+    if (BASE) await status(); else await project('list');
+    return console.log('Restart orch to get the status file.');
+  }
+  // The body is read within the same 2 s: an engine that stalls mid-answer reads as not running (the files below).
+  let body = null;
+  if (res && res.ok) { try { body = flags.json ? await res.json() : await res.text(); } catch { res = null; } }
+  if (res && res.ok) {
+    if (flags.json) return console.log(JSON.stringify(body, null, 2));
+    const up = Date.now() - Date.parse(res.headers.get('x-orch-started-at') ?? '');
+    console.log(`orch ${res.headers.get('x-orch-version') ?? '?'} running · pid ${res.headers.get('x-orch-pid') ?? '?'} · up ${Number.isNaN(up) ? '?' : ago(up)}`);
+    return process.stdout.write(body);
+  }
+  let text = null, fields = null;
+  try { text = fs.readFileSync(mdF, 'utf8'); } catch {}
+  try { fields = JSON.parse(fs.readFileSync(jsF, 'utf8')); } catch {}
+  if (flags.json) {
+    console.log(JSON.stringify(fields ? { engine: { running: false }, ...fields } : { engine: { running: false }, written: null }, null, 2));
+    if (!fields) process.exit(1);
+    return;
+  }
+  if (text == null) { console.log('orch is not running and has written no status yet.'); process.exit(1); }
+  const at = new Date(fields?.written ?? fs.statSync(mdF).mtime);
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const hm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  console.log(`orch is not running · status written ${hm} on ${at.getDate()} ${MON[at.getMonth()]} (${ago(Date.now() - at.getTime())} ago)`);
+  process.stdout.write(text);
 }
 
 async function status() {

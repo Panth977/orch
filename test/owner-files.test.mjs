@@ -81,8 +81,12 @@ const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise(
   r.end(body);
 });
 
-// A scratch folder under /tmp: the paths in the texts start with / like the owner's C77 example.
-const scratch = fs.mkdtempSync('/tmp/orch-owner-files-');
+// A scratch folder under /tmp: the paths in the texts start with / like the owner's C77 example, and are short enough
+// for a 60 character --options entry. Inside an owner-test run /tmp is not writable: there it is the run's TMPDIR, and
+// the cases that need the short path (a 60 character option, a 120 character topic) skip with TMP_WHY (1.6.0 L3, 1.7.0 C3).
+const TMP_WHY = '/tmp is not writable here';
+const TMP_OK = (() => { try { fs.rmSync(fs.mkdtempSync('/tmp/orch-owner-files-w-'), { recursive: true }); return true; } catch { return false; } })();
+const scratch = TMP_OK ? fs.mkdtempSync('/tmp/orch-owner-files-') : fs.mkdtempSync(path.join(os.tmpdir(), 'of-')); // short: the run's TMPDIR is long
 const X = path.join(scratch, 'x.html');
 fs.writeFileSync(X, '<p>playground</p>');
 
@@ -98,7 +102,7 @@ test('namedPath: what counts as a path and what does not', () => {
   fs.rmSync(repo, { recursive: true });
 });
 
-test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150_000 }, async () => {
+test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150_000 }, async (ctx) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-owner-files-'));
   const home = path.join(dir, 'home');
   const repo = path.join(dir, 'repos', 'proja');
@@ -138,7 +142,8 @@ test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150
 
     // room join naming a file: refused, no room joined.
     refused(dev('room', 'join', '--topic', 'A look', `see ${X}`), REFUSED(X));
-    refused(dev('room', 'join', '--topic', `look at ${X}`, 'hello'), REFUSED(X));
+    if (`look at ${X}`.length <= 120) refused(dev('room', 'join', '--topic', `look at ${X}`, 'hello'), REFUSED(X));
+    else await ctx.test('a path in a room topic', { skip: `${TMP_WHY}: the temp folder path is over 120 characters` }, () => {});
     assert.equal((await state()).talks.length, 0, 'no room joined');
     assert.equal(await chatLen(), 0);
     assert.equal(dev('room', 'join', '--topic', 'A look', 'hello').status, 0);
@@ -146,7 +151,8 @@ test('F2 and F3 through jo with real tokens on a scratch engine', { timeout: 150
 
     // room say: refused with the exact text, then posted with --file as a chip.
     refused(dev('room', 'say', `see ${X}`), REFUSED(X));
-    refused(dev('room', 'say', 'pick one', '--options', `Yes|${X}`), REFUSED(X));
+    if (`Yes|${X}`.length <= 60) refused(dev('room', 'say', 'pick one', '--options', `Yes|${X}`), REFUSED(X));
+    else await ctx.test('a path in a --options entry', { skip: `${TMP_WHY}: the temp folder path is over 60 characters` }, () => {});
     assert.equal(await chatLen(), n, '0 posts');
     let x = dev('room', 'say', `see ${X}`, '--file', X);
     assert.equal(x.status, 0, x.stderr);
@@ -251,12 +257,13 @@ function outsideTemp() {
     if (!base) continue;
     let real;
     try { real = fs.realpathSync(base); } catch { continue; }
-    if (!inTemp(real)) return fs.mkdtempSync(path.join(real, '.orch-owner-files-user-'));
+    if (inTemp(real)) continue;
+    try { return fs.mkdtempSync(path.join(real, '.orch-owner-files-user-')); } catch {} // not writable (inside an owner-test run): the next
   }
   throw new Error('no folder outside the temp folders for the fake home');
 }
 
-test('J1 to J3: hard links, the Main agent and the Setup Agent through jo and HTTP', { timeout: 150_000 }, async () => {
+test('J1 to J3: hard links, the Main agent and the Setup Agent through jo and HTTP', { timeout: 150_000 }, async (ctx) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-owner-files-j-'));
   const home = path.join(dir, 'home');
   const fakeHome = outsideTemp();
@@ -286,7 +293,10 @@ test('J1 to J3: hard links, the Main agent and the Setup Agent through jo and HT
   const clone = path.join(`${repo}-rnd`, 'R1');
   fs.mkdirSync(clone, { recursive: true });
   fs.writeFileSync(path.join(clone, 'shot.png'), 'png');
-  const t = fs.mkdtempSync('/tmp/orch-owner-files-j-'); // the real /tmp, a temp folder for every session
+  // the real /tmp, a temp folder for every session; where it cannot be written (an owner-test run) the engine's own
+  // TMPDIR, also a temp folder for every session, and the /tmp part is said skipped
+  const t = fs.mkdtempSync(TMP_OK ? '/tmp/orch-owner-files-j-' : path.join(etmp, 'orch-owner-files-j-'));
+  if (!TMP_OK) await ctx.test('a file in the real /tmp attaches', { skip: TMP_WHY }, () => {});
   const png = path.join(t, 'a.png');
   fs.writeFileSync(png, 'png');
   const hlState = path.join(t, 'hl.json');

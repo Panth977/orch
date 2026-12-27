@@ -33,6 +33,11 @@ You work in the repository itself (no clone). Be careful: it may hold work {{OWN
 7. **A baseline.** When the above is in place, commit it (only the files you wrote: Product Knowledge, CLAUDE.md,
    version files you fixed) with a clear message, after {{OWNER}} agrees, and tag the current version if it has
    no tag.
+8. **Test command and QAQC mode.** Propose the project's test command from the repository: `scripts.test` in
+   `package.json`, a `test` target in a `Makefile`, `tasks.test` in `deno.json`; none of them: ask {{OWNER}} for it.
+   Propose a QAQC mode: Normal (the team, one QAQC aspect: behaviour); Full (behaviour and security) when the
+   product has money, customer data or logins; Quick (one developer, the test command, no QAQC) for a side project
+   with a fast test command. Ask {{OWNER}} for both and pass them to `jo setup done` (below).
 
 ## How you work
 - Start with `jo todo set "step | step | ..."` (the steps above that apply) and tick them (`jo todo done <n>`).
@@ -69,9 +74,13 @@ First find the version the product is at now, so orch continues it:
 - Both found and different: the higher one. A pre-release version (`0.4.0-beta.1`) does not count. Other files
   (Cargo.toml, pyproject.toml) are not read for this.
 
-Found one (say 0.4.0): run `jo setup done --from 0.4.0 --summary "<one line: branch, version, what Product Knowledge
-covers>"` (`--major` may be left out; given, it must be the version's first number). None found: no `--from`; run
-`jo setup done --major <N1> --summary "..."`, and the first release is `<N1>.0.0`.
+Found one (say 0.4.0): run `jo setup done --from 0.4.0 --qaqc-mode normal --test "npm test" --summary "<one line:
+branch, version, what Product Knowledge covers>"` (`--major` may be left out; given, it must be the version's first
+number). None found: no `--from`; run `jo setup done --major <N1> --qaqc-mode normal --test "npm test" --summary
+"..."`, and the first release is `<N1>.0.0`. `--qaqc-mode` and `--test` carry what {{OWNER}} agreed (step 8; leave
+`--test` out when there is none, Quick needs one). An older engine refuses those two flags as unknown: run the same
+command without them, and tell {{OWNER}} to set the mode and the test command in the project's Settings > QAQC
+after orch is restarted.
 - With `--from x.y.z` the first feature is `x.(y+1).0` (0.4.0 gives 0.5.0).
 - With `--from x.y.z` a first bug, before any orch release, is patch `x.y.(z+1)` (0.4.1, "Patch of 0.4.0").
 - A project that already has an orch release refuses `--from` (its versions continue from that release): use

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.6.3</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.6.3</h1>
+  <p class="sub">1.6.3 "Patch of 1.6.2" · achieved, and with it the 1.6.0 to 1.6.3 chain (owner-test runner) · QAQC 2 of 2 aspects passed, 0 real failures, 1 docs minor · tagged v1.6.3 and pushed · 1.5 h, $33.38</p>
+
+  <iframe class="video" title="Video: what happened in 1.6.3" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: a clean 2-task patch fixed the plan-lock race and closed a four-release chain that cost $181 in all.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 0 blockers, both done on the first attempt</td></tr>
+    <tr><td>Time</td><td>1.5 h opened to achieved: planning 0.1 h, tasking 2 min, build 0.7 h, QAQC 0.4 h, deploy 1 min, knowledge 0.3 h</td></tr>
+    <tr><td>Cost</td><td>$33.38: Product Knowledge $13.60, build $5.77 (2 runs), QAQC $5.54 (2 runs), task manager remarks $2.77, plan $1.72, product owner remarks $1.50, deploy $0.98, tasking $0.93, lessons $0.57</td></tr>
+    <tr><td>QAQC</td><td>Behaviour pass (0 real, 1 docs minor F185 to later L2), security pass (0 findings)</td></tr>
+    <tr><td>Thread</td><td>25 items: 1 developer decision (accepted), 3 lessons, 2 later items (L1, L2)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk for the nice-0 gate (run in 14 min), 1 restart note (no answer needed)</td></tr>
+    <tr><td>Chain 1.6.0 to 1.6.3</td><td>4 releases, $181.08 ($69.28, $45.63, $32.79, $33.38), about 11 h</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.6.3 fixed the one real failure of 1.6.2 (F184): two claude stand-ins could hold the shared plan lock at once, so a step was taken twice or lost. The lock is now one token moved only by rename, so a stale takeover moves exactly the lock it judged dead. Both aspects passed; 1.6.3 achieves 1.6.0 to 1.6.3, tagged v1.6.3 and pushed. Nothing the owner sees changed in this patch; the 1.6.x owner-test runner loads at the owner's restart.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>2 tasks, planned once, no dependencies, none added, done in 43 minutes.</li>
+    <li>The lock holds: race case 40 of 40 in an agent session and 10 of 10 at nice 0, holder killed 50 of 50, a mutant without the fix still loses steps.</li>
+    <li>Whole npm test 3 of 3 at normal priority: 662 tests, 0 fail, 0 stand-ins left.</li>
+    <li>The owner's nice-0 gate took 14 minutes (about 3 h of waiting in 1.6.2): QAQC asked for it first.</li>
+    <li>Security: 16 changed files and 4 video packs, 0 names; changed tests proven off live data in a sandbox.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Four releases for one feature</td><td>1.6.0 failed both aspects, 1.6.1 both, 1.6.2 behaviour</td><td>$181.08 and about 11 h, against $69.28 for 1.6.0</td><td>Sandbox walls, a fragile stand-in lock and a late answer each cost one patch</td></tr>
+    <tr><td>Same flaky test area</td><td>4 releases (F164, F171, F178, F184)</td><td>one patch each in 1.6.x</td><td>The grading test and its shared stand-in plan; ended by this patch's lock</td></tr>
+    <tr><td>Product Knowledge job</td><td>1 run</td><td>$13.60, 41% of the release</td><td>It wrote up the whole 1.6.0 to 1.6.3 chain at once</td></tr>
+    <tr><td>One error line for two waits</td><td>1 docs minor (F185)</td><td>no rework, later L2</td><td>The Stale lock row quoted only the parse-wait line; a lock wait ends 'could not lock &lt;plan&gt;'; the docs copied the row</td></tr>
+  </table>
+
+  <h2>How each is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona</th><th>New line</th></tr>
+    <tr><td>Lock race (F184)</td><td>Developer (+1, 2 sharpened)</td><td>A cross-process lock with stale takeover passes one token by rename only; each error line a doc names is checked against every throw on that path</td></tr>
+    <tr><td>Lock race, error line</td><td>Product owner (+2)</td><td>A "one at a time" row says "in every interleaving" and names the stale takeover; a row quoting an error line gives one line per path, copied from the code</td></tr>
+    <tr><td>Waiting on the gate</td><td>QAQC (+2)</td><td>Ask for the owner gate first and run the long loop beside it; prove "tests reach no live data" with a sandbox, not a grep</td></tr>
+    <tr><td>Error line, split</td><td>Task manager (+2)</td><td>How to split a one-file lock patch; grep the code for each quoted error line at tasking and ask when one line covers two paths</td></tr>
+  </table>
+  <p>Still not fixed: later L1 (an owner-test timing case can read 14996 ms under heavy load) and L2 (the docs/config.html lock-wait line).</p>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: no change during the build (rows H1, H2, DOC, V1, O1).</li>
+    <li>Product Knowledge: now describes the whole owner-test runner (What 1.6.x added, the two walls, limits, 662 tests) and the restart that is due.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>The owner restarts orch to load 1.6.x (and 1.5.0 if not loaded), then turns the runner on in home Settings > Owner-test runner when wanted.</li>
+    <li>Then 1.7.0: QAQC modes and the status file.</li>
+  </ul>
+</main>
+</body>
+</html>

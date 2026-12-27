@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="modes.html">Modes</a><a href="quick.html">Quick</a><a href="status.html" class="on">Status</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Status</h1>
+  <p class="sub">1.7.0 QAQC modes and a status file · S1-S8 the status file and jo status, N1-N5 what needs the owner and when orch rings them.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Status" src="assets/status.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The status file line by line, jo status with orch up and down, the JSON, and the five things that ring the owner.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>The engine writes ORCH_HOME/status.md and status.json within 10 s of any change and of its start; whole files, mode 0600.</td></tr>
+      <tr><td>S2</td><td>status.md has exactly the format below, "Needs you: N" first.</td></tr>
+      <tr><td>S3</td><td>Each project's header, Last line and need lines say exactly what the tables say.</td></tr>
+      <tr><td>S4</td><td>At most 40 lines and 4096 bytes; what is cut first; the count on line 1 is never cut.</td></tr>
+      <tr><td>S5</td><td>jo status prints an engine line and the file: orch up, down, no file, old engine; --detail keeps today's output.</td></tr>
+      <tr><td>S6</td><td>jo status --json and status.json: the fields.</td></tr>
+      <tr><td>S7</td><td>Who reads it, the route, what the files never hold.</td></tr>
+      <tr><td>S8</td><td>Home, paused, off, setting-up, disabled and archived projects.</td></tr>
+      <tr><td>N1</td><td>One list of what needs the owner: forms, talks, R&amp;D messages, restart due, stopped releases.</td></tr>
+      <tr><td>N2</td><td>The bell rings for exactly those, never for started, shipped, patched or dropped releases.</td></tr>
+      <tr><td>N3</td><td>Restart due: an operation marked restart, until the engine has restarted.</td></tr>
+      <tr><td>N4</td><td>The lead's release lines go to the release thread; the Lead room counts unread only for what needs the owner.</td></tr>
+      <tr><td>N5</td><td>The page's amber count is the same number as the status's need lines for that project.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S1 The files</h2>
+  <table>
+    <thead><tr><th>What</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>Files</td><td>ORCH_HOME/status.md (text, S2) and ORCH_HOME/status.json (fields, S6). One pair for all of orch, every project in it.</td></tr>
+      <tr><td>Writer</td><td>Only the engine (lib/status.mjs), no agent run</td></tr>
+      <tr><td>When</td><td>Within 10 s of any change in any scope (an accepted command, an agent starting or ending, a stage change, a question asked or answered, a talk opened or closed, an R&amp;D message stored or decided, an operation done) and within 10 s of the engine's start</td></tr>
+      <tr><td>Nothing changed</td><td>Not rewritten (the written time is when the content last changed)</td></tr>
+      <tr><td>How</td><td>Whole files: a reader at any moment sees the old or the new file, never part of one</td></tr>
+      <tr><td>Mode</td><td>0600 (owner only), also when the file existed with other rights</td></tr>
+      <tr><td>Engine stops</td><td>The files stay as last written; jo status says how old they are (S5)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S2 status.md, the format</h2>
+  <pre>Needs you: 4
+orch 1.7.0 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
+
+Alpha · running 1.8.0 build · 3 agents · Normal
+  Last: 1.7.2 shipped 17:20
+  - Q12 form: 3 decisions before 1.9.0 (since 17:50)
+  - RM3 R&amp;D message to Beta: Check the 1.1 numbers against the tests (since 17:55)
+
+Beta · paused · 1.2.0 qaqc · 2 agents wait to resume · Full
+  Last: 1.1.1 patched 16:02 · 2 real failures · opened 1.1.2
+  - O1 restart due: Restart orch to load 1.1.1 (since 15:40)
+
+Gamma · running 0.6.0 build · stopped · Quick
+  Last: 0.5.0 shipped 26 Dec 11:02
+  - 0.6.0 stopped: the test command failed 3 times (since 17:30)
+
+Delta · running 2.3.0 planning · 1 agent · Normal
+  Last: 2.2.0 shipped 26 Dec 09:12
+
+Idle: Epsilon (1.0.3 shipped 20 Dec), Zeta (none yet)</pre>
+  <table>
+    <thead><tr><th>Line</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>Needs you: N</code>, N = every N1 item in every scope (0 when nothing waits). Always the first line, never cut.</td></tr>
+      <tr><td>2</td><td><code>orch &lt;version&gt; · written HH:MM:SS on D Mon YYYY · jo status --json for fields</code> (the engine's version from package.json, local 24-hour time)</td></tr>
+      <tr><td>Blocks</td><td>One blank line, then one block per project that needs the owner or has an open release; then one Idle line for the rest.</td></tr>
+      <tr><td>Order</td><td>Home block first (only with needs), then projects with needs, then projects with an open release, each group in home order (starred first, then the rest, as the switcher)</td></tr>
+      <tr><td>Times</td><td>HH:MM today, "26 Dec 11:02" before today, 24-hour whatever the locale</td></tr>
+      <tr><td>Line length</td><td>Each line at most 120 characters; longer texts end in "..."; line breaks and control characters in titles become spaces</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S3 What each line says</h2>
+  <table>
+    <thead><tr><th>Project state</th><th>Header line</th></tr></thead>
+    <tbody>
+      <tr><td>An open release, running</td><td><code>Alpha · running 1.8.0 build · 3 agents · Normal</code> (agents = the running count of the page: live sessions plus room waiters; the release's mode word)</td></tr>
+      <tr><td>Open release, no agent at the moment</td><td><code>Alpha · running 1.8.0 qaqc · 0 agents · Full</code></td></tr>
+      <tr><td>Quick release stopped</td><td><code>Gamma · running 0.6.0 build · stopped · Quick</code></td></tr>
+      <tr><td>Paused</td><td><code>Beta · paused · 1.2.0 qaqc · 2 agents wait to resume · Full</code> (no open release: <code>Beta · paused</code>)</td></tr>
+      <tr><td>Off (engine not started for it)</td><td><code>Beta · off · 1.2.0 qaqc · Full</code> or <code>Beta · off</code></td></tr>
+      <tr><td>Setup open</td><td><code>Eta · setting up</code></td></tr>
+      <tr><td>No open release, needs only</td><td><code>Alpha · idle</code></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>Last release ended</th><th>Last line</th></tr></thead>
+    <tbody>
+      <tr><td>Achieved</td><td><code>  Last: 1.7.2 shipped 17:20</code> (ship false or commit false: "achieved" instead of "shipped")</td></tr>
+      <tr><td>Patched</td><td><code>  Last: 1.1.1 patched 16:02 · 2 real failures · opened 1.1.2</code> (owner bug: "· owner bug · opened 1.1.2")</td></tr>
+      <tr><td>Dropped</td><td><code>  Last: 1.1.0 dropped 15:10</code></td></tr>
+      <tr><td>None yet</td><td><code>  Last: none yet</code></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>Need (N1)</th><th>Need line</th></tr></thead>
+    <tbody>
+      <tr><td>Form</td><td><code>  - Q12 form: &lt;form title&gt; (since 17:50)</code></td></tr>
+      <tr><td>Talk</td><td><code>  - A512 talk: &lt;talk topic&gt; (since 17:58)</code> (no topic: "Developer A512 waits in the Lead room")</td></tr>
+      <tr><td>R&amp;D message</td><td><code>  - RM3 R&amp;D message to Beta: &lt;first 60 characters of the text&gt; (since 17:55)</code></td></tr>
+      <tr><td>Restart due</td><td><code>  - O1 restart due: Restart orch to load 1.1.1 (since 15:40)</code> (since = when the operation was done)</td></tr>
+      <tr><td>Stopped release</td><td><code>  - 0.6.0 stopped: the test command failed 3 times (since 17:30)</code> or "... stopped: no test command"</td></tr>
+    </tbody>
+  </table>
+  <p>Need lines are oldest first within a project.</p>
+
+  <h2>S4 Caps</h2>
+  <p>At most 40 lines and 4096 bytes (UTF-8), counted on the whole file. When the full text is over either, cut in this order until it fits:</p>
+  <table>
+    <thead><tr><th>Step</th><th>Cut</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>The Last lines of projects with no needs</td></tr>
+      <tr><td>2</td><td>The Idle line becomes <code>Idle: 6 projects</code></td></tr>
+      <tr><td>3</td><td>Projects with an open release and no needs become one line <code>Running: Delta 2.3.0 planning, Gamma 0.6.0 build</code> (cut with "..." at 120)</td></tr>
+      <tr><td>4</td><td>Need lines from the bottom; the last line becomes <code>... 6 more items: jo status --json</code></td></tr>
+    </tbody>
+  </table>
+  <p>Line 1 always counts every item. status.json is never cut (S6); "cut" in it says how many lines the text lost.</p>
+
+  <h2>S5 jo status</h2>
+  <table>
+    <thead><tr><th>Case</th><th>Prints</th><th>Exit</th></tr></thead>
+    <tbody>
+      <tr><td>orch running</td><td><code>orch 1.7.0 running · pid 4242 · up 2 h 10 min</code>, then the status text from the engine (GET /api/status)</td><td>0</td></tr>
+      <tr><td>orch not running, file there</td><td><code>orch is not running · status written 18:04 on 27 Dec (2 h 5 min ago)</code>, then ORCH_HOME/status.md as it is</td><td>0</td></tr>
+      <tr><td>orch not running, no file</td><td><code>orch is not running and has written no status yet.</code></td><td>1</td></tr>
+      <tr><td>orch running an older lib/ with no status route</td><td>Today's output (as --detail), then <code>Restart orch to get the status file.</code></td><td>0</td></tr>
+      <tr><td><code>jo status --detail</code></td><td>Today's output, unchanged (the project's engine: pid, heartbeat, releases, active agents, room, questions, escalations; without a project the project list)</td><td>as today</td></tr>
+    </tbody>
+  </table>
+  <p>"Not running" means the engine did not answer within 2 s. jo finds ORCH_HOME as it does today (ORCH_HOME, else ~/.orch). No agent run, no token needed for the down case.</p>
+
+  <h2>S6 jo status --json and status.json</h2>
+  <pre>{
+  "engine": { "running": true, "version": "1.7.0", "pid": 4242, "startedAt": "2026-12-27T15:54:00.000Z" },
+  "written": "2026-12-27T18:04:12.000Z",
+  "needs": 3,
+  "cut": 0,
+  "home": { "needs": [] },
+  "projects": [
+    { "id": "alpha", "name": "Alpha", "state": "running", "mode": "normal",
+      "release": { "version": "1.8.0", "stage": "build", "mode": "normal", "agents": 3, "stopped": null },
+      "last": { "version": "1.7.2", "result": "shipped", "at": "2026-12-27T17:20:00.000Z", "line": "1.7.2 shipped 17:20" },
+      "needs": [ { "id": "Q12", "kind": "form", "text": "3 decisions before 1.9.0", "since": "2026-12-27T17:50:00.000Z", "release": "1.9.0" } ] }
+  ]
+}</pre>
+  <table>
+    <thead><tr><th>Field</th><th>Values</th></tr></thead>
+    <tbody>
+      <tr><td>engine</td><td>Only in jo status --json (status.json has no engine part). Down: <code>{ "running": false }</code> and the file's fields; no file: <code>{ "engine": { "running": false }, "written": null }</code>, exit 1</td></tr>
+      <tr><td>projects[].state</td><td>running, paused, off, setup, idle (disabled and archived are left out)</td></tr>
+      <tr><td>projects[].mode</td><td>The project default (quick, normal, full)</td></tr>
+      <tr><td>release</td><td>null when none open; stopped null or { at, why, tries }</td></tr>
+      <tr><td>last.result</td><td>shipped, achieved, patched, dropped; last null when none</td></tr>
+      <tr><td>needs[].kind</td><td>form, talk, rd, restart, stopped</td></tr>
+      <tr><td>Texts</td><td>At most 200 characters each; every project, idle ones too; never cut</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S7 Who reads it, and what it never holds</h2>
+  <table>
+    <thead><tr><th>Who</th><th>jo status</th></tr></thead>
+    <tbody>
+      <tr><td>The owner, the main orch, the Main agent, every project agent, R&amp;D and Setup sessions</td><td>Allowed (read only, the same rule as reading the page's own data today)</td></tr>
+      <tr><td>GET /api/status on the root URL</td><td>Same answer for every sender the root URL accepts today; a project URL /p/&lt;id&gt;/api/status answers 404 (the status is orch-wide)</td></tr>
+      <tr><td>A run of the owner-test runner</td><td>Cannot read it (ORCH_HOME is outside the run, 1.6.0 wall); no change</td></tr>
+    </tbody>
+  </table>
+  <p>The files never hold a token, a path, an address, message bodies or file names: only project names and ids, versions, stages, counts, ids, form titles, talk topics, the first 60 characters of an R&amp;D message, operation titles.</p>
+
+  <h2>S8 Scopes and project kinds</h2>
+  <table>
+    <thead><tr><th>Kind</th><th>In the status</th></tr></thead>
+    <tbody>
+      <tr><td>Home (Main agent talks, home forms)</td><td>A "Home" block first, only with needs: <code>Home</code> then need lines</td></tr>
+      <tr><td>Enabled project</td><td>As S2-S3</td></tr>
+      <tr><td>Disabled or archived project</td><td>Left out, its needs too</td></tr>
+      <tr><td>No projects at all</td><td>Lines 1 and 2, then <code>No projects yet.</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>N1 What needs the owner</h2>
+  <table>
+    <thead><tr><th>Kind</th><th>Id</th><th>Needs the owner while</th></tr></thead>
+    <tbody>
+      <tr><td>form</td><td>Q&lt;n&gt;</td><td>A question to the owner is open (not answered, not withdrawn)</td></tr>
+      <tr><td>talk</td><td>A&lt;n&gt;</td><td>An agent waits for the owner in a room (talk open, agent waiting)</td></tr>
+      <tr><td>rd</td><td>RM&lt;n&gt;</td><td>An R&amp;D message waits for Approve or Reject</td></tr>
+      <tr><td>restart</td><td>O&lt;n&gt;</td><td>N3</td></tr>
+      <tr><td>stopped</td><td>&lt;version&gt;</td><td>A Quick release is stopped (Q6)</td></tr>
+    </tbody>
+  </table>
+  <p>One helper per scope gives this list (needsOf in lib/status.mjs); the status, the bell, the page's count and home /api/state <code>projects[].needs</code> all read it. Escalations stay with the main orch, as today; they are not owner needs.</p>
+
+  <h2>N2 The bell</h2>
+  <table>
+    <thead><tr><th>Event</th><th>Bell</th></tr></thead>
+    <tbody>
+      <tr><td>A form or a talk waiting</td><td>As today: at once, then every bellEveryMin (60), not within 5 min of the owner's last message in that talk</td></tr>
+      <tr><td>An R&amp;D message waiting (new)</td><td>At once, then every bellEveryMin while it waits</td></tr>
+      <tr><td>Restart due (new)</td><td>At once, then every bellEveryMin until the restart</td></tr>
+      <tr><td>A Quick release stopped (new)</td><td>At once, then every bellEveryMin while stopped</td></tr>
+      <tr><td>A release started, achieved, shipped, patched or dropped; an agent started or done; a later item; a thumbs-up</td><td>Never</td></tr>
+    </tbody>
+  </table>
+  <p>$BELL_TEXT holds the need lines of what rang (S3 form, as data). The settings bell, bellEveryMin and bellCmd and JO_BELL_CMD work as today.</p>
+
+  <h2>N3 Restart due</h2>
+  <table>
+    <thead><tr><th>What</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>Marking</td><td>The task manager adds <code>"restart": true</code> to the operation in jo ops plan (the "Restart due" pattern: a release that changes lib/ in orch, or any service the project runs that must restart). Not true or false: <code>operation 1: restart is true or false</code>.</td></tr>
+      <tr><td>Due</td><td>Once that operation is done, and while the engine running now started before it was done</td></tr>
+      <tr><td>Cleared</td><td>At the next engine start (the new process started after the operation); no command needed</td></tr>
+      <tr><td>Text</td><td>The operation's title: <code>O1 restart due: Restart orch to load 1.7.0</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>N4 The Lead room</h2>
+  <table>
+    <thead><tr><th>Lead line</th><th>Goes to</th><th>Unread, bell</th></tr></thead>
+    <tbody>
+      <tr><td>Release opened, started, deployed, achieved ("try it"), shipped, patched ("needs a patch, opened 1.8.1"), the story video post</td><td>The release thread only (and the status Last line)</td><td>None</td></tr>
+      <tr><td>A Quick release stopped (Q6)</td><td>The Lead room</td><td>Unread and bell</td></tr>
+      <tr><td>The thumbs-up on the owner's feature or bug</td><td>The Lead room (as today)</td><td>None (as today)</td></tr>
+      <tr><td>Forms, talks, R&amp;D message cards</td><td>As today</td><td>As today</td></tr>
+    </tbody>
+  </table>
+
+  <h2>N5 The same count on the page</h2>
+  <p>The amber badge count (sidebar logo, phone top bar, switcher rows, home cards) is the number of N1 items of that project: today's forms, talks and R&amp;D messages plus restart due and a stopped release. The home summary field waiting becomes that number; on an older lib/ the page keeps today's count.</p>
+</main>
+</body>
+</html>

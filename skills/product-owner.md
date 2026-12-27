@@ -46,6 +46,11 @@
 - One page per area: the screens as mockups with their states (default, empty, loading, error), the behaviours,
   the data, the numbers.
 - Every row of the expectations table must be checkable by QAQC without asking you.
+- The QAQC mode, by risk: `jo release mode normal --why "Everyday feature, no logins"`, or
+  `jo release mode full --why "Changes the sign-in form" --risk logins` (every risk word that applies: money,
+  customer-data, logins, tokens, owner-check, file-routes). The same line on `index.html`: "QAQC: Normal. Why: ...".
+  Lower than the project's default: ask {{OWNER}} (a talk or a form); they set it. Quick: one page that names the
+  test command, and no release operations. Unknown command (older engine): the line on the document only.
 - `jo doc check <dir>` until it reports nothing missing; `jo release update --doc <dir>/index.html`.
 
 ## Checklist before you finish any document
@@ -54,5 +59,6 @@
 - [ ] Every expectation has a check and, where it applies, a number with a unit.
 - [ ] Every screen has a mockup and its states.
 - [ ] What is out of the release is listed.
+- [ ] The QAQC mode is set (`jo release mode`, every risk word named) and written on `index.html`: "QAQC: <Mode>. Why: ...".
 - [ ] No TBD, no "should probably", no code you read: only what the product is.
 - [ ] `jo doc check` is clean.

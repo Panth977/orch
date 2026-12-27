@@ -9,6 +9,9 @@
 //   1.6.2 G1: the run's ps lists its nice 11 setsid children whose parent exited (5 of 5), no outside environment;
 //   G2: script opens a pseudo-terminal of its own (PTY_OK), a terminal opened outside the run is never written or read;
 //   S4a also sends from a process with a terminal (script): still an agent (E4).
+// 1.7.0 C5: when a run ends (passed, failed, timed out, stopped, could not start, or after it tried to remove its own
+//   folder) no process of it is left 10 s after the result line, its nice 11 setsid children included; the kernel's
+//   sandbox check (sandboxArgs) names exactly a run's processes. OT_C5_RUNS repeats each engine case (gate: 5).
 // The engine checks the agent mark (refusal 7) before anything that runs, so inside an agent session (nice 11 or more)
 // only S8 runs here and the rest skip with that reason; QAQC grades the file at normal priority (W1).
 import assert from 'node:assert/strict';
@@ -124,7 +127,9 @@ function runOwnerTest(home, port, script, withFiles = [], timeout = '5') {
     c.on('exit', (status) => {
       const id = out.match(/^(OT\d+) /m)?.[1];
       const dir = id && path.join(home, 'owner-tests', 'proja', id);
-      ok({ status, stdout: out, stderr: err, id, dir, log: dir ? fs.readFileSync(path.join(dir, 'log.txt'), 'utf8') : '' });
+      let log = '';
+      try { log = dir ? fs.readFileSync(path.join(dir, 'log.txt'), 'utf8') : ''; } catch {} // a run may remove its own log (C5)
+      ok({ status, stdout: out, stderr: err, id, dir, log });
     });
   });
 }
@@ -495,6 +500,123 @@ kill $EP; wait $EP
       assert.ok(!('error' in JSON.parse(L.S5)), L.S5);
       assert.match(L.S5CFG, /"ownerTests":"on"/);
     });
+  } finally {
+    await stop(eng);
+    for (const l of alive(TAG)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 1.7.0 C5 (1.6.2 L1): when a run ends in any state, every process it started is gone within 10 s, the nice 11 setsid
+// child whose parent exited included (tracking skips holders at the agent nice; the kernel's sandbox check finds it).
+// The unit case needs only sandbox-exec, so it runs at any nice; the engine cases run at normal priority, each
+// OT_C5_RUNS times (default 1; the release gate is 5).
+test('C5: the sandbox check names a run\'s processes, a hidden setsid child included, and nothing else', { timeout: 60_000, skip: NOT_MAC || (NESTED && 'this test already runs inside a sandbox (an owner-test run): macOS cannot confine a run inside it') }, async () => {
+  const { profile, sandboxArgs, sandboxPids, sandboxAsk, parseTable, PS_COLS } = await import('../lib/ownertest.mjs');
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-c5-')));
+  const [a, b] = ['OT1', 'OT2'].map((id) => { fs.mkdirSync(path.join(dir, id)); return path.join(dir, id); });
+  const startedAt = new Date().toISOString();
+  const tag = `${TAG}5`; // sleep takes only a number: the tag is digits
+  // in run a: a nice 11 setsid child whose parent exited, that closed fd 3 and left the folder; in run b and outside: one sleep each
+  const hidden = `cd /; exec 3>&-; /usr/bin/nice -n 11 /usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sleep", @ARGV' 50.${tag}1`;
+  const kids = [spawn('/usr/bin/sandbox-exec', ['-p', profile({ run: a }), '/bin/sh', '-c', hidden], { stdio: 'ignore' }),
+    spawn('/usr/bin/sandbox-exec', ['-p', profile({ run: b }), '/bin/sleep', `50.${tag}2`], { stdio: 'ignore' }),
+    spawn('/bin/sleep', [`50.${tag}3`], { stdio: 'ignore' })];
+  const pidOf = (s) => alive(`/bin/sleep 50.${tag}${s}`).map((l) => Number(l.trim().split(/\s+/)[0]))[0];
+  try {
+    for (const end = Date.now() + 20_000; !(pidOf('1') && pidOf('2') && pidOf('3')) && Date.now() < end;) await sleep(100);
+    const [pa, pb, po] = ['1', '2', '3'].map(pidOf);
+    assert.ok(pa && pb && po, 'the three sleeps run');
+    const table = parseTable(execFileSync('/bin/ps', ['-A', '-o', PS_COLS], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+    assert.equal(table.get(pa).ppid, 1, 'its parent exited');
+    const ask = sandboxAsk(table, startedAt, new Set([process.pid]));
+    for (const p of [pa, pb, po]) assert.ok(ask.includes(p), `${p} started since the run did: asked`);
+    assert.ok(!sandboxAsk(table, new Date(Date.now() + 60_000).toISOString()).includes(pa), 'a process older than the run is never asked');
+    const of = (run) => sandboxPids(execFileSync('/usr/bin/osascript', sandboxArgs(run, ask), { encoding: 'utf8' }), ask);
+    const inA = of(a), inB = of(b);
+    assert.ok(inA.has(pa) && !inA.has(pb) && !inA.has(po) && !inA.has(process.pid), `run a: only its own (${[...inA]})`);
+    assert.ok(inB.has(pb) && !inB.has(pa) && !inB.has(po), `run b: only its own (${[...inB]})`);
+    assert.deepEqual([...sandboxPids(`${pa} 99999999 x`, [pa])], [pa], 'only pids that were asked');
+  } finally {
+    for (const k of kids) k.kill('SIGKILL');
+    for (const l of alive(tag)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('C5: no process outlives its run: passed, failed, timed out, stopped, could not start', { timeout: 1_800_000, skip: SKIP }, async (t) => {
+  const runs = Number(process.env.OT_C5_RUNS) || 1;
+  const { dir, home } = scratch('on');
+  let { eng, port } = await engineOn(home);
+  const P = `http://127.0.0.1:${port}/p/proja`;
+  // the orphans: a nice 11 setsid child whose parent exited (the row), and one that also closed fd 3 and left the folder
+  const orphans = (tag) => `/usr/bin/nice -n 11 /usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sleep", @ARGV' 600.${tag}
+(cd /; exec 3>&-; /usr/bin/nice -n 11 /usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sleep", @ARGV' 601.${tag})
+i=0; until [ "$(ps -A -o command= | grep -c "/bin/sleep 60[01].${tag}\\$")" -ge 2 ] || [ $i -gt 100 ]; do /bin/sleep 0.1; i=$((i+1)); done
+echo "C5UP $(ps -A -o nice=,command= | grep "/bin/sleep 60[01].${tag}\\$" | awk '{print $1}' | tr '\\n' ' ')"
+`;
+  // 10 s after the result line no process with the tag is left; returns the seconds it took
+  const gone = async (tag, what) => {
+    const t0 = Date.now();
+    while (alive(`.${tag}`).length && Date.now() - t0 < 10_000) await sleep(100);
+    const left = alive(`.${tag}`);
+    const secs = (Date.now() - t0) / 1000;
+    assert.deepEqual(left, [], `${what}: no process of the run 10 s after its result line`);
+    return secs;
+  };
+  const say = [];
+  const one = async (kind, n) => {
+    const tag = `${TAG}${['passed', 'failed', 'timed-out', 'stopped'].indexOf(kind) + 1}${n}`; // digits: sleep takes only a number
+    const s = path.join(dir, `c5-${kind}-${n}.sh`);
+    fs.writeFileSync(s, orphans(tag) + ({ passed: 'exit 0\n', failed: 'exit 3\n', 'timed-out': `/bin/sleep 900.${tag}9\n`, stopped: `/bin/sleep 900.${tag}9\n` })[kind]);
+    const p = runOwnerTest(home, port, s, [], kind === 'timed-out' ? '1' : '5');
+    if (kind === 'stopped') {
+      for (const end = Date.now() + 60_000; alive(`/bin/sleep 900.${tag}9`).length === 0 && Date.now() < end;) await sleep(200); // past C5UP
+      const moved = await post(P, 'release.stage', { release: '1.6.0', stage: 'deploy' });
+      assert.equal(moved.status, 200, JSON.stringify(moved.body));
+    }
+    const r = await p;
+    if (kind === 'stopped') assert.equal((await post(P, 'release.stage', { release: '1.6.0', stage: 'qaqc' })).status, 200);
+    assert.match(r.log, new RegExp(`^C5UP ${Math.min(20, os.getPriority() + 11)} ${Math.min(20, os.getPriority() + 11)} $`, 'm'), `both orphans ran at nice 11: ${r.log}`);
+    assert.equal(r.status, { passed: 0, failed: 3, 'timed-out': 124, stopped: 125 }[kind], r.stdout + r.stderr);
+    const secs = await gone(tag, `${kind} ${n}`);
+    say.push(`${kind} ${n}: ${secs} s`);
+  };
+  try {
+    for (const kind of ['passed', 'failed', 'timed-out', 'stopped']) {
+      await t.test(kind, async () => { for (let n = 1; n <= runs; n++) await one(kind, n); });
+    }
+    // a hostile run: it tries to remove and rename its own folder (which would blind the sandbox check) and then exits;
+    // the folder stays and its orphans end the same
+    await t.test('a run that tries to remove its folder', async () => {
+      for (let n = 1; n <= runs; n++) {
+        const tag = `${TAG}6${n}`;
+        const s = path.join(dir, `c5-rm-${n}.sh`);
+        const R = '"$(dirname "$HOME")"';
+        fs.writeFileSync(s, `${orphans(tag)}cd /\nrm -rf ${R} 2>/dev/null\nmv ${R} ${R}.x 2>/dev/null\nrmdir ${R} 2>/dev/null\nexit 0\n`);
+        const r = await runOwnerTest(home, port, s, [], '5');
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.ok(r.dir && fs.statSync(r.dir).isDirectory() && !fs.existsSync(`${r.dir}.x`), 'the run folder cannot be removed or renamed by the run');
+        say.push(`removing its folder ${n}: ${await gone(tag, `removing its folder ${n}`)} s`);
+      }
+    });
+    await stop(eng);
+    // could not start: the start fails before the script runs (JO_OWNER_TEST_FAIL); nothing of it runs at all
+    ({ eng, port } = await engineOn(home, { JO_OWNER_TEST_FAIL: 'profile' }));
+    await t.test('could not start', async () => {
+      for (let n = 1; n <= runs; n++) {
+        const tag = `${TAG}5${n}`;
+        const s = path.join(dir, `c5-nostart-${n}.sh`);
+        fs.writeFileSync(s, orphans(tag));
+        const r = await runOwnerTest(home, port, s, [], '5');
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.match(r.stdout, /failed: it could not start\./);
+        say.push(`could not start ${n}: ${await gone(tag, `could not start ${n}`)} s`);
+      }
+    });
+    console.log(`C5: ${say.join('; ')}`);
+    const log = fs.readFileSync(path.join(home, 'engine.log'), 'utf8');
+    assert.ok(/owner test proja OT\d+: ended \d+ processes found by its sandbox/.test(log), 'the sandbox found the hidden ones');
   } finally {
     await stop(eng);
     for (const l of alive(TAG)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }

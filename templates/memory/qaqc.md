@@ -61,6 +61,11 @@ bug QAQC missed (the check that would have caught it) or a failure of yours was 
 
 - Owner-only tests: jo owner-test run first; the room only when it is refused (1.6.0).
 
+## Modes
+
+- A Normal release has only the behaviour agent: it still reports any security problem it meets, kind security
+  (real). Full has both aspects; Quick has none. Grading as 1.5.0 in every mode (orch 1.7.0).
+
 ## Security checks that found real holes
 
 (One line per check that found a real hole: what to try, where, the failure id.)

@@ -73,7 +73,8 @@ switch (`${me.role}:${me.job}`) {
     jo('task', 'add', '--title', 'Core', '--paths', 'core/');
     jo('task', 'add', '--title', 'Shell', '--paths', 'shell/');
     jo('task', 'add', '--title', 'Hello', '--deps', 'T1,T2', '--paths', 'apps/');
-    jo('qaqc', 'plan', '--file', tmp([{ id: 'behaviour', title: 'Behaviour', why: 'every row, start time' }, { id: 'security', title: 'Security', why: 'who may run what' }]));
+    // The aspects of the release's QAQC mode (1.7.0 M9): Normal plans behaviour only, Full both.
+    jo('qaqc', 'plan', '--file', tmp([{ id: 'behaviour', title: 'Behaviour', why: 'every row, start time' }, ...(r.qaqcMode?.mode === 'normal' ? [] : [{ id: 'security', title: 'Security', why: 'who may run what' }])]));
     if (r.carried_ops?.length && !/never ran/.test(prompt)) finish('failed', 'the parent\'s operations were not handed over');
     jo('ops', 'plan', '--file', tmp([{ title: 'Update the cloud', what: `deploy-cloud ${r.id}`, verify: 'GET /health shows the version' }, { title: 'Rebuild the APK', what: 'build + upload to the bucket' }]));
     finish('done', '3 tasks');

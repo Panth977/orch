@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.7.0 QAQC modes and a status file</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="modes.html">Modes</a><a href="quick.html">Quick</a><a href="status.html">Status</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>1.7.0 QAQC modes and a status file</h1>
+  <p class="sub">Not every release needs the same checks: three QAQC modes by risk (Quick, Normal, Full). And a short status that orch writes itself, so the owner (or Claude for them) learns what runs, what shipped and what needs them with no agent run. orch calls the owner only when it needs them. Every project. Needs the owner's restart (lib/). This release's own mode: Full.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.7.0 overview" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Why 1.7.0 exists, the three modes, the status file, when orch rings the owner, and what happens at the restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Page</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>M Modes</td><td>Each project has a default QAQC mode (qaqcMode: quick, normal, full; default normal) and a test command (test). Each release has a mode the product owner sets with <code>jo release mode</code>; risky releases are always Full; lower than the default needs the owner; a patch keeps its release's mode. Normal plans one QAQC aspect (behaviour), Full both. Shown in jo show ("QAQC: Normal") and on the release page.</td><td>M1-M10</td><td><a href="modes.html">Modes</a></td><td>Gate</td></tr>
+      <tr><td>Q Quick</td><td>A Quick release: the product owner's short document, one task T1 built by one developer (no task manager job), the project's test command must pass before the build commit, no QAQC stage, no deploy stage, no story job. Three failed test runs stop the release for the owner.</td><td>Q1-Q9</td><td><a href="quick.html">Quick</a></td><td>Gate</td></tr>
+      <tr><td>S Status, N Needs you</td><td>The engine writes ORCH_HOME/status.md (and status.json) within 10 s of any change: at most 40 lines and 4 KB, first line "Needs you: N". <code>jo status</code> prints it, also with the engine down; <code>--json</code> gives fields. The bell rings and the Lead room counts unread only for what needs the owner; started, shipped and patched releases go only to the release thread and the status.</td><td>S1-S8, N1-N5</td><td><a href="status.html">Status</a></td><td>Gate</td></tr>
+      <tr><td>P Page, B Briefs</td><td>Project Settings &gt; QAQC (mode and test command), the mode chip and Change dialog in the release document head, the sidebar per mode, the stopped banner. The product owner, task manager, developer, QAQC and Setup Agent briefs follow the modes and work on the old lib/ until the restart.</td><td>P1-P6, B1-B6</td><td><a href="page-and-briefs.html">Page and briefs</a></td><td>Gate</td></tr>
+      <tr><td>C Carried</td><td>The 1.6.x later items: owner-test docs lines, /tmp in test/owner-files.test.mjs, the nice 11 setsid orphan, the G4 stopped-line floor, the FAKE_PLAN_WAIT_MS end lines.</td><td>C1-C6</td><td><a href="carried-and-ship.html">Carried and ship</a></td><td>Gate</td></tr>
+      <tr><td>T Build and ship</td><td>Tests with the stand-ins, version 1.7.0, docs, privacy, old-engine behaviour, the restart note.</td><td>T1, V1, DOC, PRIV, W1, O1</td><td><a href="carried-and-ship.html">Carried and ship</a></td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner (C105, 2026-12-25)</h2>
+  <pre>Plan two changes for the release after 1.4.0. They build on 1.4.0's rule that only real failures block a release.
+
+1. Three QAQC modes, chosen by risk, so not every project or release goes through the same checks:
+- Quick: side projects and tiny fixes. One agent, basic tests, no QAQC.
+- Normal: everyday features. One behaviour check after the build.
+- Full: anything with money, customer data or logins. Both the behaviour and the security check.
+
+2. A short status that orch writes itself, for me to read through Claude. It says what is running, what shipped
+or failed, and what needs me. Reading it should be cheap: no agent run and no long context to re-read. Orch should
+call me only when it really needs me.
+
+Why: I will mostly talk to Claude, and Claude will pass work to orch. So asking for a status or sending a message
+should be quick and cheap.
+
+Where you have a recommended option, take it. Ask me only if you really need me.</pre>
+  <p class="note">The shape (qaqcMode default normal, the owner sets it, the Setup Agent proposes it, a mode below the default needs the owner, a patch keeps its mode, "QAQC: Normal" in jo show; status.md within 10 s, 40 lines, 4 KB, "Needs you: N" first, jo status with --json and with the engine down) was set from C105 when the roadmap was planned and is recorded in knowledge/known-gaps.html. The owner said to take the recommended options: no question round for 1.7.0. The roadmap note names this release "1.7.0 (C105)"; the rule "only real failures block" is 1.5.0's.</p>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead><tr><th>Detail</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Test command</td><td>A new project setting <code>test</code> (text, no default). Quick needs it; the Setup Agent proposes it with the mode. orch's own is <code>npm test</code>.</td></tr>
+      <tr><td>Where the test runs</td><td>In the project's repository, after T1 is done and before the build commit, by the lead, with the agent mark (nice 11), 30 min limit, log kept up to 5 MB. A Quick release has only one developer, so nothing else changes the tree then.</td></tr>
+      <tr><td>A failing test</td><td>T1 goes back to its developer with the last 50 log lines; after the 3rd failure the release stops and needs the owner ("Try again" gives 3 more tries, or drop it).</td></tr>
+      <tr><td>Setting a release's mode</td><td>A new command <code>jo release mode &lt;quick|normal|full&gt; --why "..." [--risk ...]</code>, product owner or owner, until tasking starts. No mode set by the end of planning: the project default.</td></tr>
+      <tr><td>Risk words</td><td>money, customer-data, logins, tokens, owner-check, file-routes. Naming one makes the release Full and nobody can lower it (the owner neither).</td></tr>
+      <tr><td>Releases before 1.7.0</td><td>A release with no stored mode reads Full (that is how they were graded). Their patches keep Full. Projects with no qaqcMode read Normal: nothing migrates.</td></tr>
+      <tr><td>Quick and operations</td><td>A Quick release has no release operations and no deploy stage. A release that needs one (a restart, a migration, a server change) is Normal or Full.</td></tr>
+      <tr><td>Quick and the story</td><td>No story job and no lessons job in Quick; the knowledge stage stays.</td></tr>
+      <tr><td>Restart due</td><td>A release operation can be marked <code>restart: true</code>; once it is done the status and the bell say a restart is due until the engine has restarted.</td></tr>
+      <tr><td>The Lead room</td><td>The lead's started, achieved, patched and story lines go to the release thread only. The Lead room keeps the owner's own messages, forms, talks and R&amp;D messages.</td></tr>
+      <tr><td>jo status today</td><td>Today's project detail output moves to <code>jo status --detail</code>; <code>jo status</code> is the status file.</td></tr>
+      <tr><td>This release's own mode</td><td>Full: it changes the owner rule (who may set and lower a mode) and adds a route. It is graded by the old engine anyway (two aspects).</td></tr>
+      <tr><td>1.6.x later items</td><td>All ten carried, in six rows (C1-C6).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Expectations</h2>
+  <table>
+    <thead><tr><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>Project qaqcMode and test: set, read, refused with the exact texts; who may set each</td><td>M2, M3 cases on a scratch engine, real tokens over HTTP and jo</td><td>Gate</td></tr>
+      <tr><td>jo release mode: every refusal of M4 in order; stored shape M5; default at end of planning</td><td>One case per refusal; jo show and /api/state read back</td><td>Gate</td></tr>
+      <tr><td>Risk makes Full, never lowered; below the default needs the owner; a patch keeps its mode</td><td>M6, M7, M8 cases</td><td>Gate</td></tr>
+      <tr><td>Normal plans exactly behaviour, Full both, Quick none, each refusal text</td><td>M9 cases with jo qaqc plan</td><td>Gate</td></tr>
+      <tr><td>A Quick release goes planning, build, knowledge, achieved with one developer, the test command passing, no QAQC, no story</td><td>Q1-Q9 on a scratch engine with fake-claude and a stand-in test command</td><td>Gate</td></tr>
+      <tr><td>Three failed test runs stop the release; Try again and drop work</td><td>Q6, Q7</td><td>Gate</td></tr>
+      <tr><td>status.md and status.json within 10 s of a change; 40 lines, 4096 bytes; the exact format of S2</td><td>S1-S4 on a scratch engine: post a form, answer it, start and finish a release</td><td>Gate</td></tr>
+      <tr><td>jo status up, down, no file, --json, --detail</td><td>S5-S7 with the scratch engine running and stopped</td><td>Gate</td></tr>
+      <tr><td>Bell and Lead room unread only for what needs the owner</td><td>N1-N5 with JO_BELL_CMD writing to a file</td><td>Gate</td></tr>
+      <tr><td>Page: Settings &gt; QAQC, mode chip and dialog, sidebar per mode, stopped banner, old engine</td><td>test/page-qaqc-mode.test.mjs, P1-P6</td><td>Gate</td></tr>
+      <tr><td>Briefs follow the modes and work on the old lib/</td><td>B1-B6, W1 on a scratch engine from git archive 2aff03c</td><td>Gate</td></tr>
+      <tr><td>C1-C6 carried fixes</td><td>C rows</td><td>Gate</td></tr>
+      <tr><td>Whole npm test at normal priority on a clean archive of the build, 3 of 3</td><td>T1</td><td>Gate</td></tr>
+      <tr><td>jo status answers within 1 s with the engine up, 200 ms with it down</td><td>Time printed by the S5 case</td><td>Target</td></tr>
+      <tr><td>The status file is rewritten within 2 s of a change (gate is 10 s)</td><td>Times printed by the S1 case</td><td>Target</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Inner interfaces</h2>
+  <p>Each interface between tasks, who writes it first and who reads it. Field names are fixed by this table; the rest is the developers'.</p>
+  <table>
+    <thead><tr><th>Interface</th><th>Shape</th><th>Written by</th><th>Read by</th></tr></thead>
+    <tbody>
+      <tr><td>Project settings</td><td><code>qaqcMode</code>: "quick" | "normal" | "full" (absent = normal); <code>test</code>: text (absent = none). Two more PROJECT_KEYS (6).</td><td>lib/config.mjs, lib/home.mjs project.update, lib/commands.mjs setup.done</td><td>lib/flow.mjs, lib/lead.mjs, web/app.js, bin/jo.mjs</td></tr>
+      <tr><td>Release record</td><td><code>qaqcMode: { mode, why, risks: [], by: "product-owner" | "owner" | "default" | "parent", at }</code>; absent = Full. <code>stopped: { at, why, tries }</code> on a stopped Quick release; <code>tests: [{ n, exit, ms, at, log }]</code>.</td><td>lib/commands.mjs release.mode, lib/flow.mjs, lib/lead.mjs</td><td>jo show, /api/state, web/app.js, lib/status.mjs</td></tr>
+      <tr><td>One mode reader</td><td><code>modeOf(release, project)</code> in lib/flow.mjs: the release's mode, else Full for a release made before 1.7.0. <code>aspectsOf(mode)</code>: quick [], normal [behaviour], full [behaviour, security].</td><td>lib/flow.mjs</td><td>every reader above; the page has its own copy with the same rule</td></tr>
+      <tr><td>Operation flag</td><td><code>restart: true</code> on an entry of jo ops plan (optional, absent = false)</td><td>lib/commands.mjs ops.plan</td><td>lib/status.mjs (restart due), lib/bell.mjs</td></tr>
+      <tr><td>Status files</td><td>ORCH_HOME/status.md (S2 text) and ORCH_HOME/status.json (S6 fields), both mode 0600, written whole (a reader never sees half a file)</td><td>lib/status.mjs (new), started by lib/engine.mjs</td><td>bin/jo.mjs jo status</td></tr>
+      <tr><td>Status route</td><td><code>GET /api/status</code> (text) and <code>GET /api/status?json=1</code> on the root URL, the same as the files</td><td>lib/engine.mjs or lib/server.mjs</td><td>bin/jo.mjs</td></tr>
+      <tr><td>Needs list</td><td>One helper <code>needsOf(state)</code> per scope: [{ id, kind: "form" | "talk" | "rd" | "restart" | "stopped", text, since, release }]</td><td>lib/status.mjs</td><td>status files, lib/bell.mjs, home /api/state projects[].needs</td></tr>
+      <tr><td>Page flag</td><td><code>qaqcModes: true</code> at the top level of every /api/state (home and project) from the new lib/; absent = old engine (W1)</td><td>lib/server.mjs</td><td>web/app.js, web/settings.js</td></tr>
+    </tbody>
+  </table>
+
+  <h2>New files (full paths)</h2>
+  <table>
+    <thead><tr><th>File</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>lib/status.mjs</td><td>needsOf, the status text and fields, writing the two files</td></tr>
+      <tr><td>test/qaqc-mode.test.mjs</td><td>M rows</td></tr>
+      <tr><td>test/quick-release.test.mjs</td><td>Q rows</td></tr>
+      <tr><td>test/status-file.test.mjs</td><td>S rows and N1-N3</td></tr>
+      <tr><td>test/page-qaqc-mode.test.mjs</td><td>P rows</td></tr>
+      <tr><td>knowledge/releases/1.7.0/ (every page and assets/ file)</td><td>this document</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out of 1.7.0</h2>
+  <ul>
+    <li>Push notifications to a phone, a bell off macOS: still known gaps.</li>
+    <li>Choosing aspects by hand (a third aspect, performance): QAQC has the aspects of its mode only.</li>
+    <li>Changing a release's mode once tasking has started (drop it and start again, or raise it on the patch).</li>
+    <li>Detecting risk from the code: the product owner names the risk words; QAQC reports a missed risk as a real security failure.</li>
+    <li>A status on the page: the page already shows everything; status.md is for the terminal and Claude.</li>
+    <li>Sending from Claude: stays <code>jo chat "text" --kind feature|bug</code> and <code>jo answer Q12</code> from the owner's terminal, as today.</li>
+    <li>Known flaky tests under heavy load (setup-from N4-N6, the 1 s sender lookup, frame-limit F1, settings-routing:65 in agent sessions): not 1.7.0 failures unless one fails alone 3 of 3.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -72,7 +72,8 @@ When the last one ends, both read "Paused" ("No agent is running." in Settings &
 </table></div>
 
 <h2 id="settings">Per-project settings</h2>
-<p>Since 1.0.0 a project keeps only four settings of its own (<code>PROJECT_KEYS</code> in <code>lib/config.mjs</code>).
+<p>A project keeps six settings of its own (<code>PROJECT_KEYS</code> in <code>lib/config.mjs</code>: four since 1.0.0,
+<code>qaqcMode</code> and <code>test</code> since 1.7.0).
 Model, team size, voice, voice notes and the bell are set once for every project on home Settings
 (<code>/#/settings</code>, see <a href="config.html">Configuration</a>); a project's old values of those keys are
 dropped at the engine's first 1.0.0 start, and <code>jo project create|update</code> refuses their flags. Changes take
@@ -83,12 +84,32 @@ effect on the next tick. Unknown keys are refused.</p>
 <tr><td><code>commit</code></td><td>boolean</td><td>The lead commits each release (true).</td></tr>
 <tr><td><code>ship</code></td><td>text or false</td><td>Command run on an achieved release after the tag; false = tag only.</td></tr>
 <tr><td><code>knowledge</code></td><td>text</td><td>The Product Knowledge folder in the repository (<code>knowledge</code>).</td></tr>
+<tr><td><code>qaqcMode</code></td><td><code>quick</code>, <code>normal</code> or <code>full</code></td><td>The project's default QAQC mode (1.7.0; absent = <code>normal</code>), used by every release that leaves planning from then on. Quick: one developer, one task, the test command, no QAQC. Normal: the team, one QAQC aspect, behaviour. Full: behaviour and security. Only the owner sets it (page or their own terminal), or the Setup Agent at <code>jo setup done --qaqc-mode</code>; everyone else gets "Only the owner can set a project's QAQC mode, on the page or from their own terminal." Lower case only ("qaqcMode is quick, normal or full."); quick needs the test command ("Quick needs the project's test command: set it first (jo project update alpha --test "npm test")."); <code>--qaqc-mode ''</code> removes it (Normal again). See <a href="release-flow.html#modes">QAQC modes</a>.</td></tr>
+<tr><td><code>test</code></td><td>text</td><td>The project's test command (1.7.0; absent = none): one line, 1 to 500 characters, run with <code>/bin/sh -c</code> in the repository. Set like <code>ship</code> (the owner, the main orch, the Main agent; the Setup Agent at <code>jo setup done --test</code>). A Quick release runs it after T1; Normal and Full do not run it, they tell developers in their prompt ("The project's test command: npm test"). Removing it while the mode is quick: "Alpha's QAQC mode is Quick, which needs the test command: choose another mode first."</td></tr>
 </table></div>
-<p>The page shows them in two places: a project's own <b>Settings</b> (<code>/p/&lt;id&gt;/#/settings</code>: only
-these four, and the line "Model, team size, voice and bell are set for all projects in orch Settings." with a link to
-home Settings), and the project form on home (these four plus the project's own fields: name, repository, description,
-logo, colour, enabled). The CLI sets them with <code>--major</code>, <code>--ship</code>, <code>--commit</code> and
-<code>--knowledge</code>; the API with <code>project.update</code> and <code>settings: {...}</code>.</p>
+<p>The page shows them in two places: a project's own <b>Settings</b> (<code>/p/&lt;id&gt;/#/settings</code>), whose
+sections come in this order: <b>Engine</b>, <b>Major</b>, <b>QAQC</b>, <b>Commit</b>, <b>Ship</b>, <b>Knowledge</b>,
+then the line "Model, team size, voice and bell are set for all projects in orch Settings." with a link to home
+Settings; and the project form on home (these six, "QAQC mode" as a select Quick, Normal, Full with Normal first chosen
+and "Test command" beside Ship, plus the project's own fields: name, repository, description, logo, colour, enabled).
+The CLI sets them with <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code>,
+<code>--qaqc-mode</code> and <code>--test</code>; the API with <code>project.update</code> and <code>settings: {...}</code>
+(Settings &gt; QAQC sends only the changed keys of <code>{ qaqcMode, test }</code>).</p>
+<p id="qaqc-section"><b>Settings &gt; QAQC</b> (1.7.0) reads "How much checking a release gets. A release that touches
+money, customer data, logins, tokens, the owner check or file routes is always Full." and holds three mode cards (a
+radio group: one Tab stop, arrow keys move, at least 44 px high on a phone) and the test command field (placeholder
+"npm test"):</p>
+<div class="tbl"><table>
+<tr><th>Card</th><th>Line</th></tr>
+<tr><td>Quick</td><td>one developer, the test command, no QAQC (disabled with "Needs a test command" while the field is empty; typing a command enables it at once)</td></tr>
+<tr><td>Normal</td><td>the team, one QAQC check: behaviour</td></tr>
+<tr><td>Full</td><td>the team, two QAQC checks: behaviour and security</td></tr>
+</table></div>
+<p>Save is disabled until something changes, says "Saving..." while it sends, then the toast "QAQC saved"; a refusal
+shows the engine's text under the section and keeps the choices. With an engine before 1.7.0 every control is
+disabled and the section says "Restart orch to use QAQC modes."; offline "Needs orch to be running"; with the agent
+mark off the cards are disabled with "Restart orch at normal priority to change a QAQC mode." (the test command can
+still be saved).</p>
 
 <h2 id="page">The project page</h2>
 <p>Every project has its page at <code>/p/&lt;id&gt;/</code> (<code>web/app.js</code>): the sidebar with the project's
@@ -127,6 +148,34 @@ tree, and the selected view on the right.</p>
   reason), one grey line in its thread's dock ("1.0.1 was dropped at 18:04. No agent works on it."), and its agents as
   "stopped" ("Stopped: 1.0.1 was dropped"). It is not counted in "roadmap N of M", never the home card's or switcher's
   release, and its stopped agents add nothing to the badges.</li>
+  <li id="modes"><b>QAQC modes on the page</b> (1.7.0). The head of a release document view
+  (<code>#/r/&lt;v&gt;/doc</code>) shows the mode chip beside the stage: "QAQC: Quick" (grey), "QAQC: Normal",
+  "QAQC: Full · touches logins" (accent, the risk words after the dot), "QAQC: not set (default Normal)" in planning,
+  "QAQC: Full · before modes" for a release made before 1.7.0; its title says why and who set it. For a release that is
+  queued or in planning the owner gets a "Change" button: a dialog "QAQC mode for 1.8.0" (480 px, a sheet under
+  820 px) with the three cards, a Why of 1 to 300 characters, Cancel and Save; a risk word locks Quick and Normal
+  ("Touches logins: always Full"), no test command locks Quick. Saved: toast "1.8.0 QAQC: Quick".</li>
+  <li id="sidebar-modes"><b>The sidebar per mode</b> (1.7.0). Each v row of the Releases group shows the groups of its
+  mode:
+  <div class="tbl"><table>
+  <tr><th>Mode</th><th>Groups under the v row</th></tr>
+  <tr><td>Full, or made before 1.7.0</td><td>Release document, Thread, DEV, QAQC (behaviour, security), DEPLOY</td></tr>
+  <tr><td>Normal</td><td>Release document, Thread, DEV, QAQC with one row behaviour, DEPLOY</td></tr>
+  <tr><td>Quick</td><td>Release document, Thread, DEV (T1), TEST with one row "Test command" and its chip; no QAQC, no DEPLOY</td></tr>
+  </table></div>
+  The TEST chip reads "not yet", "running", "passed", "failed 2 of 3" or "stopped". The row opens
+  <code>#/r/&lt;v&gt;/test</code>: the command and one line per try ("Try 1 · exit 1 · 40 s · 17:02", its log as a
+  file chip), newest last; before any try "The test command runs when T1 is done."</li>
+  <li id="stopped"><b>The stopped banner</b> (1.7.0). A Quick release whose test command failed 3 times (or that has
+  no test command) stops for the owner. The top of <code>#/r/&lt;v&gt;/doc</code> and <code>#/r/&lt;v&gt;/test</code>
+  then shows "Stopped at 17:30: the test command failed 3 times." (or "Stopped at 17:30: Alpha has no test command."
+  with "Set one in Settings &gt; QAQC." as a link), "Look at the last log, fix it or let a developer try again.", and two
+  buttons: <b>Try again</b> (<code>jo release retry</code>: "Trying...", then the toast "0.6.0 goes on") and <b>Drop
+  release</b> (the 1.4.0 Drop dialog). Offline or with the agent mark off they are disabled ("Needs orch to be
+  running" / "Restart orch at normal priority to retry a stopped release.").</li>
+  <li>With an engine before 1.7.0 the page draws no chip, no Change, no TEST group, and Settings &gt; QAQC is disabled;
+  everything else is as before. The amber badge counts what needs the owner (forms, talks, R&amp;D messages, restart
+  due, stopped releases), the same number as the status file's need lines for that project.</li>
   <li><b>Steady views.</b> A view changes only where something changed: a new message adds its row, a video that
   plays keeps playing, the scroll position and a draft with its cursor stay. A view is drawn anew only when the owner
   opens another route.</li>
@@ -162,6 +211,12 @@ every decision:</p>
   <li><b>Versions</b>: finds the version the product has today and proposes the major (N1), so the first release continues it.</li>
   <li><b>Product Knowledge</b>: reads the code and writes what the product is today (<code>jo doc new</code> in the knowledge folder).</li>
   <li><b>Rules</b>: proposes the project brief and a <code>CLAUDE.md</code>, and a baseline commit with the owner's yes.</li>
+  <li><b>Test command and QAQC mode</b> (1.7.0): proposes the test command from the repository (<code>scripts.test</code>
+  in <code>package.json</code>, a Makefile <code>test</code> target, <code>tasks.test</code> in <code>deno.json</code>;
+  none: asks) and a mode (Normal; Full when the product has money, customer data or logins; Quick for a side project
+  with a fast test command), asks the owner and passes both with <code>jo setup done --qaqc-mode &lt;mode&gt; --test
+  "&lt;command&gt;"</code>. An engine before 1.7.0 refuses those flags: the Setup Agent finishes without them and tells
+  the owner to set both in Settings &gt; QAQC after the restart.</li>
 </ol>
 <p>It ends with <code>jo setup done --from &lt;x.y.z&gt; --summary "..."</code> when the project already has a version
 (the newest <code>vX.Y.Z</code> tag by number, else the <code>version</code> in <code>package.json</code>,
@@ -242,10 +297,12 @@ what every persona must know: the stack, build commands, a build lock, what neve
 <pre><code>~/.orch/
   config.json                 <span class="c">global settings (optional; see Configuration)</span>
   engine.pid  engine.log      <span class="c">the running engine, its log</span>
+  status.md  status.json      <span class="c">what orch is doing, written by the engine (jo status)</span>
   engine.out  doctor.out      <span class="c">stdout/stderr of the engine and the doctor</span>
   down                        <span class="c">present after `jo down`: the doctor leaves the engine down</span>
   tls/                        <span class="c">the engine's own certificate (cert.pem, key.pem, names.txt)</span>
   tts/                        <span class="c">Kokoro read-aloud clips</span>
+  owner-tests/&lt;project&gt;/&lt;OTn&gt;/   <span class="c">one owner-test run: build/, input/, home/, tmp/, orch-home/, state/, log.txt, result.json; kept 7 days</span>
   home/
     state.json                <span class="c">the home scope: Main agent threads</span>
     memory/home.md            <span class="c">the Main agent's memory</span>
@@ -264,6 +321,7 @@ what every persona must know: the stack, build commands, a build lock, what neve
       memory-snap/&lt;version&gt;/  <span class="c">the memory as each release started planning</span>
       room/&lt;agent&gt;.new        <span class="c">flag: news for this running agent the hook brings</span>
       input/&lt;agent&gt;.in         <span class="c">live input pipe of a running session (1.3.0)</span>
+      tests/&lt;version&gt;/run-&lt;n&gt;.log  <span class="c">a Quick release's test command runs, up to 5 MB each (1.7.0)</span>
       main.json               <span class="c">the last main orch wake</span></code></pre>
 <p>In the repository the team writes <code>knowledge/</code> (or your <code>knowledge</code> setting). R&amp;D clones go to
 <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> beside it.</p>

@@ -86,7 +86,7 @@ test('engine end to end', { timeout: BUDGET_MS + 60_000 }, async (t) => {
   git(repo, 'remote', 'add', 'origin', prod);
   fs.writeFileSync(path.join(repo, 'stray.txt'), 'another agent is working on this\n'); // must never be committed
   const home = path.join(dir, 'home');
-  createProject(home, { id: 'e2e', name: 'E2E', repo, settings: { major: 5, commit: true } });
+  createProject(home, { id: 'e2e', name: 'E2E', repo, settings: { major: 5, commit: true, qaqcMode: 'full' } }); // both aspects (1.7.0: no mode is Normal)
   const envFor = (p) => {
     const env = { ...process.env, ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${path.join(dir, 'bell.txt')}'`, JO_URL: `http://127.0.0.1:${p}/p/e2e` };
     delete env.JO_TOKEN; delete env.JO_AGENT; delete env.JO_STATE_DIR; delete env.JO_REPO; delete env.JO_PROJECT; delete env.JO_MEMORY_DIR;
@@ -116,7 +116,7 @@ test('engine end to end', { timeout: BUDGET_MS + 60_000 }, async (t) => {
     assert.equal(q1.form.length, 2, 'one form with every decision');
     assert.match(await (await fetch(`${env.JO_URL}/media/${q1.video}`)).text(), /tsvg player/, 'the question video is served');
     assert.throws(() => jo('answer', qid, '--json', JSON.stringify({ platforms: 'Android and macOS' })), /answer every decision/);
-    assert.match(fs.readFileSync(path.join(dir, 'bell.txt'), 'utf8'), new RegExp(`^E2E: ${qid}: .+\\n$`), 'one ring for the new question');
+    assert.match(fs.readFileSync(path.join(dir, 'bell.txt'), 'utf8'), new RegExp(`^E2E\\n- ${qid} form: .+\\n$`), 'one ring for the new question: the project, then its need line (1.7.0 N2)');
     jo('answer', qid, '--json', JSON.stringify({ platforms: 'Android and macOS', android: 'Direct APK' }), '--note', 'keep it small');
     // Two agents come to the main room: one stands by, one had to end its run. The owner answers both directly.
     const standing = await until('a developer stands by in the room', (x) => x.talks.some((t) => t.topic === 'Try the shell' && t.asks_at));
@@ -135,7 +135,8 @@ test('engine end to end', { timeout: BUDGET_MS + 60_000 }, async (t) => {
     assert.equal(p.failures[0].title, 'Cold start 2 s');
     const chat = s.chat.map((m) => m.text).join('\n');
     assert.match(chat, /We expect the roadmap of 1 release\./);
-    assert.match(chat, /5\.0\.1 is achieved/);
+    assert.ok(p.thread.some((m) => /5\.0\.1 is achieved/.test(m.text)), 'achieved goes to the release thread (1.7.0 N4)');
+    assert.doesNotMatch(chat, /is achieved/);
     assert.match(chat, /The engine stopped/);
     assert.ok(r.thread.some((m) => m.kind === 'lesson' && m.status === 'resolved'), 'the developer decision became a resolved lesson');
     assert.ok(r.thread.some((m) => /Settled with the owner.*The window opens/.test(m.text)), 'the thread has what the talk settled');

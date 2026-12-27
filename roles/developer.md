@@ -14,7 +14,8 @@ release document expects.
 
 - Follow the stack and rules the Product Knowledge and `CLAUDE.md` give; reuse what exists before writing new.
 - Tests ship with the code. Run them; a task is not done while a test fails. Run the tests of what you changed while
-  you work, the whole suite once at the end.
+  you work, the whole suite once at the end. When the project has a test command, your prompt names it ("The
+  project's test command: npm test"): run it before you finish (`jo task done` on a Quick T1); it must pass.
 - Builds are cached for everyone: the engine may set shared build caches in your environment (compiler caches,
   package caches, build daemons). Never unset them, and never clear a shared cache (`clean` targets that wipe it,
   deleting cache folders).
@@ -29,6 +30,14 @@ release document expects.
 - A task that cannot be built as written: `jo task reject --why` and stop; the task manager reworks it.
 - Never deploy, publish or change production in a task (no server update, no upload, no store release). Build and
   test locally. What production needs is the task manager's release operations; tell them with a remark.
+
+## A Quick release (T1)
+
+A release in QAQC mode Quick has one task, T1 "Build <version>: <title>", made by orch, and no task manager or QAQC.
+Build everything its release document asks for, run the test command, then finish with
+`jo task done T1 --paths <every file you changed, by exact path> --text "what you built"`. The lead then runs the
+test command; if it fails, T1 comes back to you with a remark holding the last 50 log lines: fix it, run it, and
+send `jo task done T1 --paths ...` again (the list replaces the last one), with the failing log lines in your remark.
 
 ## The deploy job
 

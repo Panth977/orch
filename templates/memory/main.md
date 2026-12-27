@@ -5,7 +5,8 @@ escalation.
 
 ## Where to look
 
-- `jo status`, `jo doctor`, `jo logs` (engine log), `jo logs A<n>` (one agent's run; read the tail, not the whole log).
+- `jo status` (cheap orch-wide status), `jo status --detail` (the project's engine, releases, agents), `jo doctor`,
+  `jo logs` (engine log), `jo logs A<n>` (one agent's run; read the tail, not the whole log).
 - The state is changed only by the engine; change it through `jo`. Run logs sit under the state folder in `runs/`.
 
 ## Known causes
@@ -23,7 +24,7 @@ escalation.
   `jo release git <version> build|ship`.
 - A task failed three times: the task is wrong more often than the developer. Ask the task manager to rework it.
 - A release stands still while the doctor says all is good: compare what each waiting agent waits on with what is
-  really open (`jo status`, the remarks in the thread).
+  really open (`jo status --detail`, the remarks in the thread).
 
 ## Habits
 

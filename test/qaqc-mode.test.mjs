@@ -1,0 +1,527 @@
+// 1.7.0 M1-M10: QAQC modes. The project's qaqcMode and test (M2, M3), jo release mode with its 11 refusals in order
+// (M4), the stored shape and the thread lines (M5), risk words (M6), below the default (M7), patches and old releases
+// (M8), the QAQC plan per mode (M9) and jo show's second line (M10).
+//
+// The texts are the release document's (knowledge/releases/1.7.0/modes.html), typed here, never read from the code.
+// Two layers:
+//   rules     lib/projects.mjs, lib/home.mjs, lib/commands.mjs, lib/flow.mjs and lib/lead.mjs over a state (no engine).
+//             The owner here is the actor the server makes for a tokenless request it placed as the owner
+//             ({ kind: 'owner', origin: 'owner' }); with the agent mark off it is { origin: 'unmarked (agent mark off)' }.
+//   engine    a scratch engine (paused, nothing spawns) with real tokens over jo and HTTP: the release's product owner,
+//             another product owner, developer, task manager, QAQC, R&D, the Main agent and the main orch. The owner's
+//             own tokenless call needs the engine's agent mark: in an agent session (nice 10 or more) the engine runs
+//             with the mark off, so the owner gets the mark-off text; at normal priority it is accepted.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { apply } from '../lib/commands.mjs';
+import { PROJECT_KEYS } from '../lib/config.mjs';
+import { aspectsOf, modeOf, planningEnds } from '../lib/flow.mjs';
+import { homeApply } from '../lib/home.mjs';
+import * as lead from '../lib/lead.mjs';
+import { createProject, getProject, publicProject, updateProject } from '../lib/projects.mjs';
+import { markOff } from '../lib/runner.mjs';
+import { makeRelease, newState, openStore } from '../lib/store.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const JO = path.join(HERE, '../bin/jo.mjs');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ── the document's texts ──
+const ONLY_OWNER = "Only the owner can set a project's QAQC mode, on the page or from their own terminal.";
+const MARK_OFF_TEXT = 'Restart orch at normal priority to change a QAQC mode.';
+const MODE_TEXT = 'qaqcMode is quick, normal or full.';
+const TEST_TEXT = '--test is one command line, up to 500 characters.';
+const NEEDS_TEST = (id) => `Quick needs the project's test command: set it first (jo project update ${id} --test "npm test").`;
+const KEEPS_TEST = (name) => `${name}'s QAQC mode is Quick, which needs the test command: choose another mode first.`;
+const SAID = (name, word) => `${name}'s QAQC mode is now ${word}.`;
+const R1 = (v) => `Only the product owner of ${v} or the owner sets a release's QAQC mode.`;
+const R2 = (v) => `No release ${v}.`;
+const R3 = (v) => `${v} was dropped.`;
+const R4 = (v, stage) => `${v} is in ${stage}: its QAQC mode is fixed once tasking starts.`;
+const R5 = 'QAQC mode is quick, normal or full.';
+const R6 = '--why needs one line on the risk, up to 300 characters.';
+const R7 = (w) => `risk "${w}" is not one of money, customer-data, logins, tokens, owner-check, file-routes`;
+const R8 = (v, w) => `${v} touches ${w}: it is always Full.`;
+const R9 = (v, p, word) => `${v} is a patch of ${p}: it keeps ${word} or goes higher.`;
+const R10 = (word, name, def) => `${word} is below ${name}'s default ${def}: only the owner can lower it, on the page or from their own terminal.`;
+const R11 = (id) => `Quick needs the project's test command: the owner sets it in Settings > QAQC (jo project update ${id} --test "npm test").`;
+const NORMAL_PLAN = (v) => `${v} is Normal: the QAQC plan has one aspect, behaviour`;
+const QUICK_PLAN = (v) => `${v} is Quick: it has no QAQC plan; the test command checks it`;
+const BOTH = 'the QAQC plan needs both aspects: behaviour and security';
+const UNKNOWN = (id) => `aspect "${id}" is not one of behaviour, security: QAQC has two aspects`;
+const TWICE = (id) => `aspect "${id}" is listed twice`;
+
+const OWNER = { kind: 'owner', origin: 'owner' };
+const OWNER_OFF = { kind: 'owner', origin: 'unmarked (agent mark off)' };
+const rel = (id, stage, extra = {}) => ({ ...makeRelease({ id, title: `Release ${id}`, ...extra }), stage });
+const fails = (fn, text) => assert.throws(fn, (e) => { assert.equal(e.message, text); return true; });
+const as = (a) => ({ kind: 'agent', id: a.id, role: a.role });
+const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
+
+// ── M2, M3: the project's settings ──
+test('M2, M3: qaqcMode and test on a project: values, Quick needs a test command, a refusal changes nothing; 6 keys', () => {
+  assert.deepEqual(PROJECT_KEYS, ['major', 'commit', 'ship', 'knowledge', 'qaqcMode', 'test']);
+  const dir = tmp('orch-qmode-p-');
+  try {
+    const home = path.join(dir, 'home');
+    const repo = (n) => { const r = path.join(dir, n); fs.mkdirSync(r, { recursive: true }); return r; };
+    fails(() => createProject(home, { id: 'beta', name: 'Beta', repo: repo('a0'), settings: { qaqcMode: 'Full' } }), MODE_TEXT); // lower case only
+    fails(() => createProject(home, { id: 'gamma', name: 'Gamma', repo: repo('a1'), settings: { qaqcMode: 'quick' } }), NEEDS_TEST('gamma'));
+    fails(() => createProject(home, { id: 'delta', name: 'Delta', repo: repo('a2'), settings: { test: 'x'.repeat(501) } }), TEST_TEXT);
+    const p = createProject(home, { id: 'alpha', name: 'Alpha', repo: repo('a3') });
+    assert.equal(publicProject(p).qaqcMode, undefined, 'absent = normal, not sent');
+    for (const bad of ['Normal', 'fast', 'QUICK']) fails(() => updateProject(home, 'alpha', { settings: { qaqcMode: bad } }), MODE_TEXT);
+    fails(() => updateProject(home, 'alpha', { settings: { test: 'x'.repeat(501) } }), TEST_TEXT);
+    fails(() => updateProject(home, 'alpha', { settings: { test: 'npm test\nrm -rf x' } }), TEST_TEXT);
+    fails(() => updateProject(home, 'alpha', { name: 'Renamed', settings: { qaqcMode: 'quick' } }), NEEDS_TEST('alpha'));
+    assert.equal(getProject(home, 'alpha').name, 'Alpha', 'a refused call changes nothing else');
+    updateProject(home, 'alpha', { settings: { test: 'x'.repeat(500) } }); // 500 is in
+    updateProject(home, 'alpha', { settings: { test: 'npm test' } });
+    updateProject(home, 'alpha', { settings: { qaqcMode: 'quick' } });
+    assert.equal(publicProject(getProject(home, 'alpha')).qaqcMode, 'quick');
+    fails(() => updateProject(home, 'alpha', { settings: { test: '' } }), KEEPS_TEST('Alpha'));
+    fails(() => updateProject(home, 'alpha', { settings: { qaqcMode: 'quick', test: '' } }), NEEDS_TEST('alpha')); // the same call removes it
+    assert.deepEqual([getProject(home, 'alpha').settings.qaqcMode, getProject(home, 'alpha').settings.test], ['quick', 'npm test']);
+    updateProject(home, 'alpha', { settings: { qaqcMode: 'full' } });
+    updateProject(home, 'alpha', { settings: { test: '' } }); // not quick: removing it is allowed
+    assert.equal(getProject(home, 'alpha').settings.test, undefined);
+    updateProject(home, 'alpha', { settings: { qaqcMode: '' } }); // removes it: Normal again
+    assert.equal(getProject(home, 'alpha').settings.qaqcMode, undefined);
+    assert.equal(publicProject(getProject(home, 'alpha')).qaqcMode, undefined);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('M2: home project.update qaqcMode is the owner only (mark off its own text); test is set like ship', () => {
+  const dir = tmp('orch-qmode-h-');
+  try {
+    const home = path.join(dir, 'home');
+    fs.mkdirSync(path.join(dir, 'r'), { recursive: true });
+    createProject(home, { id: 'alpha', name: 'Alpha', repo: path.join(dir, 'r') });
+    const registry = { get: () => null, refresh() {}, summary: () => ({}) };
+    const run = homeApply({ cfg: { home, major: 1 }, registry });
+    const logs = [];
+    const update = (args, actor) => run({}, 'project.update', args, actor, { log: (l) => logs.push(l) });
+    for (const actor of [{ kind: 'main' }, { kind: 'rnd', id: 'R1' }, { kind: 'agent', id: 'A1', role: 'developer' }, { kind: 'agent', id: 'A2', role: 'product-owner' }, { kind: 'rnd', id: 'R2', role: 'setup' }, { kind: 'owner' }, { kind: 'owner', origin: 'agent' }]) {
+      fails(() => update({ id: 'alpha', settings: { qaqcMode: 'full' } }, actor), ONLY_OWNER);
+    }
+    fails(() => update({ id: 'alpha', settings: { qaqcMode: 'full' } }, OWNER_OFF), MARK_OFF_TEXT);
+    fails(() => update({ id: 'alpha', settings: { qaqcMode: 'Full' } }, OWNER), MODE_TEXT);
+    assert.equal(getProject(home, 'alpha').settings.qaqcMode, undefined, 'every refusal changed nothing');
+    const r = update({ id: 'alpha', settings: { qaqcMode: 'full' } }, OWNER);
+    assert.equal(r.said, SAID('Alpha', 'Full'));
+    assert.equal(r.qaqcMode, 'full');
+    assert.ok(logs.includes('project.update qaqcMode full by owner (project alpha)'));
+    // test: like ship, the main orch and the Main agent may set it
+    assert.equal(update({ id: 'alpha', settings: { test: 'npm test' } }, { kind: 'main' }).settings.test, 'npm test');
+    assert.equal(update({ id: 'alpha', settings: { test: 'npm run check' } }, { kind: 'rnd', id: 'R1' }).settings.test, 'npm run check');
+    assert.equal(update({ id: 'alpha', settings: { qaqcMode: 'quick' } }, OWNER).said, SAID('Alpha', 'Quick'));
+    fails(() => update({ id: 'alpha', settings: { test: '' } }, { kind: 'main' }), KEEPS_TEST('Alpha'));
+    assert.equal(update({ id: 'alpha', settings: { qaqcMode: '' } }, OWNER).said, SAID('Alpha', 'Normal'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('M2, M3: jo setup done --qaqc-mode --test by the Setup Agent writes the project settings', () => {
+  const dir = tmp('orch-qmode-s-');
+  try {
+    const home = path.join(dir, 'home');
+    fs.mkdirSync(path.join(dir, 'r'), { recursive: true });
+    createProject(home, { id: 'alpha', name: 'Alpha', repo: path.join(dir, 'r') });
+    const SETUP = { kind: 'rnd', id: 'R2', role: 'setup' };
+    const ctx = () => ({ cfg: { home, projectId: 'alpha', name: 'Alpha' } });
+    const s = newState();
+    fails(() => apply(s, 'setup.done', { major: 1, qaqcMode: 'Full', summary: 'x' }, SETUP, ctx()), MODE_TEXT);
+    fails(() => apply(s, 'setup.done', { major: 1, test: 'a\nb', summary: 'x' }, SETUP, ctx()), TEST_TEXT);
+    fails(() => apply(s, 'setup.done', { major: 1, qaqcMode: 'quick', summary: 'x' }, SETUP, ctx()), NEEDS_TEST('alpha'));
+    fails(() => apply(s, 'setup.done', { major: 1, qaqcMode: 'normal', summary: 'x' }, OWNER_OFF, ctx()), MARK_OFF_TEXT);
+    fails(() => apply(s, 'setup.done', { major: 1, qaqcMode: 'normal', summary: 'x' }, { kind: 'owner', origin: 'agent' }, ctx()), ONLY_OWNER);
+    assert.equal(s.setup?.done, undefined, 'nothing stored by a refusal');
+    assert.deepEqual(getProject(home, 'alpha').settings, {});
+    const c = ctx();
+    apply(s, 'setup.done', { major: 1, qaqcMode: 'quick', test: 'npm test', summary: 'x' }, SETUP, c);
+    assert.equal(s.setup.done, true);
+    assert.deepEqual([getProject(home, 'alpha').settings.qaqcMode, getProject(home, 'alpha').settings.test], ['quick', 'npm test']);
+    assert.deepEqual([c.cfg.qaqcMode, c.cfg.test], ['quick', 'npm test'], 'the engine cfg of the project follows at once');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ── M4-M7: jo release mode over a state ──
+function modeState() {
+  const s = newState();
+  s.setup = { done: true };
+  s.releases.push(
+    rel('1.5.0', 'achieved', { }),
+    rel('1.5.1', 'queued', { kind: 'patch', parent: '1.5.0' }),
+    { ...rel('1.6.0', 'dropped'), dropped: { at: '2026-12-28T10:00:00.000Z', why: 'x', stage: 'queued' } },
+    rel('1.7.0', 'build'),
+    rel('1.8.0', 'planning'),
+  );
+  s.releases[0].qaqcMode = { mode: 'normal', why: 'Everyday', risks: [], by: 'product-owner', at: '2026-12-28T09:00:00.000Z' };
+  s.releases[1].qaqcMode = { mode: 'normal', why: 'kept from 1.5.0', risks: [], by: 'parent', at: '2026-12-28T09:30:00.000Z' };
+  s.agents.push(
+    { id: 'A1', role: 'product-owner', job: 'plan', release: '1.8.0', status: 'running' },
+    { id: 'A2', role: 'product-owner', job: 'plan', release: '1.5.1', status: 'running' },
+    { id: 'A3', role: 'developer', job: 'build', release: '1.7.0', status: 'running' },
+    { id: 'A4', role: 'task-manager', job: 'tasking', release: '1.8.0', status: 'running' },
+    { id: 'A5', role: 'qaqc', job: 'qaqc', release: '1.8.0', status: 'running' },
+    { id: 'A6', role: 'product-owner', job: 'knowledge', release: '1.7.0', status: 'running' },
+  );
+  return s;
+}
+const PO = { kind: 'agent', id: 'A1', role: 'product-owner' };
+const cfgOf = (extra = {}) => ({ cfg: { name: 'Alpha', projectId: 'alpha', qaqcMode: null, test: null, ...extra } });
+
+test('M4: the 11 refusals, each in its order, nothing stored', () => {
+  const s = modeState();
+  const before = JSON.stringify(s);
+  const mode = (args, actor, ctx = cfgOf()) => apply(s, 'release.mode', args, actor, ctx);
+  // 1: not the release's product owner and not the owner; every later case is wrong too
+  for (const actor of [as(s.agents[2]), as(s.agents[3]), as(s.agents[4]), as(s.agents[5]), { kind: 'agent', id: 'A2', role: 'product-owner' }, { kind: 'main' }, { kind: 'owner' }, { kind: 'owner', origin: 'agent' }]) {
+    fails(() => mode({ version: '1.8.0', mode: 'pay', why: '', risks: 'pay' }, actor), R1('1.8.0'));
+  }
+  fails(() => mode({ version: '1.9.0', mode: 'pay' }, as(s.agents[2])), R1('1.9.0'));
+  fails(() => mode({ version: '1.8.0', mode: 'full', why: 'x' }, OWNER_OFF), MARK_OFF_TEXT);
+  fails(() => mode({ version: '1.9.0', mode: 'pay', why: '' }, OWNER), R2('1.9.0')); // 2
+  fails(() => mode({ version: '1.6.0', mode: 'pay', why: '' }, OWNER), R3('1.6.0')); // 3
+  fails(() => mode({ version: '1.7.0', mode: 'pay', why: '' }, OWNER), R4('1.7.0', 'build')); // 4
+  fails(() => mode({ version: '1.5.0', mode: 'full', why: 'x' }, OWNER), R4('1.5.0', 'achieved'));
+  for (const m of ['Full', 'fast', '', undefined]) fails(() => mode({ version: '1.8.0', mode: m, why: '', risks: 'pay' }, OWNER), R5); // 5
+  for (const why of [undefined, '', '   ', 'x'.repeat(301), 'one\ntwo']) fails(() => mode({ version: '1.8.0', mode: 'quick', why, risks: 'pay' }, OWNER), R6); // 6
+  fails(() => mode({ version: '1.8.0', mode: 'quick', why: 'x', risks: 'logins,pay' }, OWNER), R7('pay')); // 7
+  fails(() => mode({ version: '1.8.0', mode: 'normal', why: 'x', risks: 'tokens,logins' }, OWNER), R8('1.8.0', 'logins')); // 8: first in list order
+  fails(() => mode({ version: '1.8.0', mode: 'quick', why: 'x', risks: ['money'] }, OWNER), R8('1.8.0', 'money'));
+  fails(() => mode({ version: '1.5.1', mode: 'quick', why: 'x' }, OWNER, cfgOf({ test: 'npm test' })), R9('1.5.1', '1.5.0', 'Normal')); // 9
+  fails(() => mode({ version: '1.8.0', mode: 'quick', why: 'x' }, PO, cfgOf({ test: 'npm test' })), R10('Quick', 'Alpha', 'Normal')); // 10
+  fails(() => mode({ version: '1.8.0', mode: 'normal', why: 'x' }, PO, cfgOf({ qaqcMode: 'full' })), R10('Normal', 'Alpha', 'Full'));
+  fails(() => mode({ version: '1.8.0', mode: 'quick', why: 'x' }, OWNER), R11('alpha')); // 11
+  fails(() => mode({ mode: 'quick', why: 'x' }, { kind: 'agent', id: 'A2', role: 'product-owner' }, cfgOf({ qaqcMode: 'quick' })), R9('1.5.1', '1.5.0', 'Normal')); // the product owner's own release by default
+  assert.equal(JSON.stringify(s), before, 'nothing stored by any refusal');
+});
+
+test('M5, M6, M7: accepted calls: stored shape, thread lines, risks only added, the owner may go lower', () => {
+  const s = modeState();
+  const r = s.releases.find((x) => x.id === '1.8.0');
+  const mode = (args, actor, ctx = cfgOf()) => apply(s, 'release.mode', args, actor, ctx);
+  const res = mode({ mode: 'full', why: 'Changes the sign-in form.', risks: 'logins' }, PO); // version: its own release
+  assert.equal(res.line, '1.8.0 QAQC: Full · touches logins');
+  assert.deepEqual(Object.keys(r.qaqcMode).sort(), ['at', 'by', 'mode', 'risks', 'why']);
+  assert.deepEqual({ ...r.qaqcMode, at: null }, { mode: 'full', why: 'Changes the sign-in form.', risks: ['logins'], by: 'product-owner', at: null });
+  assert.ok(!Number.isNaN(Date.parse(r.qaqcMode.at)));
+  assert.equal(r.thread.at(-1).text, 'QAQC mode of 1.8.0: Full, touches logins (set by the product owner). Why: Changes the sign-in form.');
+  // M6: nobody lowers it, the owner neither, and a call without --risk keeps the stored ones
+  fails(() => mode({ version: '1.8.0', mode: 'normal', why: 'x' }, PO), R8('1.8.0', 'logins'));
+  fails(() => mode({ version: '1.8.0', mode: 'quick', why: 'x' }, OWNER, cfgOf({ test: 'npm test' })), R8('1.8.0', 'logins'));
+  const two = mode({ version: '1.8.0', mode: 'full', why: 'Also the API keys', risks: ['tokens'] }, PO);
+  assert.deepEqual(r.qaqcMode.risks, ['logins', 'tokens'], 'only ever added, kept in list order');
+  assert.equal(two.line, '1.8.0 QAQC: Full · touches logins, tokens');
+  assert.equal(r.qaqcMode.why, 'Also the API keys', 'a second call replaces the why');
+  mode({ version: '1.8.0', mode: 'full', why: 'Same' }, OWNER);
+  assert.deepEqual([r.qaqcMode.risks, r.qaqcMode.by], [['logins', 'tokens'], 'owner']);
+  assert.equal(r.thread.at(-1).text, 'QAQC mode of 1.8.0: Full, touches logins, tokens (set by the owner). Why: Same.');
+  // M7: the owner may go below the default; the product owner up to it
+  const t = modeState();
+  const r2 = t.releases.find((x) => x.id === '1.8.0');
+  const res2 = apply(t, 'release.mode', { mode: 'quick', why: 'A typo fix' }, OWNER, cfgOf({ qaqcMode: 'full', test: 'npm test' })); // owner: the release in planning
+  assert.equal(res2.line, '1.8.0 QAQC: Quick');
+  assert.equal(r2.thread.at(-1).text, 'QAQC mode of 1.8.0: Quick (set by the owner). Why: A typo fix.');
+  assert.equal(r2.testMax, 3);
+  apply(t, 'release.mode', { version: '1.8.0', mode: 'normal', why: 'x' }, PO, cfgOf({ qaqcMode: 'normal' }));
+  assert.deepEqual([r2.qaqcMode.mode, r2.qaqcMode.by], ['normal', 'product-owner']);
+  apply(t, 'release.mode', { version: '1.8.0', mode: 'quick', why: 'x' }, PO, cfgOf({ qaqcMode: 'quick', test: 'npm test' }));
+  assert.equal(r2.qaqcMode.mode, 'quick', 'default quick: the product owner may set quick');
+  // a patch may go higher
+  apply(t, 'release.mode', { version: '1.5.1', mode: 'full', why: 'x', risks: 'file-routes' }, OWNER);
+  assert.equal(t.releases.find((x) => x.id === '1.5.1').qaqcMode.mode, 'full');
+});
+
+test('M5: planning ends: the project default, raised to the default, raised to Normal without a test command', () => {
+  const s = newState();
+  const r = rel('1.8.0', 'planning');
+  s.releases.push(r);
+  planningEnds(s, { qaqcMode: null }, r);
+  assert.deepEqual({ ...r.qaqcMode, at: null }, { mode: 'normal', why: 'project default', risks: [], by: 'default', at: null });
+  assert.equal(r.thread.at(-1).text, 'QAQC mode of 1.8.0: Normal (project default).');
+  const r2 = rel('1.9.0', 'planning');
+  s.releases.push(r2);
+  r2.qaqcMode = { mode: 'normal', why: 'x', risks: [], by: 'product-owner', at: 't' };
+  planningEnds(s, { qaqcMode: 'full' }, r2);
+  assert.deepEqual([r2.qaqcMode.mode, r2.qaqcMode.by], ['full', 'default']);
+  assert.equal(r2.thread.at(-1).text, 'QAQC mode of 1.9.0 raised to Full: the project default is Full.');
+  const r3 = rel('1.10.0', 'planning');
+  s.releases.push(r3);
+  r3.qaqcMode = { mode: 'quick', why: 'tiny', risks: [], by: 'owner', at: 't' };
+  planningEnds(s, { qaqcMode: 'full', test: 'npm test' }, r3);
+  assert.deepEqual([r3.qaqcMode.mode, r3.thread.length], ['quick', 0], "the owner's own mode below the default is kept, no line");
+  planningEnds(s, { qaqcMode: 'normal', test: null }, r3);
+  assert.equal(r3.qaqcMode.mode, 'normal');
+  assert.equal(r3.thread.at(-1).text, 'QAQC mode of 1.10.0 raised to Normal: the project has no test command.');
+  const r4 = rel('1.11.0', 'planning');
+  s.releases.push(r4);
+  planningEnds(s, { qaqcMode: 'quick', test: null }, r4);
+  assert.equal(r4.qaqcMode.mode, 'normal');
+  assert.equal(r4.thread.at(-1).text, 'QAQC mode of 1.11.0 raised to Normal: the project has no test command.');
+});
+
+test('M8: a patch keeps its release mode and risks; a release before 1.7.0 reads Full; a set-up version takes the default', () => {
+  const s = newState();
+  const a = rel('1.8.0', 'patched');
+  a.qaqcMode = { mode: 'full', why: 'logins', risks: ['logins'], by: 'product-owner', at: 't' };
+  const old = rel('1.5.0', 'patched'); // made before 1.7.0: no stored mode
+  const n = rel('1.9.0', 'patched');
+  n.qaqcMode = { mode: 'normal', why: 'x', risks: [], by: 'default', at: 't' };
+  s.releases.push(a, old, n);
+  const p1 = lead.startPatch(s, a, [], 'fix', { qaqcMode: 'normal' });
+  assert.deepEqual({ ...p1.qaqcMode, at: null }, { mode: 'full', why: 'kept from 1.8.0', risks: ['logins'], by: 'parent', at: null });
+  const p2 = lead.startPatch(s, old, [], 'fix', { qaqcMode: 'normal' });
+  assert.deepEqual([p2.qaqcMode.mode, p2.qaqcMode.why, p2.qaqcMode.by], ['full', 'kept from 1.5.0', 'parent']);
+  const p3 = lead.startPatch(s, n, [], 'fix', { qaqcMode: 'full' });
+  assert.equal(p3.qaqcMode.mode, 'normal', 'the parent wins over the default');
+  p3.stage = 'patched';
+  const p4 = lead.startPatch(s, p3, [], 'again', {});
+  assert.deepEqual([p4.qaqcMode.mode, p4.qaqcMode.why], ['normal', `kept from ${p3.id}`], 'a patch of a patch keeps the chain');
+  const t = newState();
+  const p5 = lead.startPatch(t, '0.4.0', [], 'bug', { qaqcMode: 'full' });
+  assert.deepEqual([p5.qaqcMode.mode, p5.qaqcMode.by], ['full', 'default']);
+  const p6 = lead.startPatch(newState(), '0.4.0', [], 'bug', { qaqcMode: 'quick', test: null });
+  assert.equal(p6.qaqcMode.mode, 'normal', 'Quick without a test command opens as Normal');
+  // any reader of a release with no stored mode
+  assert.equal(modeOf(old, { qaqcMode: 'quick' }), 'full');
+  assert.equal(modeOf(rel('2.0.0', 'build'), { qaqcMode: 'normal' }), 'full');
+  assert.equal(modeOf(rel('2.0.0', 'queued'), { qaqcMode: 'quick' }), 'quick');
+  assert.equal(modeOf(rel('2.0.0', 'planning'), null), 'normal');
+});
+
+test('M9: jo qaqc plan takes exactly the aspects of the mode, refusals in order', () => {
+  assert.deepEqual([aspectsOf('quick'), aspectsOf('normal'), aspectsOf('full')], [[], ['behaviour'], ['behaviour', 'security']]);
+  const s = newState();
+  const mk = (id, mode) => { const r = rel(id, 'tasking'); if (mode) r.qaqcMode = { mode, why: 'x', risks: [], by: 'owner', at: 't' }; s.releases.push(r); return r; };
+  const n = mk('1.8.0', 'normal');
+  const f = mk('1.9.0', 'full');
+  const q = mk('1.10.0', 'quick');
+  const old = mk('1.7.0', null);
+  const TM = { kind: 'agent', id: 'A4', role: 'task-manager' };
+  s.agents.push({ id: 'A4', role: 'task-manager', job: 'tasking', release: '1.8.0', status: 'running' });
+  const A = (...ids) => ids.map((id) => ({ id, title: id, why: 'w' }));
+  const plan = (release, aspects) => apply(s, 'qaqc.plan', { release, aspects }, TM, cfgOf());
+  // Normal
+  fails(() => plan('1.8.0', A('perf', 'security')), UNKNOWN('perf'));
+  fails(() => plan('1.8.0', A('behaviour', 'security')), NORMAL_PLAN('1.8.0'));
+  fails(() => plan('1.8.0', A('security')), NORMAL_PLAN('1.8.0'));
+  fails(() => plan('1.8.0', A('behaviour', 'behaviour')), TWICE('behaviour'));
+  assert.equal(n.qaqcPlan.length, 0, 'nothing stored');
+  plan('1.8.0', A('behaviour'));
+  assert.deepEqual(n.qaqcPlan.map((x) => x.id), ['behaviour']);
+  // Full (and a release before 1.7.0)
+  for (const v of ['1.9.0', '1.7.0']) {
+    fails(() => plan(v, A('perf')), UNKNOWN('perf'));
+    fails(() => plan(v, A('behaviour')), BOTH);
+    fails(() => plan(v, A('behaviour', 'security', 'behaviour')), TWICE('behaviour'));
+    plan(v, A('security', 'behaviour'));
+  }
+  assert.equal(f.qaqcPlan.length, 2);
+  assert.equal(old.qaqcPlan.length, 2);
+  // Quick
+  for (const asp of [A('behaviour'), A('perf'), []]) fails(() => plan('1.10.0', asp), QUICK_PLAN('1.10.0'));
+  assert.equal(q.qaqcPlan.length, 0);
+});
+
+// ── the engine layer ──
+const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
+const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
+// A new connection per request: spawnSync blocks this process and a kept-alive socket would answer ECONNRESET (F132).
+const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false }, (res) => {
+    const parts = [];
+    res.on('data', (d) => parts.push(d));
+    res.on('end', () => { const text = Buffer.concat(parts).toString('utf8'); ok({ status: res.statusCode, text, json: async () => JSON.parse(text) }); });
+    res.on('error', bad);
+  });
+  r.on('error', bad);
+  r.end(body);
+});
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
+
+function scratch() {
+  const dir = tmp('orch-qaqc-mode-');
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, maxAgents: 6, maxDevs: 2 }, null, 2) + '\n');
+  const repo = path.join(dir, 'repos', 'alpha');
+  fs.mkdirSync(repo, { recursive: true });
+  createProject(home, { id: 'alpha', name: 'Alpha', repo });
+  const now = new Date().toISOString();
+  const st = openStore(path.join(home, 'projects', 'alpha', 'state'));
+  const s = st.state;
+  s.setup = { done: true, at: now, by: 'owner', summary: null };
+  s.releases.push(rel('1.0.0', 'achieved'), rel('1.1.0', 'planning'), rel('1.2.0', 'queued'), rel('1.0.1', 'queued', { kind: 'patch', parent: '1.0.0' }));
+  s.releases[2].qaqcMode = { mode: 'quick', why: 'tiny', risks: [], by: 'owner', at: now };
+  s.releases[2].tests = [{ n: 1, exit: 0, ms: 130_000, at: now, log: 'tests/1.2.0/run-1.log' }];
+  s.releases[2].testMax = 3;
+  s.releases[3].qaqcMode = { mode: 'full', why: 'kept from 1.0.0', risks: [], by: 'parent', at: now };
+  s.agents.push(
+    { id: 'A21', role: 'product-owner', job: 'plan', release: '1.1.0', status: 'done', token: 'tok-po', runs: 1 },
+    { id: 'A22', role: 'task-manager', job: 'tasking', release: '1.1.0', status: 'done', token: 'tok-tm', runs: 1 },
+    { id: 'A23', role: 'developer', job: 'build', release: '1.1.0', status: 'done', token: 'tok-dev', runs: 1 },
+    { id: 'A24', role: 'qaqc', job: 'qaqc', release: '1.1.0', status: 'done', token: 'tok-qa', runs: 1 },
+    { id: 'A25', role: 'product-owner', job: 'knowledge', release: '1.0.0', status: 'done', token: 'tok-po2', runs: 1 },
+  );
+  s.seq.agent = 25;
+  const session = (id, title, token, extra = {}) => ({ id, title, token, created_at: now, updated_at: now, session_id: `00000000-0000-4000-8000-00000000000${id.slice(1)}`, started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [], ...extra });
+  s.rnd.sessions.push(session('R1', 'R&D', 'tok-rnd'), session('R2', 'Setup', 'tok-setup', { role: 'setup' }));
+  s.rnd.seq.session = 2;
+  st.save();
+  const hs = openStore(path.join(home, 'home'));
+  hs.state.rnd.sessions.push(session('R1', 'Main', 'tok-main'));
+  hs.state.rnd.seq.session = 1;
+  hs.save();
+  const plan = path.join(dir, 'plan.json');
+  fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(50).fill('hang') }));
+  return { dir, home, plan };
+}
+
+async function engineOn(home, plan) {
+  for (let i = 0; i < 6; i++) {
+    const port = await freePort();
+    const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan, JO_ORIGIN_MS: '60000' });
+    const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+    eng.done = new Promise((r) => eng.on('exit', r));
+    let gone = false;
+    eng.done.then(() => { gone = true; });
+    const end = Date.now() + 60_000;
+    while (!gone && Date.now() < end) {
+      try { if ((await (await fetch(`http://127.0.0.1:${port}/p/alpha/api/state`)).json()).state.engine.pid === eng.pid) return { eng, port }; } catch {}
+      await sleep(150);
+    }
+    eng.kill('SIGTERM');
+    await eng.done;
+  }
+  throw new Error('the scratch engine did not start');
+}
+
+test('M2, M4, M10 on a scratch engine: real tokens through jo and HTTP, jo show second line', { timeout: 300_000 }, async () => {
+  const { dir, home, plan } = scratch();
+  const { eng, port } = await engineOn(home, plan);
+  const ROOT = `http://127.0.0.1:${port}`;
+  const P = `${ROOT}/p/alpha`;
+  const jo = (args, token) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: P, ...(token ? { JO_TOKEN: token } : {}) }), encoding: 'utf8', timeout: 60_000 });
+  const post = async (base, name, args, { token, main } = {}) => {
+    const headers = { 'content-type': 'application/json', origin: ROOT, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) };
+    const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args }) });
+    return { status: r.status, body: await r.json() };
+  };
+  const state = async () => (await (await fetch(`${P}/api/state`)).json()).state;
+  try {
+    // M10 before anything is set
+    const showLine = (v) => jo(['show', v]).stdout.split('\n')[1];
+    assert.equal(showLine('1.0.0'), 'QAQC: Full · before modes');
+    assert.equal(showLine('1.1.0'), 'QAQC: not set (project default Normal)');
+    assert.equal(showLine('1.2.0'), 'Test command: passed (try 1 of 3, exit 0, 2 min 10 s)');
+    assert.equal(showLine('1.0.1'), 'QAQC: Full · kept from 1.0.0');
+    const payload = await (await fetch(`${P}/api/state`)).json();
+    assert.equal(payload.qaqcModes, true, 'qaqcModes on a project /api/state');
+    assert.equal((await (await fetch(`${ROOT}/api/state`)).json()).qaqcModes, true, 'and on home');
+    // M4 refusal 1 for every token that is not 1.1.0's product owner
+    for (const token of ['tok-dev', 'tok-tm', 'tok-qa', 'tok-po2']) {
+      const r = jo(['release', 'mode', '1.1.0', 'full', '--why', 'x'], token);
+      assert.equal(r.status, 1, `${token}: ${r.stdout}${r.stderr}`);
+      assert.ok(r.stderr.includes(R1('1.1.0')), `${token}: ${r.stderr}`);
+    }
+    // R&D and the Setup thread get refusal 1 too (M4 names them).
+    for (const token of ['tok-rnd', 'tok-setup']) {
+      const r = jo(['release', 'mode', '1.1.0', 'full', '--why', 'x'], token);
+      assert.equal(r.status, 1, `${token}: ${r.stdout}`);
+      assert.ok(r.stderr.includes(R1('1.1.0')), `${token}: ${r.stderr}`);
+    }
+    for (const [base, opts] of [[ROOT, { token: 'tok-main' }], [P, { main: true }]]) {
+      const r = await post(base, 'release.mode', { version: '1.1.0', mode: 'full', why: 'x' }, opts);
+      assert.equal(r.status, 400);
+      assert.equal(r.body.error, R1('1.1.0'));
+    }
+    assert.equal((await state()).releases[1].qaqcMode, undefined, 'nothing stored');
+    // the release's own product owner, version by default
+    const ok = jo(['release', 'mode', 'full', '--why', 'Changes the sign-in form.', '--risk', 'logins'], 'tok-po');
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(ok.stdout.trim(), '1.1.0 QAQC: Full · touches logins');
+    const s1 = await state();
+    assert.deepEqual([s1.releases[1].qaqcMode.mode, s1.releases[1].qaqcMode.risks, s1.releases[1].qaqcMode.by], ['full', ['logins'], 'product-owner']);
+    assert.equal(s1.releases[1].thread.at(-1).text, 'QAQC mode of 1.1.0: Full, touches logins (set by the product owner). Why: Changes the sign-in form.');
+    assert.equal(showLine('1.1.0'), 'QAQC: Full · touches logins · set by the product owner');
+    const low = jo(['release', 'mode', 'normal', '--why', 'x'], 'tok-po');
+    assert.equal(low.status, 1);
+    assert.ok(low.stderr.includes(R8('1.1.0', 'logins')), low.stderr);
+    // M2: project qaqcMode is the owner's: every agent token, the Main agent, the main orch refused
+    for (const [base, opts] of [[P, { token: 'tok-po' }], [ROOT, { token: 'tok-dev' }], [ROOT, { token: 'tok-main' }], [ROOT, { main: true }]]) {
+      const r = await post(base, 'project.update', { id: 'alpha', settings: { qaqcMode: 'full' } }, opts);
+      assert.equal(r.status, 400, JSON.stringify(r.body));
+      assert.equal(r.body.error, ONLY_OWNER);
+    }
+    assert.equal(getProject(home, 'alpha').settings.qaqcMode, undefined);
+    // the owner's own tokenless call: the mark-off text in an agent session, accepted at normal priority
+    const om = jo(['release', 'mode', '1.2.0', 'full', '--why', 'Owner says so']);
+    const op = jo(['project', 'update', 'alpha', '--qaqc-mode', 'full']);
+    if (markOff()) {
+      assert.equal(om.status, 1);
+      assert.ok(om.stderr.includes(MARK_OFF_TEXT), om.stderr);
+      assert.equal(op.status, 1);
+      assert.ok(op.stderr.includes(MARK_OFF_TEXT), op.stderr);
+      assert.equal(getProject(home, 'alpha').settings.qaqcMode, undefined);
+    } else {
+      assert.equal(om.status, 0, om.stderr);
+      assert.equal(om.stdout.trim(), '1.2.0 QAQC: Full');
+      assert.equal(op.status, 0, op.stderr);
+      assert.ok(op.stdout.includes(SAID('Alpha', 'Full')), op.stdout);
+      assert.equal(getProject(home, 'alpha').settings.qaqcMode, 'full');
+    }
+  } finally {
+    eng.kill('SIGTERM');
+    await eng.done;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('M2: a refused create writes nothing, so the same id is free for the next create', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-mode-create-'));
+  const home = path.join(dir, 'home');
+  const repo = path.join(dir, 'repo');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(repo);
+  spawnSync('git', ['init', '-q', repo]);
+  try {
+    assert.throws(() => createProject(home, { id: 'alpha', name: 'Alpha', repo, settings: { qaqcMode: 'quick' } }), { message: 'Quick needs the project\'s test command: set it first (jo project update alpha --test "npm test").' });
+    assert.ok(!fs.existsSync(path.join(home, 'projects', 'alpha')), 'no folder left');
+    assert.equal(createProject(home, { id: 'alpha', name: 'Alpha', repo, settings: { qaqcMode: 'quick', test: 'npm test' } }).id, 'alpha');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('review fixes: the owner\'s mode is a floor for the product owner; a mode at create and after setup is the owner\'s', () => {
+  // 10b: the owner raises 1.8.0 to Full (no risk); its product owner cannot set it back to the default.
+  const s = modeState();
+  const r = s.releases.find((x) => x.id === '1.8.0');
+  apply(s, 'release.mode', { version: '1.8.0', mode: 'full', why: 'I want both aspects' }, OWNER, cfgOf());
+  fails(() => apply(s, 'release.mode', { version: '1.8.0', mode: 'normal', why: 'x' }, PO, cfgOf()), "Normal is below the owner's Full for 1.8.0: only the owner can lower it, on the page or from their own terminal.");
+  assert.equal(r.qaqcMode.mode, 'full');
+  apply(s, 'release.mode', { version: '1.8.0', mode: 'normal', why: 'back to the default' }, OWNER, cfgOf());
+  assert.equal(r.qaqcMode.mode, 'normal', 'the owner may lower it');
+  // project.create with a mode: the owner only (the Main agent and the main orch make projects, not modes)
+  const dir = tmp('orch-qmode-c-');
+  try {
+    const home = path.join(dir, 'home');
+    fs.mkdirSync(path.join(dir, 'r1'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'r2'), { recursive: true });
+    const run = homeApply({ cfg: { home, major: 1 }, registry: { get: () => null, refresh() {}, summary: () => ({}) } });
+    for (const actor of [{ kind: 'main' }, { kind: 'rnd', id: 'R1' }, { kind: 'owner', origin: 'agent' }]) fails(() => run({}, 'project.create', { name: 'Alpha', repo: path.join(dir, 'r1'), settings: { qaqcMode: 'full' } }, actor, {}), ONLY_OWNER);
+    fails(() => run({}, 'project.create', { name: 'Alpha', repo: path.join(dir, 'r1'), settings: { qaqcMode: 'full' } }, OWNER_OFF, {}), 'Restart orch at normal priority to change a QAQC mode.');
+    assert.equal(run({}, 'project.create', { name: 'Beta', repo: path.join(dir, 'r2') }, { kind: 'rnd', id: 'R1' }, {}).id, 'beta', 'no mode: as before');
+    assert.equal(run({}, 'project.create', { name: 'Alpha', repo: path.join(dir, 'r1'), settings: { qaqcMode: 'full' } }, OWNER, {}).qaqcMode, 'full');
+    // The Setup Agent proposes a mode only while setup is open.
+    const st = newState();
+    st.setup = { done: true };
+    fails(() => apply(st, 'setup.done', { major: 1, qaqcMode: 'normal', summary: 'x' }, { kind: 'rnd', id: 'R2', role: 'setup' }, { cfg: { home, projectId: 'alpha', name: 'Alpha' } }), ONLY_OWNER);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

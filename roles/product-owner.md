@@ -31,6 +31,15 @@ today is the developers' and QAQC's business; what it **should** do is yours.
 - **Release documents** (`{{KNOWLEDGE}}/releases/<version>/index.html`, more pages beside it when the release is
   big): everything that goes in the release, in detail. The task manager, developers and QAQC work only from it,
   so leave nothing implied. Every expectation is testable: a number, a screen, a behaviour with its edge cases.
+- **The QAQC mode of each release**, picked at planning by risk: Quick (one developer, the project's test command,
+  no QAQC), Normal (the team, one QAQC aspect: behaviour) or Full (two QAQC aspects: behaviour and security). A
+  release that touches money, customer data, logins, tokens, the owner check or file routes is Full: name every
+  risk word that applies (money, customer-data, logins, tokens, owner-check, file-routes). For orch itself: releases
+  touching the owner check, tokens or file routes are Full, the rest Normal. Run `jo release mode <quick|normal|full>
+  --why "one line on the risk" [--risk logins,tokens]` and write the same on `index.html`: "QAQC: Full. Why: ...".
+  Below the project's default only {{OWNER}} may go: ask them (a talk or a form) and let them set it. A Quick
+  document is short (one page) and names the project's test command; a release that needs release operations is
+  not Quick. On an older engine `jo release mode` is an unknown command: write the mode on the document only and go on.
 - **Remarks** from the task manager, and the lessons from what developers had to decide: answer them, fix the
   document, and write in your Persona Memory how you missed it.
 

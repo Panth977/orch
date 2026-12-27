@@ -241,8 +241,8 @@ test('D6: the versions table; roadmap N of M counts no dropped release', () => {
   const s = newState();
   s.roadmap = { n: 7, set_at: new Date().toISOString(), note: null };
   s.releases.push(rel('1.0.0', 'achieved'), dropped('1.1.0'));
-  lead.startRelease(s, { title: 'Third' });
-  assert.equal(s.chat.at(-1).text, 'Release 1.2.0 started: Third (2 of 7).');
+  const third = lead.startRelease(s, { title: 'Third' });
+  assert.equal(third.thread.at(-1).text, 'Release 1.2.0 started: Third (2 of 7).'); // the release thread (1.7.0 N4)
 });
 
 // ── the engine layer ──

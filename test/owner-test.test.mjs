@@ -457,9 +457,11 @@ test('R1, R3-R10: runs on a scratch engine at normal priority', { timeout: 600_0
       const fail = c.jo(['owner-test', 'run', w('fail.mjs', 'console.log("bad"); process.exit(3);\n'), '--timeout', '5'], { token: TOK.qa2 });
       assert.equal(fail.status, 3);
       assert.match(fail.stdout, /^OT3 started: fail\.mjs on 1\.6\.0 build [0-9a-f]{7}, limit 5 min\.\nbad\nOT3 failed: exit 3 in \d+ s\. Full log: jo owner-test log OT3\n$/);
-      const r2 = await rec('OT2');
-      assert.deepEqual(Object.keys(r2).sort(), ['agent', 'aspect', 'build', 'deletedAt', 'endedAt', 'exit', 'id', 'logBytes', 'logCut', 'queuedAt', 'release', 'script', 'startedAt', 'state', 'timeoutMin', 'why', 'with'].sort());
-      assert.deepEqual({ ...r2, queuedAt: 0, startedAt: 0, endedAt: 0 }, { id: 'OT2', release: '1.6.0', agent: 'A1', aspect: 'behaviour', script: 'pass.sh', with: [], build: short, timeoutMin: 30, state: 'passed', exit: 0, queuedAt: 0, startedAt: 0, endedAt: 0, logBytes: 14, logCut: false, why: null, deletedAt: null });
+      // sweptAt comes once the end sweep is over, a moment after the result (1.7.0 C5): wait for it
+      const r2 = await c.until('OT2 swept', () => rec('OT2').then((x) => x.sweptAt && x));
+      assert.ok(Date.parse(r2.sweptAt) >= Date.parse(r2.endedAt), 'swept after it ended');
+      assert.deepEqual(Object.keys(r2).sort(), ['agent', 'aspect', 'build', 'deletedAt', 'endedAt', 'exit', 'id', 'logBytes', 'logCut', 'queuedAt', 'release', 'script', 'startedAt', 'state', 'sweptAt', 'timeoutMin', 'why', 'with'].sort());
+      assert.deepEqual({ ...r2, queuedAt: 0, startedAt: 0, endedAt: 0, sweptAt: 0 }, { id: 'OT2', release: '1.6.0', agent: 'A1', aspect: 'behaviour', script: 'pass.sh', with: [], build: short, timeoutMin: 30, state: 'passed', exit: 0, queuedAt: 0, startedAt: 0, endedAt: 0, sweptAt: 0, logBytes: 14, logCut: false, why: null, deletedAt: null });
       const lines = await thread();
       assert.ok(lines.some((l) => /^Owner test OT2 by QAQC behaviour \(A1\): pass\.sh on build [0-9a-f]{7} passed, exit 0 in \d+ s\.$/.test(l)), lines.join('\n'));
       assert.ok(lines.some((l) => /^Owner test OT3 by QAQC security \(A2\): fail\.mjs on build [0-9a-f]{7} failed, exit 3 in \d+ s\.$/.test(l)), lines.join('\n'));
@@ -899,7 +901,8 @@ test('E5: an owner-test log is for QAQC of the project and the owner; list and s
 // 1.6.2 G4 (F179): jo owner-test run keeps its 15 s budget. Three stand-in engines take the run, then stop answering
 // show: 503 after 1.95 s, a connection that is taken and never answered, the port refused. 3 of each at once. From the
 // start of the first show call that got no answer (the stand-in's arrival, or for the refused port its answer to the
-// run), the last call starts before 15.0 s, the stopped line comes at 15.0 to 16.0 s, exit 125.
+// run), the last call starts before 15.0 s, the stopped line comes at 15.0 to 16.0 s (from the arrival, which is up to
+// 100 ms after jo's own start of that call: 14.9 s, 1.7.0 C6), exit 125.
 test('G4: jo stops retrying 15 s after the engine first did not answer; the stopped line within 16 s, exit 125', { timeout: 120_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-g4-'));
   const script = path.join(dir, 'gate.sh');
@@ -950,7 +953,10 @@ test('G4: jo stops retrying 15 s after the engine first did not answer; the stop
       assert.equal(x.out, 'OT3 stopped: orch stopped.\n', x.mode);
       assert.ok(!/jo up|not answering/.test(x.err), x.err);
       assert.ok(x.base != null && x.last < 15_000, `${x.mode}: the last call started at ${x.last} ms`);
-      assert.ok(x.line >= 15_000 && x.line <= 16_000, `${x.mode}: the stopped line at ${x.line} ms`);
+      // jo counts from the start of its own first failed call, a moment before the stand-in sees it arrive (14996 ms
+      // from the arrival once under load, 1.6.3 L1): the line may read up to 100 ms early from here, never more (C6).
+      // No count of calls is asserted: under load jo makes fewer rounds in the same 15 s.
+      assert.ok(x.line >= 15_000 - 100 && x.line <= 16_000, `${x.mode}: the stopped line at ${x.line} ms`);
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

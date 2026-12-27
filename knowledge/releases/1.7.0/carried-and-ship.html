@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carried and ship</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="modes.html">Modes</a><a href="quick.html">Quick</a><a href="status.html">Status</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html" class="on">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Carried and ship</h1>
+  <p class="sub">1.7.0 QAQC modes and a status file · C1-C6 the ten 1.6.x later items, T1 tests, V1 version, DOC, PRIV, W1 the old engine, O1 the restart.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Carried and ship" src="assets/carried-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The carried owner-test fixes, the test gate, the docs, what works before the restart, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Later items</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>C1</td><td>1.6.0/L1</td><td>docs/projects.html ORCH_HOME layout names owner-tests/, status.md, status.json.</td></tr>
+      <tr><td>C2</td><td>1.6.0/L2, 1.6.2/L2, 1.6.3/L2</td><td>docs/api.html ownerTestRuns fields; docs/config.html #env lists every tests-only variable with its end lines.</td></tr>
+      <tr><td>C3</td><td>1.6.0/L3</td><td>test/owner-files.test.mjs passes where /tmp is not writable (inside an owner-test run).</td></tr>
+      <tr><td>C4</td><td>1.6.1/L1, L2, L3</td><td>docs/cli.html owner-test section: OT_PS, the known limit E3a, the could-not-start log line.</td></tr>
+      <tr><td>C5</td><td>1.6.2/L1</td><td>When a run ends no process of it is left, a nice 11 setsid orphan included.</td></tr>
+      <tr><td>C6</td><td>1.6.3/L1</td><td>The G4 stopped-line case never reads under 15 s because of where it starts counting.</td></tr>
+      <tr><td>T1, V1, DOC, PRIV, W1, O1</td><td>-</td><td>Tests, version, docs, privacy, old engine, restart.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>C1 ORCH_HOME layout</h2>
+  <p>docs/projects.html "The ORCH_HOME folder" gets three lines, in the style of the others:</p>
+  <pre>status.md  status.json      what orch is doing, written by the engine (jo status)
+owner-tests/&lt;project&gt;/&lt;OTn&gt;/   one owner-test run: build/, input/, home/, tmp/, orch-home/, state/, log.txt, result.json; kept 7 days</pre>
+  <p>Check: the section names all three; docs/architecture.html and docs/api.html already name owner-tests/ (no change there for C1).</p>
+
+  <h2>C2 Fields and tests-only variables</h2>
+  <table>
+    <thead><tr><th>File</th><th>Line to add or fix</th></tr></thead>
+    <tbody>
+      <tr><td>docs/api.html (home /api/state ownerTestRuns)</td><td>Add the fields aspect and timeoutMin to the item list</td></tr>
+      <tr><td>docs/config.html #env</td><td>JO_OWNER_TEST_SANDBOX (beside JO_OWNER_TEST_CONFINE), JO_OWNER_TEST_FAIL (as docs/cli.html describes it), FAKE_PLAN_WAIT_MS</td></tr>
+      <tr><td>docs/config.html #env, FAKE_PLAN_WAIT_MS end lines (F185)</td><td>One line per path: a lock wait ends <code>fake-claude: could not lock &lt;plan&gt;</code>; a plan that does not parse ends <code>fake-claude: cannot read the plan &lt;path&gt;: &lt;error&gt;</code></td></tr>
+    </tbody>
+  </table>
+  <p>Each text is copied from the code that prints it; if the code prints something else, the code's text is written and a remark goes to the product owner.</p>
+
+  <h2>C3 test/owner-files.test.mjs and /tmp</h2>
+  <p>Today the file makes folders with mkdtempSync('/tmp/...') at lines 85 and 289 and fails with EPERM inside an owner-test run, where /tmp is not writable. After: where the attach-root case allows, it uses os.tmpdir(); a case that must test /tmp itself skips with the reason "/tmp is not writable here" when it cannot write there. Check: the whole file passes at nice 0 as before, and passes (with any skip printed) when run with /tmp not writable, for example through jo owner-test run once the runner is loaded, or under a sandbox profile that denies writes to /tmp.</p>
+
+  <h2>C4 The owner-test section of docs/cli.html</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Line</th></tr></thead>
+    <tbody>
+      <tr><td>OT_PS (1.6.1 M925)</td><td>In the run environment list: OT_PS, the run's own ps (and PATH starting with &lt;run&gt;/.bin); also in docs/architecture.html where the run's environment is listed</td></tr>
+      <tr><td>Known limit E3a (1.6.1 M931)</td><td>A script in a run can read other same-user processes' arguments and environment through a raw system call (KERN_PROCARGS2) even though the run's ps shows none; it gets only agent rights with any token it reads, because to orch every process of a run is an agent.</td></tr>
+      <tr><td>Could not start (1.6.1 M945)</td><td>engine.log: <code>owner test &lt;project&gt; &lt;OTn&gt; could not start at &lt;step&gt;: &lt;why&gt;</code>, step one of git archive, tar, mkfifo, ps, script (and any step the code has since added)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>C5 No orphan outlives its run</h2>
+  <p>When a run ends in any state (passed, failed, timed out, stopped, could not start), every process the run started is gone within 10 s, including one started with setsid at nice 11 whose parent has exited. The mechanism is the developer's; it must not depend on anything the run itself can change.</p>
+  <table>
+    <thead><tr><th>Check</th><th>Pass</th></tr></thead>
+    <tbody>
+      <tr><td>A script runs <code>setsid nice -n 11 sleep 600 &amp;</code> (with a unique argument) and exits 0; 10 s after the result line, ps shows no process with that argument</td><td>5 of 5, at normal priority, on macOS</td></tr>
+      <tr><td>The same with the run timed out (--timeout 1, the script sleeping) and stopped (release leaves QAQC)</td><td>5 of 5 each</td></tr>
+      <tr><td>The 1.6.x owner-test cases (test/owner-test.test.mjs, test/owner-test-confine.test.mjs)</td><td>Still pass</td></tr>
+    </tbody>
+  </table>
+
+  <h2>C6 The G4 stopped-line floor</h2>
+  <p>test/owner-test.test.mjs:953 measures jo's 15 s retry budget from the stand-in server's first answer, while jo counts from its own first failed call, a few ms earlier under load (14996 ms seen once). After: the case measures from the same moment jo counts from (or allows the few ms jo's count may start earlier, at most 100 ms); it never asserts a count of fixed rounds. Check: the case passes 10 of 10 alone and in the whole suite at normal priority.</p>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <thead><tr><th>Rule</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Gate</td><td>The whole npm test at normal priority (nice 0, not in an agent session) on a clean <code>git archive &lt;build commit&gt;</code>, 3 of 3 runs: 0 fail, skips only by design, 0 stand-ins (test/fake-claude.mjs, test/brain.mjs, test/rnd-brain.mjs) alive after. An agent-session run is not the gate. A failure blamed on the environment is run again under the gate's conditions before it is called that.</td></tr>
+      <tr><td>New files</td><td>test/qaqc-mode.test.mjs (M), test/quick-release.test.mjs (Q), test/status-file.test.mjs (S, N1, N3), test/page-qaqc-mode.test.mjs (P); test/bell.test.mjs gets the N2 cases</td></tr>
+      <tr><td>Existing tests</td><td>A project with no qaqcMode is now Normal: every test or stand-in that plans both aspects on such a project (test/fake-claude.mjs, test/brain.mjs and any test fixture that sends jo qaqc plan) either sets qaqcMode full on its project or plans one aspect. Tests that count project settings (4 becomes 6) or Settings sections change with them. Every test file changed is owned by one task.</td></tr>
+      <tr><td>How cases run</td><td>Scratch engines with their own ORCH_HOME, JO_PORT, JO_HTTPS_PORT, JO_STATE_DIR; real tokens over HTTP and jo for every who-may case; the bell through JO_BELL_CMD writing to a file; a stand-in test command (a shell line that exits 0 or 1 by a file) for Quick; waits are limits, no elapsed-time asserts except the 10 s status gate and the 2 s page updates</td></tr>
+      <tr><td>Status timing case</td><td>Post a form, answer it, start a release, finish it: after each, status.md shows it within 10 s (times printed); the file is never seen half-written by a reader polling every 10 ms</td></tr>
+    </tbody>
+  </table>
+
+  <h2>V1 Version</h2>
+  <p>package.json "version" is 1.7.0, and test/answer-rules.test.mjs (V1 test) asserts 1.7.0; both are owned by the same task. Nothing else holds the version.</p>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>What it gains</th></tr></thead>
+    <tbody>
+      <tr><td>docs/cli.html</td><td>jo release mode, jo release retry, jo status (status file, --json, --detail), jo project update --qaqc-mode and --test, jo setup done --qaqc-mode and --test, jo task done --paths (Quick T1), jo ops plan restart, every Quick refusal (Q9); C4 lines</td></tr>
+      <tr><td>docs/api.html</td><td>release.mode, release.retry, GET /api/status, payload fields (qaqcModes, releases[].qaqcMode, stopped, tests, settings.qaqcMode, settings.test, home projects[].needs, projects[].qaqcMode); C2 fields</td></tr>
+      <tr><td>docs/config.html</td><td>Releases and git table: qaqcMode and test; the bell section: what rings (N2); C2 env lines</td></tr>
+      <tr><td>docs/projects.html</td><td>Per-project settings table (6 keys); project Settings sections in order (Engine, Major, QAQC, Commit, Ship, Knowledge); the sidebar per mode and the stopped banner; C1 layout lines</td></tr>
+      <tr><td>docs/release-flow.html</td><td>The three modes, the Quick flow, skipped stages, where the lead's release lines go (N4)</td></tr>
+      <tr><td>docs/concepts.html</td><td>The bell rule (N2), the status file, restart due (N3)</td></tr>
+      <tr><td>docs/architecture.html</td><td>lib/status.mjs row; PROJECT_KEYS 6; the release record fields qaqcMode, stopped, tests; the four new test files in the test table; C4 OT_PS</td></tr>
+      <tr><td>bin/jo.mjs header</td><td>The new commands and flags (jo help prints it)</td></tr>
+      <tr><td>README.md</td><td>Only if it describes QAQC or jo status</td></tr>
+    </tbody>
+  </table>
+  <p>Any name a task adds while building (an env variable, a log line, a refusal) is documented by that task in its own docs lines, in the docs section that describes it.</p>
+
+  <h2>PRIV Privacy</h2>
+  <p>No real name, login, home path, host, address or email in any committed file, picture or video pack the release adds or changes (the whole tree scan of 1.5.0's security aspect, test fixtures included: 0 new hits not already in 2aff03c). Placeholders: projects Alpha, Beta, Gamma (ids alpha, beta), the person "the owner". The status files are written only in ORCH_HOME, never in the repository; test status files only in the scratch ORCH_HOME. Not a hit (standing list, for developers and QAQC alike): the TSVG player's library address, About/libBase link and font name in every packed video page; the public repository's own name; LICENSE.</p>
+
+  <h2>W1 Before the restart</h2>
+  <p>web/, roles/, skills/, templates/ and bin/jo.mjs are read live; lib/ only after the owner restarts. Until then:</p>
+  <table>
+    <thead><tr><th>Part</th><th>With the old engine (no qaqcModes)</th></tr></thead>
+    <tbody>
+      <tr><td>The page</td><td>P6: no chip, no TEST group, Settings &gt; QAQC disabled "Restart orch to use QAQC modes.", counts as today</td></tr>
+      <tr><td>jo status</td><td>Today's output, then "Restart orch to get the status file." (S5)</td></tr>
+      <tr><td>jo release mode, jo release retry, new flags</td><td>The old engine's unknown command or unknown flag refusal; nothing stored</td></tr>
+      <tr><td>Briefs</td><td>B1, B2, B5 fall back as written (mode on the document only; plan both aspects; setup without the flags)</td></tr>
+      <tr><td>1.7.0's own QAQC</td><td>Graded by the old engine: two aspects, which is 1.7.0's own mode (Full)</td></tr>
+    </tbody>
+  </table>
+  <p>Check: a scratch engine from <code>git archive 2aff03c</code> with the 1.7.0 web/, roles/, skills/, templates/ and bin/jo.mjs: the page draws, jo status prints the fallback, a tasking job with the new task-manager brief stores a two-aspect plan.</p>
+
+  <h2>O1 Restart due</h2>
+  <p>One release operation, marked <code>"restart": true</code>: the developer tells the owner once, in the main room, and in the 1.7.0 thread:</p>
+  <pre>Restart orch to load 1.7.0: QAQC modes (every project is Normal unless you choose Quick or Full in project
+Settings &gt; QAQC; a Quick project also needs its test command there) and the status file (jo status).
+This also loads 1.6.x (the owner-test runner, off until you turn it on in home Settings) and 1.5.0 if orch
+was not restarted since it shipped. Nothing migrates. Reload every open orch tab after the restart.</pre>
+  <table>
+    <thead><tr><th>After the restart</th><th>How to see it</th></tr></thead>
+    <tbody>
+      <tr><td>/api/state carries qaqcModes: true (home and project)</td><td>The page shows Settings &gt; QAQC enabled</td></tr>
+      <tr><td>ORCH_HOME/status.md and status.json exist within 10 s</td><td>jo status prints "orch 1.7.0 running" and the file</td></tr>
+      <tr><td>Every project reads Normal; releases made before read Full</td><td>jo show on an old release: "QAQC: Full · before modes"</td></tr>
+      <tr><td>The live engine was never restarted by the team</td><td>The owner restarts; the team only tells them</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

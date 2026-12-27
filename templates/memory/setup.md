@@ -12,5 +12,12 @@
   prose or lists of pairs.
 - R5: everything {{OWNER}} reads is short, result first, no emoji or pictographic characters.
 
+## Test command and QAQC mode (orch 1.7.0)
+
+- Find the test command in package.json scripts.test, a Makefile test target or deno.json tasks.test; none: ask.
+- Propose Normal; Full when the product has money, customer data or logins; Quick for a side project with a fast
+  test command. Ask {{OWNER}}, then `jo setup done ... --qaqc-mode <mode> --test "<command>"`. An older engine
+  refuses the flags: finish without them and tell {{OWNER}} to set both in Settings > QAQC after the restart.
+
 ## Lessons
 (none yet: add one line per lesson, about the method, never about one project)

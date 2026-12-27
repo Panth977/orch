@@ -107,9 +107,12 @@ test('older items keep their acknowledgements; every other lead message still po
   decide(s, cfg);
   assert.ok(s.chat.some((m) => m.from === 'lead' && m.text === 'Nothing is released yet, so I passed your note to the product owner as product input.'));
   const r = lead.startRelease(s, { title: 'Core', goal: 'It boots' });
-  assert.ok(s.chat.some((m) => m.from === 'lead' && m.text === `Release ${r.id} started: Core.`));
+  // Release lines go to the release thread, never the Lead room (1.7.0 N4).
+  assert.ok(r.thread.some((m) => m.by === 'lead' && m.text === `Release ${r.id} started: Core.`));
+  assert.ok(!s.chat.some((m) => m.from === 'lead' && /started: Core/.test(m.text)));
   lead.achieved(s, r);
-  assert.ok(s.chat.some((m) => m.from === 'lead' && /is achieved/.test(m.text)));
+  assert.ok(r.thread.some((m) => m.by === 'lead' && /is achieved/.test(m.text)));
+  assert.ok(!s.chat.some((m) => m.from === 'lead' && /is achieved/.test(m.text)));
   lead.stop(s, 'the roadmap is done');
   assert.ok(s.chat.some((m) => m.from === 'lead' && m.text === 'The engine stopped: the roadmap is done'));
   // A question with no agent behind it is still relayed, and an answer still passed on.

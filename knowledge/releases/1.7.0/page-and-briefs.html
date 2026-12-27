@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page and briefs</title>
+<link rel="stylesheet" href="assets/doc.css">
+<style>
+.set { font-size: 12px; } .set h4 { margin: 0 0 6px; font-size: 13px; } .set p { margin: 0 0 8px; color: #a9afc2; }
+.row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid #22263a; }
+.ok { color: #4fbf7f; } .bad { color: #e0605e; } .dim { color: #7d849a; } .acc { color: #d9824a; }
+.dlg { background: #151823; border: 1px solid #2c3146; border-radius: 12px; padding: 12px; margin-top: 8px; }
+.btn { display: inline-block; padding: 5px 10px; border-radius: 6px; border: 1px solid #3a3f50; margin-left: 6px; }
+.btn.p { background: #d9824a; border-color: #d9824a; color: #10131c; }
+.opt { border: 1px solid #2c3146; border-radius: 10px; padding: 8px; margin: 6px 0; }
+.opt.on { border-color: #d9824a; } .opt.off { opacity: .45; }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 10px; border: 1px solid #d9824a; color: #d9824a; font-size: 11px; }
+.chip.g { border-color: #3a3f50; color: #a9afc2; } .chip.ok { border-color: #4fbf7f; } .chip.bad { border-color: #e0605e; }
+.field { border: 1px solid #3a3f50; border-radius: 6px; padding: 6px 8px; font-family: ui-monospace, monospace; }
+.ban { background: #2a1d1d; border: 1px solid #e0605e; border-radius: 10px; padding: 10px; }
+</style>
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="modes.html">Modes</a><a href="quick.html">Quick</a><a href="status.html">Status</a><a href="page-and-briefs.html" class="on">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Page and briefs</h1>
+  <p class="sub">1.7.0 QAQC modes and a status file · P1-P6 what the page shows, B1-B6 what each agent is told.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Page and briefs" src="assets/page-and-briefs.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Settings &gt; QAQC in each state, the mode chip and Change dialog, the sidebar for Quick and Normal, the stopped banner, and the brief changes.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>Project Settings gets a QAQC section after Major: three mode cards and the test command; the project form gets both fields.</td></tr>
+      <tr><td>P2</td><td>The release document head shows the mode chip.</td></tr>
+      <tr><td>P3</td><td>The owner can change the mode in a dialog while the release is queued or in planning.</td></tr>
+      <tr><td>P4</td><td>The sidebar's v row shows the groups of its mode; Quick has TEST instead of QAQC and DEPLOY.</td></tr>
+      <tr><td>P5</td><td>A stopped Quick release shows a banner with Try again and Drop release.</td></tr>
+      <tr><td>P6</td><td>The old engine, offline and agent-mark-off states; the amber count.</td></tr>
+      <tr><td>B1-B6</td><td>Product owner, task manager, developer, QAQC, Setup Agent and the shared rules follow the modes and the status.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>P1 Project Settings &gt; QAQC</h2>
+  <p>Inventory of project Settings (/p/&lt;id&gt;/#/settings) today and after:</p>
+  <table>
+    <thead><tr><th>Part today</th><th>In 1.7.0</th></tr></thead>
+    <tbody>
+      <tr><td>Engine (state line, Pause engine / Start engine, agent rows)</td><td>Stays, first</td></tr>
+      <tr><td>Major</td><td>Stays, second</td></tr>
+      <tr><td>-</td><td>New: QAQC (mode cards, test command), third</td></tr>
+      <tr><td>Commit, Ship, Knowledge</td><td>Stay, after QAQC, same order</td></tr>
+      <tr><td>Last line to orch Settings</td><td>Stays, last</td></tr>
+      <tr><td>Home project form (#/projects/new, #/projects/&lt;id&gt;/edit)</td><td>Gets "QAQC mode" (select: Quick, Normal, Full; Normal first chosen) and "Test command" (text) beside Ship; same rules and texts as below</td></tr>
+    </tbody>
+  </table>
+  <div class="mocks">
+    <div class="desk set">
+      <h4>QAQC</h4>
+      <p>How much checking a release gets. A release that touches money, customer data, logins, tokens, the owner check or file routes is always Full.</p>
+      <div class="opt off"><b>Quick</b> · one developer, the test command, no QAQC<br><span class="dim">Needs a test command</span></div>
+      <div class="opt on"><b>Normal</b> · the team, one QAQC check: behaviour</div>
+      <div class="opt"><b>Full</b> · the team, two QAQC checks: behaviour and security</div>
+      <div class="row"><span>Test command</span><span class="field">npm test</span></div>
+      <div style="text-align:right;margin-top:8px"><span class="btn p">Save</span></div>
+    </div>
+    <div class="desk set">
+      <h4>QAQC</h4>
+      <p class="dim">Restart orch to use QAQC modes.</p>
+      <div class="opt off"><b>Quick</b></div>
+      <div class="opt off"><b>Normal</b></div>
+      <div class="opt off"><b>Full</b></div>
+    </div>
+    <div class="phone set">
+      <h4>QAQC</h4>
+      <div class="opt on"><b>Quick</b> · one developer, the test command, no QAQC</div>
+      <div class="opt"><b>Normal</b></div>
+      <div class="opt"><b>Full</b></div>
+      <div class="row"><span>Test command</span><span class="field"></span></div>
+      <p class="bad">Quick needs the project's test command: set it first (jo project update alpha --test "npm test").</p>
+      <div style="text-align:right"><span class="btn p">Save</span></div>
+    </div>
+  </div>
+  <p class="caption">Settings &gt; QAQC on a desktop (default), with the old engine, and on a phone with a refusal.</p>
+  <table>
+    <thead><tr><th>State</th><th>What shows</th></tr></thead>
+    <tbody>
+      <tr><td>Default</td><td>The project's mode chosen (absent = Normal), the test command or an empty field with placeholder "npm test"; Save disabled until something changes</td></tr>
+      <tr><td>Quick with an empty test command field</td><td>The Quick card is disabled with "Needs a test command"; typing a command enables it at once (before Save)</td></tr>
+      <tr><td>Saving</td><td>"Saving..." on the button; one call (home project.update with settings { qaqcMode, test }, only changed keys)</td></tr>
+      <tr><td>Refused</td><td>The engine's text word for word under the section in the bad colour; choices stay as typed</td></tr>
+      <tr><td>Saved</td><td>Toast "QAQC saved"; within 2 s the payload shows it, no reload</td></tr>
+      <tr><td>Old engine (no qaqcModes in /api/state)</td><td>Section drawn, every control disabled, "Restart orch to use QAQC modes."</td></tr>
+      <tr><td>Offline</td><td>Disabled, "Needs orch to be running"</td></tr>
+      <tr><td>Agent mark off (markOff)</td><td>Mode cards disabled, "Restart orch at normal priority to change a QAQC mode."; the test command can still be saved</td></tr>
+    </tbody>
+  </table>
+  <p>Cards are a radio group: one Tab stop, arrow keys move, each card at least 44 px high on a phone; the field has the six no-autofill attributes (1.3.0).</p>
+
+  <h2>P2 The mode chip</h2>
+  <p>In the head of #/r/&lt;v&gt;/doc, beside the stage, before "Drop release":</p>
+  <table>
+    <thead><tr><th>Release</th><th>Chip text</th><th>Look</th></tr></thead>
+    <tbody>
+      <tr><td>Quick</td><td>QAQC: Quick</td><td>Grey outline</td></tr>
+      <tr><td>Normal</td><td>QAQC: Normal</td><td>Accent outline</td></tr>
+      <tr><td>Full</td><td>QAQC: Full · touches logins</td><td>Accent outline, risk words after the dot</td></tr>
+      <tr><td>Planning, none set</td><td>QAQC: not set (default Normal)</td><td>Grey outline</td></tr>
+      <tr><td>Made before 1.7.0</td><td>QAQC: Full · before modes</td><td>Grey outline</td></tr>
+      <tr><td>Old engine</td><td>No chip</td><td>-</td></tr>
+    </tbody>
+  </table>
+  <p>Its title (hover, screen reader) is "Why: &lt;why&gt;" and who set it ("set by the product owner", "project default", "kept from 1.8.0").</p>
+
+  <h2>P3 The Change dialog</h2>
+  <div class="mocks">
+    <div class="desk set">
+      <div>1.8.0 Sign-in by mail <span class="chip g">planning</span> <span class="chip">QAQC: Full · touches logins</span> <span class="acc">Change</span></div>
+      <div class="dlg">
+        <b>QAQC mode for 1.8.0</b>
+        <div class="opt off"><b>Quick</b> <span class="dim">Touches logins: always Full</span></div>
+        <div class="opt off"><b>Normal</b> <span class="dim">Touches logins: always Full</span></div>
+        <div class="opt on"><b>Full</b></div>
+        <div class="row"><span>Why</span><span class="field">Changes the sign-in form</span></div>
+        <div class="dim">24 / 300</div>
+        <div style="text-align:right"><span class="btn">Cancel</span><span class="btn p">Save</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">The Change dialog on a release whose product owner named the risk word logins: Quick and Normal are locked.</p>
+  <table>
+    <thead><tr><th>Rule</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Shown</td><td>A text button "Change" after the chip, for queued and planning, only with qaqcModes; never for agents (the page is the owner's)</td></tr>
+      <tr><td>Dialog</td><td>480 px wide, a sheet under 820 px; title "QAQC mode for 1.8.0"; three cards; Why (required, 1 to 300, counter "24 / 300"); Cancel focused first; Save</td></tr>
+      <tr><td>Locked cards</td><td>With a risk: Quick and Normal disabled, "Touches logins: always Full". No test command: Quick disabled, "Needs a test command"</td></tr>
+      <tr><td>Send</td><td>release.mode { version, mode, why } once; "Saving..."; done: toast "1.8.0 QAQC: Quick", the chip within 2 s, no reload</td></tr>
+      <tr><td>Refused</td><td>The engine's text in the dialog, the dialog stays</td></tr>
+      <tr><td>Offline, agent mark off</td><td>Change disabled with "Needs orch to be running" / "Restart orch at normal priority to change a QAQC mode."</td></tr>
+    </tbody>
+  </table>
+
+  <h2>P4 The sidebar per mode</h2>
+  <div class="mocks">
+    <div class="desk set">
+      <h4>1.8.x &gt; v0 (Quick)</h4>
+      <div class="row"><span>Release document</span></div>
+      <div class="row"><span>Thread</span><span class="dim">6</span></div>
+      <div class="row"><span>DEV</span><span class="dim">1/1</span></div>
+      <div class="row"><span>TEST · Test command</span><span class="chip bad">failed 2 of 3</span></div>
+    </div>
+    <div class="desk set">
+      <h4>1.9.x &gt; v0 (Normal)</h4>
+      <div class="row"><span>Release document</span></div>
+      <div class="row"><span>Thread</span><span class="dim">31</span></div>
+      <div class="row"><span>DEV</span><span class="dim">3/4</span></div>
+      <div class="row"><span>QAQC · behaviour</span><span class="dim">0/1</span></div>
+      <div class="row"><span>DEPLOY</span><span class="dim">0/1</span></div>
+    </div>
+  </div>
+  <p class="caption">A Quick v row with its TEST group and a Normal v row with one QAQC aspect.</p>
+  <table>
+    <thead><tr><th>Mode</th><th>Groups under the v row</th></tr></thead>
+    <tbody>
+      <tr><td>Full, or made before 1.7.0</td><td>As today: Release document, Thread, DEV, QAQC (behaviour, security), DEPLOY</td></tr>
+      <tr><td>Normal</td><td>Release document, Thread, DEV, QAQC with one row behaviour, DEPLOY</td></tr>
+      <tr><td>Quick</td><td>Release document, Thread, DEV (T1), TEST with one row "Test command" and its chip; no QAQC, no DEPLOY</td></tr>
+    </tbody>
+  </table>
+  <p>TEST chip: "not yet" (grey), "running" (accent), "passed" (ok), "failed 2 of 3" (bad), "stopped" (bad). The row opens #/r/&lt;v&gt;/test: the command, one line per try ("Try 1 · exit 1 · 40 s · 17:02" with the log as a file chip that opens in the lightbox), the newest last; empty: "The test command runs when T1 is done." Old releases and old engines draw no TEST group.</p>
+
+  <h2>P5 The stopped banner</h2>
+  <div class="mocks">
+    <div class="phone set">
+      <div class="ban">
+        <b>Stopped at 17:30: the test command failed 3 times.</b>
+        <p style="margin-top:6px">Look at the last log, fix it or let a developer try again.</p>
+        <div><span class="btn p">Try again</span><span class="btn">Drop release</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">The banner at the top of #/r/0.6.0/doc on a phone.</p>
+  <table>
+    <thead><tr><th>Rule</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Where</td><td>Top of #/r/&lt;v&gt;/doc and #/r/&lt;v&gt;/test while stopped</td></tr>
+      <tr><td>Text</td><td>"Stopped at 17:30: the test command failed 3 times." or "Stopped at 17:30: Alpha has no test command." (then "Set one in Settings &gt; QAQC." as a link to #/settings)</td></tr>
+      <tr><td>Try again</td><td>release.retry once; "Trying..."; done: toast "0.6.0 goes on", banner gone within 2 s</td></tr>
+      <tr><td>Drop release</td><td>Opens the 1.4.0 Drop dialog</td></tr>
+      <tr><td>Offline, agent mark off</td><td>Buttons disabled with "Needs orch to be running" / "Restart orch at normal priority to retry a stopped release."</td></tr>
+    </tbody>
+  </table>
+
+  <h2>P6 Old engine, offline, counts</h2>
+  <table>
+    <thead><tr><th>Case</th><th>Page</th></tr></thead>
+    <tbody>
+      <tr><td>qaqcModes absent (old lib/)</td><td>No chip, no Change, no TEST group, Settings &gt; QAQC disabled with "Restart orch to use QAQC modes.", amber count as today. Everything else draws as today.</td></tr>
+      <tr><td>Offline (saved copy)</td><td>Chip, groups and banner from the saved payload; every control disabled with "Needs orch to be running"</td></tr>
+      <tr><td>Amber count (N5)</td><td>Read from projects[].needs length (home) and the project's own needs; fallback to today's count when absent</td></tr>
+      <tr><td>The status file</td><td>Not on the page</td></tr>
+    </tbody>
+  </table>
+
+  <h2>B Briefs</h2>
+  <p>roles/, skills/ and templates/ are read live, so every brief must work with the old engine until the restart (W1). Each row names the files that hold the old words; the task that owns a file changes every line in it that states the rule.</p>
+  <table>
+    <thead><tr><th>Row</th><th>Who</th><th>Files</th><th>What they are told</th></tr></thead>
+    <tbody>
+      <tr><td>B1</td><td>Product owner</td><td>roles/product-owner.md, skills/product-owner.md, templates/memory/product-owner.md</td><td>At planning pick the mode by risk (M6 words; orch: owner check, tokens, file routes are Full, the rest Normal) and run jo release mode with --why and every risk word that applies; write "QAQC: &lt;Mode&gt;. Why: ..." on index.html; below the project default ask the owner (talk or form) and let them set it; a Quick document is short (one page) and names the test command; a release that needs operations is not Quick. Old engine (jo release mode is an unknown command): write the mode on the document only and go on.</td></tr>
+      <tr><td>B2</td><td>Task manager</td><td>roles/task-manager.md, skills/task-manager.md, templates/memory/task-manager.md, lib/prompts.mjs (tasking prompt)</td><td>Read the mode in jo show's second line and plan exactly its aspects (Normal: behaviour; Full: both); mark a restart operation "restart": true. Old engine (refuses one aspect with "the QAQC plan needs both aspects"): plan both.</td></tr>
+      <tr><td>B3</td><td>Developer</td><td>roles/developer.md, skills/developer.md, templates/memory/developer.md, lib/prompts.mjs (task prompt)</td><td>The project's test command is in the prompt; run it before jo task done. On a Quick T1: build the whole document, finish with --paths naming every changed file; after a failed test the remark has the log lines.</td></tr>
+      <tr><td>B4</td><td>QAQC</td><td>roles/qaqc.md, skills/qaqc.md, templates/memory/qaqc.md, lib/prompts.mjs (QAQC prompt)</td><td>A Normal release has only the behaviour agent; it still reports any security problem it meets, with kind security (real). Grading as 1.5.0.</td></tr>
+      <tr><td>B5</td><td>Setup Agent</td><td>roles/setup.md, templates/memory/setup.md</td><td>Propose a test command (from the repository: package.json scripts.test, a Makefile test target, deno.json tasks.test; none: ask) and a mode (Normal; Full when the product has money, customer data or logins; Quick for a side project with a fast test command), ask the owner, pass both to jo setup done --qaqc-mode --test. Old engine refuses the flags: finish without them and tell the owner to set them in Settings &gt; QAQC after the restart.</td></tr>
+      <tr><td>B6</td><td>Everyone</td><td>roles/_common.md, roles/main.md, every file in roles/ skills/ templates/ and lib/prompts.mjs that says "jo status"</td><td>jo status is the cheap orch-wide status; the old project detail is jo status --detail (each line that uses the detail changes). The lead no longer posts release lines in the Lead room (N4): any brief line saying the lead tells the owner a release is achieved says the release thread and the status.</td></tr>
+    </tbody>
+  </table>
+  <p>Rule-word sweep: before tasking, grep roles/ skills/ templates/ lib/prompts.mjs web/ docs/ for "two aspects", "both aspects", "behaviour and security", "jo status" and "Lead room" (lead release lines). Every hit that states a rule changed by 1.7.0 gets an owning task (web/app.js QAQC section and legend included). knowledge/ outside releases/1.7.0/ is the product owner's knowledge job, not a task.</p>
+</main>
+</body>
+</html>

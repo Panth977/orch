@@ -10,7 +10,7 @@ import { claim, decide, finish, remarksDue } from '../lib/flow.mjs';
 import { standing } from '../lib/doctor.mjs';
 import { checkTree, newState, nextMajor, nextPatch, pathsOverlap } from '../lib/store.mjs';
 
-const cfg = loadConfig({ maxAgents: 20, maxDevs: 3 });
+const cfg = loadConfig({ maxAgents: 20, maxDevs: 3, qaqcMode: 'full' }); // the two-aspect cycle these cases follow (1.7.0: a project with no mode is Normal)
 cfg.repo = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-flow-')); // not the real repository: its documents are not these tests'
 let n = 0;
 function start(state, job) {
@@ -78,7 +78,8 @@ test('a whole release: intake, question, roadmap, plan, tasking with a remark, b
   apply(s, 'roadmap.set', { n: 3 }, as(po));
   assert.equal(lastChat(s), 'We expect the roadmap of 3 releases.');
   apply(s, 'release.start', { title: 'Core', goal: 'boots' }, as(po));
-  assert.match(lastChat(s), /Release 5\.0\.0 started: Core \(1 of 3\)/);
+  assert.match(s.releases[0].thread.at(-1).text, /Release 5\.0\.0 started: Core \(1 of 3\)/); // the release thread only (1.7.0 N4)
+  assert.equal(lastChat(s), 'We expect the roadmap of 3 releases.', 'nothing in the Lead room');
   done(s, po);
   assert.equal(po.status, 'done');
 
@@ -190,7 +191,7 @@ test('a whole release: intake, question, roadmap, plan, tasking with a remark, b
   const kn = start(s, j);
   finish(s, kn, { status: 'done', summary: 'Core boots on both.' }, cfg);
   assert.equal(r.stage, 'achieved');
-  assert.match(lastChat(s), /5\.0\.0 is achieved/);
+  assert.match(r.thread.at(-1).text, /5\.0\.0 is achieved/); // the release thread (1.7.0 N4)
   assert.equal(r.git.ship.status, 'due'); // then tags and ships it
   [j] = only(decide(s, cfg), 'product-owner', 'next');
   const nx = start(s, j);
@@ -231,7 +232,7 @@ test('a QAQC failure opens patch 5.0.1, which runs the same cycle', () => {
   assert.equal(p.failures[0].title, 'Cold start 2 s');
   assert.equal(j.release, '5.0.1');
   assert.deepEqual(p.carried_ops.map((o) => o.id), ['O1']); // never ran: the patch plans it again
-  assert.match(lastChat(s), /patch 5\.0\.1/);
+  assert.match(r.thread.map((m) => m.text).join('\n'), /needs a patch .*Opened 5\.0\.1/); // the release thread (1.7.0 N4)
   // a real failure that opened the patch teaches the developers, once (1.5.0 G7)
   assert.equal(r.lessonsDue.length, 1);
   const [l] = only(decide(s, cfg), 'developer', 'lessons');

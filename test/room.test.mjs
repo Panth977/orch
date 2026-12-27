@@ -118,7 +118,7 @@ test('the bell counts an agent in the room, but not in the middle of a talk', ()
   s.talks[0].asks_at = new Date().toISOString();
   assert.equal(needs(s).length, 1);
   assert.equal(at(0), true);
-  assert.equal(rung[0], 'A1: Mail');
+  assert.match(rung[0], /^- A1 talk: Mail \(since (\d{1,2} [A-Z][a-z]{2} )?\d{2}:\d{2}\)$/, 'the need line in the status form; no project name line without cfg.projectId');
   apply(s, 'chat.send', { text: 'yes', to: 'A1' }, OWNER);
   assert.equal(at(1), false);
   s.talks[0].asks_at = new Date().toISOString(); // it asks again a moment later

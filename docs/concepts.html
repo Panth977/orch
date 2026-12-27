@@ -56,11 +56,11 @@ resumes and stops. Its system prompt is <code>roles/_common.md</code> + <code>ro
 Knowledge index (<code>lib/prompts.mjs</code>). Agents talk to the engine only through <code>jo</code>, with their own token.</p>
 <div class="tbl"><table>
 <tr><th>Persona</th><th>Is</th><th>Does</th></tr>
-<tr><td>Lead</td><td>a script (<code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code>)</td><td>Routes the owner's messages, opens releases and patches, asks QAQC "ok or patch", commits, tags and ships, tells the owner when a release is achieved.</td></tr>
+<tr><td>Lead</td><td>a script (<code>lib/lead.mjs</code>, <code>lib/flow.mjs</code>, <code>lib/git.mjs</code>)</td><td>Routes the owner's messages, opens releases and patches, asks QAQC "ok or patch", commits, tags and ships, posts each release's lines (achieved, shipped, patched) in the release thread and the status file (1.7.0).</td></tr>
 <tr><td>Product owner</td><td>agent</td><td>Decides what the product is, from the owner's words and the Product Knowledge only; never reads the code. Writes the roadmap, each release document and the Product Knowledge after each release.</td></tr>
-<tr><td>Task manager</td><td>agent</td><td>Splits a release document into the biggest parallel tasks, plans the two QAQC aspects (behaviour and security) and the release operations. Never decides product: a gap is a remark to the product owner.</td></tr>
+<tr><td>Task manager</td><td>agent</td><td>Splits a release document into the biggest parallel tasks, plans the QAQC aspects of the release's mode (Normal: behaviour; Full: behaviour and security) and the release operations. Never decides product: a gap is a remark to the product owner.</td></tr>
 <tr><td>Developers</td><td>agents, up to <code>maxDevs</code> (4)</td><td>One unblocked task each. Post decisions, reject a task that cannot be built, run the release operations in the deploy stage, and turn real QAQC failures into lessons.</td></tr>
-<tr><td>QAQC</td><td>Two QAQC agents, behaviour and security</td><td>Each checks one aspect and writes a QAQC document. Every finding needs a kind, <i>where</i> and <i>proof</i>; the 8 kinds are broken, data, security, cosmetic, tidiness, docs, target and repeat, and only a real failure blocks (broken, data, security). The others go to jo later. Also reproduces the owner's bugs.</td></tr>
+<tr><td>QAQC</td><td>One QAQC agent per aspect of the release's mode: Normal behaviour, Full behaviour and security, Quick none (1.7.0)</td><td>Each checks one aspect and writes a QAQC document. Every finding needs a kind, <i>where</i> and <i>proof</i>; the 8 kinds are broken, data, security, cosmetic, tidiness, docs, target and repeat, and only a real failure blocks (broken, data, security). The others go to jo later. Also reproduces the owner's bugs.</td></tr>
 <tr><td>Main orch</td><td>agent, woken by the doctor</td><td>Repairs the engine or a stuck job of one project (<code>roles/main.md</code>).</td></tr>
 <tr><td>R&amp;D</td><td>agent sessions, per project</td><td>The owner's own research agent, beside the team (<code>roles/rnd.md</code>).</td></tr>
 <tr><td>Main agent</td><td>agent sessions, at home</td><td>The owner's agent outside every project: sets up projects, answers across them (<code>roles/home.md</code>).</td></tr>
@@ -115,7 +115,7 @@ count it. The owner drops one with <code>jo release drop &lt;version&gt; --why "
 <tr><td>planning</td><td>product owner</td><td>Writes the release document (HTML, with a video per page).</td></tr>
 <tr><td>tasking</td><td>task manager</td><td>Tasks, the QAQC plan, and the release operations (or why there are none).</td></tr>
 <tr><td>build</td><td>developers</td><td>Every unblocked task, side by side. Scope is frozen.</td></tr>
-<tr><td>qaqc</td><td>QAQC</td><td>Two QAQC agents, behaviour and security, on the build commit; only a real failure blocks.</td></tr>
+<tr><td>qaqc</td><td>QAQC</td><td>One QAQC agent per aspect of the mode (Normal: behaviour; Full: behaviour and security) on the build commit; only a real failure blocks. A Quick release skips it (<code>stages.qaqc = { skipped: "quick" }</code>), and deploy too: its check is the project's test command (<a href="release-flow.html#modes">QAQC modes</a>).</td></tr>
 <tr><td>deploy</td><td>one developer</td><td>Runs the release operations in order (skipped when there are none).</td></tr>
 <tr><td>knowledge</td><td>product owner</td><td>Updates the Product Knowledge.</td></tr>
 <tr><td>achieved</td><td>lead</td><td>Commits the Product Knowledge, tags <code>v&lt;version&gt;</code>, runs <code>ship</code>.</td></tr>
@@ -156,9 +156,59 @@ and to the product owner with <code>--product</code>.</p>
 in the order sent; if writing into the session fails, it takes the ended path. In the Lead room, while a product owner
 job started from an owner message works, the Send menu offers "Product owner A51 · add to its request": the message
 goes into that running session and no second product owner job starts. If the job ended first, the message goes to
-the lead as a normal feature, and the room says "A51 had finished, so this went to the lead as a feature."</p><p>While a form or an agent in the room waits for the owner, the engine rings on its machine at once and then every
-<code>bellEveryMin</code> (60) minutes (<code>lib/bell.mjs</code>), but not within 5 minutes of the owner's last message
-in that talk. An open page on another device rings too, after the first click on it.</p>
+the lead as a normal feature, and the room says "A51 had finished, so this went to the lead as a feature."</p><p id="bell">The bell rings only for what needs the owner (1.7.0, <code>lib/bell.mjs</code>), on the engine's
+machine; an open page on another device rings too, after the first click on it:</p>
+<div class="tbl"><table>
+<tr><th>Event</th><th>Bell</th></tr>
+<tr><td>A form or a talk waiting</td><td>At once, then every <code>bellEveryMin</code> (60) minutes, not within 5 minutes of the owner's last message in that talk</td></tr>
+<tr><td>An R&amp;D message waiting for Approve or Reject</td><td>At once, then every <code>bellEveryMin</code> while it waits</td></tr>
+<tr><td>Restart due</td><td>At once, then every <code>bellEveryMin</code> until the restart</td></tr>
+<tr><td>A Quick release stopped</td><td>At once, then every <code>bellEveryMin</code> while stopped</td></tr>
+<tr><td>A release started, achieved, shipped, patched or dropped; an agent started or done; a later item; a thumbs-up</td><td>Never</td></tr>
+</table></div>
+<p><code>$BELL_TEXT</code> holds the need lines of what rang. The lead's release lines (opened, started, deployed,
+achieved, shipped, patched, the story) go to the release thread, not the Lead room, so they add no unread count; a
+stopped Quick release is the one release line in the Lead room (<a href="release-flow.html#lines">where the lead's
+lines go</a>).</p>
+
+<h2 id="status">The status file</h2>
+<p>The engine writes <code>ORCH_HOME/status.md</code> and <code>ORCH_HOME/status.json</code> (1.7.0,
+<code>lib/status.mjs</code>): one pair for all of orch, rewritten whole within 10 s of any change and of the engine's
+start, mode 0600, never in the repository. <code>status.md</code> is at most 40 lines and 4096 bytes; its first line
+"Needs you: N" counts every item that needs the owner, then one block per project that needs them or has an open
+release, then one Idle line:</p>
+<pre><code>Needs you: 2
+orch 1.7.0 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
+
+Alpha · running 1.8.0 build · 3 agents · Normal
+  Last: 1.7.2 shipped 17:20
+  - Q12 form: 3 decisions before 1.9.0 (since 17:50)
+
+Gamma · running 0.6.0 build · stopped · Quick
+  Last: 0.5.0 shipped 26 Dec 11:02
+  - 0.6.0 stopped: the test command failed 3 times (since 17:30)
+
+Idle: Beta (1.0.3 shipped 20 Dec)</code></pre>
+<p>What needs the owner is one list per scope, the same for the status file, the bell and the page's amber count:</p>
+<div class="tbl"><table>
+<tr><th>Kind</th><th>Id</th><th>Needs the owner while</th></tr>
+<tr><td>form</td><td>Q&lt;n&gt;</td><td>A question to the owner is open</td></tr>
+<tr><td>talk</td><td>A&lt;n&gt;</td><td>An agent waits for the owner in a room</td></tr>
+<tr><td>rd</td><td>RM&lt;n&gt;</td><td>An R&amp;D message waits for Approve or Reject</td></tr>
+<tr><td>restart</td><td>O&lt;n&gt;</td><td>Restart due (below)</td></tr>
+<tr><td>stopped</td><td>&lt;version&gt;</td><td>A Quick release is stopped</td></tr>
+</table></div>
+<p><code>jo status</code> prints an engine line ("orch 1.7.0 running · pid 4242 · up 2 h 10 min") and the file; with
+orch down it prints the last file and how old it is ("orch is not running · status written 18:04 on 27 Dec (2 h 5 min
+ago)"). <code>jo status --json</code> gives the fields, <code>jo status --detail</code> the project detail of before
+(pid, heartbeat, releases, active agents, room, questions). Every agent and the owner may read it; it never holds a
+token, a path, an address, message bodies or file names. Details: <a href="cli.html">jo status</a>.</p>
+
+<h3 id="restart">Restart due</h3>
+<p>The task manager marks an operation <code>"restart": true</code> in <code>jo ops plan</code> when the release
+needs the engine or a service restarted (in orch: a release that changes <code>lib/</code>). Once that operation is
+done, and while the engine running now started before it was done, it is a need: "O1 restart due: Restart orch to
+load 1.7.0" in the status file, and the bell. It clears by itself at the next engine start; no command is needed.</p>
 
 <h2 id="questions">Questions: one video and one form</h2>
 <p>The owner watches and decides; they do not read long text. A question (<code>jo ask</code>) is:</p>

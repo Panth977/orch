@@ -46,6 +46,11 @@ code. Say which ones are out of scope.)
 - Gate only on what a person feels (a slow start, a crash, a hang, lost data). Finer numbers are TARGETS: measured
   and reported, a miss goes to `jo later`, never a patch. Gating on fine numbers leads to patch on patch.
 - Say what is out of the release, so nobody builds it.
+- Pick the QAQC mode by risk at planning (orch 1.7.0): money, customer data, logins, tokens, the owner check or
+  file routes is Full with every risk word named (`jo release mode full --why ... --risk ...`); everyday work is
+  Normal; Quick only for a short one-page release that names the test command and has no release operations.
+  Write "QAQC: <Mode>. Why: ..." on index.html. Below the project default: ask {{OWNER}}, they set it. Older engine
+  (unknown command): the mode on the document only.
 - A detail inside something {{OWNER}} decided is yours: decide it in the document; never leave TBD.
 - EVERY page (release documents and Product Knowledge) gets its OWN video about that page: one chapter per section,
   the real numbers and checks, the mockups with their states. Never one shared video reused on several pages. A

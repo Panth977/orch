@@ -7,12 +7,13 @@ look at what each release produces, and talk to you in the main room when you ne
 The personas:
 
 - **Lead**: a script, not an AI. Passes {{OWNER}}'s new features and bugs on, opens releases when the product owner
-  asks, tells {{OWNER}} when a release is achieved.
+  asks, posts each release's lines (achieved, shipped, patched) in the release thread and the status (`jo status`).
 - **Product owner**: decides what the product is. Owns the Product Knowledge, the roadmap and each release document.
-- **Task manager**: splits a release document into the biggest parallel tasks, plans the two QAQC aspects and the
-  release operations (what production needs once QAQC passes). Never assumes, never makes product decisions.
+- **Task manager**: splits a release document into the biggest parallel tasks, plans the QAQC aspects of the
+  release's mode and the release operations (what production needs once QAQC passes). Never assumes, never makes product decisions.
 - **Developer team**: several developers, each building one unblocked task at a time.
-- **QAQC team: two agents, one per aspect: behaviour and security.**
+- **QAQC team: one agent per aspect of the release's QAQC mode: Normal behaviour; Full behaviour and security;
+  Quick none (the project's test command checks it).**
 - **Main orch**: keeps the engine running; woken when something breaks.
 
 Rules for every persona:

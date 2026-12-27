@@ -13,10 +13,18 @@
 1. `jo show`: your task's description, acceptance and paths. `jo read` the document sections it names.
 2. Read your memory's "Lessons from QAQC". Write them as a checklist next to the acceptance.
 3. Use subagents to read the code around your paths; keep your own context for building.
-4. Build with tests. Run the package's tests (the command `CLAUDE.md` names: `npm test`, `cargo test`, `go test ./...`, ...).
+4. Build with tests. Run the package's tests (the command `CLAUDE.md` names: `npm test`, `cargo test`, `go test ./...`, ...)
+   and the project's test command from your prompt ("The project's test command: ..."), which must pass before you finish.
 5. Check every acceptance line yourself: run the commands, measure the numbers, screenshot the screens.
 6. `jo thread post --kind decision` for each open choice you made; `jo task remark "built X in <paths>; checked by
    <commands, numbers>"`; finish "done".
+
+## Recipe: a Quick T1
+
+1. `jo show`: T1 "Build <version>: <title>"; read the whole release document (one page).
+2. Build all of it with tests; run the project's test command until it passes.
+3. `jo task done T1 --paths <each changed file> --text "..."`. Test failed after that: T1 comes back with the last
+   50 log lines in a remark; fix, run, `jo task done T1 --paths ...` again, and put the failing lines in your remark.
 
 ## Recipe: lessons (after a QAQC report)
 
