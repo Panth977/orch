@@ -3,15 +3,17 @@
 //
 // A flag shown with a value needs one: given alone or followed straight by another flag it is refused before anything
 // is sent (--ship needs a value (use --ship '' to remove it)), exit 1. '' is a value: --ship '' removes the setting.
-// Flags shown without a value (--all, --fix, --product) never take one.
+// --flag=value is the same as --flag value (split at the first "=": --why="a=b" is "a=b"; --why= is ''). Flags shown
+// without a value (--all, --fix, --product) never take one: --all=x is refused, "--all takes no value", exit 1.
 //
 // Agents (JO_URL, JO_AGENT, JO_TOKEN are set for them):
 //   jo show [5.0.0]                               the release: stage, document, thread, tasks, QAQC
 //   jo todo set "step one | step two | ..."      your own task list, on the owner's page (3-12 steps, ~8 words each)
 //   jo todo doing 2 | jo todo done 2 | jo todo skip 2   tick it as you go (done starts the next one)
 //   jo setup done [--major N] [--from x.y.z] --summary "..."   the Setup Agent: the project is set up; the lead takes
-//                                            over. --major must match every release the project has, else exit 1:
-//                                            "Major <n> does not match planned release <version>. Use --major <m>."
+//                                            over. On a project with a release (dropped ones too) --major must be
+//                                            the project's major, else exit 1: "Major 1 does not match this
+//                                            project's major 2. Use --major 2." (a higher one: jo project update --major)
 //                                            --from x.y.z (or vx.y.z): the version the project already has, with the
 //                                            commit tag vx.y.z points to (else HEAD); --major is then optional. The
 //                                            first feature is x.(y+1).0, a first bug patch x.y.(z+1). Refused (exit 1):
@@ -81,7 +83,12 @@
 //                     (a project sets only major, ship, commit, knowledge; --model, --max-devs, --bell, ... are refused:
 //                     orch-wide now, `jo settings set`)
 //   jo project update <id> [same flags] [--enabled false]  |  jo project archive|unarchive|delete <id>
-//                     (--major is fixed once the project has a release; --ship '' removes it, its default again)
+//                     (--major on a project with a release: the owner only, from their own terminal; higher only, every
+//                     release achieved, patched or dropped; the next release is N.0.0. Refused, exit 1: "Only the owner
+//                     can set a new major, on the page or from their own terminal." | "--major needs a whole number
+//                     from 0 to 999." | "Major 1 is not higher than this project's major 1: a new major must be
+//                     higher." | "Release 1.0.1 is open (build): drop it or let it finish before a new major."; then
+//                     nothing else of the call changes either. --ship '' removes it, its default again)
 //   jo project import --from <old orch folder> --name X [--repo /path] [--major 5]   an engine that ran on its own
 //   jo project open <id>                     its page (on the secure name when there is one)
 //
@@ -109,7 +116,18 @@
 //                                            yet: the Setup Agent runs first, the lead takes features once it is done."
 //   jo logs [A12]                            the engine log, or what an agent did
 //   jo doctor [--fix]                        is everything alive? --fix restarts and wakes the main orch
-//   jo escalation close E1 [--text "..."]  |  jo agent retry A12  |  jo release stage 5.0.0 build
+//   jo release drop <version> --why "..."    the owner only, from their own terminal (or the page's Drop release): a
+//                                            release not achieved or patched stops for good: its agents end, its open
+//                                            questions are withdrawn, its talks close; it stays in the record as
+//                                            dropped (reason, time, the stage it was in); nothing in git changes and
+//                                            its number is never used again. A leading v is accepted. Refused, exit 1:
+//                                            "Only the owner can drop a release, on the page or from their own
+//                                            terminal." | "jo release drop needs a version: jo release drop <version>
+//                                            --why "..."" | "No such release: 1.9.0" | "1.0.3 is achieved: only a
+//                                            release that is not achieved or patched can be dropped." (patched the
+//                                            same) | "1.1.0 was already dropped at 18:04." | "--why needs a reason: why
+//                                            you drop it (1 to 500 characters)."
+//   jo escalation close E1 [--text "..."]  |  jo agent retry A12  |  jo release stage 5.0.0 build (never dropped)
 //   jo agent spawn --role product-owner [--release 5.0.0] [--doc <folder>] --prompt "..." | --prompt-file f.md
 //                                            a one-off job for a persona (fix a document, redo a video); --doc: done only
 //                                            when every page of it has its video
@@ -143,6 +161,16 @@ function parseArgs(args) {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (!a.startsWith('--')) { pos.push(a); continue; }
+    // --flag=value is --flag value, split at the first "=" only; --why= is an empty value (1.4.0 C1: --from=0.4.0 was
+    // read as a flag named from=0.4.0 and dropped).
+    const eq = a.indexOf('=');
+    if (eq > 2) {
+      const k = a.slice(2, eq);
+      if (BARE_FLAGS.includes(k)) return { error: `--${k} takes no value` };
+      const v = a.slice(eq + 1);
+      flags[k] = MANY_FLAGS.includes(k) && flags[k] !== undefined ? [flags[k]].flat().concat(v) : v;
+      continue;
+    }
     const k = a.slice(2);
     const has = args[i + 1] !== undefined && !args[i + 1].startsWith('--');
     if (VALUE_FLAGS.includes(k) && !has) return { error: `--${k} needs a value (use --${k} '' to remove it)` };
@@ -264,6 +292,7 @@ async function main() {
     'release start': () => cmd('release.start', { title: flags.title, goal: flags.goal }),
     'release update': () => cmd('release.update', { release: flags.release ?? pos[2], doc: flags.doc, title: flags.title, goal: flags.goal }),
     'release stage': () => cmd('release.stage', { release: pos[2], stage: pos[3], why: flags.why }),
+    'release drop': () => cmd('release.drop', { version: pos[2], why: flags.why }),
     'release story': async () => cmd('release.story', { release: flags.release ?? pos[2], text: flags.text, video_html: await videoPage() }),
     'story facts': () => storyFacts(pos[2]),
     'release git': () => cmd('release.git', { release: pos[2], step: pos[3] }),

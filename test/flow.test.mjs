@@ -655,7 +655,7 @@ test('chat.send refuses while setup is open; setup.done refuses a major that doe
   assert.equal(s.chat.length, 0, 'nothing stored');
   assert.deepEqual(apply(s, 'engine.start', {}, OWNER), { paused: false, note: "Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done." });
   s.releases.push({ id: '0.14.3', stage: 'achieved' }, { id: '0.14.4', stage: 'planning' });
-  assert.throws(() => apply(s, 'setup.done', { major: 1, summary: 's' }, OWNER), (e) => e.message === 'Major 1 does not match planned release 0.14.4. Use --major 0.');
+  assert.throws(() => apply(s, 'setup.done', { major: 1, summary: 's' }, OWNER), (e) => e.message === "Major 1 does not match this project's major 0. Use --major 0.");
   assert.equal(s.setup, undefined, 'still open');
   assert.equal(s.major, 0);
   apply(s, 'setup.done', { major: 0, summary: 's' }, OWNER);

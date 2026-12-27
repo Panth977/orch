@@ -341,8 +341,15 @@ test('X6: the answer toast says sent only once the engine confirmed it', () => {
 });
 
 // ── X8: the empty Lead room names the next release ──
-test('X8: the next version: <major>.0.0 with no release, else the next minor of the last one', () => {
+test('X8, D6, M3: the next version: <major>.0.0 with none of that major, else the next minor of that major', () => {
   const g = lift(['ver', 'nextVersion', 'emptyRoomLine']);
+  // 1.4.0: the project's major wins over the releases; dropped numbers are never used again; --from counts
+  assert.equal(g.nextVersion(2, [{ id: '1.0.0' }, { id: '1.0.1' }, { id: '1.1.0' }]), '2.0.0', 'major 2 with only 1.x releases');
+  assert.equal(g.nextVersion(1, [{ id: '1.0.3', stage: 'achieved' }, { id: '1.1.0', stage: 'dropped' }]), '1.2.0', 'D6: a dropped 1.1.0 is skipped');
+  assert.equal(g.nextVersion(2, [{ id: '1.3.3' }, { id: '2.0.0', stage: 'dropped' }]), '2.1.0', 'M3: 2.0.0 dropped right after');
+  assert.equal(g.nextVersion(1, [{ id: '0.15.0' }], '0.14.3'), '1.0.0', 'M3: set up --from 0.14.3, then major 1');
+  assert.equal(g.nextVersion(0, [], '0.4.0'), '0.5.0', 'the set-up version of the same major counts');
+  assert.equal(g.nextVersion(null, [{ id: '2.3.0' }, { id: '1.9.0' }]), '2.4.0', 'no major given: the releases\' highest');
   assert.equal(g.nextVersion(1, []), '1.0.0');
   assert.equal(g.nextVersion(5, []), '5.0.0');
   assert.equal(g.nextVersion(undefined, undefined), '1.0.0');

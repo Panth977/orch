@@ -69,8 +69,10 @@ Knowledge index (<code>lib/prompts.mjs</code>). Agents talk to the engine only t
 developers. R&amp;D, the Main agent and the main orch do not count.</p>
 
 <h2 id="releases">Releases and versions</h2>
-<p>Versions are <code>N1.N2.N3</code>. <code>N1</code> is the project's <code>major</code> setting (default 1) and never
-changes. Every new release raises <code>N2</code> (1.0.0, 1.1.0, 1.2.0).
+<p>Versions are <code>N1.N2.N3</code>. <code>N1</code> is the project's major (the <code>major</code> setting, default 1);
+the owner raises it with jo project update --major once nothing is open (1.4.0): every release achieved, patched or
+dropped, higher only, never back down. The next release is then <code>N1.0.0</code> (1.3.3 achieved, major 2: 2.0.0,
+then 2.1.0); patches of an older release keep its major (1.3.4) until a release of the new major is achieved. Every new release raises <code>N2</code> (1.0.0, 1.1.0, 1.2.0).
 A <b>patch</b> raises <code>N3</code> within the same <code>N2</code> (1.0.1, 1.0.2) and runs the whole cycle again
 until the release is right (<code>lib/store.mjs</code> <code>nextMajor</code>, <code>nextPatch</code>).</p>
 <p><b>The first version</b> (1.2.8) continues the version the project has when it is set up. Without
@@ -87,6 +89,12 @@ numbers run as for any release. A project set up before 1.2.8 keeps its numbers 
 <p>A patch opens when QAQC fails a release, or when QAQC confirms a bug the owner reported. It carries the failures to fix
 and the parent's release operations that never ran. Queued patches start before queued releases. Only one release is in
 flight at a time.</p>
+<p><b>A dropped release</b> (1.4.0) keeps its number for good: the next version is picked from every release in the
+record, dropped ones included, so a dropped number is never used again. With 1.0.3 achieved and 1.1.0 dropped the next
+feature release is 1.2.0 and the next bug patch 1.0.4; with 1.3.3 achieved and 1.3.4 dropped they are 1.4.0 and 1.3.5.
+A dropped release is not open: it blocks nothing (not the next release, not a new major) and "roadmap N of M" does not
+count it. The owner drops one with <code>jo release drop &lt;version&gt; --why "..."</code> or the Drop control on the page
+(<a href="cli.html#owner">CLI</a>, <a href="projects.html#drop">Projects</a>).</p>
 
 <h2 id="stages">Stages</h2>
 <div class="pipe" style="margin:14px 0">
@@ -99,6 +107,7 @@ flight at a time.</p>
   <span class="st knowledge">knowledge</span><span class="ar">→</span>
   <span class="st achieved">achieved</span>
   <span class="ar">or</span> <span class="st patched">patched</span>
+  <span class="ar">or</span> <span class="st">dropped</span>
 </div>
 <div class="tbl"><table>
 <tr><th>Stage</th><th>Who</th><th>What</th></tr>
@@ -111,6 +120,7 @@ flight at a time.</p>
 <tr><td>knowledge</td><td>product owner</td><td>Updates the Product Knowledge.</td></tr>
 <tr><td>achieved</td><td>lead</td><td>Commits the Product Knowledge, tags <code>v&lt;version&gt;</code>, runs <code>ship</code>.</td></tr>
 <tr><td>patched</td><td>lead</td><td>QAQC failed: a patch release carries on.</td></tr>
+<tr><td>dropped</td><td>the owner</td><td>A final stage beside achieved and patched (1.4.0), reached from any stage before them (queued to knowledge) by the owner only, with <code>jo release drop</code> or the page's Drop control. Its agents stop and are never resumed, the open questions they asked are withdrawn, and it stays in the record with the reason, the time and the stage it was in (<code>dropped: { at, why, stage }</code>). Nothing is deleted and nothing in git changes. It is never planned, routed, patched or resumed again; no undrop.</td></tr>
 </table></div>
 <p>The full lifecycle is on <a href="release-flow.html">Release flow</a>.</p>
 

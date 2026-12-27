@@ -1294,3 +1294,49 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .split .sp-to .ell { display: none; }
 }
 
+
+/* 1.4.0 D7, D8, M4: drop a release and a new major. A dropped release is grey (--muted on --raised), never a colour of
+   its own; the Drop control is --bad text on --surface; the dialog is 480 px and centred from 820 px, a sheet 8 px
+   from each side below it, every button 44 px there. Only transform and opacity move (C7). */
+[data-st="dropped"] { --c: var(--muted); }
+.chip.st[data-st="dropped"] { color: var(--muted); background: var(--raised); border-color: var(--line-2); }
+.node:has(> .rt > .chip.st[data-st="dropped"]) .lbl .v { color: var(--muted); }
+.dochead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.page > .dochead { margin: 0 0 16px; padding: 0 0 12px; background: transparent; }
+.dhtitle { font-size: 14px; color: var(--text); min-width: 0; }
+.dhtitle .v { font-family: var(--mono); font-weight: 600; }
+.btn.dropbtn { color: var(--bad); background: var(--surface); border-color: color-mix(in srgb, var(--bad) 45%, var(--line-2)); }
+.btn.dropbtn:hover { background: var(--raised); }
+.btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.btn[aria-disabled="true"]:active { transform: none; }
+.dropban { flex-basis: 100%; background: var(--raised); color: var(--muted); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 14px; font-size: 13px; }
+.dropban p { margin: 0; color: var(--text); }
+.dropban blockquote { margin: 6px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--line-2); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* focus lands on the banner after a drop only so the next Tab starts there; it is no control, so no ring */
+.dropban:focus { outline: none; }
+.dlg-scrim { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--scrim); opacity: 0; transition: opacity var(--t-menu) var(--ease); }
+.dlg-scrim.open { opacity: 1; }
+.dlg { width: 480px; max-width: 100%; max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: var(--shadow-float); padding: 20px; transform: translateY(8px) scale(.98); transition: transform var(--t-menu) var(--ease); }
+.dlg-scrim.open .dlg { transform: none; }
+.dlg h2 { font-size: 16px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.dlg p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.dlg-short { display: none; }
+.dlgfield { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.dlgfield textarea { width: 100%; max-height: 200px; font-size: 14px; background: var(--bg); }
+.dlgrow { display: flex; gap: 12px; align-items: flex-start; margin-top: 6px; min-height: 20px; }
+.dlg .dlgmsg { flex: 1; margin: 0; font-size: 13px; color: var(--muted); }
+.dlg .dlgmsg.bad, .dlgcount.bad, .fl small.bad { color: var(--bad); }
+.dlgcount { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dlgbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.dlg > .dlgmsg:empty { display: none; }
+@media (max-width: 819.98px) {
+  .dlg-scrim { align-items: flex-end; padding: 8px; }
+  .dlg { width: 100%; max-height: calc(100dvh - 16px); transform: translateY(16px); }
+  .dlg-long { display: none; }
+  .dlg-short { display: inline; }
+  .dlgbtns { flex-direction: column-reverse; }
+  .dlgbtns .btn { width: 100%; justify-content: center; min-height: 44px; min-width: 44px; }
+  .btn.dropbtn { min-height: 44px; min-width: 44px; }
+  .dochead { padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .dlg-scrim, .dlg { transition: none; } }

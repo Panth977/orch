@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New major</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="drop-a-release.html">Drop a release</a><a href="new-major.html" class="on">New major</a><a href="carried-fixes.html">Carried fixes</a></nav>
+<main class="doc">
+  <h1>New major</h1>
+  <p class="sub">1.4.0 Drop a release and a new major · rows M1 to M6</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: New major" src="assets/new-major.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">When a project may move to a higher major, the refusals, the version that follows, the Major field and the first use.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>In short</th></tr></thead>
+    <tbody>
+      <tr><td>M1</td><td><code>jo project update &lt;id&gt; --major N</code>: with a release, the owner only; without, as today.</td></tr>
+      <tr><td>M2</td><td>Higher only; every release achieved, patched or dropped; exact refusal texts.</td></tr>
+      <tr><td>M3</td><td>The next release is <code>N.0.0</code>; patches of old releases keep their major.</td></tr>
+      <tr><td>M4</td><td>Settings &gt; Major: editable once nothing is open, with a confirm.</td></tr>
+      <tr><td>M5</td><td>One Lead room line, one engine.log line.</td></tr>
+      <tr><td>M6</td><td>The first use, end to end.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>M1 The command and who may run it</h2>
+  <pre>$ jo project update proja --major 2
+{ "id": "proja", "major": 2, "next": "2.0.0" }</pre>
+  <p>A home command (<code>project.update</code> with <code>settings.major</code>, as today). No new command.</p>
+  <table>
+    <thead><tr><th>Project</th><th>Who may</th><th>Anyone else</th></tr></thead>
+    <tbody>
+      <tr><td>No release at all</td><td>As today: the owner, the main orch, the Main agent; any 0 to 999</td><td>As today</td></tr>
+      <tr><td>Has a release (any stage, dropped included)</td><td>The owner only, by the owner rule of D1 (the page, or jo from the owner's terminal)</td><td>400 <code>Only the owner can set a new major, on the page or from their own terminal.</code> (tokenless from an agent's process, the sender lookup limit and the agent mark off: the same text, and the engine.log forms of D1 with <code>project.update major</code>)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>M2 Refusals</h2>
+  <p>Only when the project has a release. Checked in this order; exit 1 / 400; nothing changes.</p>
+  <table>
+    <thead><tr><th>#</th><th>Case</th><th>Text</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Not the owner</td><td><code>Only the owner can set a new major, on the page or from their own terminal.</code></td></tr>
+      <tr><td>2</td><td>Not a whole number 0 to 999 (1.5, -1, 1000, 02, x)</td><td><code>--major needs a whole number from 0 to 999.</code></td></tr>
+      <tr><td>3</td><td>Lower than or equal to the project's major</td><td><code>Major 1 is not higher than this project's major 1: a new major must be higher.</code></td></tr>
+      <tr><td>4</td><td>A release is open (queued to knowledge); names the release in flight, else the newest queued one</td><td><code>Release 1.0.1 is open (build): drop it or let it finish before a new major.</code></td></tr>
+    </tbody>
+  </table>
+  <p><code>--major ''</code> on a project with a release gets text 2 (no default to fall back to). Other flags in the same <code>jo project update</code> call are applied only if the major is accepted (one call, all or nothing).</p>
+
+  <h2>M3 The version that follows</h2>
+  <table>
+    <thead><tr><th>Record</th><th>Major set to</th><th>Next feature release</th><th>Next bug patch</th></tr></thead>
+    <tbody>
+      <tr><td>1.0.0 patched, 1.0.1 dropped, 1.1.0 dropped</td><td>2</td><td>2.0.0</td><td>As today with no achieved release</td></tr>
+      <tr><td>1.3.3 achieved</td><td>2</td><td>2.0.0, then 2.1.0</td><td>1.3.4 (the last achieved release keeps its major) until a 2.x release is achieved; then 2.x.(y+1)</td></tr>
+      <tr><td>Set up with <code>--from 0.14.3</code>, 0.15.0 achieved</td><td>1</td><td>1.0.0</td><td>0.15.1</td></tr>
+      <tr><td>2.0.0 dropped right after</td><td>stays 2</td><td>2.1.0 (D6)</td><td>As before</td></tr>
+    </tbody>
+  </table>
+  <p>Nothing starts at a major change: no product owner job. The next feature (or the lead's "what next" after a release) opens <code>N.0.0</code>. The roadmap note and n stay; the product owner sets them at the next planning. <code>setup.from</code> stays in the record unchanged.</p>
+
+  <h2>M4 Settings &gt; Major on the page</h2>
+  <div class="mocks">
+    <div class="desk">
+      <p><strong>Alpha / Settings</strong></p>
+      <p>Major  [ 1 ]  <span style="color:#8a8f98">Fixed while 1.0.1 is open (build). Drop it or let it finish to start a new major.</span></p>
+    </div>
+    <div class="desk">
+      <p><strong>Alpha / Settings</strong></p>
+      <p>Major  [ 2 ]  [ Save ]  <span style="color:#8a8f98">Higher than 1 starts a new major: the next release is 2.0.0.</span></p>
+    </div>
+    <div class="desk">
+      <p><strong>Start major 2 for Alpha?</strong></p>
+      <p>The next release is 2.0.0. A major cannot go back down.</p>
+      <p>[ Cancel ]   [ Start major 2 ]</p>
+    </div>
+  </div>
+  <p class="caption">Left: an open release, the field read-only. Middle: nothing open, 2 typed. Right: the confirm (a sheet under 820 px, buttons 44 px).</p>
+  <table>
+    <thead><tr><th>State</th><th>Field</th><th>Line under it</th></tr></thead>
+    <tbody>
+      <tr><td>No release</td><td>Editable, Save as today, no confirm</td><td>As today</td></tr>
+      <tr><td>A release is open</td><td>Read-only, current value</td><td>"Fixed while 1.0.1 is open (build). Drop it or let it finish to start a new major." (the release of refusal 4)</td></tr>
+      <tr><td>Every release achieved, patched or dropped</td><td>Editable</td><td>"Higher than 1 starts a new major: the next release is N.0.0." with N the typed value, updated as typed</td></tr>
+      <tr><td>Save with a value not higher, or not a number</td><td>Stays</td><td>The engine's text (refusal 2 or 3) in <code>--bad</code>; no confirm opens for a value not higher than today's (checked on the page first, the same text)</td></tr>
+      <tr><td>Save with a higher value</td><td>Confirm opens</td><td>"Start major 2" sends; "Starting..." while in flight; done: toast "Alpha is on major 2. Next release 2.0.0." 3 s; within 2 s the Lead room empty text and "N more planned" say 2.0.0</td></tr>
+      <tr><td>Refused after the confirm (a release opened meanwhile)</td><td>Stays</td><td>The engine's text in <code>--bad</code></td></tr>
+      <tr><td>Offline</td><td>Disabled</td><td>"Needs orch to be running"; nothing goes to the outbox</td></tr>
+      <tr><td>Old lib/ (no <code>releaseDrop</code>)</td><td>As today</td><td>"Fixed once a release exists"</td></tr>
+    </tbody>
+  </table>
+
+  <h2>M5 Lines</h2>
+  <table>
+    <thead><tr><th>Where</th><th>Exact text</th></tr></thead>
+    <tbody>
+      <tr><td>Lead room, from lead</td><td><code>You moved Alpha to major 2 at 18:10. The next release is 2.0.0.</code> (counts as unread like other lead lines; no bell)</td></tr>
+      <tr><td>engine.log</td><td><code>project.update major 1 -&gt; 2 by owner (project &lt;id&gt;)</code></td></tr>
+    </tbody>
+  </table>
+  <p>A change on a project with no release writes no Lead room line (as today).</p>
+
+  <h2>M6 The first use, end to end</h2>
+  <p>On a scratch engine with the stand-ins, Alpha in the shape of the owner's project: 1.0.0 patched, 1.0.1 a patch in build with one developer due a resume, 1.1.0 queued, the project paused.</p>
+  <pre>jo release drop 1.1.0 --why "Moving to major 2."     # queued: nothing to stop
+jo release drop 1.0.1 --why "Moving to major 2."     # the developer is stopped
+jo project update proja --major 2                    # nothing open: accepted
+jo start --project proja
+jo chat --project proja "the 2.0 brief"              # the feature opens 2.0.0</pre>
+  <table>
+    <thead><tr><th>Step</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>After the first drop</td><td>1.1.0 stage dropped; nothing started (paused)</td></tr>
+      <tr><td>After the second drop</td><td>1.0.1 dropped, its agent stopped, never resumed after Start</td></tr>
+      <tr><td>Major</td><td>major 2; Lead room line M5</td></tr>
+      <tr><td>Feature</td><td>A product owner feature job; the release it starts is 2.0.0</td></tr>
+      <tr><td>The other order (drop 1.0.1 first while running)</td><td>The engine may start 1.1.0 planning at once: shown in the test as the reason O1 says "drop the queued one first"</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

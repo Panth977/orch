@@ -396,7 +396,9 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
     // P11: an empty value removes the setting (its default again); a key not sent keeps its value
     assert.deepEqual(JSON.parse(jo(['project', 'update', 'pb', '--ship', ''])).settings, { major: 4, commit: false, knowledge: 'docs/knowledge' });
     assert.ok(!('ship' in JSON.parse(fs.readFileSync(path.join(home, 'projects', 'pb', 'project.json'), 'utf8')).settings), 'project.json has no ship');
-    assert.match(joFails(['project', 'update', 'pd', '--major', '7']), /major is fixed once a release exists/);
+    // a project with a release: a major only from the owner, never lower (1.4.0 M1, M2; an agent session's run has the
+    // agent mark off, so the owner rule's text comes first there)
+    assert.match(joFails(['project', 'update', 'pd', '--major', '0']), /^(Only the owner can set a new major, on the page or from their own terminal\.|Major 0 is not higher than this project's major 1: a new major must be higher\.)\n$/);
     // IN5: jo url and jo project open lead with the secure name
     const url = jo(['url']).split('\n');
     assert.match(url[0], new RegExp(`^https://localhost:${httpsPort}/ +secure name`));

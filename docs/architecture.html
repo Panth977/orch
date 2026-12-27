@@ -115,15 +115,15 @@ every message to a session started before 1.3.0; each item is taken once.</p>
 <h2 id="state">State</h2>
 <p>Each scope has one <code>state.json</code> (<code>lib/store.mjs</code>). Only the engine process writes it, atomically
 (tmp file + rename); agents and the owner change it only through <code>/api/cmd</code>. Listeners are told 300 ms after a
-save (the page's live stream). An actor kind stored for the owner is <code>owner</code>; at its first load after 1.1.0
-each scope keeps a copy of its old file in <code>state.pre-1.1.0.json</code> (written only if absent) and rewrites the
-older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor kind owner: N items migrated</code> per scope).</p>
+save (the page's live stream). An actor kind stored for the owner is <code>owner</code>. The copy <code>state.pre-1.1.0.json</code> is written only
+when a load rewrites a stored old owner kind (and only if absent); a new project, or a state with nothing to rewrite,
+gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor kind owner: N items migrated</code> per scope).</p>
 <div class="tbl"><table>
 <tr><th>Key</th><th>What</th></tr>
 <tr><td><code>engine</code></td><td><code>paused</code>, <code>stopped</code>, <code>pid</code>, <code>started_at</code>, <code>heartbeat_at</code>, <code>rate_limited_until</code>, <code>error</code></td></tr>
 <tr><td><code>major</code>, <code>roadmap</code></td><td>N1 of the versions; <code>{ n, set_at, note }</code></td></tr>
 <tr><td><code>chat</code></td><td>The main room: the owner's messages, the lead's, the agents' in talks</td></tr>
-<tr><td><code>releases</code></td><td>Each with <code>stage</code>, <code>stages</code> (times), <code>doc</code>, <code>thread</code>, <code>tasks</code>, <code>qaqcPlan</code>, <code>qaqc</code>, <code>ops</code>, <code>failures</code>, <code>later</code>, <code>git</code>, <code>story</code></td></tr>
+<tr><td><code>releases</code></td><td>Each with <code>stage</code>, <code>stages</code> (times), <code>doc</code>, <code>thread</code>, <code>tasks</code>, <code>qaqcPlan</code>, <code>qaqc</code>, <code>ops</code>, <code>failures</code>, <code>later</code>, <code>git</code>, <code>story</code>. <code>stage</code> is queued, planning, tasking, build, qaqc, deploy, knowledge, achieved, patched or <code>dropped</code> (1.4.0); a dropped release also has <code>dropped: { at: ISO, why, stage }</code> (the stage it was in) and keeps every other field; its agents have status <code>stopped</code> and <code>stop_reason: 'dropped'</code>.</td></tr>
 <tr><td><code>agents</code></td><td>Every agent run: role, job, status, session, token, pid, log, cost, task list</td></tr>
 <tr><td><code>questions</code>, <code>talks</code></td><td>Forms to the owner; agents in the main room</td></tr>
 <tr><td><code>rnd</code></td><td>R&amp;D (or Main agent) threads and folders</td></tr>
@@ -245,12 +245,15 @@ older name once (<code>migrateOwnerKind</code>; the engine log says <code>actor 
 <tr><td><code>test/no-autofill.test.mjs</code></td><td>No browser autofill pop-up (1.3.0 B1): no filter, search or text box on any route opens the browser's password, autofill or saved-values pop-up.</td></tr>
 <tr><td><code>test/session-delivery.test.mjs</code></td><td>Live delivery (1.3.0 A1-A6), on a scratch engine with the stand-in: a message to a working agent written into its session within 2 s, once and in order; room wait and resume as before; add to a running product owner request; the job that ended first goes to the lead.</td></tr>
 <tr><td><code>test/lead-reaction.test.mjs</code></td><td>The lead's thumbs-up (1.3.0 L1, L2): a reaction on the owner's feature or bug item, no "Feature noted." message.</td></tr>
-<tr><td><code>test/owner-files.test.mjs</code></td><td>Files for the owner (1.3.0 F2, F3): a named local path refused with its text, through jo and raw <code>/api/cmd</code>; <code>jo attach</code> limits and refusals; a thread answer naming a file sent back once, then attached.</td></tr>
+<tr><td><code>test/owner-files.test.mjs</code></td><td>Files for the owner (1.3.0 F2, F3; 1.3.1 J1 to J3): a named local path refused with its text, through jo and raw <code>/api/cmd</code>; <code>jo attach</code> limits and refusals; a thread answer naming a file sent back once, then attached; <code>jo attach</code> roots per session kind, hard links, the file actually opened.</td></tr>
 <tr><td><code>test/talk-field-migration.test.mjs</code></td><td>The talk field <code>owner_at</code> (1.3.0 M1): the old field renamed once with a copy and the log line, idempotent, the bell still quiet after the owner wrote.</td></tr>
 <tr><td><code>test/setup-from.test.mjs</code></td><td>jo setup done --from records the project's version and commit; the first feature, first bug patch and QAQC base continue it; refusals (1.2.8 F1-F6, N1-N6).</td></tr>
 <tr><td><code>test/setup-gate.test.mjs</code></td><td>1.2.7 setup gate through a scratch engine: chat.send, jo chat, the API and R&amp;D approve refused while setup is open, decide() starts no intake, the migration, jo setup reopen, the major rule, the jo start note, one intake at a time; 1.2.9: the home card says needs setup while setup is open and the release pill once done, jo project create writes the setup record, the load migration gives every record-less project one once and a later roadmap never closes setup (G1-G6, S1-S5, I1, M1, J1, H1-H3, R1-R5).</td></tr>
 <tr><td><code>test/page-setup.test.mjs</code></td><td>1.2.7 the page's one setup-open helper: setupOpen from the payload, the 1.2.6 fallback on an older lib/, the outbox refused row (S1, S5, W1, G4).</td></tr>
-<tr><td><code>test/answer-rules.test.mjs</code></td><td>How agents answer (1.0.0 R1-R5) in every brief and memory; the version (1.3.0 V1); the files rule word for word in every brief (1.3.0 F1).</td></tr>
+<tr><td><code>test/answer-rules.test.mjs</code></td><td>How agents answer (1.0.0 R1-R5) in every brief and memory; the version (1.4.0 V1); the files rule word for word in every brief (1.3.0 F1).</td></tr>
+<tr><td><code>test/release-drop.test.mjs</code></td><td>1.4.0 D1-D9, M6: jo release drop, who may, what stops, the record, never again, version numbers, the first use</td></tr>
+<tr><td><code>test/new-major.test.mjs</code></td><td>1.4.0 M1-M5: jo project update --major on a project with a release: owner only, refusals, N.0.0 next, lines</td></tr>
+<tr><td><code>test/page-drop.test.mjs</code></td><td>1.4.0 D7, D8, M4, W1: the Drop control and dialog, a dropped release on the page, Settings &gt; Major, the page on the old lib/</td></tr>
 <tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
 </table></div>

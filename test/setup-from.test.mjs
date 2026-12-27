@@ -35,7 +35,7 @@ const BAD_FORM = '--from needs a version like 0.4.0';
 const CLASH = '--from 0.4.0 has major 0, --major is 1: use the same major';
 const HAS_RELEASE = 'This project already has release 1.1.0; its versions continue from there.';
 const NO_COMMIT = '--from needs a commit to continue from; this repository has none.';
-const M1 = 'Major 1 does not match planned release 0.14.3. Use --major 0.';
+const M1 = "Major 1 does not match this project's major 0. Use --major 0."; // 1.4.0 C2 replaced the 1.2.7 M1 text
 const S6 = "--from needs a value (use --from '' to remove it)";
 
 const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {

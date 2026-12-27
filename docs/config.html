@@ -118,6 +118,7 @@ read-aloud voice was each scope's own: home's becomes the orch-wide <code>tts</c
 <tr><td><code>maxWorkedTimeouts</code></td><td><code>6</code></td><td>How many such working runs are resumed without counting as failures.</td></tr>
 <tr><td><code>stallHours</code></td><td><code>6</code></td><td>A release with no event for this long, and no agent on it, wakes the main orch.</td></tr>
 <tr><td><code>rateLimitWaitMin</code></td><td><code>15</code></td><td>After a usage limit (or a refused account) nothing starts for this long.</td></tr>
+<tr><td><code>netWaitMin</code></td><td><code>3</code></td><td>After a run ends because the network is down ("Can't reach the API server", ENOTFOUND) nothing starts for this long; the agent then resumes without using up a resume.</td></tr>
 <tr><td><code>defaultAnswerMin</code> <span class="pill">orch-wide</span></td><td><code>20</code></td><td>A form with recommended answers goes on with them after this long, unless <code>--must-answer</code>.</td></tr>
 <tr><td><code>remarkBatchMin</code> <span class="pill">orch-wide</span></td><td><code>30</code></td><td>While a release builds, remarks wait up to this long to be settled together.</td></tr>
 <tr><td><code>buildCache</code> <span class="pill">orch-wide</span></td><td><code>true</code></td><td>Shared build caches for agents: sccache when installed, gradle's build cache.</td></tr>
@@ -128,7 +129,7 @@ read-aloud voice was each scope's own: home's becomes the orch-wide <code>tts</c
 <h3>Releases and git</h3>
 <div class="tbl"><table>
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>major</code> <span class="pill">project</span></td><td><code>1</code></td><td>N1 of the project's versions <code>N1.N2.N3</code>; fixed.</td></tr>
+<tr><td><code>major</code> <span class="pill">project</span></td><td><code>1</code></td><td>N1 of the project's versions <code>N1.N2.N3</code>; fixed while a release is open; the owner raises it once every release is achieved, patched or dropped (1.4.0, <code>jo project update --major</code>, higher only; the next release is N.0.0).</td></tr>
 <tr><td><code>commit</code> <span class="pill">project</span></td><td><code>true</code></td><td>The lead commits each release (its own paths only) and tags it. Agents never commit.</td></tr>
 <tr><td><code>ship</code> <span class="pill">project</span></td><td><code>git push origin HEAD &amp;&amp; git push origin "$JO_TAG"</code></td><td>Run in the repository on an achieved release, after the tag, with <code>JO_VERSION</code>, <code>JO_TAG</code>, <code>JO_SHA</code>. <code>false</code> = tag only.</td></tr>
 <tr><td><code>knowledge</code> <span class="pill">project</span></td><td><code>knowledge</code></td><td>The Product Knowledge folder, inside the repository.</td></tr>

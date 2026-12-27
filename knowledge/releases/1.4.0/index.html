@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.4.0 Drop a release and a new major</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="drop-a-release.html">Drop a release</a><a href="new-major.html">New major</a><a href="carried-fixes.html">Carried fixes</a></nav>
+<main class="doc">
+  <h1>1.4.0 Drop a release and a new major</h1>
+  <p class="sub">Two owner commands: drop a release that will never be finished, and move a project to a higher major once nothing is open. On the page and in the CLI, with docs and tests. Needs the owner's restart (lib/).</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.4.0 overview" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What 1.4.0 delivers, the groups of rows, what the owner does after the restart, and what is out.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Page</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>D Drop a release</td><td><code>jo release drop &lt;version&gt; --why "..."</code> and a Drop control on the page: the owner only; a release not achieved or patched stops for good, stays in the record as dropped.</td><td>D1-D9</td><td><a href="drop-a-release.html">Drop a release</a></td><td>Gate</td></tr>
+      <tr><td>M New major</td><td><code>jo project update &lt;id&gt; --major N</code> and the Major field in project Settings: the owner only, higher only, when every release is achieved, patched or dropped; the next release is <code>N.0.0</code>.</td><td>M1-M6</td><td><a href="new-major.html">New major</a></td><td>Gate</td></tr>
+      <tr><td>C Carried fixes</td><td>Later items in the same files: <code>--flag=value</code> in jo, the setup <code>--major</code> hint with two majors, "N more planned" with the real major, two docs/architecture.html lines.</td><td>C1-C4</td><td><a href="carried-fixes.html">Carried fixes</a></td><td>Gate</td></tr>
+      <tr><td>B Build and ship</td><td>Tests with the stand-ins, version 1.4.0, docs, the page on the old lib/, the restart note.</td><td>T1, V1, DOC, W1, O1</td><td>This page</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner (C137, 2026-12-26)</h2>
+  <pre>Two owner commands orch lacks, needed now to move the [video player] project to a new major:
+
+1. Drop a release. The owner can drop a release that is not achieved or patched (queued, planning,
+tasking, build, qaqc, deploy, knowledge): its running agents are stopped, its open questions withdrawn,
+and it is kept in the record as "dropped" with the reason and time (never deleted, nothing in git
+touched). A dropped release is never planned, routed or patched again and does not count for the next
+version number's gaps. CLI: jo release drop &lt;version&gt; --why "..." ; owner only.
+
+2. Start a new major. The owner can set a project's major to a higher number when no release of the
+project is open (every release achieved, patched or dropped): the next release is then &lt;major&gt;.0.0.
+Lower or equal majors are refused with the reason. CLI: jo project update &lt;id&gt; --major N (today
+refused once the project has a release) or a new command; owner only.
+
+Both: say who may run them, update docs/cli.html, docs/api.html, docs/concepts.html (release stages
+and versions) and the page, and add tests. The first use will be [that project]: drop 1.0.1 and 1.1.0,
+set major 2, start 2.0.0.</pre>
+  <p class="note">The project's real name is left out on purpose (public repository). In this document it is "Alpha".</p>
+
+  <h2>Decided by the product owner</h2>
+  <p>Details inside C137, decided without a question round (the owner said the rest plainly).</p>
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Is a dropped version number used again?</td><td>Never. A dropped 1.1.0 keeps its number, its record and its folder knowledge/releases/1.1.0/. The next minor of that major is 1.2.0. "Does not count" means: it is not an open release, it blocks nothing (not the next release, not a new major) and it is not counted in "roadmap N of M".</td><td>Reusing the number would put two releases on one id and one document folder, so the dropped record would be overwritten: against "never deleted".</td></tr>
+      <tr><td>Where the Drop control sits</td><td>The head of the release document view <code>#/r/&lt;v&gt;/doc</code>, for any release not achieved, patched or dropped; it opens a confirm dialog with a required reason.</td><td>One place, reachable from every v row; a queued release has the view too.</td></tr>
+      <tr><td>Where the new major is set on the page</td><td>The Major field that project Settings already has: editable once nothing is open, higher only, with a confirm.</td><td>The field exists; today it is fixed once a release exists.</td></tr>
+      <tr><td>Who counts as the owner</td><td>The same rule as deciding an R&amp;D message: the page, or jo from a terminal the owner opened. Any process an agent session started is never the owner. Applies to drop and to a new major on a project with a release.</td><td>Both cannot be undone; an agent with a shell must not do them by a tokenless call.</td></tr>
+      <tr><td>Can a drop be undone?</td><td>No. No undrop command. The owner starts the work again as a new feature (a new version).</td><td>Matches "never planned again".</td></tr>
+      <tr><td>Can a major go down?</td><td>No, never once a project has a release (dropped ones count here). With no release at all, any 0 to 999 as today.</td><td>A lower major could reuse a version number of the record.</td></tr>
+      <tr><td>Does a drop start anything?</td><td>No job for the product owner or the lead. If the dropped release was in flight, the engine takes the next queued patch or release as it does today (patches first), only while the project runs.</td><td>The owner chose to stop it; the queue stays the owner's.</td></tr>
+      <tr><td><code>--flag=value</code> in jo</td><td>Split at the first "=": <code>--from=0.4.0</code> is <code>--from 0.4.0</code>; <code>--why=</code> is an empty value. A flag that takes no value given "=x" is refused.</td><td>1.2.8 later L1: silently dropping a flag is worse for <code>--why=</code> and <code>--major=2</code>.</td></tr>
+      <tr><td>The badge-while-pausing question (1.2.10 later L1)</td><td>Already decided at the 1.2.10 knowledge job: green with the finishing count while agents finish, grey once none runs. Nothing to build.</td><td>The page does it today.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Expectations</h2>
+  <p>Every row is checked on a scratch engine (own <code>ORCH_HOME</code>, <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code>, <code>JO_STATE_DIR</code>) with the stand-ins, on a clean archive of the build commit, never on the live engine or <code>~/.orch</code>. Projects are Alpha and Beta.</p>
+  <table class="exp">
+    <thead><tr><th>Id</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>D1</td><td><code>jo release drop</code> / <code>release.drop</code>: the owner only, on the page or from the owner's terminal.</td><td>Owner tokenless call drops; an agent token, an R&amp;D and Main agent session, the main orch and a tokenless call from a process an agent session started each get the refusal text; via HTTP on root and <code>/p/&lt;id&gt;</code>.</td><td>-</td></tr>
+      <tr><td>D2</td><td>Every refusal text word for word, exit 1 / 400, nothing changes.</td><td>Each case of the refusal table on <a href="drop-a-release.html">Drop a release</a>.</td><td>-</td></tr>
+      <tr><td>D3</td><td>The release's agents stop, its open questions are withdrawn, its talks close.</td><td>A release in build with 2 running developers, one waiting in the room with a form: after the drop, ps shows no process of those agents; the form is withdrawn; the talk is closed with its line.</td><td>10 s</td></tr>
+      <tr><td>D4</td><td>The record: stage <code>dropped</code>, reason, time, the stage it was in; nothing deleted, nothing in git.</td><td>state after drop; <code>git status</code>, <code>git log</code>, <code>git tag</code> unchanged byte for byte; the release folder unchanged.</td><td>-</td></tr>
+      <tr><td>D5</td><td>Never planned, routed, patched, staged or resumed again.</td><td>The case table on <a href="drop-a-release.html">Drop a release</a> (engine restart, agent retry, release stage, bug report, QAQC result arriving late).</td><td>-</td></tr>
+      <tr><td>D6</td><td>Version numbers: a dropped number is never used again; the next minor and the next patch skip it.</td><td>The versions table: each row through a scratch engine.</td><td>-</td></tr>
+      <tr><td>D7</td><td>The Drop control and its dialog, every state.</td><td>Page at 1440 and 390 px, the states table.</td><td>Page updated within 2 s</td></tr>
+      <tr><td>D8</td><td>A dropped release on the page: chips, banner, roadmap count, home card, switcher, badge.</td><td>The display table at 1440 and 390 px.</td><td>2 s, no reload</td></tr>
+      <tr><td>D9</td><td>One release thread line and one engine.log line per drop.</td><td>Exact texts.</td><td>-</td></tr>
+      <tr><td>M1</td><td><code>jo project update &lt;id&gt; --major N</code> on a project with a release: the owner only (same owner rule as D1); with no release, as today.</td><td>As D1, on the home <code>/api/cmd</code>.</td><td>-</td></tr>
+      <tr><td>M2</td><td>Refusal texts word for word.</td><td>The refusal table on <a href="new-major.html">New major</a>.</td><td>-</td></tr>
+      <tr><td>M3</td><td>The next release after a new major is <code>N.0.0</code>; patches of old releases keep their own major.</td><td>The versions table on <a href="new-major.html">New major</a>.</td><td>-</td></tr>
+      <tr><td>M4</td><td>Settings &gt; Major on the page, every state, with its confirm.</td><td>Page at 1440 and 390 px.</td><td>2 s</td></tr>
+      <tr><td>M5</td><td>One Lead room line and one engine.log line per new major.</td><td>Exact texts.</td><td>-</td></tr>
+      <tr><td>M6</td><td>The first use runs end to end.</td><td>Alpha with 1.0.0 patched, 1.0.1 in build, 1.1.0 queued, paused: drop 1.1.0, drop 1.0.1, major 2, start the engine, a feature opens 2.0.0.</td><td>-</td></tr>
+      <tr><td>C1-C4</td><td>The carried fixes.</td><td>Rows on <a href="carried-fixes.html">Carried fixes</a>.</td><td>-</td></tr>
+      <tr><td>T1</td><td>Tests with the stand-ins (<code>test/fake-claude.mjs</code>, <code>test/brain.mjs</code>), never the real claude: new files <code>test/release-drop.test.mjs</code> (D1-D9, M6) and <code>test/new-major.test.mjs</code> (M1-M5); changed <code>test/jo-flags.test.mjs</code> (C1), <code>test/setup-gate.test.mjs</code> (C2), <code>test/releases-group.test.mjs</code> (C3, D8 chips). Tokenless owner cases skip when the agent mark is off, like the G1 cases.</td><td>npm test</td><td>-</td></tr>
+      <tr><td>V1</td><td>package.json "version" is <code>1.4.0</code>; <code>test/answer-rules.test.mjs</code> (asserts the version) is owned by the same task; npm test passes on a clean copy of the build commit (git archive) at normal priority; the build commit holds both new test files by full name.</td><td>git archive, npm test</td><td>-</td></tr>
+      <tr><td>DOC</td><td>Docs move with behaviour (owners per line below).</td><td>Each file names the new rule in the words of this document.</td><td>-</td></tr>
+      <tr><td>W1</td><td>The page on the OLD lib/: web/ is read live before the owner restarts, so the page draws no Drop control and keeps Major fixed unless <code>/api/state</code> carries <code>releaseDrop: true</code> (written only by the 1.4.0 lib/).</td><td>Page against a 1.3.3 scratch engine: no Drop button, Major "fixed once a release exists"; against 1.4.0: both.</td><td>-</td></tr>
+      <tr><td>O1</td><td>Release operation: tell the owner a restart is due, and the first-use steps.</td><td>One message in the Lead room and the 1.4.0 thread (text below).</td><td>-</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Docs: which file says what</h2>
+  <table>
+    <thead><tr><th>File</th><th>What it must say</th></tr></thead>
+    <tbody>
+      <tr><td>docs/cli.html</td><td>A row <code>jo release drop &lt;version&gt; --why "..."</code> (owner only, from their terminal; what it does; the refusals); the <code>jo project update</code> row: "<code>--major</code> on a project with a release: the owner only, higher only, every release achieved, patched or dropped; the next release is N.0.0" (replaces "refused once the project has a release"); the jo setup done row's major rule from C2; the flags paragraph: <code>--flag=value</code> is the same as <code>--flag value</code>; the Owner line of who runs what gains <code>release drop</code>.</td></tr>
+      <tr><td>docs/api.html</td><td><code>release.drop { version, why }</code> in the owner-only row with its refusals; <code>project.update</code> major rule; <code>setup.done</code> major rule (C2); <code>releaseDrop</code> and the release fields <code>stage: 'dropped'</code>, <code>dropped { at, why, stage }</code> in /api/state.</td></tr>
+      <tr><td>docs/concepts.html</td><td>Stages: <code>dropped</code> is a final stage beside achieved and patched, reached from any stage before them by the owner. Versions: "N1 is the project's major; the owner raises it with jo project update --major once nothing is open"; a dropped number is never used again (the 1.2.0 example).</td></tr>
+      <tr><td>docs/config.html</td><td>The <code>major</code> row: "fixed while a release is open; the owner raises it once every release is achieved, patched or dropped" (replaces "fixed").</td></tr>
+      <tr><td>docs/projects.html</td><td>The <code>major</code> row (line 82 today: "Fixed once the project has a release") with the same words; the "major must match the releases" item with the C2 text; a short "Drop a release" item: where the Drop control is and what a dropped release looks like.</td></tr>
+      <tr><td>docs/architecture.html</td><td>The State table: release <code>stage</code> includes <code>dropped</code> and the <code>dropped</code> object; the test table gains rows for <code>test/release-drop.test.mjs</code> and <code>test/new-major.test.mjs</code>; C4's two lines.</td></tr>
+      <tr><td>bin/jo.mjs header (jo help)</td><td><code>release drop &lt;version&gt; --why "..."</code> in the owner commands; the <code>--major</code> note; <code>--flag=value</code>.</td></tr>
+      <tr><td>README.md</td><td>Only if it lists owner commands or says the major is fixed (the docs task checks and says which).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Inner interfaces</h2>
+  <table>
+    <thead><tr><th>Interface</th><th>Written by</th><th>Read by</th><th>Shape and edges</th></tr></thead>
+    <tbody>
+      <tr><td>Command <code>release.drop</code></td><td>lib/commands.mjs (project scope)</td><td>bin/jo.mjs, web/app.js (Drop dialog)</td><td><code>{ version, why }</code>; version with or without a leading v; answers <code>{ dropped, stage, stopped: [agent ids], withdrawn: [question ids], talks: n }</code>; refusals 400 with the texts of D2; with a <code>cid</code> applied once.</td></tr>
+      <tr><td>Command <code>project.update</code> major</td><td>lib/home.mjs (home scope; the page's Settings calls it as today)</td><td>bin/jo.mjs, web/settings.js or web/app.js</td><td>Unchanged shape; new rule only when the project has a release.</td></tr>
+      <tr><td>Release fields in state</td><td>The engine at drop</td><td>lib/flow.mjs (decide, never routes it), web/app.js</td><td><code>stage: 'dropped'</code>; <code>dropped: { at: ISO, why, stage: '&lt;stage it was in&gt;' }</code>; old fields stay.</td></tr>
+      <tr><td><code>releaseDrop: true</code></td><td>lib/server.mjs /api/state, top level beside <code>setupOpen</code></td><td>web/app.js</td><td>Present only on 1.4.0 lib/ and later; absent = old engine (W1).</td></tr>
+      <tr><td>Owner rule</td><td>The same sender check as R&amp;D decisions (lib/server.mjs)</td><td>release.drop, project.update major with a release</td><td>A sender the engine cannot place within the sender lookup limit is refused like an R&amp;D decision; tests may set <code>JO_ORIGIN_MS</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Release operations</h2>
+  <table>
+    <thead><tr><th>Id</th><th>Operation</th></tr></thead>
+    <tbody>
+      <tr><td>O1</td><td>Post once in the Lead room and the 1.4.0 thread (no restart by the team): "A restart of orch is due: 1.4.0 changed lib/ (jo release drop, a new major, --flag=value). It also loads every lib/ change the 1.3.3 note named. After the restart reload every open orch tab. Then, for the project you named in C137 (keep it paused): jo release drop 1.1.0 --why "...", jo release drop 1.0.1 --why "...", jo project update &lt;id&gt; --major 2, Start engine; your next feature opens 2.0.0. Drop the queued one first, or the engine may start it the moment the other one is dropped." It replaces the 1.3.3 O1 note.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out of 1.4.0</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Where it goes</th></tr></thead>
+    <tbody>
+      <tr><td>Undrop, renumbering, deleting a release or its folder</td><td>Never (C137: never deleted)</td></tr>
+      <tr><td>Lowering a major; a major change while a release is open</td><td>Never (C137)</td></tr>
+      <tr><td>Reverting what a dropped release changed: uncommitted files in the working tree, operations already run in deploy</td><td>Stay as they are; the owner decides by hand. The thread line says so.</td></tr>
+      <tr><td>A drop from the outbox while offline</td><td>Not queued: the Drop button and the Major field need orch running.</td></tr>
+      <tr><td>C95 grading (1.5.0), C105 modes (1.6.0)</td><td>Next releases on the roadmap</td></tr>
+      <tr><td>Other later items (1.2.9 L1 release start while setup open, 1.2.9 L2 a bad state.json, 1.2.7 L2 orphan message, 1.3.1 L1-L4, 1.2.5 L1, 1.2.6 L1, 1.2.7 L5)</td><td>Stay in jo later</td></tr>
+      <tr><td>Known flaky tests under heavy load, not 1.4.0 failures (they fail once in a whole run, pass alone): test/agent-origin.test.mjs:523 G1a (1.3.0 L1), test/lead-message.test.mjs:264 approve under load (1.3.3 L3, 1.3.1 L6, L7), test/setup-from.test.mjs N4-N6 (1.3.3 L4), test/frame-limit.test.mjs:116 F1 and test/settings-routing.test.mjs:65 (1.3.3 L1), settings.test.mjs:307, task-paths.test.mjs:118, owner-files.test.mjs:259 in agent sessions (1.3.3 L2, 1.3.2 L1)</td><td>Stay in jo later. A failure of one of these counts for 1.4.0 only if it also fails alone, 3 of 3, at normal priority on the build.</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

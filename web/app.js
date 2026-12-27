@@ -94,7 +94,7 @@ const pname = (r) => P[actorOf(r)]?.name ?? r;
 // Every persona has its own picture (web/avatars/<persona>.svg): in the tree, the threads, the chat, the agents.
 const avatar = (r, small = false) => `<img class="av${small ? ' sm' : ''}" src="avatars/${P[actorOf(r)] ? esc(P[actorOf(r)].pic ?? actorOf(r)) : 'lead'}.svg" alt="${esc(pname(r))}" title="${esc(pname(r))}" draggable="false">`;
 const STEPS = ['planning', 'tasking', 'build', 'qaqc', 'deploy', 'knowledge', 'achieved'];
-const SHORT = { queued: 'Queued', planning: 'Planning', tasking: 'Tasking', build: 'Build', qaqc: 'QAQC', deploy: 'Deploy', knowledge: 'Knowledge', achieved: 'Achieved', patched: 'Patched' };
+const SHORT = { queued: 'Queued', planning: 'Planning', tasking: 'Tasking', build: 'Build', qaqc: 'QAQC', deploy: 'Deploy', knowledge: 'Knowledge', achieved: 'Achieved', patched: 'Patched', dropped: 'Dropped' };
 const stageChip = (st) => `<span class="chip st" data-st="${esc(st)}">${esc(SHORT[st] ?? st)}</span>`;
 // The one sign for "this waits for somebody": an agent, its task, its persona, its release.
 const warn = (why = 'Waiting') => `<svg class="warn" viewBox="0 0 16 16" role="img" aria-label="${esc(why)}"><title>${esc(why)}</title><path d="M8 2.2 14.6 13.6H1.4z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.4v3.3M8 11.6v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
@@ -371,7 +371,7 @@ const agentsOf = (r) => S().agents.filter((a) => a.release === r.id);
 // E3: running = a live session, plus an agent waiting for the owner in the room: status waiting and its talk still open
 // (lib/flow.mjs leaves status waiting, talk, asks_at when its session ends there; take() marks a live one inRoom). The
 // rule of lib/engine.mjs summary(), so home's card, /api/state projects[].running and this page show one number (F116).
-const running = () => { const open = new Set((S().talks ?? []).filter((t) => t.status === 'open').map((t) => t.id)); return S().agents.filter((a) => a.status === 'running' || !!a.inRoom || (a.status === 'waiting' && !!a.talk && open.has(a.talk))); };
+const running = () => { const open = new Set((S().talks ?? []).filter((t) => t.status === 'open').map((t) => t.id)); return S().agents.filter((a) => a.status !== 'stopped' && (a.status === 'running' || !!a.inRoom || (a.status === 'waiting' && !!a.talk && open.has(a.talk)))); };
 const isActive = (a) => ['running', 'waiting', 'resume', 'queued'].includes(a.status);
 // F160 (1.2.10): lib/flow.mjs decide() returns on engine.paused before any resume or queued job, so on a paused project
 // an agent with status resume or queued waits for the project, not for a free place: it reads "paused", no dock row,
@@ -385,6 +385,7 @@ const pausedLine = (n) => `Paused: ${n} agent${n === 1 ? ' resumes' : 's resume'
 const agent = (id) => S().agents.find((a) => a.id === id);
 /** Why an agent waits, in words: the owner's answer, or a persona's on a remark. */
 function waitsOn(a) {
+  if (a.status === 'stopped') return a.stop_reason === 'dropped' ? `Stopped: ${a.release} was dropped` : 'Stopped'; // D8 (1.4.0): grey, never amber
   if (pausedWait(a)) return a.status === 'resume' ? 'Paused: resumes when the project starts' : 'Paused: starts when the project starts';
   if (a.status === 'resume' || a.status === 'queued') return 'Waits for a free place';
   if (a.status !== 'waiting') return '';
@@ -410,6 +411,7 @@ const money = (a) => (a.cost_usd ? usd(a.cost_usd) : '');
 function taskChip(t) {
   const a = t.status === 'doing' && t.agent ? agent(t.agent) : null;
   if (a && pausedWait(a)) return statusChip('paused');
+  if (a?.status === 'stopped') return statusChip('stopped');
   return a?.status === 'waiting' ? statusChip('waiting', waitsOn(a)) : statusChip(t.status);
 }
 /** One line an agent wrote: inline Markdown, ids that lead somewhere. Several lines: use mdx. */
@@ -430,13 +432,18 @@ const current = () => S().releases.find((r) => IN_FLIGHT.includes(r.stage))
   ?? S().releases.find((r) => r.stage === 'queued')
   ?? [...S().releases].reverse().find((r) => r.stage === 'achieved');
 const ver = (v) => v.split('.').map(Number);
-const planned = () => {
-  const n = S().roadmap?.n ?? 0;
-  const ms = majors();
-  const left = Math.max(0, n - ms.length);
-  const top = ms.length ? Math.max(...ms.map((r) => ver(r.id)[1])) : -1;
-  return Array.from({ length: left }, (_, i) => `5.${top + 1 + i}.0`);
-};
+// C3 (1.4.0): the roadmap's versions still to come. The first is the next feature version (nextVersion, with the
+// project's real major); the rest one minor each. A dropped release is not made: it is not counted (its number is
+// still skipped). It once wrote a fixed major 5 whatever the project's major.
+function plannedOf(n, major, releases, from = null) {
+  const made = (releases ?? []).filter((r) => r.kind === 'major' && r.stage !== 'dropped').length;
+  const left = Math.max(0, (n ?? 0) - made);
+  const [M, m] = ver(nextVersion(major, releases, from));
+  return Array.from({ length: left }, (_, i) => `${M}.${m + i}.0`);
+}
+// The project's major: its setting (home's project.update writes it), else the state's copy, else none (1 then).
+const projMajor = () => { const m = data.project?.settings?.major ?? S().major; return m == null || m === '' ? null : Number(m); };
+const planned = () => plannedOf(S().roadmap?.n, projMajor(), S().releases, S().setup?.from);
 const docRoute = (ref) => {
   let m = ref.match(/^knowledge\/releases\/([^/]+)\/qaqc\/([^/.]+)\.html$/);
   if (m) return href('r', m[1], 'q', m[2]);
@@ -995,7 +1002,7 @@ function projectLine(p) {
   if (p.enabled === false) return 'Off';
   if (p.setup) return 'Setting up';
   if (p.paused) return 'Paused';
-  const r = p.release;
+  const r = p.release?.stage === 'dropped' ? null : p.release; // D8: a dropped release is never the project's release
   if (r && ['achieved', 'patched'].includes(r.stage)) return `Last: ${r.id} achieved`;
   if (r) return `${r.id} · ${r.stage}`;
   return 'No release yet';
@@ -1340,6 +1347,11 @@ function agentSections(l) {
   const on = l.filter(working), held = l.filter(pausedWait);
   return `${on.length ? `<section><h3 class="h">On it now</h3><div class="agents">${on.map(agentCard).join('')}</div></section>` : ''}${held.length ? `<section><h3 class="h">Paused</h3><div class="agents">${held.map(agentCard).join('')}</div></section>` : ''}`;
 }
+/** A release's own view also lists the agents its drop stopped ("Stopped", 1.4.0 D8), grey. */
+function stoppedSection(l) {
+  const gone = l.filter((a) => a.status === 'stopped');
+  return gone.length ? `<section><h3 class="h">Stopped</h3><div class="agents">${gone.map(agentCard).join('')}</div></section>` : '';
+}
 function releaseView(r) {
   const parent = r.parent && rel(r.parent);
   const ag = agentsOf(r);
@@ -1355,7 +1367,7 @@ function releaseView(r) {
       <a class="tile" href="${href('r', r.id, 'tasks')}">${ic('tasks')}<b>DEV</b><span>${r.tasks.filter((t) => t.status === 'done').length} of ${r.tasks.length} done</span></a>
       <a class="tile" href="${href('r', r.id, 'qaqc')}">${ic('qaqc')}<b>QAQC</b><span>${r.qaqc.filter((q) => q.status === 'done').length} of ${r.qaqcPlan?.length ?? 0} checked</span></a>
       <a class="tile" href="${href('r', r.id, 'deploy')}">${ic('deploy')}<b>DEPLOY</b><span>${deployLine(r)}</span></a>
-    </div>${agentSections(agentsOf(r))}`;
+    </div>${agentSections(agentsOf(r))}${stoppedSection(agentsOf(r))}`;
   if (r.failures?.length) out += `<section class="card"><h3 class="h">This patch fixes</h3>${failureList(r.failures)}</section>`;
   if (r.story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went <span class="faint">by the task manager · ${ago(r.story.at)}</span></h3><p>${esc(r.story.text)}</p><div class="qvideo">${mediaFrame(mediaUrl(r.story.video), `The story of ${esc(r.id)}`)}</div></section>`;
   else if (['achieved', 'patched'].includes(r.stage) && !r.no_story) out += `<section class="card"><h3 class="h">How ${esc(r.id)} went</h3><p class="faint">The task manager is making the release story video.</p></section>`;
@@ -1402,12 +1414,267 @@ function frame(src, title) {
   return `<iframe class="docframe" title="${esc(title)}" src="${src}" allow="fullscreen *; autoplay *" allowfullscreen></iframe>`;
 }
 function docView(r, page) {
-  if (!r.doc) return empty('The product owner has not written this release document yet.');
+  const head = docHead(r);
+  if (!r.doc) {
+    if (!head) return empty('The product owner has not written this release document yet.');
+    crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['Release document']);
+    return `<div class="page">${head}${empty('No document yet.')}</div>`;
+  }
   const dir = dirOf(r.doc);
   const p = page ? `${dir}/${page}` : r.doc;
   crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['Release document', page ? href('r', r.id, 'doc') : null], ...(page ? [[esc(pageName(p))]] : []));
-  return frame(docUrl(p), `${r.id} release document`);
+  return head + frame(docUrl(p), `${r.id} release document`);
 }
+
+// ── 1.4.0 D7, D8: drop a release. The head of the release document view: for a release not achieved, patched or
+// dropped, its title and stage with "Drop release" (only when the engine says releaseDrop: an old lib/ has no
+// release.drop, W1); for a dropped one, a grey banner with when, by whom, the stage it was in and the reason. ──
+const DROPPABLE = ['queued', 'planning', 'tasking', 'build', 'qaqc', 'deploy', 'knowledge'];
+const canDrop = (r) => !!data?.releaseDrop && !DEMO && !HOME && DROPPABLE.includes(r?.stage);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "28 Dec" in this browser's zone, the date beside hhmm(). */
+const dayMon = (t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const droppedText = (d) => `Dropped at ${hhmm(d.at)} on ${dayMon(d.at)} by You. It was in ${d.stage}.`;
+const OWNER_MARK_OFF = 'Restart orch at normal priority to drop a release or set a new major.';
+function docHead(r) {
+  if (r.stage === 'dropped') return `<div class="dochead"><div class="dhtitle"><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)} · ${esc(SHORT.dropped)}</div>${r.dropped ? `<div class="dropban" id="dropBan" tabindex="-1" role="note"><p>${esc(droppedText(r.dropped))}</p>${r.dropped.why ? `<blockquote>${esc(r.dropped.why)}</blockquote>` : ''}</div>` : ''}</div>`;
+  if (!canDrop(r)) return '';
+  const off = !!ui.offline;
+  return `<div class="dochead"><div class="dhtitle"><span class="v">${esc(r.id)}</span> ${esc(r.kind === 'patch' ? `Patch of ${r.parent}` : r.title)} · ${esc(SHORT[r.stage] ?? r.stage)}</div><button type="button" class="btn dropbtn" id="dropBtn" data-drop="${esc(r.id)}"${off ? ` aria-disabled="true" title="${NEEDS}"` : ''}>Drop release</button></div>`;
+}
+/** What the drop stops (M798 2): its agents running, queued, due a resume or waiting; the open questions they asked. */
+function dropCounts(v) {
+  const ag = S().agents.filter((a) => a.release === v);
+  const ids = new Set(ag.map((a) => a.id));
+  return { agents: ag.filter((a) => ['running', 'queued', 'resume', 'waiting'].includes(a.status)).length, questions: (S().questions ?? []).filter((q) => q.status === 'open' && ids.has(q.agent)).length };
+}
+const stopsWord = (n) => `${n} agent${n === 1 ? ' stops' : 's stop'}`;
+function dropLong(stage, c) {
+  const a = c.agents ? stopsWord(c.agents) : '';
+  const q = c.questions ? `${c.questions} open question${c.questions === 1 ? ' is' : 's are'} withdrawn` : '';
+  const what = a || q ? `${[a, q].filter(Boolean).join(' and ')}.` : 'Nothing is running for it.';
+  return `${stage === 'queued' ? 'It is queued.' : `It is in ${stage}.`} ${what} It stays in the record as dropped. Nothing in git changes; files its tasks changed stay uncommitted.`;
+}
+const dropShort = (c) => (c.agents || c.questions ? `${[c.agents ? stopsWord(c.agents) : '', c.questions ? `${c.questions} question${c.questions === 1 ? '' : 's'} withdrawn` : ''].filter(Boolean).join(', ')}.` : 'Nothing is running for it.');
+/** The reason box's rule: '' when it may go, else the text under the box. */
+const whyRule = (why) => (!why.trim() ? 'Write why you drop it.' : why.trim().length > 500 ? 'At most 500 characters.' : '');
+const newCid = () => (crypto.randomUUID?.() ?? `c${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
+
+// One dialog at a time, drawn outside #main (a redraw of the view never touches it): a centred 480 px dialog from
+// 820 px, a sheet under it. It opens closed and gets its open class after a style read, so the first open animates.
+function dlgOpen(html, kind, back, extra = {}) {
+  dlgClose(false);
+  const el = document.createElement('div');
+  el.id = 'dlg';
+  el.className = 'dlg-scrim';
+  el.innerHTML = html; // built once; later changes go to its parts (the typed reason stays)
+  document.body.append(el);
+  ui.dlg = { kind, back, el, busy: false, cid: newCid(), ...extra };
+  getComputedStyle(el).opacity; // the closed style first
+  el.classList.add('open');
+  return ui.dlg;
+}
+function dlgClose(focusBack = true) {
+  const d = ui.dlg;
+  if (!d) return;
+  clearTimeout(d.slow);
+  ui.dlg = null;
+  d.el.remove();
+  if (focusBack) (typeof d.back === 'function' ? d.back() : d.back)?.focus?.({ preventScroll: true });
+}
+/** The line under the box: an error in --bad, or a plain note (still sending). */
+function dlgMsg(text, bad = true) {
+  const m = ui.dlg?.el.querySelector('#dlgMsg');
+  if (!m) return;
+  if (m.textContent !== text) m.textContent = text;
+  m.classList.toggle('bad', bad);
+}
+function openDrop(v) {
+  const r = rel(v);
+  if (!r || !canDrop(r) || ui.inflight) return; // one request at a time: a drop or major still waits for its answer
+  if (ui.offline) return toast(NEEDS);
+  const c = dropCounts(v);
+  const title = r.kind === 'patch' ? `Patch of ${r.parent}` : r.title;
+  const d = dlgOpen(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgD">
+    <h2 id="dlgT">Drop ${esc(v)}<span class="dlg-long"> ${esc(title)}</span>?</h2>
+    <p id="dlgD"><span class="dlg-long">${esc(dropLong(r.stage, c))}</span><span class="dlg-short">${esc(dropShort(c))}</span></p>
+    <label class="dlgfield"><span>Why (kept in the record)</span><textarea id="dlgWhy" rows="3" placeholder="Why ..." name="search-dropwhy" ${NOFILL}></textarea></label>
+    <div class="dlgrow"><p class="dlgmsg" id="dlgMsg" aria-live="polite"></p><span class="dlgcount" id="dlgCount">0 / 500</span></div>
+    <div class="dlgbtns"><button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="button" class="btn danger" data-dlg="drop" aria-disabled="true">Drop ${esc(v)}</button></div></div>`, 'drop', () => $('#dropBtn'), { v });
+  d.el.querySelector('#dlgWhy').focus();
+}
+/** Counter, its colour and Drop's aria-disabled follow the box as typed. */
+function dropTyped() {
+  const d = ui.dlg;
+  if (d?.kind !== 'drop') return;
+  const why = d.el.querySelector('#dlgWhy').value;
+  const n = why.trim().length;
+  const cnt = d.el.querySelector('#dlgCount');
+  const t = `${n} / 500`;
+  if (cnt.textContent !== t) cnt.textContent = t;
+  cnt.classList.toggle('bad', n > 500);
+  if (!d.busy) d.el.querySelector('[data-dlg="drop"]').setAttribute('aria-disabled', String(!!whyRule(why)));
+  const m = d.el.querySelector('#dlgMsg');
+  if (n > 500) dlgMsg('At most 500 characters.');
+  else if (m.classList.contains('bad') && ['At most 500 characters.', 'Write why you drop it.'].includes(m.textContent)) dlgMsg('', false);
+}
+async function dropSend() {
+  const d = ui.dlg;
+  if (d?.kind !== 'drop' || d.busy) return; // a second press while it sends sends nothing
+  const box = d.el.querySelector('#dlgWhy');
+  const btn = d.el.querySelector('[data-dlg="drop"]');
+  const rule = whyRule(box.value);
+  if (rule) { dlgMsg(rule); box.focus({ preventScroll: true }); return; }
+  const why = box.value.trim();
+  d.busy = true;
+  ui.inflight = `drop:${d.v}`;
+  btn.setAttribute('aria-disabled', 'true');
+  btn.textContent = 'Dropping...';
+  dlgMsg('', false);
+  d.slow = setTimeout(() => { if (ui.dlg === d) dlgMsg('Still dropping... orch is slow to answer.', false); }, 3000);
+  try {
+    const res = await cmdStrict('release.drop', { version: d.v, why }, { cid: d.cid });
+    clearTimeout(d.slow);
+    ui.inflight = null;
+    if (ui.dlg === d) dlgClose(false);
+    markDropped(d.v, res ?? {}, why);
+    toast(`${res?.dropped ?? d.v} dropped`, 3000);
+    ui.last.main = '';
+    render();
+    $('#dropBan')?.focus({ preventScroll: true });
+  } catch (err) {
+    clearTimeout(d.slow);
+    ui.inflight = null;
+    if (data?.markOff) toast(OWNER_MARK_OFF);
+    if (ui.dlg !== d) return toast(err?.error ?? 'Failed'); // its dialog was closed by another view: say it here
+    d.busy = false;
+    d.cid = newCid(); // that request is answered; a new press is a new request
+    btn.textContent = `Drop ${d.v}`;
+    btn.setAttribute('aria-disabled', String(!!whyRule(box.value)));
+    dlgMsg(err?.error ?? 'Failed');
+  }
+}
+/** The page's own copy shows the drop at once (D8 within 2 s); the next payload brings the engine's own record. */
+function markDropped(v, res, why) {
+  const r = rel(v);
+  if (r && r.stage !== 'dropped') { r.dropped = { at: res.at ?? new Date().toISOString(), why, stage: res.stage ?? r.stage }; r.stage = 'dropped'; }
+  for (const id of res.stopped ?? []) { const a = agent(id); if (a) { a.status = 'stopped'; a.stop_reason = 'dropped'; a.inRoom = false; } }
+}
+
+// ── 1.4.0 M4: Settings > Major. On a 1.4.0 lib/ (releaseDrop) and a project with a release: read-only while a release
+// is open, else editable for a higher major with a confirm. An old lib/ or the home form: fixed once a release exists. ──
+/** The release that keeps the major fixed: the one in flight, else the newest queued (M2 refusal 4). */
+const majorHolder = () => S().releases.find((r) => IN_FLIGHT.includes(r.stage)) ?? [...S().releases].reverse().find((r) => r.stage === 'queued') ?? null;
+const majorFixedText = (r) => `Fixed while ${r.id} is open (${r.stage}). Drop it or let it finish to start a new major.`;
+const majorHigherText = (m, n) => `Higher than ${m} starts a new major: the next release is ${n}.0.0.`;
+const majorNotHigher = (n, m) => `Major ${n} is not higher than this project's major ${m}: a new major must be higher.`;
+const MAJOR_RE = /^(0|[1-9]\d{0,2})$/; // a whole number 0 to 999, no leading zero (M2 refusal 2)
+/** The typed value of the field as the N of the line: itself when it is a higher whole number, else the next one up. */
+const majorTyped = (raw, m) => (MAJOR_RE.test(String(raw).trim()) && Number(raw) > m ? Number(raw) : m + 1);
+function majorField(st, tip) {
+  const m = projMajor() ?? 1;
+  const r = majorHolder();
+  const off = !!ui.offline;
+  const err = ui.pform?.majorErr;
+  const line = off ? NEEDS : r ? majorFixedText(r) : majorHigherText(m, majorTyped(ui.pform?.majorRaw ?? m, m));
+  const val = ui.pform?.majorRaw ?? String(st.major ?? m);
+  return `<label class="fl"><span>Major version</span><input id="pf-s-major" type="number" min="0" max="999" step="1" value="${esc(r ? String(m) : val)}" title="${esc(tip)}"${r ? ' readonly aria-readonly="true"' : ''}${off ? ' disabled' : ''} aria-describedby="pf-major-line" name="search-ps-major" ${NOFILL}><small class="faint" id="pf-major-line">${esc(line)}</small>${err ? `<small class="bad" id="pf-major-err" role="alert">${esc(err)}</small>` : ''}</label>`;
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'dlgWhy') return dropTyped();
+  if (e.target.id !== 'pf-s-major' || !ui.pform || !data?.releaseDrop) return;
+  ui.pform.majorRaw = e.target.value;
+  const m = projMajor() ?? 1;
+  const l = document.getElementById('pf-major-line');
+  const t = majorHigherText(m, majorTyped(e.target.value, m));
+  if (l && !majorHolder() && !ui.offline && l.textContent !== t) l.textContent = t; // updated as typed, focus stays
+});
+/** A home command whose refusal the caller shows (Settings > Major): resolves the result, rejects { error }. */
+async function homeStrict(name, args) {
+  if (DEMO) throw { error: 'This is the demo: nothing changes here.' };
+  if (ui.offline) throw { error: NEEDS };
+  let r;
+  try { r = await fetch('/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }); } catch { throw { error: NEEDS }; }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw { error: refusalText(body) };
+  return body.result;
+}
+/** The error under the field, shown at once (a redraw is skipped while the field has focus, 1.0.2 F40). */
+function majorErr(text) {
+  if (!ui.pform) return;
+  ui.pform.majorErr = text;
+  const l = document.getElementById('pf-major-line');
+  let el = document.getElementById('pf-major-err');
+  if (!el && l && text) { el = document.createElement('small'); el.id = 'pf-major-err'; el.className = 'bad'; el.setAttribute('role', 'alert'); l.after(el); }
+  if (el) { if (text) el.textContent = text; else el.remove(); }
+}
+function openMajor(n, args) {
+  if (ui.inflight) return;
+  const name = data.project?.name ?? PROJ;
+  const d = dlgOpen(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgD">
+    <h2 id="dlgT">${esc(`Start major ${n} for ${name}?`)}</h2>
+    <p id="dlgD">${esc(`The next release is ${n}.0.0. A major cannot go back down.`)}</p>
+    <p class="dlgmsg" id="dlgMsg" aria-live="polite"></p>
+    <div class="dlgbtns"><button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="button" class="btn primary" data-dlg="major">Start major ${n}</button></div></div>`, 'major', () => $('#pf-s-major'), { n, args, name });
+  d.el.querySelector('[data-dlg="major"]').focus();
+}
+async function majorSend() {
+  const d = ui.dlg;
+  if (d?.kind !== 'major' || d.busy) return;
+  const btn = d.el.querySelector('[data-dlg="major"]');
+  d.busy = true;
+  ui.inflight = 'major';
+  btn.setAttribute('aria-disabled', 'true');
+  btn.textContent = 'Starting...';
+  try {
+    const res = await homeStrict('project.update', d.args);
+    ui.inflight = null;
+    if (ui.dlg === d) dlgClose(false);
+    // the page's copies of the major change now (the Lead room text and "N more planned" within 2 s, M4)
+    if (data.project) data.project.settings = { ...(data.project.settings ?? {}), major: d.n };
+    if (data.state) data.state.major = d.n;
+    ui.pform = null;
+    toast(`${d.name} is on major ${d.n}. Next release ${res?.next ?? `${d.n}.0.0`}.`, 3000);
+    ui.last.main = '';
+    render();
+    $('#pf-s-major')?.focus({ preventScroll: true }); // the dialog had the focus: back to the field, not the page top
+  } catch (err) {
+    ui.inflight = null;
+    if (data?.markOff) toast(OWNER_MARK_OFF);
+    if (ui.dlg === d) dlgClose(true);
+    else if (!document.getElementById('pf-major-line')) toast(err?.error ?? 'Failed'); // the form is gone: say it here
+    majorErr(err?.error ?? 'Failed');
+  }
+}
+document.addEventListener('click', (e) => {
+  const d = ui.dlg;
+  // a click outside the dialog: pressed and let go on the dark background (a text selection dragged out of the box
+  // ends its click on the background too, and must not close it); while it sends, the dialog stays for its answer
+  if (d && e.target === d.el) { if (d.downOut && !d.busy) dlgClose(); return; }
+  const t = e.target.closest?.('[data-dlg],[data-drop]');
+  if (!t) return;
+  if (t.dataset.drop) { if (t.getAttribute('aria-disabled') === 'true') return; return openDrop(t.dataset.drop); }
+  const k = t.dataset.dlg;
+  if (k === 'cancel') { if (!ui.dlg?.busy) dlgClose(); return; }
+  if (k === 'drop') return dropSend();
+  if (k === 'major') return majorSend();
+});
+// Another view (a link, Back) closes the dialog: it belongs to the view that opened it. A request already sent keeps
+// going (ui.inflight holds a second one back) and its answer shows as a toast.
+window.addEventListener('hashchange', () => dlgClose(false));
+// Where a press starts tells a click outside from a selection dragged out of the box; an aria-disabled Drop keeps the
+// focus in the reason box when pressed (D7: "a press keeps focus").
+window.addEventListener('mousedown', (e) => { if (!ui.dlg) return; ui.dlg.downOut = e.target === ui.dlg.el; if (e.target.closest?.('[data-dlg="drop"][aria-disabled="true"]')) e.preventDefault(); }); // on window: the composer's guard stays the first document one
+// Escape closes; Tab stays inside the dialog. Enter in the reason box is a new line (no key sends).
+document.addEventListener('keydown', (e) => {
+  const d = ui.dlg;
+  if (!d) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!d.busy) dlgClose(); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...d.el.querySelectorAll('textarea, button')];
+  const i = f.indexOf(document.activeElement);
+  if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+}, true);
 
 // ── the release thread: a group chat room ─────────────────────────────────
 const PCOL = { lead: '--p-lead', 'product-owner': '--p-po', 'task-manager': '--p-tm', developer: '--p-dev', qaqc: '--p-qa' };
@@ -1503,6 +1770,7 @@ function threadView(r) {
 // F160: on a paused project its queued and resume agents are one grey line, never rows; "Pausing · N finishing" comes
 // first while agents with a live process end their run (F1).
 function dock(r) {
+  if (r.stage === 'dropped') return `<div class="dock idle"><div class="chatcol faint"><div class="dkline">${esc(`${r.id} was dropped${r.dropped?.at ? ` at ${hhmm(r.dropped.at)}` : ''}. No agent works on it.`)}</div></div></div>`; // D8
   const l = agentsOf(r).filter(working).sort((a, b) => (b.status === 'waiting') - (a.status === 'waiting') || a.started_at.localeCompare(b.started_at));
   const fin = finishing(), held = agentsOf(r).filter(pausedWait).length;
   const lines = [fin ? `Pausing · ${fin} finishing` : '', held ? pausedLine(held) : ''].filter(Boolean).map((t) => `<div class="dkline">${esc(t)}</div>`).join('');
@@ -2637,18 +2905,20 @@ function syncRoom() {
   syncJump();
   syncForms();
 }
-// X8: the empty Lead room names the project's real next release: <major>.0.0 with no release yet, else the next
-// minor of the last one (1.2.0 after 1.1.x). It once said 5.0.0 in every project.
-function nextVersion(major, releases) {
-  const vs = (releases ?? []).map((r) => r.id).filter((v) => /^\d+\.\d+\.\d+$/.test(v ?? '')).map(ver);
-  if (!vs.length) return `${Number.isInteger(Number(major)) && major !== null && major !== '' ? Number(major) : 1}.0.0`;
-  vs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-  const [M, m] = vs.at(-1);
-  return `${M}.${m + 1}.0`;
+// X8: the empty Lead room names the project's real next release. It once said 5.0.0 in every project.
+// D6, M3 (1.4.0), the rule of lib/store.mjs nextMajor: <major>.<next minor>.0 over the releases of the project's major,
+// dropped ones included (a dropped number is never used again), and the set-up version (--from) of that major;
+// <major>.0.0 when there is none, so major 2 with only 1.x releases gives 2.0.0. No major given: the releases' highest.
+function nextVersion(major, releases, from = null) {
+  const all = (releases ?? []).map((r) => r.id).filter((v) => /^\d+\.\d+\.\d+$/.test(v ?? '')).map(ver);
+  const M = major != null && major !== '' && Number.isInteger(Number(major)) ? Number(major) : all.length ? Math.max(...all.map((v) => v[0])) : 1;
+  const vs = all.filter((v) => v[0] === M);
+  if (/^\d+\.\d+\.\d+$/.test(from ?? '') && ver(from)[0] === M) vs.push(ver(from));
+  return vs.length ? `${M}.${Math.max(...vs.map((v) => v[1])) + 1}.0` : `${M}.0.0`;
 }
 const emptyRoomLine = (next) => `Nothing here yet. Write what you want; release ${next} starts from it.`;
 const chatEmpty = () => `<div class="chatempty">${avatar('lead')}<h2>Lead room</h2>
-  <p class="muted">${esc(emptyRoomLine(nextVersion(S().major ?? data.project?.settings?.major, S().releases)))}</p>
+  <p class="muted">${esc(emptyRoomLine(nextVersion(projMajor(), S().releases, S().setup?.from)))}</p>
   <ol class="steps"><li><b>Write a feature or a bug</b><span>The lead passes it to the product owner (a feature) or QAQC (a bug). The lead is a script, not an AI.</span></li>
   <li><b>Answer the questions</b><span>An agent that needs you comes in here, with a video and one form.</span></li>
   <li><b>Start the engine</b><span>Nothing runs until you press Start engine in Settings.</span></li></ol></div>`;
@@ -2695,7 +2965,7 @@ function projectsView() {
       <a class="pmain" href="${p.archived ? `#/projects/${encodeURIComponent(p.id)}/edit` : `/p/${encodeURIComponent(p.id)}/`}">
         <div class="row gap12">${logoBadge(p, 'lg', p.archived ? null : badgeState(homeCounts(p)), { key: `pc:${p.id}`, asOf })}<div class="grow"><h3 class="ell">${esc(p.name)}</h3><div class="mono faint small ell" title="${esc(p.repo)}">${esc(p.repo)}</div></div></div>
         ${p.desc ? `<p class="pdesc">${esc(p.desc)}</p>` : ''}
-        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.setup ? '<span class="pill">needs setup</span>' : p.release ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : '<span class="pill faint">no release yet</span>'}${wl ? `<span class="pill hot">${wl}</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
+        <div class="row gap8 wrap pmeta"><span class="pill"><span class="dot ${cls}"></span>${esc(txt)}</span>${p.setup ? '<span class="pill">needs setup</span>' : p.release && p.release.stage !== 'dropped' ? `<span class="pill"><span class="v">${esc(p.release.id)}</span> ${stageChip(p.release.stage)}</span>` : '<span class="pill faint">no release yet</span>'}${wl ? `<span class="pill hot">${wl}</span>` : ''}${p.rnd_running ? `<span class="pill">R&amp;D working</span>` : ''}${p.cost_usd ? `<span class="pill faint">${usd(p.cost_usd)}</span>` : ''}</div>
       </a>
       <div class="pacts"><a class="btn sm" href="#/projects/${encodeURIComponent(p.id)}/edit">Edit</a>${p.archived ? '' : `<a class="btn sm primary" href="/p/${encodeURIComponent(p.id)}/">Open</a>`}</div>
     </div>`;
@@ -2774,7 +3044,7 @@ ${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name"
       <label class="fl"><span>Description</span><textarea id="pf-desc" rows="3" placeholder="What the product is, in a line or two" name="search-pdesc" ${NOFILL}>${v(p?.desc)}</textarea></label>
       <div class="fl"><span>Logo</span><div class="row gap12 logorow">${logoNow}<input id="pf-logotext" value="${v(f.logo == null ? p?.logo?.text : (f.logoPreview ? '' : f.logo))}" placeholder="emoji or 2 letters" maxlength="4" style="width:9em" name="search-plogo" ${NOFILL}><button type="button" class="btn sm" data-plogopick="1">Upload picture</button><input type="file" id="pf-logofile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>${p?.logo || f.logoPreview ? '<button class="btn sm" data-pclearlogo="1">Remove</button>' : ''}<label class="row gap8"><span class="faint small">Colour</span><input type="color" id="pf-color" value="${v(f.color ?? p?.color ?? accentHex())}"></label></div></div>
 `}      <details class="fl"${p ? ' open' : ''}><summary>Release settings</summary>
-        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''} name="search-ps-${k}" ${NOFILL}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
+        <div class="fgrid">${SETTINGS.map(([k, label, type, tip]) => { if (k === 'major' && inProject && hasRelease && data?.releaseDrop) return majorField(st, tip.replace(/ \(fixed[^)]*\)$/, '')); const fixed = k === 'major' && hasRelease; return `<label class="fl"><span>${label}${fixed ? ' <span class="chip">fixed</span>' : ''}</span><input id="pf-s-${k}" type="${type}" value="${v(st[k])}" placeholder="default" title="${esc(tip)}"${fixed ? ' disabled' : ''} name="search-ps-${k}" ${NOFILL}><small class="faint">${esc(tip)}</small></label>`; }).join('')}
         <label class="fl chk"><input type="checkbox" id="pf-s-commit"${st.commit === false ? '' : ' checked'}><span>Commit: the lead commits each release (only its own paths)</span></label>
         ${inProject ? '' : `<p class="orchline faint small">${ORCH_LINE} <a href="/#/settings">Open orch Settings</a></p>`}
         ${p && !inProject ? `<label class="fl chk"><input type="checkbox" id="pf-enabled"${p.enabled ? ' checked' : ''}><span>Enabled (off: no agent starts; running ones finish)</span></label>` : ''}</div>
@@ -2785,7 +3055,7 @@ ${inProject ? '' : `      <label class="fl"><span>Name</span><input id="pf-name"
 async function saveProject(btn) {
   const val = (id) => document.getElementById(id)?.value.trim() ?? '';
   const settings = {};
-  for (const [k] of SETTINGS) { const el = document.getElementById(`pf-s-${k}`); if (el && !el.disabled) settings[k] = el.value.trim(); }
+  for (const [k] of SETTINGS) { const el = document.getElementById(`pf-s-${k}`); if (el && !el.disabled && !el.readOnly) settings[k] = el.value.trim(); }
   settings.commit = !!document.getElementById('pf-s-commit')?.checked;
   const f = ui.pform ?? {};
   const typed = val('pf-logotext');
@@ -2795,8 +3065,21 @@ async function saveProject(btn) {
   if (!inProject && (!args.name || !args.repo)) return toast('A name and a repository folder, first.');
   const id = btn.dataset.psave;
   if (id) { const en = document.getElementById('pf-enabled'); if (en) args.enabled = en.checked; }
+  // M4: a new major on a project with a release. Sent only when it differs (M798 4); not higher: the page's own
+  // refusal-3 text, no confirm; higher: the confirm sends it with the rest (one call, all or nothing).
+  if (inProject && data?.releaseDrop && S().releases.length && 'major' in settings) {
+    const m = projMajor() ?? 1;
+    const raw = settings.major;
+    majorErr('');
+    if (raw === String(m)) delete settings.major;
+    else if (MAJOR_RE.test(raw) && Number(raw) <= m) return majorErr(majorNotHigher(raw, m));
+    else if (MAJOR_RE.test(raw)) { settings.major = Number(raw); return openMajor(Number(raw), { id, ...args }); }
+  }
   btn.disabled = true;
-  const r = await homeCall(id ? 'project.update' : 'project.create', id ? { id, ...args } : args);
+  let r;
+  if (inProject && data?.releaseDrop && S().releases.length && 'major' in settings) { // a non-number: the engine's refusal under the field
+    r = await homeStrict('project.update', { id, ...args }).catch((err) => { majorErr(err?.error ?? 'Failed'); return null; });
+  } else r = await homeCall(id ? 'project.update' : 'project.create', id ? { id, ...args } : args);
   btn.disabled = false;
   if (!r) return;
   ui.pform = null;
@@ -2924,7 +3207,7 @@ async function loadKnowledge() {
 function agentCard(a) {
   const last = logOf(a).filter((x) => x.kind !== 'run').at(-1);
   const wait = a.status === 'waiting';
-  const held = pausedWait(a);
+  const held = pausedWait(a) || a.status === 'stopped';
   return `<a class="acard${ui.drawer?.id === a.id ? ' on' : ''}" data-s="${agStatus(a)}" href="${href('a', a.id)}"><div class="row gap8 top">${avatar(a.role)}<div class="grow"><b>${esc(pname(a.role))}</b> <span class="mono faint">${esc(a.id)}</span><div class="faint small two">${esc(jobText(a))}${a.release ? ` · ${esc(a.release)}` : ''}</div></div>${statusChip(agStatus(a), waitsOn(a))}</div>
     ${isActive(a) ? todoBar(a) : ''}${wait ? `<div class="why">${warn(waitsOn(a))}${esc(waitsOn(a))}</div>` : held ? `<div class="why paused">${esc(waitsOn(a))}</div>` : last ? `<div class="lastline" data-k="${last.kind}">${esc(shortLine(last))}</div>` : ''}
     <div class="row gap12 faint small foot"><span>${spent(a)}</span>${money(a) ? `<span>${money(a)}</span>` : ''}${a.runs > 1 ? `<span>${a.runs} runs</span>` : ''}<span>${a.status === 'running' ? `active ${ago(a.last_output_at)}` : ago(a.ended_at ?? a.last_output_at)}</span></div></a>`;
@@ -2967,7 +3250,7 @@ function drawer() {
   const head = `<div class="dhead">${avatar(a.role)}<div class="grow"><div class="row gap8"><b>${esc(pname(a.role))}</b><span class="mono faint">${esc(a.id)}</span>${statusChip(agStatus(a), why)}</div>
       <div class="dsub">${a.release ? `<a href="${a.task ? href('r', a.release, 't', a.task) : href('r', a.release, 'thread')}">${esc(a.release)} · ${esc(jobText(a))}</a>` : esc(jobText(a))}</div></div><button class="iconbtn x" data-close aria-label="Close the session"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
     <div class="dfacts"><span>started ${clock(a.started_at)}</span><span>${spent(a)}</span>${money(a) ? `<span>${money(a)}</span>` : ''}${a.runs > 1 ? `<span>${a.runs} runs</span>` : ''}<span>last output ${ago(a.last_output_at)}</span></div>
-    ${why && pausedWait(a) ? `<div class="why paused"><span class="grow">${esc(why)}</span></div>` : why ? `<div class="why">${warn(why)}<span class="grow">${esc(why)}</span>${onYou(a) ? '<a class="btn primary small" href="#/chat">Answer</a>' : ''}</div>` : ''}
+    ${why && (pausedWait(a) || a.status === 'stopped') ? `<div class="why paused"><span class="grow">${esc(why)}</span></div>` : why ? `<div class="why">${warn(why)}<span class="grow">${esc(why)}</span>${onYou(a) ? '<a class="btn primary small" href="#/chat">Answer</a>' : ''}</div>` : ''}
     ${a.todo?.length ? `<div class="dtodo"><div class="row between"><b>Task list</b><span class="faint">${todoNow(a).d} of ${todoNow(a).n}${a.todo_at ? ` · ${ago(a.todo_at)}` : ''}</span></div>${todoList(a.todo)}</div>` : isActive(a) ? '<div class="dtodo faint small">No task list yet.</div>' : ''}
     ${a.summary && a.status !== 'running' ? `<div class="dsum">${clamp(`sum:${a.id}`, mdx(a.summary, a.release && rel(a.release)), a.summary.length > 260)}</div>` : ''}`;
   put($('#dtop'), head);

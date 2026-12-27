@@ -75,7 +75,7 @@ test('every flag the help header names is in the value table or the bare table',
   const value = list('VALUE_FLAGS');
   const bare = list('BARE_FLAGS');
   const moved = MOVED_KEYS.map((k) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`));
-  const named = [...new Set(header.match(/--[a-z][a-z-]*/g).map((f) => f.slice(2)))];
+  const named = [...new Set(header.match(/--[a-z][a-z-]*/g).map((f) => f.slice(2)))].filter((f) => f !== 'flag'); // --flag=value: a placeholder (1.4.0 C1)
   for (const f of named) assert.ok(value.includes(f) || bare.includes(f) || moved.includes(f), `--${f} is in neither table`);
   for (const f of ['ship', 'major', 'commit', 'knowledge', 'name', 'repo', 'paths', 'title']) assert.ok(value.includes(f), f);
   for (const f of ['all', 'fix', 'product']) assert.ok(bare.includes(f) && !value.includes(f), f);
@@ -101,6 +101,70 @@ test('a value flag alone or before another flag is refused before any request', 
     assert.equal((await runAsync(['project', 'update', 'proja', '--ship', 'x'], env)).code, 0);
     assert.equal(hits, 1, 'only the last, valid command reached the stub');
   } finally { stub.close(); fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+// 1.4.0 C1: --flag=value is --flag value, one case per row of the C1 table. The stub keeps each request's body.
+test('C1: --flag=value is read as --flag value; a bare flag with a value is refused; a positional word keeps its "="', async () => {
+  const bodies = [];
+  const stub = http.createServer((req, res) => {
+    const parts = [];
+    req.on('data', (d) => parts.push(d));
+    req.on('end', () => { if (req.method === 'POST') bodies.push(JSON.parse(Buffer.concat(parts).toString('utf8'))); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"result":{},"state":{"releases":[],"agents":[],"questions":[],"roadmap":{}}}'); });
+  });
+  await new Promise((r) => stub.listen(0, '127.0.0.1', r));
+  const port = stub.address().port;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-joflags-c1-'));
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_URL: `http://127.0.0.1:${port}/p/proja` });
+  const last = async (args) => { const n = bodies.length; const r = await runAsync(args, env); assert.equal(r.code, 0, `${args.join(' ')}: ${r.err}`); assert.equal(bodies.length, n + 1, args.join(' ')); return bodies.at(-1); };
+  try {
+    // --from=0.4.0 -> --from 0.4.0
+    assert.equal((await last(['setup', 'done', '--from=0.4.0', '--summary', 's'])).args.from, '0.4.0');
+    // --why="a=b and more" -> --why "a=b and more" (split at the first "=" only; the shell drops the quotes)
+    assert.deepEqual((await last(['release', 'drop', '1.1.0', '--why=a=b and more'])).args, { version: '1.1.0', why: 'a=b and more' });
+    // --why= -> --why '' (an empty value); --ship= removes the setting as --ship ''
+    assert.equal((await last(['release', 'drop', '1.1.0', '--why='])).args.why, '');
+    assert.equal((await last(['project', 'update', 'proja', '--ship='])).args.settings.ship, '');
+    // --major=2 -> --major 2
+    assert.equal((await last(['project', 'update', 'proja', '--major=2'])).args.settings.major, '2');
+    // a flag that takes no value, given one: refused before sending
+    const n = bodies.length;
+    const bare = await runAsync(['show', '--all=x'], env);
+    assert.equal(bare.code, 1);
+    assert.equal(bare.err, '--all takes no value\n');
+    assert.equal(bodies.length, n, 'nothing sent');
+    // a positional word with "=" is unchanged: only words that start with -- split
+    assert.equal((await last(['chat', 'a=b'])).args.text, 'a=b');
+  } finally { stub.close(); fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+// The 1.2.8 probe (L1): jo setup done --from=0.4.0 on a scratch engine stores from 0.4.0.
+test('C1: jo setup done --from=0.4.0 stores from 0.4.0', { timeout: 60_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-joflags-from-'));
+  const home = path.join(dir, 'home');
+  const repo = path.join(dir, 'repos', 'proja');
+  fs.mkdirSync(repo, { recursive: true });
+  fs.mkdirSync(home, { recursive: true });
+  const git = (...a) => execFileSync('git', a, { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_AUTHOR_NAME: 'Owner', GIT_AUTHOR_EMAIL: 'owner@example.invalid', GIT_COMMITTER_NAME: 'Owner', GIT_COMMITTER_EMAIL: 'owner@example.invalid' } });
+  git('init', '-q');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+  git('add', 'a.txt');
+  git('-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'first');
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false }, null, 2) + '\n');
+  createProject(home, { id: 'proja', name: 'Alpha', repo });
+  const envFor = (p) => cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_TICK_MS: '200', JO_BELL_CMD: '', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs') });
+  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: envFor(p), stdio: 'ignore' }));
+  try {
+    const pEnv = { ...envFor(port), JO_URL: `http://127.0.0.1:${port}/p/proja` };
+    const r = run(['setup', 'done', '--from=0.4.0', '--summary', 'set up'], pEnv);
+    assert.equal(r.code, 0, r.err);
+    const s = (await (await fetch(`${pEnv.JO_URL}/api/state`)).json()).state;
+    assert.equal(s.setup.from, '0.4.0');
+    assert.equal(s.setup.done, true);
+  } finally {
+    eng.kill();
+    await new Promise((r) => eng.once('exit', r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('on a scratch engine: refused flags change nothing, --ship \'\' removes, --all works alone', { timeout: 60_000 }, async () => {

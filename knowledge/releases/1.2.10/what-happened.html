@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.2.10</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.2.10</h1>
+  <p class="sub">1.2.10 "Patch of 1.2.9" · achieved · QAQC 3 of 3 aspects passed, 0 failures · web/ only, no restart · tag v1.2.10 on GitHub</p>
+
+  <iframe class="video" title="Video: what happened in 1.2.10" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about four minutes: the owner's paused-agent bug fixed in 48 minutes of work, clean QAQC, one open question about the badge.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>3.7 h opened to achieved: queued 2.9 h (waiting for 1.3.3), planning 5 min, tasking 2 min, build 18 min, QAQC 12 min, deploy 1 min, knowledge 10 min</td></tr>
+    <tr><td>Cost</td><td>$22.37: QAQC $8.67 (3 runs), build $5.26 (2 runs), Product Knowledge $3.25, plan $1.68, tasking $0.97, product owner remarks $0.93, task manager remarks $0.81, deploy $0.80</td></tr>
+    <tr><td>QAQC</td><td>Product expectation pass, UI and look pass, code review and build pass, 0 failures</td></tr>
+    <tr><td>Thread</td><td>21 items: 3 developer decisions (all accepted), 3 lessons, 1 later item (L1)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 0 talks</td></tr>
+    <tr><td>Persona Memory</td><td>QAQC +3, developer +1, product owner +1, task manager +1</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>F160, the owner's bug, is fixed in <code>web/app.js</code> and <code>web/app.css</code>. On a paused project an agent
+  waiting to resume or start reads "Paused: resumes when the project starts" or "Paused: starts when the project starts",
+  chip "paused" in grey, never "Waits for a free place" in amber. Right after Pause engine the page reads
+  "Pausing · 2 finishing", then "Paused". A running project draws as before. Build <code>7112fac</code>; it is on the
+  owner's page already, no restart needed.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Tasks</td><td>2 of 2 on the first attempt, none added, none reworked; build in 18 minutes</td></tr>
+    <tr><td>Test</td><td><code>test/paused-agents.test.mjs</code>: one case per row, 8 of 8 fail on the 1.2.9 page</td></tr>
+    <tr><td>Look</td><td>64 views at 1440, 820, 819 and 390 px: 0 amber, 0 warning marks (old page: 20 amber, 2 marks)</td></tr>
+    <tr><td>No side effects</td><td>Running project: 0 of 256 fields changed against 1.2.9</td></tr>
+    <tr><td>Speed</td><td>Start engine to running labels in 479 ms; back to Paused in 341 ms</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>One missing column</td><td>The whole patch, $22.37</td><td>1.2.0 wrote what the badge and Settings show for a paused project, never what an agent row shows; the owner found it</td></tr>
+    <tr><td>Choices left to the developer</td><td>2 decisions, accepted, 0 rework</td><td>The document did not name which views list paused agents, nor which code keeps the old meaning of active</td></tr>
+    <tr><td>Badge sentence wrong</td><td>1 later item, L1, open</td><td>The document says the badge stays grey while agents finish; the page shows it green, on 1.2.9 and on the build</td></tr>
+    <tr><td>Queue wait</td><td>2.9 h before planning</td><td>Waited for 1.3.3 to be achieved; not a stall</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New lines</th><th>Fixes</th></tr>
+    <tr><td>Product owner</td><td>A project-wide state (paused, off, setup open) is a column in every per-item label table: dock, agent view, chips</td><td>The missing column and the unnamed views</td></tr>
+    <tr><td>Task manager</td><td>A page-only patch of an older minor is 2 tasks; own every test that lifts the changed helpers by name</td><td>Kept the split small and complete</td></tr>
+    <tr><td>QAQC</td><td>Three recipes: look of a state change, paused-agent rows, web-only review, each under an hour, no subagents</td><td>Faster grading of page patches</td></tr>
+    <tr><td>Developer</td><td>How to seed a paused project on a scratch engine and its traps (open drawer across hash routes)</td><td>Faster checks next time</td></tr>
+  </table>
+  <p>Still not fixed: L1, whether the badge is grey or green while agents finish, waits for the product owner.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document turned F160 into rows P1 to P6, F1 and F2 (pausing), W1 (the page on the old engine) and DOC; it
+  did not change during the build. <code>docs/projects.html</code> describes Pausing and Paused. The Product Knowledge
+  gained a "Paused agents (1.2.10)" row and the new test counts.</p>
+
+  <h2>What is next</h2>
+  <p>For the owner: the restart 1.2.9 asked for is still due; then reload every open orch tab. Next on the roadmap: 1.4.0
+  (jo release drop, a new major), then 1.5.0 and 1.6.0.</p>
+</main>
+</body>
+</html>

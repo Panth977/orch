@@ -44,7 +44,7 @@ const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of
 // The exact texts of the 1.2.7 release document (R1-R5), typed here, never read from the code.
 const R1 = "Setup isn't done yet. Finish it in the Setup thread, then send this again.";
 const R2 = (name) => `Setup isn't done yet in ${name}. Approve this again once it is.`;
-const R3 = 'Major 1 does not match planned release 0.14.4. Use --major 0.';
+const R3 = "Major 1 does not match this project's major 0. Use --major 0."; // 1.4.0 C2 replaced the 1.2.7 M1 text
 const R4 = "Setup isn't done yet: the Setup Agent runs first, the lead takes features once it is done.";
 const R5 = (id) => `setup migration: project ${id} marked set up (it had releases or a roadmap)`;
 // 1.2.9 (its release document, typed here): the line for a record-less project with neither, and the card pill.
@@ -133,6 +133,12 @@ function scratch() {
     s.rnd.sessions.push(session('R1', 'Setup', 'tok-msetup', { role: 'setup' }));
     s.rnd.seq.session = 1;
   }, { major: 0 });
+  // 1.4.0 C2: releases of two majors (1.0.0 patched, 1.1.0 dropped), the project moved to major 2, then setup again.
+  seed('projc2', 'C2 two majors', (s) => {
+    s.major = 2;
+    s.setup = { ...{ done: true, at: now, by: 'owner', summary: null } };
+    s.releases.push(rel('1.0.0', 'patched'), { ...rel('1.1.0', 'dropped'), dropped: { at: now, why: 'Moving to major 2.', stage: 'queued' } });
+  }, { major: 2 });
   seed('projn', 'Nu', (s) => { s.rnd.sessions.push(session('R1', 'Setup', 'tok-nsetup', { role: 'setup' })); s.rnd.seq.session = 1; });
   const done = { done: true, at: now, by: 'owner', summary: null };
   seed('projh1a', 'H1 open');
@@ -468,6 +474,21 @@ test('1.2.7 setup gate: G1-G6, S1-S5, I1, M1, J1 on a scratch engine', { timeout
       r = await cmd(P('projn'), 'setup.done', { major: 5, summary: 's' });
       assert.equal(r.status, 200, JSON.stringify(r.body));
       assert.equal((await state('projn')).setup.major, 5);
+    });
+
+    await t.test('C2 (1.4.0): with releases of two majors setup done compares --major with the project\'s major', async () => {
+      const C2 = "Major 1 does not match this project's major 2. Use --major 2.";
+      let r = jo(['setup', 'reopen'], { id: 'projc2' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal((await state('projc2')).setup.done, false);
+      refusedJo('owner jo --major 1', jo(['setup', 'done', '--major', '1', '--summary', 's'], { id: 'projc2' }), C2);
+      refusedApi('owner API major 1', await cmd(P('projc2'), 'setup.done', { major: 1, summary: 's' }), C2);
+      assert.equal((await state('projc2')).setup.done, false, 'nothing changed');
+      r = jo(['setup', 'done', '--major', '2', '--summary', 's'], { id: 'projc2' });
+      assert.equal(r.status, 0, r.stderr);
+      const s = await state('projc2');
+      assert.equal(s.setup.done, true);
+      assert.equal(s.major, 2);
     });
 
     // 1.2.9 R2, R3: two restarts each; nothing marks a project made on the build set up, the feature stays refused.

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carried fixes</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="drop-a-release.html">Drop a release</a><a href="new-major.html">New major</a><a href="carried-fixes.html" class="on">Carried fixes</a></nav>
+<main class="doc">
+  <h1>Carried fixes</h1>
+  <p class="sub">1.4.0 Drop a release and a new major · rows C1 to C4, later items in the same files</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Carried fixes" src="assets/carried-fixes.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Four later items that sit in the files 1.4.0 changes anyway, and what each one fixes.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Later item</th><th>Fix</th><th>Where it lives</th></tr></thead>
+    <tbody>
+      <tr><td>C1</td><td>1.2.8 L1</td><td><code>--flag=value</code> is the same as <code>--flag value</code> in jo</td><td>bin/jo.mjs</td></tr>
+      <tr><td>C2</td><td>1.2.7 L3</td><td><code>jo setup done --major</code> compares with the project's major, so a project with two majors can finish setup</td><td>lib/commands.mjs setup.done</td></tr>
+      <tr><td>C3</td><td>1.2.8 L2</td><td>"N more planned · &lt;version&gt;" uses the project's real major and skips dropped numbers</td><td>web/app.js</td></tr>
+      <tr><td>C4</td><td>1.2.9 L3, 1.3.1 L5</td><td>Two docs/architecture.html lines say what is true</td><td>docs/architecture.html</td></tr>
+    </tbody>
+  </table>
+
+  <h2>C1 --flag=value</h2>
+  <p>Today jo reads <code>--from=0.4.0</code> as a bare flag named <code>from=0.4.0</code> and drops it, so <code>jo setup done --from=0.4.0</code> sets up without a version. With 1.4.0 the same would drop <code>--why=...</code> or <code>--major=2</code>.</p>
+  <table>
+    <thead><tr><th>Typed</th><th>Read as</th></tr></thead>
+    <tbody>
+      <tr><td><code>--from=0.4.0</code></td><td><code>--from 0.4.0</code></td></tr>
+      <tr><td><code>--why="a=b and more"</code></td><td><code>--why "a=b and more"</code> (split at the first "=" only)</td></tr>
+      <tr><td><code>--why=</code></td><td><code>--why ''</code> (an empty value; for <code>--ship=</code> that removes the setting, as <code>--ship ''</code>)</td></tr>
+      <tr><td><code>--major=2</code></td><td><code>--major 2</code></td></tr>
+      <tr><td>A flag that takes no value, given a value (<code>--all=x</code>)</td><td>Refused before sending: <code>--all takes no value</code>, exit 1</td></tr>
+      <tr><td>A positional word with "=" (<code>jo chat "a=b"</code>)</td><td>Unchanged: only words that start with <code>--</code> split</td></tr>
+    </tbody>
+  </table>
+  <p>Test: <code>test/jo-flags.test.mjs</code>, one case per row; the 1.2.8 probe (<code>jo setup done --from=0.4.0</code> stores <code>from</code> 0.4.0) as its own case.</p>
+
+  <h2>C2 Setup major with two majors</h2>
+  <p>Today <code>jo setup done --major N</code> is refused when N differs from any release, naming the newest; once a project has releases of two majors every N is refused. With 1.4.0 that happens after every new major.</p>
+  <table>
+    <thead><tr><th>Project</th><th>Rule</th><th>Refusal text</th></tr></thead>
+    <tbody>
+      <tr><td>No release</td><td>Any 0 to 999, as today</td><td>-</td></tr>
+      <tr><td>Has a release (dropped included)</td><td>N must equal the project's major</td><td><code>Major 1 does not match this project's major 2. Use --major 2.</code></td></tr>
+      <tr><td><code>--major</code> left out (with or without <code>--from</code>)</td><td>As today</td><td>As today</td></tr>
+    </tbody>
+  </table>
+  <p>To raise it the owner uses <code>jo project update --major</code> (<a href="new-major.html">New major</a>), never setup. Check: Alpha with 1.0.0 patched, 1.1.0 dropped, moved to major 2, <code>jo setup reopen</code>, then <code>jo setup done --major 2</code> is accepted and <code>--major 1</code> gets the text. Test: <code>test/setup-gate.test.mjs</code>. The old text "does not match planned release" is replaced in docs/cli.html, docs/api.html and docs/projects.html (DOC).</p>
+
+  <h2>C3 "N more planned" with the real major</h2>
+  <p>Today the Releases group writes the planned versions with a fixed major 5 whatever the project's major: a major-0 project with 0.5.0 open reads "1 more planned · 5.6.0".</p>
+  <table>
+    <thead><tr><th>Project</th><th>Shows</th></tr></thead>
+    <tbody>
+      <tr><td>Major 0, roadmap 2, 0.5.0 open</td><td>"1 more planned · 0.6.0"</td></tr>
+      <tr><td>Major 1, roadmap 7, 1.0 to 1.3 made, nothing open</td><td>"3 more planned · 1.4.0"</td></tr>
+      <tr><td>Major 1, 1.1.0 dropped, 1.0.0 achieved, roadmap 3</td><td>"2 more planned · 1.2.0" (dropped not counted, its number skipped)</td></tr>
+      <tr><td>Just moved to major 2, roadmap 3, two 1.x minors made</td><td>"1 more planned · 2.0.0"</td></tr>
+      <tr><td>Roadmap met</td><td>No line, as today</td></tr>
+    </tbody>
+  </table>
+  <p>The first planned version is the next feature version of D6 and M3; the rest add one minor each. Test: <code>test/releases-group.test.mjs</code>.</p>
+
+  <h2>C4 docs/architecture.html</h2>
+  <table>
+    <thead><tr><th>Line today</th><th>What it must say</th></tr></thead>
+    <tbody>
+      <tr><td>State: "each scope keeps a copy of its old file in state.pre-1.1.0.json" at its first load after 1.1.0</td><td>The copy <code>state.pre-1.1.0.json</code> is written only when a load rewrites a stored old owner kind (and only if absent); a new project, or a state with nothing to rewrite, gets no copy (the 1.2.9 rule, M685).</td></tr>
+      <tr><td>Test table: <code>test/owner-files.test.mjs</code> names only 1.3.0 F2, F3</td><td>Also 1.3.1 J1 to J3 (jo attach roots per session kind, hard links, the file actually opened).</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

@@ -172,6 +172,24 @@ test('a refused account (billing) waits like a usage limit and does not count as
   assert.equal(state.escalations[0].key, 'account');
 });
 
+test('no network (ENOTFOUND) waits and resumes without counting as a crash', async () => {
+  const { cfg, state } = setup(['offline', 'offline', 'offline', 'offline', 'offline', 'done']); // 2026-12-26: a DNS outage failed 13 agents
+  const [job] = decide(state, cfg);
+  const a = startJob(cfg, state, job);
+  for (let i = 0; i < 5; i++) {
+    await settle(cfg, state, a);
+    assert.equal(a.status, 'resume');
+    assert.equal(a.resumes ?? 0, 0);
+    assert.ok(state.engine.rate_limited_until);
+    assert.deepEqual(decide(state, cfg), []);
+    state.engine.rate_limited_until = new Date(Date.now() - 1000).toISOString();
+    resumeAgent(cfg, state, a);
+  }
+  await settle(cfg, state, a);
+  assert.equal(a.status, 'done');
+  assert.equal(state.escalations.length, 0);
+});
+
 test('waiting on a question, then the answer resumes it', async () => {
   const { cfg, state, plan } = setup(['waiting', 'done']);
   const [job] = decide(state, cfg);

@@ -35,22 +35,23 @@ const HISTORY = () => [
   R('1.3.0', 'build', 'One Send and live agents'),
 ];
 
-function sidebar(releases, { store = new Map() } = {}) {
-  const state = { releases, chat: [], agents: [], talks: [], leadMessages: [], engine: {}, roadmap: { n: 4 }, rnd: { folders: [] } };
+function sidebar(releases, { store = new Map(), roadmap = { n: 4 }, major, from, real = false } = {}) {
+  const state = { releases, chat: [], agents: [], talks: [], leadMessages: [], engine: {}, roadmap, rnd: { folders: [] }, ...(major != null ? { major } : {}), ...(from ? { setup: { done: true, from } } : {}) };
   const ctx = {
     PROJ: 'proja', DEMO: false, HOME: false, data: { state },
     ui: { open: new Set(), shut: new Set(), route: ['chat'], memHas: false, relStage: {} },
     S: () => state, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     IN_FLIGHT: ['planning', 'tasking', 'build', 'qaqc', 'deploy', 'knowledge'],
-    SHORT: { queued: 'Queued', planning: 'Planning', tasking: 'Tasking', build: 'Build', qaqc: 'QAQC', deploy: 'Deploy', knowledge: 'Knowledge', achieved: 'Achieved', patched: 'Patched' },
+    SHORT: { queued: 'Queued', planning: 'Planning', tasking: 'Tasking', build: 'Build', qaqc: 'QAQC', deploy: 'Deploy', knowledge: 'Knowledge', achieved: 'Achieved', patched: 'Patched', dropped: 'Dropped' },
     pagesFor: () => [], dirOf: (x) => x, pageName: (x) => x, agentsOf: () => [], openRemarks: () => [], waitsOn: () => '', count: () => '', taskChip: () => '', verdictChip: () => '', statusChip: () => '', deployGroup: () => '',
     ic: () => '<svg></svg>', warn: () => '', fresh: () => false, setupSession: () => null, openTalks: () => [], leadUnread: () => 0, leadWaiting: () => [], threadTree: () => '', majors: () => releases.filter((r) => r.kind === 'major'),
-    patchesOf: (id) => releases.filter((r) => r.parent === id), planned: () => [], PERSONAS: [], pname: (p) => p, avatar: () => '', cap99: String, WAND: '', FOLDER: '', TTS_NAME: {},
+    patchesOf: (id) => releases.filter((r) => r.parent === id), ...(real ? {} : { planned: () => [] }), PERSONAS: [], pname: (p) => p, avatar: () => '', cap99: String, WAND: '', FOLDER: '', TTS_NAME: {},
     store,
   };
   vm.createContext(ctx);
   vm.runInContext([
     'const GROUPS_KEY = `orch.groups.${PROJ}`;', loadLines(),
+    ...(real ? ['nextVersion', 'plannedOf', 'projMajor', 'planned'].map(pick) : []),
     ...['esc', 'href', 'ver', 'stageChip', 'CHEV', 'sel', 'node', 'group', 'RELKEY', 'KEPT', 'isOpen', 'keptKey', 'saveGroups', 'toggleGroup', 'keyStage', 'relForget', 'relOpen', 'minorsOf', 'minorNodes', 'releaseNodes', 'projectTree'].map(pick),
     'globalThis.api = { projectTree, minorsOf, toggleGroup, isOpen, relForget };',
   ].join('\n'), ctx);
@@ -144,4 +145,61 @@ test('R4: the owner\'s toggles are kept on the device (orch.groups.<project>) un
   d.ui.open.add('r:1.0.2');
   d.api.toggleGroup('sec:memory');
   assert.ok(!JSON.parse(store.get('orch.groups.proja')).open.includes('r:1.0.2'));
+});
+
+// ── 1.4.0 C3: "N more planned" with the project's real major; dropped releases not counted, their numbers skipped ──
+const planLine = (html) => html.match(/<span class="lbl">(\d+ more planned · [^<]+)<\/span>/)?.[1] ?? null;
+const headCount = (html) => html.match(/roadmap (\d+) of (\d+)/)?.slice(1).map(Number) ?? null;
+test('C3: "N more planned · <version>": the next feature version (D6, M3), then one minor each', () => {
+  const rows = [
+    // [what, releases, roadmap, major, from, line]
+    ['major 0, roadmap 2, 0.5.0 open', [R('0.5.0', 'build')], 2, 0, '0.4.0', '1 more planned · 0.6.0'],
+    ['major 1, roadmap 7, 1.0 to 1.3 made, nothing open', [R('1.0.0', 'achieved'), R('1.1.0', 'patched'), R('1.1.1', 'achieved'), R('1.2.0', 'achieved'), R('1.3.0', 'achieved')], 7, 1, null, '3 more planned · 1.4.0 to 1.6.0'],
+    ['major 1, 1.0.0 achieved, 1.1.0 dropped, roadmap 3', [R('1.0.0', 'achieved'), R('1.1.0', 'dropped')], 3, 1, null, '2 more planned · 1.2.0 to 1.3.0'],
+    ['just moved to major 2, roadmap 3, two 1.x minors made', [R('1.0.0', 'achieved'), R('1.1.0', 'achieved')], 3, 2, null, '1 more planned · 2.0.0'],
+  ];
+  for (const [what, rels, n, major, from, line] of rows) {
+    const html = sidebar(rels, { roadmap: { n }, major, from, real: true }).api.projectTree();
+    assert.equal(planLine(html), line, what);
+    assert.doesNotMatch(html, /5\.\d+\.0/, `${what}: never the fixed major 5`);
+  }
+  // the dropped one is not counted in "roadmap N of M" either
+  assert.deepEqual(headCount(sidebar([R('1.0.0', 'achieved'), R('1.1.0', 'dropped')], { roadmap: { n: 3 }, major: 1, real: true }).api.projectTree()), [1, 3]);
+  // the project's setting wins over the state's copy (home's project.update writes the setting first)
+  const g = sidebar([R('1.0.0', 'achieved')], { roadmap: { n: 2 }, major: 1, real: true });
+  g.data.project = { settings: { major: 3 } };
+  assert.equal(planLine(g.api.projectTree()), '1 more planned · 3.0.0');
+});
+
+test('C3: roadmap met: no "more planned" line, as today', () => {
+  const html = sidebar([R('1.0.0', 'achieved'), R('1.1.0', 'achieved')], { roadmap: { n: 2 }, major: 1, real: true }).api.projectTree();
+  assert.equal(planLine(html), null);
+  assert.doesNotMatch(html, /more planned/);
+});
+
+// ── 1.4.0 D8: a dropped release in the Releases group ──
+test('D8: a dropped v row has the grey DROPPED chip and is never open by default; its rows stay inside', () => {
+  const html = sidebar([R('1.0.0', 'patched', 'First'), R('1.0.1', 'dropped'), R('1.1.0', 'dropped', 'Second page')]).api.projectTree();
+  const g = groups(html);
+  const v = g.find((x) => x.key === 'r:1.0.1');
+  assert.equal(v.st, 'dropped');
+  assert.equal(v.open, false);
+  assert.match(html, /<span class="chip st" data-st="dropped">Dropped<\/span>/, 'DROPPED: the chip is uppercase by CSS');
+  assert.match(CSS, /^\.chip\.st\[data-st="dropped"\] \{ color: var\(--muted\); background: var\(--raised\);/m, '--muted on --raised');
+  assert.match(CSS, /^\.node:has\(> \.rt > \.chip\.st\[data-st="dropped"\]\) \.lbl \.v \{ color: var\(--muted\); \}/m, 'its title muted');
+});
+
+test('D8: a minor row takes the chip of its newest release: DROPPED when that one is dropped', () => {
+  const html = sidebar([R('1.0.0', 'patched', 'First'), R('1.0.1', 'dropped'), R('1.1.0', 'dropped', 'Second page')]).api.projectTree();
+  assert.deepEqual(minors(html).map((x) => [x.label, x.st]), [['1.1.x', 'dropped'], ['1.0.x', 'dropped']]);
+});
+
+test('D8 "Nothing open": with only achieved, patched and dropped releases the newest minor is open, its v rows closed', () => {
+  const html = sidebar([R('1.0.0', 'patched', 'First'), R('1.0.1', 'achieved'), R('1.1.0', 'dropped', 'Second page')]).api.projectTree();
+  const g = groups(html);
+  assert.deepEqual(minors(html).map((x) => [x.label, x.open]), [['1.1.x', true], ['1.0.x', false]]);
+  assert.equal(g.find((x) => x.key === 'r:1.1.0').open, false, 'a dropped release is not open');
+  // with a queued release beside the dropped ones, that minor opens (dropped is not open, queued is)
+  const q = sidebar([R('1.0.0', 'achieved'), R('1.1.0', 'dropped'), R('1.2.0', 'queued')]).api.projectTree();
+  assert.deepEqual(minors(q).map((x) => [x.label, x.open]), [['1.2.x', true], ['1.1.x', false], ['1.0.x', false]]);
 });

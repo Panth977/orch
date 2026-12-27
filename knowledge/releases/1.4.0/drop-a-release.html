@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop a release</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="drop-a-release.html" class="on">Drop a release</a><a href="new-major.html">New major</a><a href="carried-fixes.html">Carried fixes</a></nav>
+<main class="doc">
+  <h1>Drop a release</h1>
+  <p class="sub">1.4.0 Drop a release and a new major · rows D1 to D9</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Drop a release" src="assets/drop-a-release.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The command, who may run it, what stops, the record, the version rule, the Drop dialog and how a dropped release looks.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>In short</th></tr></thead>
+    <tbody>
+      <tr><td>D1</td><td>The owner only: the page, or jo from the owner's own terminal.</td></tr>
+      <tr><td>D2</td><td>Seven refusals, exact texts, nothing changes.</td></tr>
+      <tr><td>D3</td><td>Its agents stop within 10 s, open questions withdrawn, talks closed.</td></tr>
+      <tr><td>D4</td><td>Kept as stage <code>dropped</code> with reason, time and the stage it was in. Nothing deleted, nothing in git.</td></tr>
+      <tr><td>D5</td><td>Never planned, routed, patched, staged or resumed again.</td></tr>
+      <tr><td>D6</td><td>Its version number is never used again.</td></tr>
+      <tr><td>D7</td><td>Drop control in the release document view, with a confirm dialog and a required reason.</td></tr>
+      <tr><td>D8</td><td>Grey DROPPED chip, a banner, not counted in roadmap N, never the home card's release.</td></tr>
+      <tr><td>D9</td><td>One thread line, one engine.log line.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>D1 The command and who may run it</h2>
+  <pre>$ jo release drop 1.1.0 --why "Moving to major 2; this minor will not be built."
+{ "dropped": "1.1.0", "stage": "queued", "stopped": [], "withdrawn": [], "talks": 0 }
+
+$ jo release drop v1.0.1 --why "Moving to major 2."      # a leading v is accepted
+{ "dropped": "1.0.1", "stage": "build", "stopped": ["A27", "A29"], "withdrawn": ["Q12"], "talks": 1 }</pre>
+  <p>A project command (<code>--project &lt;id&gt;</code>, <code>JO_PROJECT</code>, or run in the project's repository, as every project command). API: <code>release.drop { version, why }</code> on <code>/p/&lt;id&gt;/api/cmd</code>.</p>
+  <table>
+    <thead><tr><th>Sender</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>The owner on the page (the orch page's own Origin)</td><td>Drops</td></tr>
+      <tr><td>The owner with jo from a terminal they opened (tokenless, not started by any agent session)</td><td>Drops</td></tr>
+      <tr><td>Any agent token (every persona), an R&amp;D session, the Main agent, the Setup Agent, the main orch (<code>x-jo-actor: main</code>)</td><td>400 <code>Only the owner can drop a release, on the page or from their own terminal.</code></td></tr>
+      <tr><td>Tokenless from a process an agent session started, at any depth, or from git or ship the engine ran</td><td>The same text; engine.log <code>release.drop 1.1.0 refused: tokenless sender is agent</code></td></tr>
+      <tr><td>A sender the engine cannot place within the sender lookup limit (1 s; <code>JO_ORIGIN_MS</code> in tests)</td><td>The same text; engine.log <code>release.drop 1.1.0 refused: tokenless sender is not known within 1 s</code></td></tr>
+      <tr><td>Any tokenless sender while the agent mark is off (engine at nice 10 or more)</td><td>The same text; the page toast <code>Restart orch at normal priority to drop a release or set a new major.</code></td></tr>
+    </tbody>
+  </table>
+  <p>Checked with real tokens through HTTP, on the root URL and on <code>/p/&lt;id&gt;/</code>, never with actor objects.</p>
+
+  <h2>D2 Refusals</h2>
+  <p>Checked in this order. Every refusal exits 1 (API 400), changes nothing, stops no agent, withdraws nothing.</p>
+  <table>
+    <thead><tr><th>#</th><th>Case</th><th>Text</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Not the owner (D1)</td><td><code>Only the owner can drop a release, on the page or from their own terminal.</code></td></tr>
+      <tr><td>2</td><td>No version given</td><td><code>jo release drop needs a version: jo release drop &lt;version&gt; --why "..."</code></td></tr>
+      <tr><td>3</td><td>No release with that version in this project (also a bad form like 1.1 or 1.1.0-beta)</td><td><code>No such release: 1.9.0</code></td></tr>
+      <tr><td>4</td><td>Stage achieved</td><td><code>1.0.3 is achieved: only a release that is not achieved or patched can be dropped.</code></td></tr>
+      <tr><td>5</td><td>Stage patched</td><td><code>1.0.0 is patched: only a release that is not achieved or patched can be dropped.</code></td></tr>
+      <tr><td>6</td><td>Already dropped</td><td><code>1.1.0 was already dropped at 18:04.</code> (24-hour; the API answer also carries <code>at</code> ISO, so the page shows browser time)</td></tr>
+      <tr><td>7</td><td><code>--why</code> missing, empty, only spaces, or over 500 characters</td><td><code>--why needs a reason: why you drop it (1 to 500 characters).</code></td></tr>
+    </tbody>
+  </table>
+  <p><code>jo release drop 1.1.0 --why</code> with no value is refused by jo before sending, as every value flag: <code>--why needs a value (use --why '' to remove it)</code>; <code>--why ''</code> reaches the engine and gets text 7. <code>jo release stage 1.1.0 dropped</code> is refused: <code>Use jo release drop 1.1.0 --why "..." to drop a release.</code></p>
+
+  <h2>D3 What stops</h2>
+  <p>An agent belongs to the release when its job is for that release (plan, tasking, a task, a QAQC aspect, an operation, knowledge, story, lessons, a remark job on it).</p>
+  <table>
+    <thead><tr><th>Thing</th><th>At the drop</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>An agent of the release with a live process</td><td>Its process group ends the way the engine ends a run today; status <code>stopped</code>; never resumed (no "carry on", no resume after a restart).</td><td>ps 10 s after the drop: no process with its pid and command line</td></tr>
+      <tr><td>An agent of the release queued or due a resume</td><td>Status <code>stopped</code>; never started.</td><td>No new run in 2 ticks or after a restart</td></tr>
+      <tr><td>An agent of the release waiting for the owner in the room</td><td>Its talk closes, room line <code>A27 left: 1.0.1 was dropped.</code>; status <code>stopped</code>.</td><td>Room after drop</td></tr>
+      <tr><td>Open questions asked by its agents</td><td>Withdrawn (as <code>jo withdraw</code>): the form card shows withdrawn; an answer later (also from the outbox) gets <code>this question was withdrawn at HH:MM.</code></td><td>Answer refused</td></tr>
+      <tr><td>Open remarks in its thread</td><td>Stay as they are, in the record; no job starts for them.</td><td>No new agent</td></tr>
+      <tr><td>Tasks, QAQC verdicts, release operations</td><td>Keep their status as it was; operations not run never run and are never carried into a patch.</td><td>State</td></tr>
+      <tr><td>The in-flight slot</td><td>Freed. While the project runs, the engine takes the next queued patch, else the next queued release, as today. Paused or off: nothing starts.</td><td>Next stage; paused case</td></tr>
+      <tr><td>Agents of other releases, R&amp;D, Main agent, Setup Agent, room talks of others</td><td>Untouched.</td><td>Still running</td></tr>
+    </tbody>
+  </table>
+
+  <h2>D4 The record</h2>
+  <pre>release 1.0.1 {
+  stage: "dropped",
+  dropped: { at: "2026-12-28T12:34:00.000Z", why: "Moving to major 2.", stage: "build" },
+  ...every other field as it was (tasks, thread, qaqc, ops, parent)
+}</pre>
+  <table>
+    <thead><tr><th>Must hold</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>Nothing deleted: the release, its thread, tasks, questions, remarks, files in <code>state/media/</code> and its folder <code>knowledge/releases/&lt;v&gt;/</code> stay.</td><td>Diff of the state before and after: only the fields named on this page change</td></tr>
+      <tr><td>Nothing in git: no commit, tag, push, reset, checkout or stash. Files its tasks changed and never committed stay in the working tree.</td><td><code>git status --porcelain</code>, <code>git rev-parse HEAD</code>, <code>git tag</code> equal before and after</td></tr>
+      <tr><td>A patch's parent stays <code>patched</code>; its chain simply ends without an achieved release.</td><td>Parent stage</td></tr>
+      <tr><td>The record survives a restart.</td><td>Restart the scratch engine, read state</td></tr>
+    </tbody>
+  </table>
+
+  <h2>D5 Never again</h2>
+  <table>
+    <thead><tr><th>Later event</th><th>For a dropped release</th></tr></thead>
+    <tbody>
+      <tr><td>Engine tick, engine restart</td><td>No job of any kind; not adopted, not resumed</td></tr>
+      <tr><td><code>jo agent retry</code> on one of its agents</td><td>Refused: <code>1.0.1 was dropped; its agents do not run again.</code></td></tr>
+      <tr><td><code>jo release stage 1.0.1 &lt;any stage&gt;</code></td><td>Refused: <code>1.0.1 was dropped; a dropped release does not change stage.</code></td></tr>
+      <tr><td><code>jo release update</code>, <code>jo task add</code>, <code>jo qaqc verdict</code>, <code>jo ops done</code> naming it (a late agent call)</td><td>Refused: <code>1.0.1 was dropped.</code></td></tr>
+      <tr><td>An owner bug, QAQC confirm</td><td>Never a patch of a dropped release; the bug goes to the last achieved release as today</td></tr>
+      <tr><td>Feature routing</td><td>Never added to a dropped release</td></tr>
+      <tr><td>A second drop</td><td>Refusal 6</td></tr>
+    </tbody>
+  </table>
+
+  <h2>D6 Version numbers</h2>
+  <p>The next version is picked as today from every release in the record, dropped ones included, so a dropped number is never used again. Dropped releases are not open: they block nothing.</p>
+  <table>
+    <thead><tr><th>Record (major 1)</th><th>Next feature release</th><th>Next bug patch</th></tr></thead>
+    <tbody>
+      <tr><td>1.0.3 achieved, 1.1.0 dropped</td><td>1.2.0</td><td>1.0.4</td></tr>
+      <tr><td>1.3.3 achieved, 1.3.4 dropped</td><td>1.4.0</td><td>1.3.5</td></tr>
+      <tr><td>1.0.0 patched, 1.0.1 dropped, 1.1.0 dropped</td><td>1.2.0</td><td>As today with no achieved release</td></tr>
+      <tr><td>The same, then major 2 (<a href="new-major.html">New major</a>)</td><td>2.0.0</td><td>As today with no achieved release</td></tr>
+    </tbody>
+  </table>
+  <p>"roadmap N of M" counts only releases that are not dropped, so a dropped .0 release gives one more "planned".</p>
+
+  <h2>D7 The Drop control</h2>
+  <p>In the head of the release document view <code>#/r/&lt;v&gt;/doc</code>, under the title, for a release whose stage is queued, planning, tasking, build, qaqc, deploy or knowledge. Drawn even when the release has no document yet. Text button "Drop release", the <code>--bad</code> colour as text on <code>--surface</code>, 44 px tall under 820 px. Not drawn for achieved, patched or dropped releases, nor when <code>releaseDrop</code> is absent (W1).</p>
+  <div class="mocks">
+    <div class="desk">
+      <p><strong>Alpha / 1.1.0 / Release document</strong></p>
+      <p>1.1.0 Second page · Queued      <span style="color:#e5484d">Drop release</span></p>
+      <p>No document yet.</p>
+    </div>
+    <div class="desk">
+      <p><strong>Drop 1.0.1 Patch of 1.0.0?</strong></p>
+      <p>It is in build. 2 agents stop and 1 open question is withdrawn. It stays in the record as dropped. Nothing in git changes; files its tasks changed stay uncommitted.</p>
+      <p>Why (kept in the record)</p>
+      <p>[ Moving to major 2.                    ]   18 / 500</p>
+      <p>[ Cancel ]   <span style="color:#e5484d">[ Drop 1.0.1 ]</span></p>
+    </div>
+    <div class="phone">
+      <p><strong>Drop 1.0.1?</strong> (sheet)</p>
+      <p>2 agents stop, 1 question withdrawn.</p>
+      <p>[ Why ...            ]</p>
+      <p>[ Drop 1.0.1 ]  full width, 44 px</p>
+      <p>[ Cancel ]</p>
+    </div>
+  </div>
+  <p class="caption">Left: the head of a queued release. Middle: the confirm dialog at 1440 px (480 px wide, centred). Right: the same as a sheet at 390 px (full width minus 16 px).</p>
+  <table>
+    <thead><tr><th>State</th><th>What shows</th></tr></thead>
+    <tbody>
+      <tr><td>Closed</td><td>The "Drop release" button in the head.</td></tr>
+      <tr><td>Open, empty reason</td><td>Focus in the reason box. Counts come from the payload: agents of the release that are running, queued, due a resume or in the room; open questions they asked. 0 agents and 0 questions: "Nothing is running for it." "Drop 1.0.1" is aria-disabled (same look as disabled); a press keeps focus and shows "Write why you drop it." under the box.</td></tr>
+      <tr><td>Reason typed</td><td>Counter "18 / 500"; over 500 the counter turns <code>--bad</code> and Drop is aria-disabled with "At most 500 characters."</td></tr>
+      <tr><td>Sending</td><td>"Dropping..." on the button; a second press sends nothing (one <code>cid</code> per open dialog). After 3 s with no answer: "Still dropping... orch is slow to answer." and the dialog stays.</td></tr>
+      <tr><td>Refused</td><td>The engine's text under the box in <code>--bad</code> (for example <code>1.0.1 is patched: only a release ...</code> when QAQC finished meanwhile); the dialog stays; Cancel closes.</td></tr>
+      <tr><td>Done</td><td>The dialog closes; toast "1.0.1 dropped" for 3 s; within 2 s the page shows the dropped state (D8), no reload.</td></tr>
+      <tr><td>Cancel, Escape, a click outside</td><td>Closes, nothing sent; focus back to "Drop release".</td></tr>
+      <tr><td>Offline (engine away)</td><td>"Drop release" aria-disabled with title "Needs orch to be running"; nothing goes to the outbox.</td></tr>
+      <tr><td>Keyboard</td><td>Tab order: reason box, Cancel, Drop. Enter in the reason box is a new line (no key sends); Space or Enter on a button presses it.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>D8 A dropped release on the page</h2>
+  <table>
+    <thead><tr><th>Place</th><th>Shows</th></tr></thead>
+    <tbody>
+      <tr><td>v row in the Releases group</td><td>Chip "DROPPED" in the grey of other idle chips (<code>--muted</code> on <code>--raised</code>), title muted; inside, Release document, Thread, DEV, QAQC, DEPLOY as before. Never open by default.</td></tr>
+      <tr><td>Minor row</td><td>The chip of its newest release, as today: DROPPED when that one is dropped (1.1.x with only 1.1.0 dropped reads DROPPED; 1.0.x with 1.0.0 patched and 1.0.1 dropped reads DROPPED).</td></tr>
+      <tr><td>"A release is open" rule of the group</td><td>Dropped is not open: with only achieved, patched and dropped releases the group draws "Nothing open" (the newest minor open).</td></tr>
+      <tr><td>Release document view head</td><td>A grey banner: "Dropped at 18:04 on 28 Dec by You. It was in build." then the reason as a quote. 24-hour, browser time. No Drop button.</td></tr>
+      <tr><td>Release thread dock</td><td>One grey line: "1.0.1 was dropped at 18:04. No agent works on it."</td></tr>
+      <tr><td>Agent rows of its agents (dock, agent view, release view, task view, DEV group)</td><td>Chip "stopped" grey; line "Stopped: 1.0.1 was dropped"; release view lists them under a "Stopped" heading. Never amber, never "Waits for a free place".</td></tr>
+      <tr><td>Roadmap head</td><td>"roadmap N of M" without dropped releases; "N more planned · &lt;next version&gt;" (C3).</td></tr>
+      <tr><td>Home card second pill, switcher status line, project overview</td><td>Dropped releases are skipped: they show the newest release that is not dropped, as today; if every release is dropped, as with no release ("No release yet"). "needs setup" still wins while setup is open.</td></tr>
+      <tr><td>Logo badge and running count</td><td>Stopped agents never count.</td></tr>
+      <tr><td>Empty Lead room text</td><td>"release &lt;next&gt; starts from it" uses the next version of D6.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>D9 Lines</h2>
+  <table>
+    <thead><tr><th>Where</th><th>Exact text</th></tr></thead>
+    <tbody>
+      <tr><td>Release thread, from lead</td><td><code>You dropped 1.0.1 at 18:04 (it was in build). Why: Moving to major 2. Stopped 2 agents, withdrew 1 question, closed 1 talk. Nothing in git changed.</code> When its tasks left uncommitted files: add <code> Files its tasks changed stay uncommitted in the working tree.</code></td></tr>
+      <tr><td>engine.log</td><td><code>release.drop 1.0.1 (build) by owner: 2 agents stopped, 1 question withdrawn, 1 talk closed (project &lt;id&gt;)</code></td></tr>
+    </tbody>
+  </table>
+  <p>No Lead room line, no bell, no unread count for a drop.</p>
+</main>
+</body>
+</html>
