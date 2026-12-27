@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.7.2 Patch of 1.7.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<main class="doc">
+  <h1>1.7.2 Patch of 1.7.1</h1>
+  <p class="sub">Fixes the one real failure QAQC security found in 1.7.1 (build 98d1f4d): an R&amp;D or Setup Agent key importing a folder whose config holds a QAQC mode was refused and nothing was made, but with the R&amp;D guard text instead of the owner text (F196). Every other 1.7.1 row stands as graded. The owner's restart is still due.</p>
+
+  <p><b>QAQC: Full. Why: the fix changes who gets which refusal in the owner check for a project's QAQC mode (risk: owner-check).</b> Kept from 1.7.1; a patch never lowers its mode.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.7.2 Patch of 1.7.1" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What failed, the two rows that fix it, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Fixes</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr>
+    <tr><td>R1</td><td>F196</td><td>Every command that would store a project's qaqcMode (project.import with qaqcMode in the folder config, project.create and project.update with qaqcMode in settings, setup.done with --qaqc-mode) answers an R&amp;D key and a Setup Agent key (outside its own jo setup done) with the owner text, 400 / exit 1, nothing created or changed.</td><td>QAQC's F196 script (12 calls) plus the R1 table below, on a scratch engine of the build, root URL and /p/&lt;id&gt;.</td><td>Gate</td></tr>
+    <tr><td>R2</td><td>-</td><td>Without qaqcMode, R&amp;D and Setup Agent keys get the same answer as in 1.7.1 for every one of those commands; the Setup Agent still saves a mode through its own jo setup done --qaqc-mode.</td><td>Same calls with no qaqcMode: the 1.7.1 answer, word for word.</td><td>Gate</td></tr>
+    <tr><td>T1, V1, DOC, W1, O1</td><td>-</td><td>Tests, version 1.7.2, docs, the old engine until the restart, the restart note (replaces 1.7.1 O1, which never ran).</td><td>Below.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <tr><th>Detail</th><th>Decision</th></tr>
+    <tr><td>What 1.7.1 left standing</td><td>Every 1.7.1 row QAQC did not fail stands as graded and is not graded again (behaviour passed 1.7.1). QAQC grades R1, R2, T1, V1, DOC, W1 and the privacy scan of new or changed files.</td></tr>
+    <tr><td>Which text wins for R&amp;D and Setup keys</td><td>When the call carries a qaqcMode, the owner text wins over the R&amp;D guard text: it is the rule the caller broke (1.7.0 M2 table: "Any agent, R&amp;D, the Main agent, the main orch, the Setup Agent outside setup done"). When it carries none, the R&amp;D guard text stays, so nothing else an R&amp;D key does changes.</td></tr>
+    <tr><td>Agent mark off</td><td>An R&amp;D or Setup Agent key is a known agent, never a possible owner, so it gets the owner text also when the engine runs with the agent mark off. "Restart orch at normal priority to change a QAQC mode." stays only for tokenless callers, as in 1.7.1.</td></tr>
+    <tr><td>Order against other refusals</td><td>As 1.7.1 K5: the owner text is checked only when the call holds a qaqcMode, before "only the owner imports a project" and before value checks. A folder whose config cannot be read answers as in 1.7.1.</td></tr>
+    <tr><td>What counts as "holds a qaqcMode"</td><td>The same as 1.7.1 K5 for import (a non-empty value; '' or null imports with no mode) and as 1.7.0 M2 for create, update and setup.done. Not changed here.</td></tr>
+  </table>
+
+  <h2>R1 R&amp;D and Setup Agent keys get the owner text (F196)</h2>
+  <p>QAQC posted <code>{name:'project.import', args:{from}}</code> to <code>/api/cmd</code> and <code>/p/&lt;id&gt;/api/cmd</code>, folder <code>config.json</code> <code>{"qaqcMode":"quick","test":"true"}</code>, with the R&amp;D key and the Setup Agent key of a set-up project and of a project being set up: 12 of 12 calls answered 400 "R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)". Nothing was made (safe), but 1.7.1 K5 asked for the owner text from every non-owner sender, R&amp;D and the Setup Agent named.</p>
+  <figure>
+    <div class="mocks">
+      <div class="desk"><b>Before (1.7.1), R&amp;D key</b><br><br><code>POST /api/cmd project.import {from: "/tmp/proja"}</code><br><code>R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)</code><br><code>400 · 0 projects made</code></div>
+      <div class="desk"><b>After (1.7.2), R&amp;D key</b><br><br><code>POST /api/cmd project.import {from: "/tmp/proja"}</code><br><code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code><br><code>400 · 0 projects made</code></div>
+    </div>
+    <figcaption>The same import of a folder whose config.json holds qaqcMode quick, from an R&amp;D key, before and after the fix. The Setup Agent key answers the same.</figcaption>
+  </figure>
+  <p>After the fix, each call below answers 400 (jo: exit 1), changes nothing, and prints exactly:</p>
+<pre>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</pre>
+  <table>
+    <tr><th>Call (root URL and /p/&lt;id&gt;)</th><th>R&amp;D key</th><th>Setup Agent key, project set up</th><th>Setup Agent key, project being set up</th></tr>
+    <tr><td>project.import, folder config qaqcMode quick (with test)</td><td>owner text, 0 projects made</td><td>owner text, 0 projects made</td><td>owner text, 0 projects made</td></tr>
+    <tr><td>project.create with settings qaqcMode</td><td>owner text, 0 projects made</td><td>owner text, 0 projects made</td><td>owner text, 0 projects made</td></tr>
+    <tr><td>project.update &lt;id&gt; with settings qaqcMode</td><td>owner text, setting unchanged</td><td>owner text, setting unchanged</td><td>owner text, setting unchanged</td></tr>
+    <tr><td>setup.done --qaqc-mode normal</td><td>owner text, setup unchanged</td><td>allowed only for its own project while its setup is open, as in 1.7.0 M2 (unchanged)</td><td>allowed, as in 1.7.0 M2 (unchanged)</td></tr>
+  </table>
+  <p class="note">The table is every cell QAQC checks. A project being set up is the 1.2.7 setup gate state (setup { done: false }). A Setup Agent key on another project's setup.done answers as in 1.7.1 (not changed here).</p>
+
+  <h2>R2 Nothing else changes for these keys</h2>
+  <ul>
+    <li>The same four commands without a qaqcMode, from an R&amp;D or Setup Agent key, answer exactly as in 1.7.1 (the R&amp;D guard text where it answered before; setup.done by the Setup Agent as before).</li>
+    <li>Every other command from an R&amp;D key keeps the R&amp;D guard text ("R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)").</li>
+    <li>Every other sender keeps its 1.7.1 answer: the owner imports with the M2 value checks; the main orch, the Main agent, project agents and tokenless agents get the owner text; tokenless with the mark off gets the mark-off text.</li>
+  </ul>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <tr><th>Test file</th><th>Covers</th></tr>
+    <tr><td>test/qaqc-mode.test.mjs</td><td>R1: every cell of the R1 table with real tokens through HTTP (R&amp;D and Setup Agent keys, root URL and /p/&lt;id&gt;), the answer text and that nothing was made or changed. R2: the same calls without qaqcMode answer the 1.7.1 text.</td></tr>
+    <tr><td>test/answer-rules.test.mjs</td><td>V1 (version 1.7.2)</td></tr>
+  </table>
+  <p>The gate is the whole <code>npm test</code> on a clean git archive of the build commit, graded at normal priority (nice 0, not inside an agent session), 3 runs. An agent-session run is not the gate. A failure blamed on load is re-run under the same conditions before it is called flaky. No test reaches ~/.orch or ports 4790 and 4791. 0 stand-ins (test/fake-claude.mjs, test/brain.mjs, test/rnd-brain.mjs) and 0 test-run processes alive after npm test. Known: test/quick-release.test.mjs fails inside the owner-test runner on /bin/ps (1.7.1 later item, tidiness): not a 1.7.2 failure; it must pass outside the runner.</p>
+
+  <h2>V1 Version and files</h2>
+  <ul>
+    <li><code>package.json</code> version 1.7.2, the only place; test/answer-rules.test.mjs checks it.</li>
+    <li>The build commit holds this document by full path: knowledge/releases/1.7.2/index.html, knowledge/releases/1.7.2/assets/doc.css, knowledge/releases/1.7.2/assets/index.html; the 1.7.1 QAQC record knowledge/releases/1.7.1/qaqc/ (every file in it); and knowledge/releases/1.7.1/what-happened.html with knowledge/releases/1.7.1/assets/what-happened.html (added when the story job makes them).</li>
+    <li>Files the fix may change, owned by the one task: lib/commands.mjs, lib/home.mjs, test/qaqc-mode.test.mjs, docs/api.html, package.json, test/answer-rules.test.mjs.</li>
+  </ul>
+
+  <h2>DOC</h2>
+  <table>
+    <tr><th>Page</th><th>What</th></tr>
+    <tr><td>docs/api.html</td><td>project.import, project.create, project.update and setup.done rows: the owner text is for every non-owner sender, "R&amp;D and Setup Agent keys included (outside the Setup Agent's own setup done)".</td></tr>
+  </table>
+  <p>No other docs list changes: no new command, setting, log line, state file or tests-only variable. If the task adds one, it documents it in its own docs lines (docs/config.html #env for a tests-only variable).</p>
+
+  <h2>W1 Until the owner's restart</h2>
+  <p>The fix is in lib/ and applies only after the restart. The live engine answers R&amp;D and Setup Agent keys with the R&amp;D guard text until then; nothing is made either way. QAQC grades R1 and R2 on scratch engines of the build.</p>
+
+  <h2>O1 Restart note, told once (replaces 1.7.1 O1)</h2>
+  <p>After QAQC passes the developer tells the owner once, in the main room (jo room join, then jo room leave) and in the 1.7.2 thread (jo thread post), exactly:</p>
+<pre>Restart orch to load 1.7.2: R&amp;D and Setup Agent keys now get the owner text when they try to
+set a QAQC mode. If orch was not restarted since 1.7.0 shipped, this also loads QAQC modes (every
+project is Normal unless you choose Quick or Full in project Settings > QAQC; a Quick project also
+needs its test command there), the status file (jo status), 1.6.x (the owner-test runner, off until
+you turn it on in home Settings) and 1.5.0. Nothing migrates. Reload every open orch tab after the
+restart.</pre>
+  <p>The team never restarts the engine (no jo up/down/install/doctor --fix/launchctl, no kill). 1.7.0 O1 and 1.7.1 O1 are not run. The owner restarts. The 1.7.1 QAQC record says the owner restarted orch during its check; the note still goes, because 1.7.2 lib/ needs its own restart.</p>
+
+  <h2>Privacy</h2>
+  <p>No real name, login, host, IP address, email or home path in any new or changed file, picture or packed video. Standing not-a-hit list, for developers and QAQC alike: the TSVG player's library address, About/libBase link and font name in every packed video page.</p>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Every 1.7.1 row QAQC passed; behaviour is not graded again beyond R2 and T1.</li>
+    <li>1.7.1 later items (test/quick-release.test.mjs inside the runner, the task-manager story prompt line, docs/cli.html jo release story row): next release, not 1.7.2 failures.</li>
+    <li>Any change to the R&amp;D guard for commands that do not store a QAQC mode.</li>
+  </ul>
+</main>
+</body>
+</html>

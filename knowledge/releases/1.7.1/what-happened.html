@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.7.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.7.1</h1>
+  <p class="sub">1.7.1 "Patch of 1.7.0" · patched: behaviour passed, security failed on one refusal text, 1.7.2 is open · 2.0 h, $26.42</p>
+
+  <iframe class="video" title="Video: what happened in 1.7.1" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about four minutes: a clean, fast build that fixed 9 of 10 findings, then one wrong refusal text that costs patch 1.7.2.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, all done on the first attempt, 0 rework</td></tr>
+    <tr><td>Time</td><td>2.0 h opened to patched: planning 0.1 h, tasking 2 min, build 0.3 h, QAQC 1.6 h</td></tr>
+    <tr><td>Cost</td><td>$26.42: build $12.92 (3 runs), QAQC $6.36 (2 runs), product owner $4.38, task manager $2.77. With 1.7.0 ($95.48) the chain is at $121.90</td></tr>
+    <tr><td>QAQC</td><td>Behaviour pass (0 real; F197 tidiness and F198 docs to later), security fail (1 real: F196 broken)</td></tr>
+    <tr><td>Thread</td><td>27 items: 4 developer decisions (all accepted), 0 rejected, 5 lessons, 3 later items (L1 to L3)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk (K32: the owner turned the owner-test runner on)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.7.1 fixed what QAQC found in 1.7.0: 5 real failures (F186 to F190) and 5 minors (F191 to F195). Nine of the ten are fixed on build 98d1f4d. Project import is now refused for every sender but the owner and creates nothing, but R&amp;D and Setup Agent tokens get an older R&amp;D guard's text instead of the owner text the row asks for (F196). Patch 1.7.2 fixes that one text.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Planning and tasking</td><td>7 min, no question round: the document decided every mechanism</td></tr>
+    <tr><td>Build</td><td>3 tasks in 20 min, 0 added, 0 rework, 4 of 4 decisions accepted as built</td></tr>
+    <tr><td>K1 a stop is not a failed try</td><td>8 of 8</td></tr>
+    <tr><td>K2 nothing outlives a test run</td><td>21 of 21 (plus a 1.7.0 control)</td></tr>
+    <tr><td>K3 old engine refuses the new flags</td><td>18 of 18</td></tr>
+    <tr><td>K4 story post in the release thread only</td><td>8 of 8</td></tr>
+    <tr><td>K5 import owner rule</td><td>nothing created for any non-owner, also in a race of 400 imports per tree</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>One wrong text</td><td>1 real failure (F196)</td><td>patch 1.7.2</td><td>The generic R&amp;D guard (lib/commands.mjs:1413) answers R&amp;D and Setup Agent tokens before the import handler. The task acceptance listed main, the Main agent, project tokens and tokenless agents, not those two token kinds.</td></tr>
+    <tr><td>A hard QAQC</td><td>5 orch restarts in 3 min, load 450, OT1 and OT2 stopped</td><td>QAQC 1.6 of 2.0 h</td><td>Sessions and probes were cut; behaviour resumed on the owner-test runner once the owner turned it on.</td></tr>
+    <tr><td>Small leftovers</td><td>3 later items</td><td>none now</td><td>The owner-test runner denies ps, so the K1/K2 tests cannot pass inside it (L2); the story prompt and a CLI row still say the old story post (L3); two docs lists miss run-&lt;n&gt;.pids (L1).</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New lines</th><th>Fixes</th></tr>
+    <tr><td>QAQC</td><td>Send every owner-rule refusal with every token kind, R&amp;D and Setup too; grade process tests by direct probes when the runner denies ps</td><td>One wrong text, leftovers</td></tr>
+    <tr><td>Developer</td><td>A stop path first detaches the result handlers; a limit ends children that left the group; an old-engine claim is run on the old build</td><td>The 1.7.0 failures fixed here</td></tr>
+    <tr><td>Product owner</td><td>A stop row names every signal and its log line; a leftover row names every new file; one list is written once</td><td>1.7.0 and 1.7.1 lessons</td></tr>
+    <tr><td>Task manager</td><td>A who-may row lists every token kind in the acceptance; ask which text wins when an earlier guard answers</td><td>One wrong text</td></tr>
+  </table>
+  <p>Still not fixed: which text wins for R&amp;D tokens is a product choice for 1.7.2, and the owner-test runner still denies ps.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document did not change during the build: five lessons, each accepted as built. The Product Knowledge changed once: the owner's new feature for 1.8.0 (developers may run owner tests during the build) went into the roadmap note and known gaps.</p>
+
+  <h2>What is next</h2>
+  <p>1.7.2 fixes F196. Then the owner restarts orch when they can: it loads 1.5, 1.6 and 1.7.</p>
+</main>
+</body>
+</html>

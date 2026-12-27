@@ -640,3 +640,201 @@ test('K5 on a scratch engine: import by the main orch, an agent token, a tokenle
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ── 1.7.2 R1, R2 (F196): R&D and Setup Agent keys get the owner text on every writer of a qaqcMode ──
+// Their tokens reach a project's commands (lib/engine.mjs routes a root call by its token), where the R&D guard used
+// to answer first. The texts are the release document's (knowledge/releases/1.7.2/index.html) and 1.7.1's answers.
+const RND_GUARD = 'R&D changes nothing in the release flow; its key keeps only its own task list (jo todo)';
+// Beta: a project being set up (setup { done: false }, the 1.2.7 setup gate) with its own Setup Agent key.
+function betaBeingSetUp(home, dir) {
+  const repo = path.join(dir, 'repos', 'beta');
+  fs.mkdirSync(repo, { recursive: true });
+  createProject(home, { id: 'beta', name: 'Beta', repo });
+  const st = openStore(path.join(home, 'projects', 'beta', 'state'));
+  const now = new Date().toISOString();
+  st.state.setup = { done: false };
+  st.state.rnd.sessions.push({ id: 'R1', title: 'Setup', role: 'setup', token: 'tok-setup-b', created_at: now, updated_at: now, session_id: '00000000-0000-4000-8000-0000000000b1', started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [] });
+  st.state.rnd.seq.session = 1;
+  st.save();
+}
+// The three keys of the R1 table, each with the project its token belongs to.
+const KEYS = [['R&D key', 'tok-rnd', 'alpha'], ['Setup Agent key, project set up', 'tok-setup', 'alpha'], ['Setup Agent key, project being set up', 'tok-setup-b', 'beta']];
+async function keyEngine({ nice = false } = {}) {
+  const { dir, home, plan } = scratch();
+  betaBeingSetUp(home, dir);
+  let started;
+  if (nice) {
+    // An engine at nice 10 or more runs with the agent mark off (1.3.0 G1g): wrap the spawn in /usr/bin/nice.
+    for (let i = 0; i < 6 && !started; i++) {
+      const port = await freePort();
+      const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan, JO_ORIGIN_MS: '60000' });
+      const eng = spawn('/usr/bin/nice', ['-n', '10', process.execPath, path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
+      eng.done = new Promise((r) => eng.on('exit', r));
+      let gone = false;
+      eng.done.then(() => { gone = true; });
+      const end = Date.now() + 60_000;
+      while (!gone && Date.now() < end && !started) {
+        try { if ((await (await fetch(`http://127.0.0.1:${port}/p/alpha/api/state`)).json()).state.engine.pid === eng.pid) started = { eng, port }; } catch {}
+        if (!started) await sleep(150);
+      }
+      if (!started) { eng.kill('SIGTERM'); await eng.done; }
+    }
+    if (!started) throw new Error('the scratch engine did not start');
+  } else started = await engineOn(home, plan);
+  const { eng, port } = started;
+  const ROOT = `http://127.0.0.1:${port}`;
+  const post = async (base, name, args, token) => {
+    const headers = { 'content-type': 'application/json', origin: ROOT, ...(token ? { authorization: `Bearer ${token}` } : {}) };
+    const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args }) });
+    return { status: r.status, body: await r.json() };
+  };
+  const projects = () => fs.readdirSync(path.join(home, 'projects')).sort();
+  const stateOf = (id) => JSON.parse(fs.readFileSync(path.join(home, 'projects', id, 'state', 'state.json'), 'utf8'));
+  const end = async () => { eng.kill('SIGTERM'); await eng.done; fs.rmSync(dir, { recursive: true, force: true }); };
+  return { dir, home, port, ROOT, post, projects, stateOf, end };
+}
+
+test('R1 (F196): every cell of the R1 table answers an R&D or Setup Agent key with the owner text, root URL and /p/<id>, nothing made or changed', { timeout: 300_000 }, async () => {
+  const k = await keyEngine();
+  try {
+    const quick = oldFolder(k.dir, 'imp', { qaqcMode: 'quick', test: 'true' });
+    const setupBefore = { alpha: k.stateOf('alpha').setup, beta: k.stateOf('beta').setup };
+    let imports = 0;
+    for (const [who, token, id] of KEYS) {
+      for (const base of [k.ROOT, `${k.ROOT}/p/${id}`]) {
+        const where = `${who} at ${base.slice(k.ROOT.length) || '/'}`;
+        const cells = [
+          ['project.import', { from: quick }],
+          ['project.create', { name: 'Gamma', repo: path.join(k.dir, 'repos', 'gamma'), settings: { qaqcMode: 'full' } }],
+          ['project.update', { id, settings: { qaqcMode: 'full' } }],
+          // setup.done --qaqc-mode from the R&D key; the Setup Agent's own is the next test (M2, unchanged)
+          ...(token === 'tok-rnd' ? [['setup.done', { major: 1, qaqcMode: 'normal', summary: 'x' }]] : []),
+        ];
+        for (const [name, args] of cells) {
+          const r = await k.post(base, name, args, token);
+          assert.equal(r.status, 400, `${where} ${name}: ${JSON.stringify(r.body)}`);
+          assert.equal(r.body.error, ONLY_OWNER, `${where} ${name}`);
+          if (name === 'project.import') imports++;
+        }
+      }
+    }
+    assert.equal(imports, 6, 'the 6 import cells through HTTP');
+    // QAQC's 12-call F196 script: the same 6 imports once more by jo with each key, root URL and /p/<id> (jo exits 1)
+    for (const [who, token, id] of KEYS) {
+      for (const url of [k.ROOT, `${k.ROOT}/p/${id}`]) {
+        const r = spawnSync(process.execPath, [JO, 'project', 'import', '--from', quick], { env: cleanEnv({ ORCH_HOME: k.home, JO_PORT: String(k.port), JO_URL: url, JO_TOKEN: token }), encoding: 'utf8', timeout: 60_000 });
+        assert.equal(r.status, 1, `${who} jo at ${url}: ${r.stdout}`);
+        assert.ok(r.stderr.includes(ONLY_OWNER), `${who} jo at ${url}: ${r.stderr}`);
+        imports++;
+      }
+    }
+    assert.equal(imports, 12);
+    assert.deepEqual(k.projects(), ['alpha', 'beta'], '0 projects made');
+    assert.equal(getProject(k.home, 'alpha').settings.qaqcMode, undefined, 'alpha: setting unchanged');
+    assert.equal(getProject(k.home, 'beta').settings.qaqcMode, undefined, 'beta: setting unchanged');
+    assert.deepEqual({ alpha: k.stateOf('alpha').setup, beta: k.stateOf('beta').setup }, setupBefore, 'setup unchanged');
+  } finally { await k.end(); }
+});
+
+test('R1: the Setup Agent\'s own setup done --qaqc-mode saves the mode while its setup is open; after setup done the owner text (1.7.0 M2)', { timeout: 300_000 }, async () => {
+  const k = await keyEngine();
+  try {
+    const after = await k.post(`${k.ROOT}/p/alpha`, 'setup.done', { major: 1, qaqcMode: 'normal', summary: 'x' }, 'tok-setup');
+    assert.equal(after.status, 400);
+    assert.equal(after.body.error, ONLY_OWNER);
+    const own = await k.post(`${k.ROOT}/p/beta`, 'setup.done', { qaqcMode: 'normal', summary: 'Beta set up' }, 'tok-setup-b');
+    assert.equal(own.status, 200, JSON.stringify(own.body));
+    assert.equal(own.body.result.qaqcMode, 'normal');
+    assert.equal(getProject(k.home, 'beta').settings.qaqcMode, 'normal', 'the mode is saved');
+    assert.equal(k.stateOf('beta').setup.done, true);
+  } finally { await k.end(); }
+});
+
+test('R1: with the agent mark off an R&D or Setup Agent key still gets the owner text; a tokenless caller the mark-off text', { timeout: 300_000 }, async () => {
+  const k = await keyEngine({ nice: true });
+  try {
+    const quick = oldFolder(k.dir, 'imp', { qaqcMode: 'quick', test: 'true' });
+    for (const [who, token, id] of KEYS) {
+      for (const base of [k.ROOT, `${k.ROOT}/p/${id}`]) {
+        const r = await k.post(base, 'project.import', { from: quick }, token);
+        assert.equal(r.status, 400, who);
+        assert.equal(r.body.error, ONLY_OWNER, `${who} at ${base}`);
+      }
+    }
+    const tokenless = await k.post(k.ROOT, 'project.import', { from: quick });
+    assert.equal(tokenless.status, 400);
+    assert.equal(tokenless.body.error, MARK_OFF_TEXT);
+    assert.deepEqual(k.projects(), ['alpha', 'beta'], '0 projects made');
+  } finally { await k.end(); }
+});
+
+test('R2: without a qaqcMode the same calls answer R&D and Setup Agent keys as in 1.7.1; other R&D commands keep the R&D text', { timeout: 300_000 }, async () => {
+  const k = await keyEngine();
+  try {
+    const onlyTest = oldFolder(k.dir, 'onlytest', { test: 'npm test' });
+    const empty = oldFolder(k.dir, 'emptymode', { qaqcMode: '', test: 'npm test' });
+    const nullMode = oldFolder(k.dir, 'nullmode', { qaqcMode: null });
+    const unreadable = path.join(k.dir, 'unreadable', 'orch');
+    fs.mkdirSync(unreadable, { recursive: true });
+    fs.writeFileSync(path.join(unreadable, 'config.json'), '{ not json');
+    for (const [who, token, id] of KEYS) {
+      for (const base of [k.ROOT, `${k.ROOT}/p/${id}`]) {
+        const where = `${who} at ${base.slice(k.ROOT.length) || '/'}`;
+        const cases = [
+          ['project.import', { from: onlyTest }, RND_GUARD],
+          ['project.import', { from: empty }, RND_GUARD],
+          ['project.import', { from: nullMode }, RND_GUARD],
+          ['project.import', { from: unreadable }, RND_GUARD],
+          ['project.create', { name: 'Gamma', repo: path.join(k.dir, 'repos', 'gamma') }, 'unknown command project.create'],
+          ['project.create', { name: 'Gamma', repo: path.join(k.dir, 'repos', 'gamma'), settings: { qaqcMode: '' } }, 'unknown command project.create'],
+          ['project.update', { id, settings: { test: 'npm test' } }, 'only the owner or the Main agent changes projects'],
+          ['thread.post', { release: '1.1.0', text: 'hello' }, RND_GUARD],
+          ['release.start', {}, RND_GUARD],
+          ...(token === 'tok-rnd' ? [['setup.done', { major: 1, summary: 'x' }, RND_GUARD], ['setup.done', { major: 1, qaqcMode: '', summary: 'x' }, RND_GUARD]] : []),
+        ];
+        for (const [name, args, text] of cases) {
+          const r = await k.post(base, name, args, token);
+          assert.equal(r.status, 400, `${where} ${name} ${JSON.stringify(args)}: ${JSON.stringify(r.body)}`);
+          assert.equal(r.body.error, text, `${where} ${name} ${JSON.stringify(args)}`);
+        }
+      }
+    }
+    // jo todo stays the key's own (the R&D guard's one exception)
+    const todo = await k.post(k.ROOT, 'todo.set', { items: ['one', 'two', 'three'] }, 'tok-rnd');
+    assert.equal(todo.status, 200, JSON.stringify(todo.body));
+    // Every other sender keeps its 1.7.1 answer on an import with a qaqcMode: main orch, Main agent, a project agent
+    const quick = oldFolder(k.dir, 'imp', { qaqcMode: 'quick', test: 'true' });
+    for (const headers of [{ 'x-jo-actor': 'main' }, { authorization: 'Bearer tok-main' }, { authorization: 'Bearer tok-dev' }]) {
+      const r = await fetch(`${k.ROOT}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', origin: k.ROOT, ...headers }, body: JSON.stringify({ name: 'project.import', args: { from: quick } }) });
+      assert.equal(r.status, 400);
+      assert.equal((await r.json()).error, ONLY_OWNER, JSON.stringify(headers));
+    }
+    assert.deepEqual(k.projects(), ['alpha', 'beta'], '0 projects made');
+    assert.equal(k.stateOf('beta').setup.done, false, 'beta still being set up');
+  } finally { await k.end(); }
+});
+
+test('R1 review: an R&D key naming a folder whose config.json is a FIFO, /dev/zero, a folder or over 1 MB never blocks; it holds no mode', { skip: process.platform === 'win32' }, () => {
+  const dir = tmp('orch-qmode-fifo-');
+  try {
+    const make = (name, fn) => { const from = path.join(dir, name); fs.mkdirSync(from, { recursive: true }); fn(path.join(from, 'config.json')); return from; };
+    const fifo = make('fifo', (f) => assert.equal(spawnSync('/usr/bin/mkfifo', [f]).status, 0));
+    const zero = make('zero', (f) => fs.symlinkSync('/dev/zero', f));
+    const folder = make('folder', (f) => fs.mkdirSync(f));
+    const pad = (n) => { const head = '{"qaqcMode":"quick","test":"true","pad":"'; return head + 'x'.repeat(n - head.length - 2) + '"}'; };
+    const atMax = make('atmax', (f) => fs.writeFileSync(f, pad(1024 * 1024)));
+    const overMax = make('overmax', (f) => fs.writeFileSync(f, pad(1024 * 1024 + 1)));
+    assert.equal(fs.statSync(path.join(atMax, 'config.json')).size, 1048576);
+    // In a child with a time limit: a blocking read would hang this test runner for good.
+    const script = `import { apply } from ${JSON.stringify(new URL('../lib/commands.mjs', import.meta.url).href)};
+      import { newState } from ${JSON.stringify(new URL('../lib/store.mjs', import.meta.url).href)};
+      const out = {};
+      for (const [k, from] of Object.entries(JSON.parse(process.argv[1]))) {
+        try { apply(newState(), 'project.import', { from }, { kind: 'rnd', id: 'R1' }, {}); out[k] = 'accepted'; } catch (e) { out[k] = e.message; }
+      }
+      console.log(JSON.stringify(out));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script, JSON.stringify({ fifo, zero, folder, atMax, overMax })], { encoding: 'utf8', timeout: 30_000 });
+    assert.equal(r.status, 0, `child did not end: ${r.signal ?? ''} ${r.stderr}`);
+    assert.deepEqual(JSON.parse(r.stdout), { fifo: RND_GUARD, zero: RND_GUARD, folder: RND_GUARD, atMax: ONLY_OWNER, overMax: RND_GUARD });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

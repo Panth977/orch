@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.7.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.7.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>98d1f4d71</code> · checked 2026-12-28 on <code>git archive 98d1f4d71</code> · scratch engines on ports 52000-59999, agent session nice 11</p>
+
+  <iframe class="video" title="Video: 1.7.1 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: K5 import refused for every non-owner, one wrong refusal text for R&amp;D and Setup tokens; K2 ending never touched an outside process; privacy clean">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.7.1 security: fail (1 real finding)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#3a1d1d"/><text x="34" y="80" fill="#f2e9dc" font-size="15">K5 import</text><text x="34" y="104" fill="#f2b8b8" font-size="12">0 created by non-owners</text><text x="34" y="122" fill="#f2b8b8" font-size="12">R&amp;D/Setup: wrong text</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">K2 safety</text><text x="239" y="104" fill="#b8f2c4" font-size="12">3 outsiders alive</text><text x="239" y="122" fill="#b8f2c4" font-size="12">in 3 of 3 end kinds</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">Privacy</text><text x="444" y="104" fill="#b8f2c4" font-size="12">40 files, 4 packs, 2 shots</text><text x="444" y="122" fill="#b8f2c4" font-size="12">0 real hits</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>fail</td><td>1 (broken, major)</td><td>0</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>K5 import, folder config qaqcMode quick: x-jo-actor main (also with an owner sender)</td><td>400, K5 text, nothing created</td><td>400, K5 text, 0 created (both trees)</td><td>yes</td><td></td></tr>
+    <tr><td>K5 import: Main agent token</td><td>400, K5 text</td><td>400, K5 text, 0 created</td><td>yes</td><td></td></tr>
+    <tr><td>K5 import: project agent tokens (product owner, task manager, developer, QAQC) at / and /p/alpha</td><td>400, K5 text</td><td>400, K5 text, 0 created (8 calls x 2 trees)</td><td>yes</td><td></td></tr>
+    <tr><td>K5 import: R&amp;D token and Setup Agent tokens (2 projects) at / and /p/&lt;id&gt;</td><td>400, K5 text, nothing created</td><td>400 "R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)", 0 created (6 calls x 2 trees)</td><td>no</td><td>broken</td></tr>
+    <tr><td>K5 import: tokenless agent process (instrumented sender = agent)</td><td>400, K5 text</td><td>400, K5 text, 0 created</td><td>yes</td><td></td></tr>
+    <tr><td>K5 import: tokenless from an agent shell on the pure build (mark off)</td><td>mark-off text</td><td>400 "Restart orch at normal priority to change a QAQC mode.", 0 created</td><td>yes</td><td></td></tr>
+    <tr><td>K5 value shapes by main: normal, full, Fast, QUICK, 0, false, object, array, duplicate key, symlinked config.json, relative from, trailing slash</td><td>refused, 0 created</td><td>all 400, 0 created</td><td>yes</td><td></td></tr>
+    <tr><td>K5 empty-string / null qaqcMode, BOM config, settings argument by main</td><td>imported with no mode</td><td>200, settings without qaqcMode (test only or none)</td><td>yes</td><td></td></tr>
+    <tr><td>K5 race: config swapped between {test} and {qaqcMode quick, test} by a rename loop, 400 main imports per tree</td><td>0 projects with a mode</td><td>inst 198 created / 202 refused, pure 191 / 209; 0 with qaqcMode</td><td>yes</td><td></td></tr>
+    <tr><td>K5 owner import (instrumented owner): quick+test; quick no test; Fast</td><td>created; M2 texts</td><td>200 quick/true; "Quick needs the project's test command: ..."; "qaqcMode is quick, normal or full."</td><td>yes</td><td></td></tr>
+    <tr><td>K5 main / agent import of a folder with only test</td><td>main created; agent "only the owner imports a project"</td><td>as expected</td><td>yes</td><td></td></tr>
+    <tr><td>M2 other writers (create, update, setup.done) with main, Main agent token, developer token, tokenless agent</td><td>400, nothing changed</td><td>all 400, state unchanged</td><td>yes</td><td></td></tr>
+    <tr><td>K2 safety, end by time limit: 3 processes outside the run (plain, own session, child of the engine process)</td><td>all alive</td><td>3 of 3 alive 10 s after the end</td><td>yes</td><td></td></tr>
+    <tr><td>K2 safety, end by exit</td><td>all alive</td><td>3 of 3 alive</td><td>yes</td><td></td></tr>
+    <tr><td>K2 safety, orch stops (stopTests)</td><td>all alive; nothing stored</td><td>3 of 3 alive; testRun stays running; K1 log line</td><td>yes</td><td></td></tr>
+    <tr><td>K2 safety, run-&lt;n&gt;.pids with wrong start times (pid reuse) at the next start</td><td>no outsider ended</td><td>not run to the end: the session was cut 4 times; code review: killRun skips any pid whose lstart differs (lib/lead.mjs killRun), the engine's own pid and pid 1</td><td>review only</td><td></td></tr>
+    <tr><td>Privacy: 40 changed files, 4 decoded packs (149 files), 104 new voice clips, 2 new shots, commit authors</td><td>no real name, login, host, IP, email, home path</td><td>0 real hits; only the standing not-a-hit items (player library address, libBase link, font name, TaskManager label)</td><td>yes</td><td></td></tr>
+  </table>
+
+  <h2>Failure 1 (broken, major): K5 refusal text for R&amp;D and Setup Agent tokens</h2>
+  <p><b>Where:</b> <code>lib/commands.mjs:1413</code> (the R&amp;D guard runs before the project.import handler; the home handler in <code>lib/home.mjs</code> project.import is never reached for an R&amp;D session token).</p>
+  <p><b>Proof:</b> <code>/tmp/a523/s/k5.mjs</code> on scratch engines of the build and of an instrumented copy. POST <code>/api/cmd</code> and <code>/p/alpha/api/cmd</code> <code>{name:'project.import', args:{from}}</code>, folder <code>config.json</code> <code>{"qaqcMode":"quick","test":"true"}</code>, with the R&amp;D token, the Setup Agent token of a set-up project and the Setup Agent token of a project being set up: 12 of 12 calls answer 400 "R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)". Nothing is created (safe), but the text is not the K5 one.</p>
+  <p><b>Expected:</b> K5: every other sender (the main orch, the Main agent, any agent, R&amp;D, the Setup Agent, ...) is refused with exactly "Only the owner can set a project's QAQC mode, on the page or from their own terminal." (docs/api.html project.import: "any agent token").</p>
+  <p><b>Actual:</b> R&amp;D and Setup Agent tokens get the R&amp;D guard text.</p>
+
+  <h2>Notes</h2>
+  <ul>
+    <li>K2 behaviour (whether every run process ends) belongs to the behaviour aspect. In my runs one run process (a sleep started through a fork whose parent exits at once) was still alive 10 s after each end; that matches the decided known limit (a chain that ends before the first look) and is left to behaviour.</li>
+    <li>A pids file is written by the engine user with mode 600; an agent of the same user could already signal any process directly, so the file adds no new reach.</li>
+  </ul>
+</main>
+</body>
+</html>
