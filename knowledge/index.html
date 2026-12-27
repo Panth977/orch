@@ -16,7 +16,7 @@
 <h2>What orch is</h2>
   <p>orch runs a team of headless Claude Code agents that builds software, release by release. The owner gives it a
   repository and says what they want. A product owner plans each release, a task manager splits it into parallel tasks,
-  developers build them, QAQC agents check every aspect with real proof, and a scripted lead commits, tags and ships.
+  developers build them, two QAQC agents check behaviour and security with real proof, and a scripted lead commits, tags and ships.
   The owner watches it all on one web page, on desktop or as an installed app on the phone, and answers when the team
   needs them, with one video and one form at a time. Every agent answers the owner with a video first.</p>
   <p>It is open source (MIT, <code>LICENSE</code>), on GitHub as the owner's <code>orch</code> repository (<code>origin</code>), and it is for one person
@@ -25,16 +25,16 @@
   <h2>Today, in one table</h2>
   <table>
     <tr><th>What</th><th>Where</th></tr>
-    <tr><td>Version</td><td><code>1.4.0</code> in <code>package.json</code> (the only place that holds it; <code>test/answer-rules.test.mjs</code> checks it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags: <code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>, <code>v1.2.8</code>, <code>v1.2.9</code>, <code>v1.2.10</code>, <code>v1.3.3</code> (on GitHub), then <code>v1.4.0</code>, pushed with its Product Knowledge commit. A patch of an older minor (1.2.10) never lowers <code>package.json</code>. A failed release and its patches get one tag, at achievement: no tag for 1.2.4, 1.2.5, 1.2.7 (achieved through <code>v1.2.9</code>) or for 1.3.0, 1.3.1, 1.3.2 (achieved through <code>v1.3.3</code>).</td></tr>
-    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1 to 1.0.3; 1.1.0 "Safe and clean 1.0" and its patch 1.1.1; 1.2.0 "A better-looking page and R&amp;D messages" and its patches 1.2.1 to 1.2.10; 1.3.0 "One Send and live agents" and its patches 1.3.1 to 1.3.3; 1.4.0 "Drop a release and a new major". Achieved: 1.0.3, 1.1.1, 1.2.3, 1.2.6, 1.2.8 "Patch of 1.2.6" (a version of its own), 1.2.9 "Patch of 1.2.7" (which also achieves 1.2.7, the setup gate), 1.2.10 "Patch of 1.2.9" (paused agents read Paused), 1.3.3 "Patch of 1.3.2", which achieves the whole 1.3.0 to 1.3.2 chain, and 1.4.0. 1.4.0 QAQC: 4 aspects pass (product expectation, UI and look, security, code review and build), 0 failures, 3 minors (build <code>cca6488</code>). Next on the roadmap (8 releases): 1.5.0 (QAQC grades only real failures), 1.6.0 (an owner-test runner, <code>jo owner-test run</code>) and 1.7.0 (QAQC modes Quick, Normal, Full and a status file <code>ORCH_HOME/status.md</code>). Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
+    <tr><td>Version</td><td><code>1.5.0</code> in <code>package.json</code> (the only place that holds it; <code>test/answer-rules.test.mjs</code> checks it). The lead tags a release <code>v&lt;version&gt;</code> when it is achieved. Tags: <code>v0.1.0</code> (local only), <code>v1.0.3</code>, <code>v1.1.1</code>, <code>v1.2.3</code>, <code>v1.2.6</code>, <code>v1.2.8</code>, <code>v1.2.9</code>, <code>v1.2.10</code>, <code>v1.3.3</code>, <code>v1.4.0</code> (on GitHub), then <code>v1.5.0</code>, pushed with its Product Knowledge commit. A patch of an older minor (1.2.10) never lowers <code>package.json</code>. A failed release and its patches get one tag, at achievement: no tag for 1.2.4, 1.2.5, 1.2.7 (achieved through <code>v1.2.9</code>) or for 1.3.0, 1.3.1, 1.3.2 (achieved through <code>v1.3.3</code>).</td></tr>
+    <tr><td>Releases</td><td>1.0.0 (six items) and its patches 1.0.1 to 1.0.3; 1.1.0 "Safe and clean 1.0" and its patch 1.1.1; 1.2.0 "A better-looking page and R&amp;D messages" and its patches 1.2.1 to 1.2.10; 1.3.0 "One Send and live agents" and its patches 1.3.1 to 1.3.3; 1.4.0 "Drop a release and a new major"; 1.5.0 "QAQC grades only real failures". Achieved: 1.0.3, 1.1.1, 1.2.3, 1.2.6, 1.2.8 "Patch of 1.2.6" (a version of its own), 1.2.9 "Patch of 1.2.7" (which also achieves 1.2.7, the setup gate), 1.2.10 "Patch of 1.2.9" (paused agents read Paused), 1.3.3 "Patch of 1.3.2", which achieves the whole 1.3.0 to 1.3.2 chain, 1.4.0 and 1.5.0 (passed first time, no patch). 1.4.0 QAQC: 4 aspects pass (product expectation, UI and look, security, code review and build), 0 failures, 3 minors (build <code>cca6488</code>). 1.5.0 QAQC: both aspects pass (behaviour, security), 0 real failures, 5 minor findings F164 to F168 (2 tidiness, 2 docs, 1 cosmetic; build <code>6779dec</code>). Next on the roadmap (8 releases): 1.6.0 (an owner-test runner, <code>jo owner-test run</code>, owner C175) and 1.7.0 (QAQC modes Quick, Normal, Full and a status file <code>ORCH_HOME/status.md</code>, owner C105; it may run fewer aspects by mode). Their documents: <code>knowledge/releases/&lt;version&gt;/</code>.</td></tr>
     <tr><td>Stack</td><td>Node.js 20+ ESM, standard library only, no build step. One vendored library: Excalidraw in <code>web/vendor/excalidraw</code>.</td></tr>
-    <tr><td>Tests</td><td>53 files in <code>test/</code>. On the 1.4.0 build <code>cca6488</code>, <code>npm test</code> from the owner's terminal at normal priority: 570 tests, 569 pass, 0 fail, 1 skipped (a mark-off-only case). Inside an agent session (nice 11 or more, agent mark off) the same run is 553 tests: 542 pass, 0 fail, 11 skipped (the agent-mark owner cases). New in 1.4.0: <code>test/release-drop.test.mjs</code>, <code>test/new-major.test.mjs</code>, <code>test/page-drop.test.mjs</code> (44 tests together at normal priority: 43 pass, 1 skipped, 3 of 3 runs). Under heavy load a few pass alone but can fail once in the whole suite (setup-from N4-N6, the lead-message approve with its 1 s sender lookup, frame-limit F1, settings-routing:65 and other owner-call tests inside agent sessions). An agent's <code>JO_*</code> and <code>ORCH_HOME</code> are cleared before every test file by <code>test/test-env.mjs</code>. (503 in 1.3.3, 480 in 1.2.9, 333 in 1.2.3.)</td></tr>
+    <tr><td>Tests</td><td>54 files in <code>test/</code> (53 in 1.4.0). On the 1.5.0 build <code>6779dec</code>, <code>npm test</code> inside an agent session (nice 11, agent mark off): 569 tests, 556 pass, 2 fail, 11 skipped (the agent-mark owner cases); the 2 fails are the <code>test/qaqc-grading.test.mjs</code> order race F164 (the G5 case expects the behaviour verdict before security), the file alone passes 6 of 6. T1 measured 569 tests, 558 pass, 0 fail, 11 skipped at nice 11. No normal-priority whole run was reported for 1.5.0. New in 1.5.0: <code>test/qaqc-grading.test.mjs</code> (16 cases: the rules, and a scratch engine with real tokens over HTTP and <code>jo</code>, two QAQC stand-ins). Under heavy load a few pass alone but can fail once in the whole suite (setup-from N4-N6, the lead-message approve with its 1 s sender lookup, frame-limit F1, settings-routing:65 and other owner-call tests inside agent sessions). An agent's <code>JO_*</code> and <code>ORCH_HOME</code> are cleared before every test file by <code>test/test-env.mjs</code>. (570 in 1.4.0 at normal priority, 503 in 1.3.3, 480 in 1.2.9, 333 in 1.2.3.)</td></tr>
     <tr><td>Process</td><td>One engine process (<code>lib/engine.mjs</code>) serves every page on port 4790 (http) and 4791 (https) and ticks every project.</td></tr>
     <tr><td>Address</td><td>The secure name <code>https://&lt;secure name&gt;:4791/</code> (the machine's Tailscale name, set in <code>tailscaleCert</code>): <code>jo url</code> prints it first; any other address shows a banner.</td></tr>
     <tr><td>Data</td><td>In <code>ORCH_HOME</code> (default <code>~/.orch</code>): one <code>state.json</code> per scope, orch-wide settings in <code>config.json</code>, never in the code folder.</td></tr>
     <tr><td>Users</td><td>The owner (on the page, by phone or desktop, online or offline) and the agents (through the <code>jo</code> CLI with a token).</td></tr>
     <tr><td>Docs</td><td><code>docs/</code>: a static site served at <code>/docs/</code>, the reference for every command, route and setting.</td></tr>
-    <tr><td>History</td><td>35 commits on <code>main</code> (36 with the 1.4.0 Product Knowledge commit). On GitHub (<code>origin/main</code>) up to <code>d2c72a4</code>, the 1.2.10 Product Knowledge commit, with tags up to <code>v1.3.3</code> and <code>v1.2.10</code>. Local, not yet pushed: 1.4.0 <code>cca6488</code>; the lead pushes it with the <code>v1.4.0</code> tag and the Product Knowledge commit. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
+    <tr><td>History</td><td>37 commits on <code>main</code> (38 with the 1.5.0 Product Knowledge commit). On GitHub (<code>origin/main</code>) up to <code>e63ae97</code>, the 1.4.0 Product Knowledge commit, with tags up to <code>v1.4.0</code>. Local, not yet pushed: 1.5.0 <code>6779dec</code>; the lead pushes it with the <code>v1.5.0</code> tag and the Product Knowledge commit. Old mains are kept at <code>refs/orch-backup/pre-1.0.3</code> and <code>refs/orch-backup/pre-1.1.0</code>. Pushed commits are never rewritten (no force push).</td></tr>
     <tr><td>Commit identity</td><td>The lead's commits carry the orch-wide <code>commitAuthor</code> setting as author and committer (default <code>orch &lt;orch@noreply.invalid&gt;</code>), unless a repository has its own git email. This repository has the local identity <code>orch &lt;orch@noreply.invalid&gt;</code> (<code>git config --local</code>); every commit from <code>f83e7e9</code> to <code>30fc94c</code> carries it. Commits on GitHub up to <code>ac5be57</code> keep their machine author.</td></tr>
   </table>
 
@@ -273,6 +273,53 @@
     <figcaption>1.4.0 on the page: the Drop dialog over the head of the 1.0.1 release document, with its reason and counter, and in the sidebar a 1.1.0 that was dropped earlier, its v row and minor row marked DROPPED in grey.</figcaption>
   </figure>
 
+  <h2>What 1.5.0 added</h2>
+  <p>QAQC grades only real failures, in every project: two aspects, a kind on every finding, and only broken, data or
+  security findings block. Everything else goes to <code>jo later</code>, one item each.</p>
+  <table>
+    <tr><th>Item</th><th>What the owner gets</th><th>Where</th></tr>
+    <tr><td>Two aspects</td><td>QAQC runs two agents, one per aspect: <b>behaviour</b> (every expectation a user meets: screens, commands, API answers, refusal texts, numbers; data kept and shown right; the build, a clean git archive that passes the tests; code review for bugs; performance gates) and <b>security</b> (who may run what, tokens, the owner check, file and media routes, input handling, secrets, and privacy: no real name, login, home path, host, address or email in any committed file, picture, video pack or unpushed history). One problem is reported once, by the aspect it belongs to. <code>jo qaqc plan</code> (task manager only) takes exactly the two entries <code>behaviour</code> and <code>security</code>; otherwise 'aspect "perf" is not one of behaviour, security: QAQC has two aspects', 'the QAQC plan needs both aspects: behaviour and security' or 'aspect "behaviour" is listed twice'.</td><td><code>lib/commands.mjs</code> qaqc.plan, <code>roles/qaqc.md</code>, <code>roles/task-manager.md</code>, <code>roles/_common.md</code>, <code>skills/task-manager.md</code>, <code>templates/memory/task-manager.md</code>, <code>docs/cli.html</code> #qaqc</td></tr>
+    <tr><td>8 kinds</td><td>Every finding carries a kind, one lower-case word: real <code>broken</code>, <code>data</code>, <code>security</code>; not real <code>cosmetic</code>, <code>tidiness</code>, <code>docs</code>, <code>target</code> (a fine number marked target missed; a missed gate is broken), <code>repeat</code> (already on record in this project, named in <code>repeats</code>: <code>F122</code> or <code>1.2.3/L2</code>). Unclear is real. A finding stored before 1.5.0 (no kind) counts real. Severity stays a description: real kinds critical or major, the others minor (filled in if left out). <code>jo qaqc verdict</code> refuses (exit 1 / API 400, nothing stored) a missing or unknown kind ("failure 2 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat"), a repeat with no or a wrong target, a repeat of the finding this patch is fixing ("a fix that does not work is real (broken, data or security)"), and a severity that does not match the kind.</td><td><code>lib/flow.mjs</code> KINDS, isReal, <code>lib/commands.mjs</code> checkFinding, qaqc.verdict, <code>skills/qaqc.md</code>, <code>templates/memory/qaqc.md</code>, <code>lib/prompts.mjs</code></td></tr>
+    <tr><td>What blocks</td><td>A finding blocks (fails its aspect, opens a patch, starts a lessons job) only if it is real. A fail with no real failure is refused: "a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass", and a pass with a real one: "failure 1 is real (broken): send --verdict fail". All aspects pass, with or without non-blocking findings: the lead goes to deploy or knowledge, no patch, no lessons job. An aspect failed: a patch whose "Failures to fix" holds only the real findings, and a lessons job.</td><td><code>lib/flow.mjs</code> verdict and lessons rule, <code>lib/prompts.mjs</code>, <code>docs/release-flow.html</code></td></tr>
+    <tr><td>Later filing</td><td>At an accepted verdict the engine files each non-blocking finding as a <code>jo later</code> item of the release, one each, in file order: title "F161 cosmetic: Reason box 14 px on a phone", why "behaviour QAQC of 1.5.0 at &lt;where&gt;. Expected ...; actual ....". A repeat's title adds " (repeats 1.4.0/L3)". The stored finding gets <code>later: "L4"</code> and <code>real: true|false</code>. A resent verdict files nothing twice (same aspect, title and where on the same release is the same later item).</td><td><code>lib/commands.mjs</code> fileLater, <code>lib/store.mjs</code>, <code>docs/api.html</code></td></tr>
+    <tr><td>Owner bugs</td><td>An owner bug QAQC confirms (<code>jo bug confirm</code>, now with a kind) opens a patch whatever its kind; a lessons job only if it is real. A cosmetic owner bug: a patch, no lessons.</td><td><code>lib/commands.mjs</code> bug.confirm, <code>docs/api.html</code></td></tr>
+    <tr><td>Lines</td><td>The release thread: "QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs." (one: "1 finding went to jo later (L4): 1 cosmetic."). The lead on a pass: "QAQC says 1.5.0 works (4 findings went to jo later)." then the deploy or knowledge text; on a patch: "QAQC says 1.5.0 needs a patch (2 real failures). Opened 1.5.1." <code>jo show</code> per aspect: "behaviour pass 3 to later (L4-L6)".</td><td><code>lib/commands.mjs</code>, <code>bin/jo.mjs</code> jo show, <code>docs/cli.html</code></td></tr>
+    <tr><td>Release start refused while setup is open</td><td>Carried fix C1 (1.2.9 later L1): <code>jo release start</code> while setup is open is refused, exit 1 / 400, nothing changes: "Setup isn't done yet. Finish it in the Setup thread, then start a release."</td><td><code>lib/commands.mjs</code> release.start, <code>docs/cli.html</code>, <code>docs/api.html</code></td></tr>
+    <tr><td>The page counts real only</td><td>A release's QAQC aspect card counts only real failures (<code>realFail</code>: <code>f.real !== false</code>, so an old payload counts all). A no-kind finding stored before the restart reads real, so the 1.5.0 card may count F164 to F168 though both aspects passed (known gap).</td><td><code>web/app.js</code> realFail, <code>test/qaqc-grading.test.mjs</code></td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk mock" style="width:100%;max-width:860px;height:auto;padding:0;display:flex;flex-direction:column;background:#0e1116;color:#e6e8eb">
+        <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid #2a313c">
+          <span>&#8801;</span><span style="color:#8a94a2">Alpha</span> / <b>1.5.0</b></div>
+        <div style="display:flex;min-height:260px">
+          <div style="width:175px;background:#151a21;border-right:1px solid #2a313c;padding:8px;line-height:1.9">
+            <b>Alpha</b> &#8964;<br>
+            Lead room<br>
+            <span style="color:#8a94a2">Releases</span><br>
+            &#8964; <b>1.5.x</b><br>
+            &nbsp;&nbsp;<span style="background:#232a35;border-radius:6px;padding:0 4px"><b>v0</b> QAQC grades only real failures</span><br>
+            <span style="color:#8a94a2">Memory</span><br>Settings</div>
+          <div style="flex:1;padding:10px 14px;line-height:1.6">
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <div style="border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21"><b>behaviour</b> <span style="color:#4cc38a">pass</span><br><span style="color:#8a94a2;font-size:12px">0 real &middot; 3 to later (L4-L6)</span></div>
+              <div style="border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21"><b>security</b> <span style="color:#4cc38a">pass</span><br><span style="color:#8a94a2;font-size:12px">0 real &middot; 1 to later (L7)</span></div></div>
+            <div style="border-left:2px solid #2a313c;padding-left:10px">
+              <span style="color:#8a94a2;font-size:12px">QAQC &middot; 18:12</span><br>
+              QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs.<br>
+              <span style="color:#8a94a2;font-size:12px">QAQC &middot; 18:15</span><br>
+              QAQC security: pass. 1 finding went to jo later (L7): 1 docs.<br>
+              <span style="color:#8a94a2;font-size:12px">Lead &middot; 18:15</span><br>
+              QAQC says 1.5.0 works (4 findings went to jo later).</div>
+            <div style="margin-top:10px;border:1px solid #2a313c;border-radius:8px;padding:6px 10px;background:#151a21;font-size:12px">
+              <b>Later</b><br>
+              L4 F161 cosmetic: Reason box 14 px on a phone<br>
+              <span style="color:#8a94a2">behaviour QAQC of 1.5.0 at web/app.css. Expected 16 px; actual 14 px.</span></div></div>
+        </div></div>
+    </div>
+    <figcaption>1.5.0 in a release thread of the placeholder project Alpha: both aspect cards pass with 0 real failures, the QAQC lines name the findings that went to jo later, the lead's pass line counts them, and the first later item carries the filed title and why. No patch and no lessons job.</figcaption>
+  </figure>
+
   <h2>The areas</h2>
   <div class="cards">
     <a class="card" href="engine-and-projects.html"><b>Engine and projects</b>One process, three scopes, projects, ORCH_HOME, orch-wide settings.</a>
@@ -290,29 +337,27 @@
     <li><b>The owner</b> creates a project (a repository), writes a feature in its Lead room, presses Start engine in the
     project's Settings &gt; Engine, answers forms, talks to agents that join the room, approves or rejects R&amp;D messages,
     sets orch-wide settings on home, reports bugs, drops a release it no longer wants, raises a project's major, tries each
-    achieved release.</li>
-    <li><b>The agents</b> (product owner, task manager, developers, QAQC, main orch, R&amp;D, Main agent, Setup Agent) do the
-    work through <code>jo</code>; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
+    achieved release, and reads what QAQC found but did not block on in <code>jo later</code>.</li>
+    <li><b>The agents</b> (product owner, task manager, developers, QAQC with one agent per aspect, behaviour and security,
+    main orch, R&amp;D, Main agent, Setup Agent) do the work through <code>jo</code>; their briefs are in <code>roles/</code>, their starter skills in <code>skills/</code>.</li>
   </ul>
 
   <h2>orch builds orch</h2>
   <p class="note">This project is orch itself. The live engine (launchd job <code>dev.orch.engine</code>) runs
   <code>lib/engine.mjs</code> from this repository. Node loads <code>lib/</code> once, so code changes take effect only when
-  the owner restarts the engine; only the owner restarts it, the team never does. A restart is due now: 1.4.0 changed
-  <code>lib/</code> (<code>jo release drop</code>, a new major, <code>--flag=value</code>). The restart also loads every
-  <code>lib/</code> change the 1.3.3 note named: 1.1.0 and 1.1.1 (the <code>owner</code> actor kind with its
-  <code>state.pre-1.1.0.json</code> copy, <code>commitAuthor</code>), 1.2.0 to 1.2.3 (R&amp;D messages, who may approve, the
-  nice 11 agent mark), 1.2.7 to 1.2.9 (the setup gate and its migration, <code>--from</code>) and 1.3.0 to 1.3.2 (live input
-  into sessions, the thumbs-up, <code>jo attach</code>, the agent mark on git and ship, the <code>owner_at</code> rename with
-  its <code>state.pre-1.3.0.json</code> copy). The 1.4.0 O1 told the owner this once, in the Lead room and the 1.4.0 thread
-  (it replaces the 1.3.3 note). After the restart the owner reloads every open orch tab, then, on the project named in C137
-  (kept paused): <code>jo release drop 1.1.0 --why "..."</code> (the queued one first, or the engine may start it the moment
-  the other is dropped), <code>jo release drop 1.0.1 --why "..."</code>, <code>jo project update &lt;id&gt; --major 2</code>,
-  Start engine; the next feature opens 2.0.0.
-  <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read live, per job or per request,
-  so the 1.4.0 page is already what the owner sees. Until the restart it falls back: the old engine sends no
-  <code>releaseDrop</code> in <code>/api/state</code>, so the page draws no Drop release button and Major stays "Fixed once a
-  release exists".</p>
+  the owner restarts the engine; only the owner restarts it, the team never does. 1.4.0's restart happened: the live
+  engine sends <code>releaseDrop</code>, so it runs <code>jo release drop</code>, a new major and <code>--flag=value</code>. A
+  restart is due again: 1.5.0 changed <code>lib/</code> (<code>lib/flow.mjs</code>, <code>lib/commands.mjs</code>,
+  <code>lib/prompts.mjs</code>, <code>lib/store.mjs</code>). The 1.5.0 O1 told the owner once, in the Lead room (C181) and
+  the 1.5.0 thread (M849): "Restart orch to load 1.5.0: in every project QAQC runs two aspects (behaviour, security) and
+  only real failures (broken, data, security) block; the rest goes to jo later. Nothing migrates. Reload every open orch
+  tab after the restart." <code>roles/</code>, <code>skills/</code>, <code>templates/</code> and <code>web/</code> are read
+  live, per job or per request, so the 1.5.0 briefs (two aspects, the 8 kinds) and the page are already in use. Until the
+  restart the old engine grades with 1.4.0 rules (W1): it drops kind and repeats and keeps sev (the briefs say write sev on
+  every finding), files no later items, and a pass with minor findings still starts a lessons job. It graded 1.5.0 itself
+  that way: F164 to F168 are stored as sev minor with no kind. The owner's steps from the 1.4.0 note stay the owner's: on the project named in C137,
+  <code>jo release drop 1.1.0 --why "..."</code>, <code>jo release drop 1.0.1 --why "..."</code>,
+  <code>jo project update &lt;id&gt; --major 2</code>, Start engine; the next feature opens 2.0.0.</p>
 </main>
 </body>
 </html>

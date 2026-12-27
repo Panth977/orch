@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.5.0 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.5.0 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>6779dec27</code> (T1, T2, T3) · checked 2026-12-27 on <code>git archive 6779dec27</code>, W1 on <code>git archive cca6488</code> · agent session (nice 11), machine load 10 to 30</p>
+
+  <iframe class="video" title="Video: 1.5.0 behaviour QAQC" src="assets/behaviour.html" allowfullscreen></iframe>
+  <p class="caption">What was checked, the numbers, the test race, and the five minor findings.</p>
+
+  <h2>Result: pass, 0 real failures, 5 findings to jo later</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real (broken, data, security)</th><th>Non-blocking</th><th>Checks</th></tr>
+    <tr><td>Behaviour (G1-G10, A1-A6, C1, T1, T2, V1, DOC, W1, prompts, code review)</td><td>Pass</td><td>0</td><td>5 (2 tidiness, 2 docs, 1 cosmetic)</td><td>153</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Engine probe 59 of 59, brief checks 84 of 86, npm test 556 pass 2 fail 11 skipped">
+    <g font-size="14" text-anchor="middle">
+      <rect x="10" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="120" y="56">Engine probe: 59 of 59</text>
+      <rect x="250" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor"/><text x="360" y="56">Briefs and docs: 84 of 86</text>
+      <rect x="490" y="20" width="220" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="600" y="56">npm test: 556 pass, 2 fail</text>
+      <text x="360" y="108">Both npm test fails are one order race in the new test; the file alone passes 6 of 6.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How</h2>
+  <table>
+    <tr><th>Part</th><th>How it was checked</th><th>Result</th></tr>
+    <tr><td>G1-G10, A1, C1</td><td>Scratch engine from the build archive (own ORCH_HOME, ports 51270/51271), fake-claude stand-in, seeded QAQC, bug job, task manager and product owner tokens; each refusal through HTTP (400) and the archive's bin/jo.mjs (exit 1), state diffed before and after</td><td>59 of 59</td></tr>
+    <tr><td>A2-A6, DOC, V1, prompts (M827)</td><td>grep of the 7 brief files, lib/prompts.mjs, docs/, README.md, bin/jo.mjs header in the archive; old lines 0 hits</td><td>82 of 84</td></tr>
+    <tr><td>W1</td><td>Scratch engine from git archive cca6488 (1.4.0 lib), paused: two-aspect plan, a pass with kind/repeats/sev minor, a fail with kind broken, a finding without sev</td><td>2 of 2 accepted; kind and repeats dropped as the document says; no-sev refused (the briefs always give sev)</td></tr>
+    <tr><td>T1</td><td>test/qaqc-grading.test.mjs in <code>git show --stat 6779dec27</code>; mutation: 1.4.0-era lib/flow.mjs and lib/commands.mjs into a build copy</td><td>In the commit; 15 of 16 cases fail on the mutant</td></tr>
+    <tr><td>T2</td><td>Whole npm test on the clean archive, agent session, 2 runs; the new file alone 6 runs and 6 in parallel</td><td>569 tests: 556 pass, 2 fail, 11 skipped (the known agent-mark skips) in both runs; alone 6 of 6 pass; parallel 3 of 6 fail (N1)</td></tr>
+    <tr><td>Code review</td><td>git show 6779dec27 -- lib bin web: qaqc.verdict, checkFinding, onRecord, fileLater, laterLine, qaqc.plan, release.start, flow verdict() and conclude(), jo show aspectLine, web realFail</td><td>No real bug; notes below</td></tr>
+  </table>
+
+  <h2>Findings (none blocks)</h2>
+<h3>N1 [tidiness, minor] qaqc-grading G5 case expects the behaviour verdict to arrive before security</h3>
+<table><tr><th>Where</th><td><code>test/qaqc-grading.test.mjs:455</code></td></tr><tr><th>Proof</th><td>Whole npm test on git archive 6779dec27 (agent session, load 15-30): 569 tests, 556 pass, 2 fail (subtest 5 of the engine case and its parent), 2 of 2 runs. The file alone: 6 of 6 pass; 6 copies in parallel: 3 of 6 fail. Each fail: actual later titles start 'F161 repeat: Toast covers the Drop sheet (repeats 1.4.0/L3)', i.e. the security stand-in (A5) sent first. The engine is right in both orders (engine probe G5: 59 of 59).</td></tr><tr><th>Expected</th><td>the test passes whatever order the two stand-ins send in (compare per aspect or as a set)</td></tr><tr><th>Actual</th><td>fails whenever A5's verdict lands before A4's; whole suite red 2 of 2 in an agent session</td></tr></table>
+<h3>N2 [docs, minor] roles/qaqc.md opens a code fence that is never closed</h3>
+<table><tr><th>Where</th><td><code>roles/qaqc.md:75</code></td></tr><tr><th>Proof</th><td>grep -c '^```' roles/qaqc.md -&gt; 1; the file ends at ']' (line of the repeat example). lib/prompts.mjs joins skills/qaqc.md, Persona Memory and Product Knowledge after it, so in Markdown all of that sits inside the fence.</td></tr><tr><th>Expected</th><td>the failures-file example closed with ```</td></tr><tr><th>Actual</th><td>open fence to the end of the brief</td></tr></table>
+<h3>N3 [docs, minor] templates/memory/qaqc.md A4 line not word for word</h3>
+<table><tr><th>Where</th><td><code>templates/memory/qaqc.md:58</code></td></tr><tr><th>Proof</th><td>grep -nF 'This rule wins over any line in your Persona Memory that grades otherwise.' templates/memory/qaqc.md -&gt; no hit; line 58 reads 'This rule wins over any line in this memory that grades otherwise.' (roles/qaqc.md:71 has the exact line)</td></tr><tr><th>Expected</th><td>This rule wins over any line in your Persona Memory that grades otherwise.</td></tr><tr><th>Actual</th><td>This rule wins over any line in this memory that grades otherwise.</td></tr></table>
+<h3>N4 [cosmetic, minor] Page text still states the old QAQC rule</h3>
+<table><tr><th>Where</th><td><code>web/app.js:1269 and web/app.js:1907</code></td></tr><tr><th>Proof</th><td>web/app.js:1269 team legend: Lessons 'after every QAQC report'; web/app.js:1907 QAQC section: 'one QAQC agent per aspect ... A fail or a major failure opens a patch.' Since 1.5.0 a lessons job starts only when a real failure opened a patch (grading.html G7).</td></tr><tr><th>Expected</th><td>two aspects; lessons only after a real failure opened a patch</td></tr><tr><th>Actual</th><td>lessons after every report; aspect list wording of 1.4.0</td></tr></table>
+<h3>N5 [tidiness, minor] jo story facts lists QAQC failures without their kind</h3>
+<table><tr><th>Where</th><td><code>bin/jo.mjs:708</code></td></tr><tr><th>Proof</th><td>storyFacts maps each failure to `${f.id} [${f.sev}] ${f.title}` (no kind, no later id), while the task manager's story prompt (lib/prompts.mjs:68) asks for 'QAQC failures by kind'.</td></tr><tr><th>Expected</th><td>story facts carry each finding's kind</td></tr><tr><th>Actual</th><td>only sev and title</td></tr></table>
+
+  <h2>Code review notes (not findings)</h2>
+  <table>
+    <tr><th>Where</th><th>Note</th></tr>
+    <tr><td><code>lib/flow.mjs:243</code></td><td>verdict() counts every real failure of every run; a run stored before the restart with a pass and minor findings (no kind) reads real (G9) and opens a patch. This is what the release document decides (Out: old findings count as real).</td></tr>
+    <tr><td><code>lib/commands.mjs:1237</code></td><td>fileLater dedupes by aspect, title and where; two different findings with the same title and where in one file share one F id and one later item. Rare.</td></tr>
+    <tr><td><code>lib/commands.mjs:1180</code></td><td>A non-string kind is printed with String(): an object reads kind "[object Object]" (security aspect owns input handling).</td></tr>
+    <tr><td><code>web/app.js:1375</code></td><td>The release view's "QAQC found N" card counts later findings too; it is a release count, not an aspect count (G10 names only the aspect card, which counts real only).</td></tr>
+    <tr><td><code>knowledge/release-team-and-flow.html:299</code></td><td>Product Knowledge still says a critical or major failure opens a patch; the product owner updates it in the knowledge stage.</td></tr>
+  </table>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>ID</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+<tr><td>G1a</td><td>400, "failure 2 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", nothing changed</td><td>400, "failure 2 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G1a.jo</td><td>exit 1, stderr "failure 2 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", nothing changed</td><td>exit 1, stderr "failure 2 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G1a.empty</td><td>400, "failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", nothing changed</td><td>400, "failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G1b.ui</td><td>400, "failure 1: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat", nothing changed</td><td>400, "failure 1: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G1b.Broken</td><td>400, "failure 1: kind "Broken" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat", nothing changed</td><td>400, "failure 1: kind "Broken" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G1b.number5</td><td>400, "failure 1: kind "5" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat", nothing changed</td><td>400, "failure 1: kind "5" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G2a</td><td>400, "failure 1 is a repeat: name what it repeats in repeats (F122 or 1.2.3/L2)", nothing changed</td><td>400, "failure 1 is a repeat: name what it repeats in repeats (F122 or 1.2.3/L2)", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G2b.F999</td><td>400, "failure 1 repeats F999: this project has no such finding", nothing changed</td><td>400, "failure 1 repeats F999: this project has no such finding", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G2b.1.2.3/L9</td><td>400, "failure 1 repeats 1.2.3/L9: this project has no such finding", nothing changed</td><td>400, "failure 1 repeats 1.2.3/L9: this project has no such finding", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G2b.garbage</td><td>400, "failure 1 repeats garbage value: this project has no such finding", nothing changed</td><td>400, "failure 1 repeats garbage value: this project has no such finding", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G2c</td><td>400, "failure 1 repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)", nothing changed</td><td>400, "failure 1 repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G2c.jo</td><td>exit 1, stderr "failure 1 repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)", nothing changed</td><td>exit 1, stderr "failure 1 repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G3a</td><td>400, "failure 1 is broken: its severity is critical or major", nothing changed</td><td>400, "failure 1 is broken: its severity is critical or major", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G3b.docs</td><td>400, "failure 1 is docs: its severity is minor", nothing changed</td><td>400, "failure 1 is docs: its severity is minor", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G3b.cosmetic</td><td>400, "failure 1 is cosmetic: its severity is minor", nothing changed</td><td>400, "failure 1 is cosmetic: its severity is minor", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G4a.none</td><td>400, "a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass", nothing changed</td><td>400, "a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G4a.none.jo</td><td>exit 1, stderr "a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass", nothing changed</td><td>exit 1, stderr "a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G4a.onlycosmetic</td><td>400, "a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass", nothing changed</td><td>400, "a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G4b</td><td>400, "failure 2 is real (broken): send --verdict fail", nothing changed</td><td>400, "failure 2 is real (broken): send --verdict fail", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G1b.object</td><td>400 refusal (G1b form), nothing changed</td><td>400, "failure 1: kind "[object Object]" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G1-G4.order</td><td>400, "failure 2 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", nothing changed</td><td>400, "failure 2 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G.verdict.tm-refused</td><td>400, nothing changed</td><td>400 {"error":"task-manager may not do this (only qaqc)"}</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.perf</td><td>400, "aspect "perf" is not one of behaviour, security: QAQC has two aspects", nothing changed</td><td>400, "aspect "perf" is not one of behaviour, security: QAQC has two aspects", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.perf.jo</td><td>exit 1, stderr "aspect "perf" is not one of behaviour, security: QAQC has two aspects", nothing changed</td><td>exit 1, stderr "aspect "perf" is not one of behaviour, security: QAQC has two aspects", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.behaviour-only</td><td>400, "the QAQC plan needs both aspects: behaviour and security", nothing changed</td><td>400, "the QAQC plan needs both aspects: behaviour and security", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.twice</td><td>400, "aspect "behaviour" is listed twice", nothing changed</td><td>400, "aspect "behaviour" is listed twice", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.empty-title</td><td>400, "title is required", nothing changed</td><td>400, "title is required", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.empty-why</td><td>400, "why is required", nothing changed</td><td>400, "why is required", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.order-perf-first</td><td>400, "aspect "perf" is not one of behaviour, security: QAQC has two aspects", nothing changed</td><td>400, "aspect "perf" is not one of behaviour, security: QAQC has two aspects", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.order-bb-missing-security</td><td>400, "the QAQC plan needs both aspects: behaviour and security", nothing changed</td><td>400, "the QAQC plan needs both aspects: behaviour and security", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.qaqc-token-refused</td><td>400, nothing stored</td><td>400 {"error":"qaqc may not do this (only task-manager)"}</td><td>Yes</td><td>-</td></tr>
+<tr><td>G8.no-kind</td><td>400, "failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", nothing changed</td><td>400, "failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G8.no-kind.jo</td><td>exit 1, stderr "failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", nothing changed</td><td>exit 1, stderr "failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat", unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G2d</td><td>accepted (200), stored with repeats "F123", kind cosmetic</td><td>200, kind cosmetic, repeats F123, later L1</td><td>Yes</td><td>-</td></tr>
+<tr><td>G3c.minor</td><td>cosmetic without sev stored sev "minor"</td><td>sev minor</td><td>Yes</td><td>-</td></tr>
+<tr><td>G10.single</td><td>QAQC security: pass. 1 finding went to jo later (L1): 1 cosmetic.</td><td>QAQC security: pass. 1 finding went to jo later (L1): 1 cosmetic.</td><td>Yes</td><td>-</td></tr>
+<tr><td>G3c.major</td><td>broken without sev stored sev "major", docs with empty sev "minor"; accepted</td><td>200; broken:major:real=true, docs:minor:real=false</td><td>Yes</td><td>-</td></tr>
+<tr><td>A1.valid</td><td>200, plan stored [security, behaviour]</td><td>200 ["security","behaviour"]</td><td>Yes</td><td>-</td></tr>
+<tr><td>G5.three-items</td><td>[["L4","F161 cosmetic: Reason box 14 px on a phone","behaviour QAQC of 1.5.0 at web/app.css .dlgfield textarea. Expected 16 px; actual 14 px."],["L5","F162 cosmetic: Chip 11 px","behaviour QAQC of 1.5.0 at web/app.css...</td><td>[["L4","F161 cosmetic: Reason box 14 px on a phone","behaviour QAQC of 1.5.0 at web/app.css .dlgfield textarea. Expected 16 px; actual 14 px."],["L5","F162 cosmetic: Chip 11 px","behaviour QAQC of 1.5.0 at web/app.css...</td><td>Yes</td><td>-</td></tr>
+<tr><td>G5.finding-stores-later</td><td>[["F161","L4",false],["F162","L5",false],["F163","L6",false]]</td><td>[["F161","L4",false],["F162","L5",false],["F163","L6",false]]</td><td>Yes</td><td>-</td></tr>
+<tr><td>G10.thread-three</td><td>QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs.</td><td>QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs.</td><td>Yes</td><td>-</td></tr>
+<tr><td>G5.resend-once</td><td>6 later items (no new), failures keep F161-F163 / L4-L6, seq.failure 163</td><td>200; later 6; [["F161","L4"],["F162","L5"],["F163","L6"]]; seq.failure 163</td><td>Yes</td><td>-</td></tr>
+<tr><td>G5.repeat-title</td><td>F164 repeat: Toast covers the Drop sheet (repeats 1.4.0/L3)</td><td>200 L7 F164 repeat: Toast covers the Drop sheet (repeats 1.4.0/L3)</td><td>Yes</td><td>-</td></tr>
+<tr><td>G10.thread-single-repeat</td><td>QAQC security: pass. 1 finding went to jo later (L7): 1 repeat.</td><td>QAQC security: pass. 1 finding went to jo later (L7): 1 repeat.</td><td>Yes</td><td>-</td></tr>
+<tr><td>G10.jo-show</td><td>line "behaviour pass 3 to later (L4-L6)"</td><td>"    behaviour pass 3 to later (L4-L6)"</td><td>Yes</td><td>-</td></tr>
+<tr><td>C1.http</td><td>400 "Setup isn't done yet. Finish it in the Setup thread, then start a release."</td><td>400 "Setup isn't done yet. Finish it in the Setup thread, then start a release."</td><td>Yes</td><td>-</td></tr>
+<tr><td>C1.jo</td><td>exit 1, stderr "Setup isn't done yet. Finish it in the Setup thread, then start a release."</td><td>exit 1, "Setup isn't done yet. Finish it in the Setup thread, then start a release."</td><td>Yes</td><td>-</td></tr>
+<tr><td>C1.nothing</td><td>no release, no plan agent, nothing changed</td><td>releases 0, plan agents 0, unchanged=true</td><td>Yes</td><td>-</td></tr>
+<tr><td>G6.pass-stage</td><td>stage knowledge (ops_none), no patch release</td><td>stage knowledge; releases 1.4.0,1.5.0</td><td>Yes</td><td>-</td></tr>
+<tr><td>G7.pass-no-lessons</td><td>no lessons agent, no lessonsDue</td><td>lessons agents 0; lessonsDue null</td><td>Yes</td><td>-</td></tr>
+<tr><td>G10.lead-pass</td><td>QAQC says 1.5.0 works (4 findings went to jo later). Nothing to deploy: nothing changes in production. Product owner: update the Product Knowledge.</td><td>"QAQC says 1.5.0 works (4 findings went to jo later). Nothing to deploy: nothing changes in production. Product owner: update the Product Knowledge."</td><td>Yes</td><td>-</td></tr>
+<tr><td>G6.fail-patch</td><td>stage patched, patch 1.5.1 with exactly 1 failure (the broken one)</td><td>stage patched; patch 1.5.1; failures [["F162","broken","Send twice posts two rows"]]</td><td>Yes</td><td>-</td></tr>
+<tr><td>G6.fail-two-later</td><td>2 later items (both cosmetic)</td><td>[["L1","F161 cosmetic: Reason box 14 px on a phone"],["L2","F163 cosmetic: Chip 11 px"]]</td><td>Yes</td><td>-</td></tr>
+<tr><td>G7.fail-lessonsDue</td><td>lessonsDue only ["F162"]</td><td>["F162"]</td><td>Yes</td><td>-</td></tr>
+<tr><td>G10.lead-patch</td><td>QAQC says 1.5.0 needs a patch (1 real failure). Opened 1.5.1.</td><td>"QAQC says 1.5.0 needs a patch (1 real failure). Opened 1.5.1."</td><td>Yes</td><td>-</td></tr>
+<tr><td>G9.lead</td><td>kindless sev minor failure on a pass run counts real: patch 1.5.1 carrying F150</td><td>stage patched; patch 1.5.1 failures ["F150"]; line "QAQC says 1.5.0 needs a patch (1 real failure). Opened 1.5.1."</td><td>Yes</td><td>-</td></tr>
+<tr><td>G9.isReal</td><td>[true,false,false]</td><td>[true,false,false]</td><td>Yes</td><td>-</td></tr>
+<tr><td>G8.cosmetic-opens-patch</td><td>bug confirmed with kind cosmetic opens a patch of 1.4.0</td><td>patch 1.4.1 parent 1.4.0 failures [["F161","cosmetic",false]]; chat C1 confirmed 1.4.0 status done; lessonsDue null</td><td>Yes</td><td>-</td></tr>
+<tr><td>C1.after-setup</td><td>200, release created</td><td>200 {"ok":true,"result":{"release":"1.0.0"}}; releases 1.0.0</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.1</td><td>roles/qaqc.md says: You check one of two aspects, behaviour or security</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.2</td><td>roles/qaqc.md says: Only a real failure blocks a release: broken behaviour the user meets, lost or wrong data, or a security problem (privacy included). (bold, word for word)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.3</td><td>roles/qaqc.md has the 8 kinds table of Grading G1 (blocks Yes for broken/data/security, No for others) with one example each</td><td>broken: Yes / A busy Send moved focus away and closed the phone keyboard; data: Yes / The migration missed who resolved a remark; security: Yes / An agent process approved as the owner; cosmetic: No / Type sizes off t...</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.4</td><td>roles/qaqc.md says: When it is unclear whether a finding is real, it is real (bold; build has "it is real: give it the real kind it would be." (colon, not full stop))</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.5</td><td>roles/qaqc.md says: Real kinds (broken, data, security) are `critical` or `major`; the others are `minor`</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.6</td><td>roles/qaqc.md says: A fail needs at least one real failure. (bold, word for word)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.7</td><td>roles/qaqc.md says: The engine files non-blocking findings in jo later; you do not.</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.8</td><td>roles/qaqc.md says: A repeat names what it repeats</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.9</td><td>roles/qaqc.md says: A failure a patch was opened to fix that still fails is real</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.n1</td><td>roles/qaqc.md has 0 hits of: critical` (broken, unsafe, data loss)</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.n1b</td><td>roles/qaqc.md has 0 hits of: unsafe, data loss</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.n2</td><td>roles/qaqc.md has 0 hits of: minor too, goes to the developers as a lesson</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.1</td><td>skills/qaqc.md says: Give each failure its kind before the verdict</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.2</td><td>skills/qaqc.md says: check | expected | measured | pass | kind (check table has a kind column)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.3</td><td>skills/qaqc.md says: jo qaqc verdict --verdict fail (verdict command)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.4</td><td>skills/qaqc.md says: { "kind": "broken", "sev": "major" (failures file example holds kind)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.5</td><td>skills/qaqc.md says: Measuring px on a web screen (px measuring stays)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.6</td><td>skills/qaqc.md says: Screenshots show no real name (screenshots stay)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.n1</td><td>skills/qaqc.md has 0 hits of: Recipe: one aspect</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A3.7</td><td>skills/qaqc.md says: Recipe: your aspect (behaviour or security)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.1</td><td>roles/qaqc.md says: This rule wins over any line in your Persona Memory that grades otherwise. (bold, word for word, roles/qaqc.md)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.2b</td><td>templates/memory/qaqc.md says: This rule wins over any line in this memory that grades otherwise. (the template wording actually used)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.3</td><td>templates/memory/qaqc.md says: ## Kind (Severity section becomes Kind)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.n0</td><td>templates/memory/qaqc.md has 0 hits of: ## Severity</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.1</td><td>templates/memory/qaqc.md says: broken (critical or major) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.2</td><td>templates/memory/qaqc.md says: data (critical or major) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.3</td><td>templates/memory/qaqc.md says: security (critical or major) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.4</td><td>templates/memory/qaqc.md says: cosmetic (minor) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.5</td><td>templates/memory/qaqc.md says: tidiness (minor) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.6</td><td>templates/memory/qaqc.md says: docs (minor) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.7</td><td>templates/memory/qaqc.md says: target (minor) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.4.8</td><td>templates/memory/qaqc.md says: repeat (minor) (kind with severity)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.n1</td><td>templates/memory/qaqc.md has 0 hits of: critical: broken, unsafe, data loss. major: an expectation not met, a real bug, a gate over budget. minor: polish.</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A4.n1b</td><td>templates/memory/qaqc.md has 0 hits of: minor: polish</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.1</td><td>roles/task-manager.md says: The QAQC plan is always the two aspects, `behaviour` ("Behaviour") and `security` ("Security")</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.2</td><td>roles/task-manager.md says: Each why names the expectation rows it checks, and every row of the release document's expectations is</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.3</td><td>skills/task-manager.md says: always the two aspects, each why naming the expectation rows it checks</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.4</td><td>skills/task-manager.md says: [{ "id": "behaviour", "title": "Behaviour", "why": "G1-G10, A1, C1 ..." }, { "id": "security", "title": "Security", "why": "..." }] (example word for word)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.5</td><td>skills/task-manager.md says: QAQC plan is the two aspects, behaviour and security; every expectation row of the document is in one why.</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.6</td><td>templates/memory/task-manager.md says: The QAQC plan is always the two aspects, behaviour and security.</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.7</td><td>templates/memory/task-manager.md says: names the expectation rows it checks, and every row of the document is in one of them</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n1</td><td>templates/memory/task-manager.md has 0 hits of: Product expectation is always an aspect</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n2</td><td>templates/memory/task-manager.md has 0 hits of: code review always</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n3</td><td>templates/memory/task-manager.md has 0 hits of: Add UI/UX when anything is on screen</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n4</td><td>skills/task-manager.md has 0 hits of: "id": "expect"</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n5</td><td>roles/task-manager.md has 0 hits of: product expectation, code review, and every budget, screen and input</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n6.roles/task-manager.md</td><td>roles/task-manager.md has 0 hits of: Product expectation</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n6.skills/task-manager.md</td><td>skills/task-manager.md has 0 hits of: Product expectation</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A5.n6.templates/memory/task-manager.md</td><td>templates/memory/task-manager.md has 0 hits of: Product expectation</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A6.1</td><td>roles/_common.md says: QAQC team: two agents, one per aspect: behaviour and security. (bold, word for word)</td><td>present</td><td>Yes</td><td>-</td></tr>
+<tr><td>A6.n1</td><td>roles/_common.md has 0 hits of: one agent per aspect of the release (performance, security, code review, ...)</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A6.n2</td><td>roles/_common.md has 0 hits of: one agent per aspect of the release</td><td>0 hits</td><td>Yes</td><td>-</td></tr>
+<tr><td>A2.10</td><td>roles/qaqc.md stays valid (read live): its failures-file code fence is closed</td><td>one ``` (line 75) opens the example and the file ends at "]" with no closing fence; every other roles/skills/templates file has balanced fences; 1.4.0 and e63ae97 roles/qaqc.md had no fence</td><td>No</td><td>docs</td></tr>
+<tr><td>A4.2</td><td>templates/memory/qaqc.md says: This rule wins over any line in your Persona Memory that grades otherwise. (bold, word for word, template)</td><td>absent word for word; the template says "This rule wins over any line in this memory that grades otherwise." (templates/memory/qaqc.md:58)</td><td>No</td><td>docs</td></tr>
+<tr><td>M827.1</td><td>tasking prompt: exactly the two aspects, example ids behaviour/security</td><td>present: "Then plan QAQC: always the two aspects, behaviour and security (privacy is part of security): `jo qaqc plan --file aspects.json` ([{ "id": "behaviour", "title": "Behaviour", "why": "..." }, { "id": "security...</td><td>Yes</td><td>-</td></tr>
+<tr><td>M827.2</td><td>QAQC prompt failures shape has kind and repeats</td><td>present: "(failures: [{ kind, repeats, sev, title, detail, where, proof, expected, actual, shot }]; kind, where + proof required)"; old "sev: critical|major|minor" gone</td><td>Yes</td><td>-</td></tr>
+<tr><td>M827.3</td><td>QAQC prompt says real kinds block</td><td>present: "broken ..., data ..., security (privacy included) are real and block: --verdict fail, sev critical or major. cosmetic, tidiness, docs, target and repeat ... never block: sev minor, and the engine files each ...</td><td>Yes</td><td>-</td></tr>
+<tr><td>M827.4</td><td>no other lib/ roles/ skills/ templates/ bin/ line tells agents the old aspect list or old failures shape</td><td>0 hits in lib, roles, skills, templates, bin; 2 hits in web/app.js (owner-facing page, see notes)</td><td>Yes</td><td>-</td></tr>
+<tr><td>M827.5</td><td>bin/jo.mjs header shows kind in the failures file hint</td><td>f.json = [{ kind, repeats, sev, title, where ... }] (kind, where + proof required). kind: broken, data, security (real ...) or cosmetic, tidiness, docs, target, repeat (never block: sev minor ...)</td><td>Yes</td><td>-</td></tr>
+<tr><td>V1.1</td><td>package.json "version": "1.5.0"</td><td>"version": "1.5.0"</td><td>Yes</td><td>-</td></tr>
+<tr><td>V1.2</td><td>test/answer-rules.test.mjs asserts 1.5.0</td><td>test('V1: the version is 1.5.0') ... .version, '1.5.0')</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.rf.1</td><td>docs/release-flow.html: two aspects, behaviour and security</td><td>docs/release-flow.html:88-89 "Plans the two QAQC aspects, behaviour and security"; :100 "Two aspects, behaviour and security (privacy is part of security)"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.rf.2</td><td>docs/release-flow.html: each finding has a kind; only broken, data and security block</td><td>:102-106 "Each finding has a kind ... Only broken, data and security block: the other kinds (cosmetic, tidiness, docs, target, repeat) never block and the engine files each as a jo later item"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.rf.3</td><td>docs/release-flow.html: a failed aspect opens a patch with only the real failures and a lessons job; others to jo later</td><td>:108-111 "A failed aspect, or a QAQC run that failed: a patch opens with only the real failures ... a developer lessons job starts ... The other kinds go to jo later: they open no patch and no lessons job"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.rf.4</td><td>docs/release-flow.html: a confirmed owner bug opens a patch whatever its kind</td><td>:132-133 "a patch of that release opens with the failures whatever their kind (the owner reported it)"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.co.1</td><td>docs/concepts.html task manager row: two aspects</td><td>:61 "plans the two QAQC aspects (behaviour and security)"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.co.2</td><td>docs/concepts.html QAQC row: "Two QAQC agents, behaviour and security", the 8 kinds, "only a real failure blocks"</td><td>:63 "Two QAQC agents, behaviour and security" ... "the 8 kinds are broken, data, security, cosmetic, tidiness, docs, target and repeat, and only a real failure blocks"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.co.3</td><td>docs/concepts.html qaqc stage row</td><td>:118 "Two QAQC agents, behaviour and security, on the build commit; only a real failure blocks."</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.cli.1</td><td>docs/cli.html jo qaqc plan: two ids and A1 texts</td><td>:136-139 ids behaviour/security, the 3 A1 texts word for word</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.cli.2</td><td>docs/cli.html verdict/failures file: kind and repeats, the 8 kinds, G1-G4 texts</td><td>:155-191 file shape [{ kind, repeats?, sev?, ... }], 8 kinds table, G1a, G1b, G2a, G2b, G2c, G3a, G3b, G4a, G4b texts</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.cli.3</td><td>docs/cli.html jo release start: C1 text</td><td>:123 "Setup isn't done yet. Finish it in the Setup thread, then start a release."</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.api.1</td><td>docs/api.html qaqc.plan row: two ids, A1 texts</td><td>:176 qaqc.plan "exactly two, ids behaviour and security" + 3 A1 texts</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.api.2</td><td>docs/api.html qaqc.verdict, bug.confirm rows: kind shape, G1-G4 texts</td><td>:178-186 qaqc.verdict, bug.confirm "whatever the kind", failures shape with kind, repeats?, sev?, G1a-G4b texts</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.api.3</td><td>docs/api.html release.start row: C1 text</td><td>:175 release.start "... 400 and nothing changes (1.5.0): Setup isn't done yet. Finish it in the Setup thread, then start a release."</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.ix.1</td><td>docs/index.html: "two QAQC agents: behaviour and security"</td><td>:39 "two QAQC agents: behaviour and security"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.ix.2</td><td>docs/index.html diagram label "behaviour + security"</td><td>:109 &lt;text ...&gt;behaviour + security&lt;/text&gt;</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.rm.1</td><td>README.md: "check behaviour and security with real proof"</td><td>README.md:6 "QAQC agents check behaviour and security with real proof"</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.rm.2</td><td>README.md: "two QAQC agents (behaviour, security), only real failures block"</td><td>README.md:15-16 "two QAQC agents (behaviour, security), only real failures block" (wrapped after "only")</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.ar.1</td><td>docs/architecture.html test row for test/qaqc-grading.test.mjs</td><td>:257 "QAQC kinds, the two aspects, later filing, the lead's patch rule (1.5.0 G1-G10, A1, C1)" word for word</td><td>Yes</td><td>-</td></tr>
+<tr><td>DOC.old</td><td>docs/ and README.md: no hit of aspect|severity|critical or major|minor|lessons states the old rule</td><td>every hit reviewed (release-flow 89,100,108-111,133,148,150; concepts 61-63,198,221; cli 136-199; api 176-186; architecture 244,257; README 44): none states the old rule (no "one agent per aspect", no minor teaches, n...</td><td>Yes</td><td>-</td></tr>
+<tr><td>W1.a</td><td>old engine (cca6488 lib): qaqc.plan with exactly behaviour+security, task manager token -&gt; accepted</td><td>HTTP 200 ok:true; stored qaqcPlan [{"id":"behaviour","title":"Behaviour","why":"G1-G10, A1, C1"},{"id":"security","title":"Security","why":"tokens, routes, privacy"}]</td><td>Yes</td><td>-</td></tr>
+<tr><td>W1.b</td><td>old engine: pass verdict with failures carrying kind, repeats, sev minor (roles/qaqc.md example cosmetic + repeat) -&gt; accepted</td><td>HTTP 200; stored F161 sev:minor kind:(dropped) repeats:(dropped); F162 sev:minor kind:(dropped) repeats:(dropped); thread "Behaviour: PASS. 2 to jo later Failures: [minor] Reason box 14 px on a phone; [minor] Toast co...</td><td>Yes</td><td>-</td></tr>
+<tr><td>W1.c</td><td>old engine: fail verdict, kind broken sev major -&gt; accepted</td><td>HTTP 200; stored F163 sev:major kind:(dropped); thread "Security: FAIL. 1 real failure Failures: [major] Send twice posts two rows"</td><td>Yes</td><td>-</td></tr>
+<tr><td>W1.d</td><td>the new roles/qaqc.md (and skills/qaqc.md) failures examples never omit sev (the old engine refuses a missing sev)</td><td>roles/qaqc.md example: [{"kind":"broken","sev":"major"},{"kind":"cosmetic","sev":"minor"},{"kind":"repeat","sev":"minor","repeats":"1.4.0/L3"}]; skills/qaqc.md example: broken/major, cosmetic/minor; roles/qaqc.md:62-6...</td><td>Yes</td><td>-</td></tr>
+<tr><td>W1.e</td><td>reference: a finding with no sev on the old engine</td><td>HTTP 400 "sev must be critical, major, minor"; nothing stored (failures still F161,F162)</td><td>Yes</td><td>-</td></tr>
+<tr><td>W1.f</td><td>the build bin/jo.mjs `jo qaqc verdict --failures-file` (example with kind, repeats, sev) against the old engine</td><td>exit 0; stored F164, F165 sev minor, kind and repeats dropped</td><td>Yes</td><td>-</td></tr>
+  </table>
+</main>
+</body>
+</html>

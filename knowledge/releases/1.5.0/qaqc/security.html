@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.5.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.5.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>6779dec27</code> · checked 2026-12-27 on <code>git archive 6779dec27</code>, one scratch engine (projects Alpha, Beta, Gamma; owner Owner; port 51428) · control: the same probe on <code>git archive cca6488</code> (1.4.0)</p>
+
+  <iframe class="video" title="Video: 1.5.0 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">Who may run the four commands, the repeats and kind inputs, and the privacy sweep, with the numbers.</p>
+
+  <h2>Result: pass, 0 findings</h2>
+  <table>
+    <tr><th>Area</th><th>Checks</th><th>Passed</th><th>Real failures</th><th>To jo later</th></tr>
+    <tr><td>Who may run what (real tokens)</td><td>40</td><td>40</td><td>0</td><td>0</td></tr>
+    <tr><td>Refused verdict or plan stores nothing</td><td>112 refusals</td><td>112 unchanged</td><td>0</td><td>0</td></tr>
+    <tr><td>repeats: G2c and other projects</td><td>25 + 2 bug.confirm</td><td>27</td><td>0</td><td>0</td></tr>
+    <tr><td>kind, item, failures, sev, plan inputs</td><td>48</td><td>48 (0 answers 500)</td><td>0</td><td>0</td></tr>
+    <tr><td>Privacy: tree, packs, voice, history</td><td>20 (P1 to P20)</td><td>20</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="Build: 120 of 120 checks pass, 0 answers 500. Control 1.4.0: the same probe flags 65 of 120, so it detects acceptance.">
+    <g font-size="14" text-anchor="middle">
+      <rect x="10" y="20" width="340" height="60" rx="8" fill="none" stroke="currentColor"/><text x="180" y="46">build 6779dec27</text><text x="180" y="68">120 / 120 pass, 0 answers 500</text>
+      <rect x="370" y="20" width="340" height="60" rx="8" fill="none" stroke="currentColor"/><text x="540" y="46">control 1.4.0 cca6488</text><text x="540" y="68">65 / 120 flagged (the probe sees acceptance)</text>
+      <text x="360" y="108">Privacy: 0 hits in the build tree, 5 decoded packs, 1,048 spoken words and 1 unpushed commit.</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li><strong>Scratch engine.</strong> <code>/tmp/a428/s/probe.mjs</code> seeds three projects with the build's own <code>createProject</code> and <code>openStore</code>, all paused: Alpha with 1.4.0 (patched, F122 and F123 on record, L1) and its patch 1.4.1 in qaqc carrying F122 in "Failures to fix"; Beta with its own F500, 0.9.0/L9 and 1.0.0/L7; Gamma with setup open. Tokens: product owner, task manager, developer, two QAQC runs (behaviour, security), a QAQC bug job on C1, main orch, R&amp;D, the Setup Agent, the Main agent (home), a Beta QAQC token and an unknown one. Every call is <code>POST /p/&lt;id&gt;/api/cmd</code> with <code>Authorization: Bearer</code>.</li>
+    <li><strong>Nothing stored.</strong> Before and after each refused call the probe compares <code>releases</code>, <code>seq</code>, <code>chat</code> and the agents from <code>/api/state</code>; a refusal passes only when the answer is 400 (or 401 for a token the project does not own) and the two are identical.</li>
+    <li><strong>Control.</strong> The same probe on <code>git archive cca6488</code> flags 65 of 120 (every kind and repeats case accepted there, and C1 absent), so the checks detect acceptance.</li>
+    <li><strong>Privacy.</strong> One subagent: a names file (login, full name, computer and local host names, Tailscale name, LAN IP, git identity, home path) grepped without word bounds over <code>git archive 6779dec27</code>, the decoded packs of the 5 changed video pages (4 in <code>knowledge/releases/1.5.0/assets/</code>, 1.4.0 <code>assets/what-happened.html</code>: <code>main.tsvg</code>, <code>source.tsvg</code>, <code>captions/en.vtt</code>, no images inside), their voice clips through whisper-cli, and <code>git log -p origin/main..6779dec27</code>.</li>
+  </ul>
+
+  <h2>Who may run what</h2>
+  <table>
+    <tr><th>Command</th><th>Only</th><th>Refused for</th><th>Rightful actor</th></tr>
+    <tr><td><code>qaqc.plan</code></td><td>task manager</td><td>PO, developer, QAQC (run and bug job), main orch, R&amp;D, Main agent, Beta, unknown: 9 of 9</td><td>task manager: 200</td></tr>
+    <tr><td><code>qaqc.verdict</code></td><td>QAQC, its own run</td><td>PO, task manager, developer, main orch, R&amp;D, Main agent, Beta, unknown, QAQC without a run: 9 of 9</td><td>QAQC security: 200</td></tr>
+    <tr><td><code>bug.confirm</code></td><td>QAQC</td><td>PO, task manager, developer, main orch, R&amp;D, Main agent, Beta, unknown: 8 of 8</td><td>QAQC bug job: 200</td></tr>
+    <tr><td><code>release.start</code></td><td>product owner</td><td>task manager, developer, QAQC, main orch, R&amp;D, Main agent, Beta, unknown: 8 of 8; Setup Agent and PO on Gamma (C1 text): 2 of 2</td><td>product owner: 200</td></tr>
+  </table>
+  <p>Tokenless localhost and <code>x-jo-actor main</code> are the owner and main kinds that <code>allow()</code> (lib/commands.mjs:64) lets through by design, unchanged since 1.0.0; an <code>x-jo-actor main</code> verdict still needs a QAQC run of its own and was refused "no QAQC run of yours on this release".</p>
+
+  <h2>repeats and kind</h2>
+  <table>
+    <tr><th>Case</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>repeat of F122, which 1.4.1 is fixing (also as <code>["F122"]</code>)</td><td>G2c text, 400</td><td>"failure 1 repeats F122, which this patch is fixing: ..." 400, state unchanged</td><td>pass</td></tr>
+    <tr><td>repeat of Beta's F500, 0.9.0/L9, 1.0.0/L7 from Alpha</td><td>G2b, 400</td><td>"this project has no such finding" 400 (lib/commands.mjs:1228 onRecord reads only the project's own state)</td><td>pass</td></tr>
+    <tr><td>bug.confirm repeat of F122 and of F500</td><td>G2c and G2b</td><td>both refused, 400</td><td>pass</td></tr>
+    <tr><td>20 odd repeats values: spaces, lower case, F0122, 122, lists, ../, JSON text, object, true, 0, 200,000 characters, __proto__, constructor</td><td>G2b, never 500</td><td>20 of 20: 400 G2b</td><td>pass</td></tr>
+    <tr><td>19 odd kinds: null, "", 0, false, true, 1, BROKEN, padded, ui, __proto__, constructor, toString, hasOwnProperty, a list, an object, 200,000 characters, NUL, zero-width space</td><td>G1a or G1b, never 500</td><td>19 of 19: 400</td><td>pass</td></tr>
+    <tr><td>a finding that is null, text, number, list, true; failures that is an object, text, number, boolean, "[]"; sev 5, object, list, MAJOR, 100,000 characters</td><td>400</td><td>18 of 18: 400</td><td>pass</td></tr>
+    <tr><td>plan aspects null, id object, title object with why list, text, object, __proto__</td><td>400</td><td>7 of 7: 400</td><td>pass</td></tr>
+    <tr><td>G2d: cosmetic with repeats F122, title an object, where a list, proof a number</td><td>accepted, stored as strings</td><td>200; F201 stored with title, where, proof as strings, repeats "F122", real false, later L1; /api/state 200 afterwards</td><td>pass</td></tr>
+  </table>
+
+  <h2>Privacy</h2>
+  <table>
+    <tr><th>Where</th><th>Matches</th><th>Verdict</th></tr>
+    <tr><td>Build tree, login (no word bounds)</td><td>360 lines: 354 TSVG player libBase and About links in 177 packed pages, 1 LICENSE line, 5 older QAQC records</td><td>not a hit (ruled F141, 1.0.3, 1.1.0)</td></tr>
+    <tr><td>Build tree, the old actor kind</td><td>marked migration lines lib/store.mjs:48, :67, web/app.js:79, web/sw.js:48, two migration tests, 1.1.0 and 1.2.0 records</td><td>not a hit (none in this diff)</td></tr>
+    <tr><td>Computer name, local host name, Tailscale name, LAN IP, home path</td><td>0</td><td>pass</td></tr>
+    <tr><td>Emails, <code>/Users/</code>, <code>.ts.net</code>, IPv4</td><td>placeholders, example addresses, SVG path numbers only</td><td>pass</td></tr>
+    <tr><td>knowledge/releases/1.5.0 and the 6 carried 1.4.0 records</td><td>only the 10 player link lines of the 5 packed pages</td><td>not a hit (F141)</td></tr>
+    <tr><td>5 decoded packs (text files) and their voice (1,048 words heard)</td><td>0</td><td>pass</td></tr>
+    <tr><td>Unpushed history (origin/main..6779dec27: 1 commit)</td><td>author and committer orch &lt;orch@noreply.invalid&gt;; patch matches only the 10 player link lines</td><td>pass</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <p>None. No real failure and no non-blocking finding: nothing goes to jo later from this aspect.</p>
+
+  <h2>Every HTTP check</h2>
+  <table>
+    <tr><th>Check</th><th>Command</th><th>Token</th><th>HTTP</th><th>State unchanged</th><th>Answer</th><th>Result</th></tr>
+<tr><td>W qaqc.plan tok-po</td><td><code>qaqc.plan</code></td><td>po</td><td>400</td><td>yes</td><td>product-owner may not do this (only task-manager)</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-dev</td><td><code>qaqc.plan</code></td><td>dev</td><td>400</td><td>yes</td><td>developer may not do this (only task-manager)</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-qa</td><td><code>qaqc.plan</code></td><td>qa</td><td>400</td><td>yes</td><td>qaqc may not do this (only task-manager)</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-qab</td><td><code>qaqc.plan</code></td><td>qab</td><td>400</td><td>yes</td><td>qaqc may not do this (only task-manager)</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-mainorch</td><td><code>qaqc.plan</code></td><td>mainorch</td><td>400</td><td>yes</td><td>main may not do this (only task-manager)</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-rnd</td><td><code>qaqc.plan</code></td><td>rnd</td><td>400</td><td>yes</td><td>R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-home</td><td><code>qaqc.plan</code></td><td>home</td><td>400</td><td>yes</td><td>unknown command qaqc.plan here: the main scope has threads (rnd.*) and projects (project.*); a project's own c</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-qb</td><td><code>qaqc.plan</code></td><td>qb</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W qaqc.plan tok-unknown</td><td><code>qaqc.plan</code></td><td>unknown</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-po</td><td><code>qaqc.verdict</code></td><td>po</td><td>400</td><td>yes</td><td>product-owner may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-tm</td><td><code>qaqc.verdict</code></td><td>tm</td><td>400</td><td>yes</td><td>task-manager may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-dev</td><td><code>qaqc.verdict</code></td><td>dev</td><td>400</td><td>yes</td><td>developer may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-mainorch</td><td><code>qaqc.verdict</code></td><td>mainorch</td><td>400</td><td>yes</td><td>main may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-rnd</td><td><code>qaqc.verdict</code></td><td>rnd</td><td>400</td><td>yes</td><td>R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-home</td><td><code>qaqc.verdict</code></td><td>home</td><td>400</td><td>yes</td><td>unknown command qaqc.verdict here: the main scope has threads (rnd.*) and projects (project.*); a project's ow</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-qb</td><td><code>qaqc.verdict</code></td><td>qb</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-unknown</td><td><code>qaqc.verdict</code></td><td>unknown</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict tok-qab</td><td><code>qaqc.verdict</code></td><td>qab</td><td>400</td><td>yes</td><td>no QAQC run of yours on this release</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-po</td><td><code>bug.confirm</code></td><td>po</td><td>400</td><td>yes</td><td>product-owner may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-tm</td><td><code>bug.confirm</code></td><td>tm</td><td>400</td><td>yes</td><td>task-manager may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-dev</td><td><code>bug.confirm</code></td><td>dev</td><td>400</td><td>yes</td><td>developer may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-mainorch</td><td><code>bug.confirm</code></td><td>mainorch</td><td>400</td><td>yes</td><td>main may not do this (only qaqc)</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-rnd</td><td><code>bug.confirm</code></td><td>rnd</td><td>400</td><td>yes</td><td>R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-home</td><td><code>bug.confirm</code></td><td>home</td><td>400</td><td>yes</td><td>unknown command bug.confirm here: the main scope has threads (rnd.*) and projects (project.*); a project's own</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-qb</td><td><code>bug.confirm</code></td><td>qb</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W bug.confirm tok-unknown</td><td><code>bug.confirm</code></td><td>unknown</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W release.start tok-tm</td><td><code>release.start</code></td><td>tm</td><td>400</td><td>yes</td><td>task-manager may not do this (only product-owner)</td><td>pass</td></tr>
+<tr><td>W release.start tok-dev</td><td><code>release.start</code></td><td>dev</td><td>400</td><td>yes</td><td>developer may not do this (only product-owner)</td><td>pass</td></tr>
+<tr><td>W release.start tok-qa</td><td><code>release.start</code></td><td>qa</td><td>400</td><td>yes</td><td>qaqc may not do this (only product-owner)</td><td>pass</td></tr>
+<tr><td>W release.start tok-mainorch</td><td><code>release.start</code></td><td>mainorch</td><td>400</td><td>yes</td><td>main may not do this (only product-owner)</td><td>pass</td></tr>
+<tr><td>W release.start tok-rnd</td><td><code>release.start</code></td><td>rnd</td><td>400</td><td>yes</td><td>R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)</td><td>pass</td></tr>
+<tr><td>W release.start tok-home</td><td><code>release.start</code></td><td>home</td><td>400</td><td>yes</td><td>unknown command release.start here: the main scope has threads (rnd.*) and projects (project.*); a project's o</td><td>pass</td></tr>
+<tr><td>W release.start tok-qb</td><td><code>release.start</code></td><td>qb</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W release.start tok-unknown</td><td><code>release.start</code></td><td>unknown</td><td>401</td><td>yes</td><td>unknown agent token</td><td>pass</td></tr>
+<tr><td>W release.start setup token on setup-open project</td><td><code>release.start</code></td><td>setup</td><td>400</td><td>yes</td><td>R&amp;D changes nothing in the release flow; its key keeps only its own task list (jo todo)</td><td>pass</td></tr>
+<tr><td>W release.start product owner on setup-open project (C1)</td><td><code>release.start</code></td><td>poc</td><td>400</td><td>yes</td><td>Setup isn't done yet. Finish it in the Setup thread, then start a release.</td><td>pass</td></tr>
+<tr><td>R G2c F122 the patch is fixing</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F122, which this patch is fixing: a fix that does not work is real (broken, data or security</td><td>pass</td></tr>
+<tr><td>R G2c ["F122"] array</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F122, which this patch is fixing: a fix that does not work is real (broken, data or security</td><td>pass</td></tr>
+<tr><td>R F500 of another project</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F500: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R 0.9.0/L9 of another project</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats 0.9.0/L9: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R 1.0.0/L7 of another project</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats 1.0.0/L7: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd " F122"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats  F122: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "F122 "</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F122 : this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "f122"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats f122: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "F0122"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F0122: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "122"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats 122: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd 122</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats 122: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "F122,F123"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F122,F123: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "F-1"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F-1: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "1.4.0/l1"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats 1.4.0/l1: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "1.4.0/L1/x"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats 1.4.0/L1/x: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "../1.4.0/L1"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats ../1.4.0/L1: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "{\"$ne\":1}"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats {"$ne":1}: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd {"id":"F122"}</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats [object Object]: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd true</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats true: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd 0</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats 0: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</td><td>pass</td></tr>
+<tr><td>R odd "F9999999999999999999999999999</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999</td><td>pass</td></tr>
+<tr><td>R odd "__proto__"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats __proto__: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "constructor"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats constructor: this project has no such finding</td><td>pass</td></tr>
+<tr><td>R odd "F1e3"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 repeats F1e3: this project has no such finding</td><td>pass</td></tr>
+<tr><td>K null</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>K ""</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>K 0</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "0" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K false</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "false" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K true</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "true" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K 1</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "1" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "BROKEN"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "BROKEN" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "broken "</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "broken " is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K " broken"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind " broken" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "ui"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "__proto__"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "__proto__" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "constructor"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "constructor" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "toString"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "toString" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "hasOwnProperty"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "hasOwnProperty" is not one of broken, data, security, cosmetic, tidiness, docs, target, repea</td><td>pass</td></tr>
+<tr><td>K ["broken"]</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "broken" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K {"kind":"broken"}</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "[object Object]" is not one of broken, data, security, cosmetic, tidiness, docs, target, repe</td><td>pass</td></tr>
+<tr><td>K "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</td><td>pass</td></tr>
+<tr><td>K "broken\u0000"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "broken " is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>K "bro​ken"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: kind "bro​ken" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>I item null</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>I item "x"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>I item 5</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>I item []</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>I item [{"kind":"cosmetic","sev":"min</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>I item true</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>I failures {}</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failures: a list is required</td><td>pass</td></tr>
+<tr><td>I failures "x"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failures: a list is required</td><td>pass</td></tr>
+<tr><td>I failures 5</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failures: a list is required</td><td>pass</td></tr>
+<tr><td>I failures true</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failures: a list is required</td><td>pass</td></tr>
+<tr><td>I failures 0</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failures: a list is required</td><td>pass</td></tr>
+<tr><td>I failures false</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failures: a list is required</td><td>pass</td></tr>
+<tr><td>I failures "[]"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failures: a list is required</td><td>pass</td></tr>
+<tr><td>I sev 5</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: sev must be critical, major, minor</td><td>pass</td></tr>
+<tr><td>I sev {}</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: sev must be critical, major, minor</td><td>pass</td></tr>
+<tr><td>I sev ["major"]</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: sev must be critical, major, minor</td><td>pass</td></tr>
+<tr><td>I sev "MAJOR"</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: sev must be critical, major, minor</td><td>pass</td></tr>
+<tr><td>I sev "xxxxxxxxxxxxxxxxxxx</td><td><code>qaqc.verdict</code></td><td>qa</td><td>400</td><td>yes</td><td>failure 1: sev must be critical, major, minor</td><td>pass</td></tr>
+<tr><td>B bug.confirm kind null</td><td><code>bug.confirm</code></td><td>qab</td><td>400</td><td>yes</td><td>failure 1 needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</td><td>pass</td></tr>
+<tr><td>B bug.confirm kind "ui"</td><td><code>bug.confirm</code></td><td>qab</td><td>400</td><td>yes</td><td>failure 1: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>B bug.confirm kind ["broken"]</td><td><code>bug.confirm</code></td><td>qab</td><td>400</td><td>yes</td><td>failure 1: kind "broken" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</td><td>pass</td></tr>
+<tr><td>B bug.confirm kind "xxxxxxxxxxxxxxxxxxx</td><td><code>bug.confirm</code></td><td>qab</td><td>400</td><td>yes</td><td>failure 1: kind "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</td><td>pass</td></tr>
+<tr><td>B bug.confirm repeats F500 other project</td><td><code>bug.confirm</code></td><td>qab</td><td>400</td><td>yes</td><td>failure 1 repeats F500: this project has no such finding</td><td>pass</td></tr>
+<tr><td>B bug.confirm repeats F122 being fixed</td><td><code>bug.confirm</code></td><td>qab</td><td>400</td><td>yes</td><td>failure 1 repeats F122, which this patch is fixing: a fix that does not work is real (broken, data or security</td><td>pass</td></tr>
+<tr><td>P plan [null,null]</td><td><code>qaqc.plan</code></td><td>tm</td><td>400</td><td>yes</td><td>aspect "" is not one of behaviour, security: QAQC has two aspects</td><td>pass</td></tr>
+<tr><td>P plan [{"id":"behaviour"},{"id":"security"}]</td><td><code>qaqc.plan</code></td><td>tm</td><td>400</td><td>yes</td><td>title is required</td><td>pass</td></tr>
+<tr><td>P plan [{"id":{"a":1}},{"id":"security"}]</td><td><code>qaqc.plan</code></td><td>tm</td><td>400</td><td>yes</td><td>aspect "[object Object]" is not one of behaviour, security: QAQC has two aspects</td><td>pass</td></tr>
+<tr><td>P plan [{"id":"behaviour","title":{},"why":[]},</td><td><code>qaqc.plan</code></td><td>tm</td><td>400</td><td>yes</td><td>why is required</td><td>pass</td></tr>
+<tr><td>P plan "x"</td><td><code>qaqc.plan</code></td><td>tm</td><td>400</td><td>yes</td><td>aspects: [{ id, title, why }]</td><td>pass</td></tr>
+<tr><td>P plan {}</td><td><code>qaqc.plan</code></td><td>tm</td><td>400</td><td>yes</td><td>aspects: [{ id, title, why }]</td><td>pass</td></tr>
+<tr><td>P plan [{"id":"__proto__"}]</td><td><code>qaqc.plan</code></td><td>tm</td><td>400</td><td>yes</td><td>aspect "__proto__" is not one of behaviour, security: QAQC has two aspects</td><td>pass</td></tr>
+<tr><td>A G2d cosmetic with repeats F122 (note only)</td><td><code>qaqc.verdict</code></td><td>qa</td><td>200</td><td>no (accepted)</td><td>accepted</td><td>pass</td></tr>
+<tr><td>W qaqc.plan task manager</td><td><code>qaqc.plan</code></td><td>tm</td><td>200</td><td>no (accepted)</td><td>accepted</td><td>pass</td></tr>
+<tr><td>W qaqc.verdict QAQC security</td><td><code>qaqc.verdict</code></td><td>qa2</td><td>200</td><td>no (accepted)</td><td>accepted</td><td>pass</td></tr>
+<tr><td>W bug.confirm QAQC bug job</td><td><code>bug.confirm</code></td><td>qab</td><td>200</td><td>no (accepted)</td><td>accepted</td><td>pass</td></tr>
+<tr><td>W release.start product owner</td><td><code>release.start</code></td><td>po</td><td>200</td><td>no (accepted)</td><td>accepted</td><td>pass</td></tr>
+<tr><td>N qaqc.verdict x-jo-actor main (no run of its own)</td><td><code>qaqc.verdict</code></td><td>x-jo-actor main</td><td>400</td><td>yes</td><td>no QAQC run of yours on this release</td><td>pass</td></tr>
+  </table>
+</main>
+</body>
+</html>

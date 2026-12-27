@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.4.0</p>
+  <p class="sub">Orch · The page · as of 1.5.0</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
   <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings, install and offline, the drawing editor; then in short.</p>
 
@@ -36,12 +36,13 @@
     <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1; the checkbox tick in <code>--accent-ink</code>.</td><td><code>web/app.css</code></td></tr>
     <tr><td>Home, Settings, install, offline</td><td>Home projects and Main agent; home Settings (18 orch-wide settings); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Setup gate</td><td>While a project's setup is open: the Setup Agent row in the Lead room's place, <code>#/chat</code> opens <code>#/setup</code>, the home card's second pill "needs setup", the switcher "Setting up"; a feature or bug to the lead is refused with one text.</td><td><code>fresh()</code> and <code>card()</code> in <code>web/app.js</code>, <code>setupOpen</code> in <code>/api/state</code></td></tr>
-    <tr><td>Drop release</td><td>A "Drop release" button in the head of <code>#/r/&lt;v&gt;/doc</code> for a release from queued to knowledge; a dialog (a sheet under 820 px) asks why, then sends <code>release.drop</code>. Owner only; drawn only on a 1.4.0 <code>lib/</code> (<code>releaseDrop</code>).</td><td><code>openDrop</code> in <code>web/app.js</code>, <code>web/app.css</code>, <code>releaseDrop</code> in <code>/api/state</code></td></tr>
+    <tr><td>Drop release</td><td>A "Drop release" button in the head of <code>#/r/&lt;v&gt;/doc</code> for a release from queued to knowledge; a dialog (a sheet under 820 px) asks why, then sends <code>release.drop</code>. Owner only; drawn only on a 1.4.0 <code>lib/</code> or later (<code>releaseDrop</code>).</td><td><code>openDrop</code> in <code>web/app.js</code>, <code>web/app.css</code>, <code>releaseDrop</code> in <code>/api/state</code></td></tr>
     <tr><td>A dropped release</td><td>DROPPED chip, muted title, a grey banner in its document head, one grey dock line, its agents "stopped"; left out of the roadmap head, the home card, the switcher and the badge.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Settings &gt; Major</td><td>Editable with no release, read only while a release is open, higher only with a confirm once every release is achieved, patched or dropped; the next release is N.0.0.</td><td><code>openMajor</code>, <code>nextVersion</code> in <code>web/app.js</code></td></tr>
+    <tr><td>QAQC views</td><td>For a release from 1.5.0 on, the QAQC group and <code>#/r/&lt;v&gt;/qaqc</code> hold two aspects, behaviour and security (<code>/q/behaviour</code>, <code>/q/security</code>); older releases keep the aspects they ran. An aspect card counts only real failures (broken, data, security): <code>realFail = f.real !== false</code>, so a cosmetic, tidiness, docs, target or repeat finding is not a failure there, and an older payload without <code>real</code> counts every failure. The <code>jo later</code> items QAQC files and the thread lines about them are drawn as any later item and thread line; there is no new view. Known gap: the team legend and the QAQC section still state the old rule (1.5.0 later L1).</td><td><code>web/app.js</code> (aspect card, <code>realFail</code>)</td></tr>
   </table>
 
-  <h3>What 1.2.x to 1.4.0 added</h3>
+  <h3>What 1.2.x to 1.5.0 added</h3>
   <table>
     <tr><th>Release</th><th>On the page</th></tr>
     <tr><td>1.2.0</td><td>The redesign: tokens, one top bar, the sidebar order, the badge, the switcher divider, Settings &gt; Engine, the right rail, file chips and the lightbox, the form card, the R&amp;D approval card, motion.</td></tr>
@@ -55,6 +56,7 @@
     <tr><td>1.2.10</td><td>Paused agents: on a paused project an agent waiting to start or resume reads "Paused" (grey chip "paused", one grey dock line, a "Paused" heading in release and overview lists), and "Pausing &middot; N finishing" while agents end their run after Pause (the owner's bug F160).</td></tr>
     <tr><td>1.3.0 to 1.3.3</td><td>"One Send and live agents" with its patches, achieved at 1.3.3: the one-row composer with the split Send and its dropdown, no key sends, the growing box, the lead's thumbs-up, the Releases group by minor, no autofill pop-up, the tick colour, the inert closed drawer, 13 px heads, the agent-mark-off toast. 1.3.1 made the dropdown a sheet under 820 px and tied each row to its send; 1.3.2 kept focus in the box on a busy Send; 1.3.3 changed tests only.</td></tr>
     <tr><td>1.4.0</td><td>"Drop a release and a new major" (owner C137): the Drop release button and dialog, the dropped look everywhere, Settings &gt; Major with its states and confirm, "N more planned" with the real major and without dropped numbers (<code>web/app.js</code>, <code>web/app.css</code>; <code>web/settings.js</code> unchanged, Major lives in the project form). Pinned by <code>test/page-drop.test.mjs</code> (23 cases) and <code>test/releases-group.test.mjs</code>.</td></tr>
+    <tr><td>1.5.0</td><td>"QAQC grades only real failures" (owner C95): the QAQC aspect card counts only real failures (<code>realFail</code> in <code>web/app.js</code>); new releases show two aspects, behaviour and security. Nothing else on the page changed.</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -187,7 +189,7 @@
     <tr><td>3</td><td>R&amp;D group</td><td>One row per R&amp;D thread (<code>#/rnd/&lt;thread&gt;</code>), starred first; last row "New R&amp;D thread"</td><td>Amber count of the thread's waiting R&amp;D messages; a starred row's star sits at its right end, the title cut with an ellipsis before it</td></tr>
     <tr><td>4</td><td>Releases group</td><td>Head "Releases", "roadmap N of M"; one row per minor, a v row per release inside it: Release document (<code>/doc</code>), Thread (<code>/thread</code>), DEV, QAQC, DEPLOY; "N more planned · &lt;version&gt;"</td><td>Chips per row, thread count; see <a href="#releases-group">The Releases group</a>; none (or only dropped ones): "No release yet"</td></tr>
     <tr><td>4a</td><td>DEV group</td><td>One row per task, <code>/t/&lt;T&gt;</code></td><td>done / total; open while building</td></tr>
-    <tr><td>4b</td><td>QAQC group</td><td>One row per aspect, <code>/q/&lt;aspect&gt;</code></td><td>done / total; open while building</td></tr>
+    <tr><td>4b</td><td>QAQC group</td><td>One row per aspect, <code>/q/&lt;aspect&gt;</code>; from 1.5.0 two rows, behaviour and security</td><td>done / total; open while building</td></tr>
     <tr><td>4c</td><td>DEPLOY group</td><td>Name opens <code>#/r/&lt;v&gt;/deploy</code>; one row per operation ("O1 Restart due"), a click scrolls to it and highlights it 2 s</td><td>done / total; chips todo, running, done, failed; none: "0/0" and "No operations planned"; collapsed until the deploy stage</td></tr>
     <tr><td>5</td><td>Memory group</td><td>One row per persona, <code>#/m/&lt;persona&gt;</code></td><td>Collapsed by default; hidden when there are no memory files</td></tr>
     <tr><td>6</td><td>Knowledge</td><td><code>#/k/</code> opens <code>knowledge/index.html</code></td><td>No index: a page "No Product Knowledge yet"</td></tr>
@@ -221,12 +223,12 @@
     <tr><th>Nothing open</th><th>A patch building</th><th>The owner opened an older minor</th></tr>
     <tr>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
-        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 5 of 8</span></div>
-        <div>v <b>1.4.x</b> <span style="color:#8a94a2">Drop a release...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">Drop a release and...</span></div>
-        <div>&gt; <b>1.3.x</b> <span style="color:#8a94a2">One Send and live...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div>&gt; <b>1.2.x</b> <span style="color:#8a94a2">...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
-        <div style="color:#8a94a2">3 more planned · 1.5.0 to 1.7.0</div>
+        <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 6 of 8</span></div>
+        <div>v <b>1.5.x</b> <span style="color:#8a94a2">QAQC grades only...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div style="padding-left:14px">&gt; <b>v0</b> <span style="color:#8a94a2">QAQC grades only real...</span></div>
+        <div>&gt; <b>1.4.x</b> <span style="color:#8a94a2">Drop a release...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div>&gt; <b>1.3.x</b> <span style="color:#8a94a2">...</span> <span style="float:right;background:rgba(76,195,138,.15);color:#4cc38a;border-radius:6px;padding:0 5px">ACHIEVED</span></div>
+        <div style="color:#8a94a2">2 more planned · 1.6.0 to 1.7.0</div>
       </div></td>
       <td><div class="desk" style="height:auto;width:250px;background:#151a21;font-size:12px;line-height:1.9">
         <div style="font-size:13px;color:#8a94a2">Releases <span style="float:right">roadmap 1 of 2</span></div>
@@ -587,7 +589,7 @@
             <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:0 5px">A</span><span style="background:#f2c14e;color:#1d1405;border-radius:50%;padding:0 4px;font-size:10px">2</span> <b>Alpha</b> v<br>
             <span style="background:#1b212a;border-left:2px solid #f0a43c;padding:0 4px;display:block">Lead room <span style="color:#8a94a2">4</span></span>
             v R&amp;D <span style="color:#f2c14e">1</span><br>&nbsp; Check 1.1 numbers<br>&nbsp; + New R&amp;D thread<br>
-            v Releases<br>&nbsp; v <b>1.2.x</b> <span style="color:#f2c14e">BUILDING</span><br>&nbsp; &nbsp;v <b>v0</b> DEV 3/5 · QAQC 2/4<br>&nbsp; &nbsp; &nbsp;DEPLOY 0/1<br>
+            v Releases<br>&nbsp; v <b>1.2.x</b> <span style="color:#f2c14e">BUILDING</span><br>&nbsp; &nbsp;v <b>v0</b> DEV 3/5 · QAQC 1/2<br>&nbsp; &nbsp; &nbsp;DEPLOY 0/1<br>
             &gt; Memory<br><span style="color:#8a94a2">Knowledge<br>Activity<br>Settings</span>
           </div>
           <div style="flex:1;padding:12px">
@@ -601,7 +603,7 @@
           <div style="width:200px;border-left:1px solid #2a313c;padding:10px;line-height:1.8">
             <b>Files 4</b><br><span style="color:#8a94a2">cache-order.png · Image<br>story.html · Page<br>q-1798...html · Video</span><br>
             <b>People 3</b><br><span style="color:#4cc38a">o</span> Lead<br><span style="color:#f2c14e">o</span> Developer A121<br>You<br>
-            <b>Progress</b><br>DEV 3/5 · QAQC 2/4 · DEPLOY 0/1
+            <b>Progress</b><br>DEV 3/5 · QAQC 1/2 · DEPLOY 0/1
           </div>
         </div>
       </div>
@@ -945,6 +947,7 @@
     <tr><td>The service worker caches a 70 MB page whole</td><td><code>web/sw.js</code></td></tr>
     <tr><td>On a phone a toast covers the Drop sheet's buttons for its 2.8 s (<code>.toast</code> z-index 99 over <code>.dlg-scrim</code> 80)</td><td><code>web/app.css</code></td></tr>
     <tr><td>The Drop reason box is 14 px on a phone, so iOS Safari zooms on focus (<code>.dlgfield</code> textarea)</td><td><code>web/app.css</code></td></tr>
+    <tr><td>The old QAQC rule is still written on the page: the team legend says Lessons "after every QAQC report", the QAQC section says "A fail or a major failure opens a patch"; only a real failure opens a patch and starts a lessons job (1.5.0 later L1, F167)</td><td><code>web/app.js:1269</code>, <code>web/app.js:1907</code></td></tr>
   </table>
   <p>More: <a href="known-gaps.html">Known gaps</a>.</p>
 
