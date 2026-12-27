@@ -24,6 +24,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createProject } from '../lib/projects.mjs';
 import { makeRelease, openStore } from '../lib/store.mjs';
+import { updatePlan } from './fake-claude.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -166,7 +167,7 @@ test('1.2.8 setup --from: F1-F6, N1-N6 on a scratch engine', { timeout: 480_000 
   };
   const edit = (id, fn) => { const st = openStore(stateDir(id)); fn(st.state); st.save(); };
   const nextAgent = (id) => `A${(openStore(stateDir(id)).state.seq.agent ?? 0) + 1}`;
-  const plan = (who, steps) => { const p = JSON.parse(fs.readFileSync(planFile, 'utf8')); p.by[who] = steps; fs.writeFileSync(planFile, JSON.stringify(p)); };
+  const plan = (who, steps) => updatePlan(planFile, (p) => { p.by[who] = steps; }); // the stand-ins' own safe write (1.6.2 G3)
   const promptOf = (who) => fs.readFileSync(`${planFile}.${who}.inputs.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'prompt').text;
 
   on(await engineOn(home, planFile));

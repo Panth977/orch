@@ -86,8 +86,9 @@
 //                   ORCH_HOME, JO_STATE_DIR and two free ports (JO_PORT, JO_HTTPS_PORT); loopback only, writes only in
 //                   its folder, no token. Waits for the end: "OT3 started: ...", the last 200 log lines, then "OT3
 //                   passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3"; exits with the script's code (124
-//                   timed out, 125 stopped). If orch stops while jo waits it prints OTn stopped: orch stopped. and
-//                   exits 125. Its ps lists only the run's own processes, never another process's environment.
+//                   timed out, 125 stopped). If orch stops while jo waits it retries for 15 s, then prints OTn
+//                   stopped: orch stopped. and exits 125. Its ps lists every process the run started (setsid, parent
+//                   gone, any nice), no environment of anyone else; it may open its own terminals, never another.
 //                   Up to 10 --with files (20 MB), the script up to 1 MB, --timeout 1-60
 //                   (default 30). 2 runs at a time orch-wide, then queued (10 waiting). Refused, exit 1, nothing
 //                   stored: "Only a QAQC agent can run an owner test." | "The owner-test runner is off. Ask the owner
@@ -428,20 +429,32 @@ async function ownerTest(sub) {
   if (sub !== 'run') die('jo owner-test run <script> [--with <file>]... [--timeout <min>] | jo owner-test list | jo owner-test log <OTn> [--tail N]');
   const withs = [flags.with].flat().filter((f) => f !== undefined && f !== true).map(abs);
   const { id } = await call('ownerTest.run', { script: abs(pos[2]), with: withs, timeoutMin: flags.timeout });
-  // While it waits the engine may stop or restart (1.6.1 E2): a call that gets no answer (refused, reset, a 5xx) is
-  // tried again every second for up to 15 s (each call within what is left of them); an answer goes on as before (after a restart the record says stopped,
-  // orch stopped), none prints the stopped line. Never api()'s "Start it with: jo up".
+  // While it waits the engine may stop or restart (1.6.1 E2): a call that gets no answer (refused, reset, a 5xx, none
+  // in 10 s) is tried again every second; an answer goes on as before (after a restart the record says stopped, orch
+  // stopped). 1.6.2 G4: 15 s after the start of the first call that got no answer, jo starts no new call, gives up the
+  // one still open and prints the stopped line, exit 125 (1.6.1 checked only after a call and gave each one at least
+  // 2 s, so the line came at up to 18 s: F179). Never api()'s "Start it with: jo up".
+  let since = null;
   const soft = async (name, args, { quiet = false } = {}) => {
     const headers = { 'content-type': 'application/json', ...(process.env.JO_TOKEN ? { authorization: `Bearer ${process.env.JO_TOKEN}` } : {}), ...(process.env.JO_MAIN ? { 'x-jo-actor': 'main' } : {}) };
-    for (const t0 = Date.now(); ;) {
+    for (;;) {
+      const t = Date.now();
+      if (since != null && t - since >= 15_000) {
+        const rest = since + 15_100 - Date.now(); // the line at 15.1 s: never before 15 s, however the start is timed
+        if (rest > 0) await new Promise((ok) => setTimeout(ok, rest));
+        if (quiet) return null;
+        console.log(`${id} stopped: orch stopped.`);
+        process.exit(125);
+      }
       let res = null, body = null;
       try {
-        res = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args }), signal: AbortSignal.timeout(Math.max(2000, Math.min(10_000, 15_000 - (Date.now() - t0)))) });
+        res = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args }), signal: AbortSignal.timeout(since == null ? 10_000 : Math.max(1, Math.min(10_000, since + 15_000 - t))) });
         body = await res.json().catch(() => null);
       } catch { res = null; }
-      if (res && body && res.status < 500) { if (!res.ok) return quiet ? null : die(body.exact ? body.error : `error: ${body.error}`); return body.result; }
-      if (Date.now() - t0 >= 15_000) { if (quiet) return null; console.log(`${id} stopped: orch stopped.`); process.exit(125); }
-      await new Promise((ok) => setTimeout(ok, 1000));
+      if (res && body && res.status < 500) { since = null; if (!res.ok) return quiet ? null : die(body.exact ? body.error : `error: ${body.error}`); return body.result; }
+      since ??= t;
+      const wait = Math.min(1000, since + 15_000 - Date.now());
+      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     }
   };
   const said = new Set();

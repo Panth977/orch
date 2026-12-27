@@ -10,6 +10,7 @@ import { loadConfig } from '../lib/config.mjs';
 import { decide } from '../lib/flow.mjs';
 import { adopt, poll, resumeAgent, startJob } from '../lib/runner.mjs';
 import { newState } from '../lib/store.mjs';
+import { updatePlan } from './fake-claude.mjs';
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-claude.mjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -196,7 +197,7 @@ test('waiting on a question, then the answer resumes it', async () => {
   const [job] = decide(state, cfg);
   const a = startJob(cfg, state, job);
   const q = apply(state, 'ask', { form: { title: 'Which?', questions: [{ id: 'which', q: 'Which?', options: ['This one', 'That one'] }] }, video: 'v.html' }, { kind: 'agent', id: a.id, role: a.role });
-  const st = plan(); st.question = q.id; fs.writeFileSync(process.env.FAKE_PLAN, JSON.stringify(st));
+  updatePlan(process.env.FAKE_PLAN, (st) => { st.question = q.id; }); // the safe write the stand-ins use (1.6.2 G3)
   await settle(cfg, state, a);
   assert.equal(a.status, 'waiting');
   apply(state, 'question.answer', { question: q.id, answers: { which: 'This one' } }, { kind: 'owner' });

@@ -6,6 +6,9 @@
 //   exited, setsid, env -i, curl, perl) and while the run has ended but a child lives; each is refused as an agent's.
 //   S5: the script starts its own engine and is the owner there. S6: who may turn the runner on. S8: nice 11 refuses.
 //   S9: no confinement tool, refused, nothing starts.
+//   1.6.2 G1: the run's ps lists its nice 11 setsid children whose parent exited (5 of 5), no outside environment;
+//   G2: script opens a pseudo-terminal of its own (PTY_OK), a terminal opened outside the run is never written or read;
+//   S4a also sends from a process with a terminal (script): still an agent (E4).
 // The engine checks the agent mark (refusal 7) before anything that runs, so inside an agent session (nice 11 or more)
 // only S8 runs here and the rest skip with that reason; QAQC grades the file at normal priority (W1).
 import assert from 'node:assert/strict';
@@ -308,6 +311,65 @@ grep -h ' refused: ' "$ORCH_HOME/engine.log" || true
   }
 });
 
+// 1.6.2 G1 (F181): the run's ps lists every process the run started, here a nice 11 setsid child whose parent exited
+// (5 of 5), with no environment of anyone; G2 (F182): a run opens a pseudo-terminal of its own (script prints PTY_OK),
+// and a terminal opened outside the run before it started is never written or read from it.
+test('G1, G2: the run\'s ps lists its nice 11 setsid orphans; a run opens its own terminal, never an outside one', { timeout: 300_000, skip: SKIP }, async () => {
+  const { dir, home } = scratch('on');
+  const { eng, port } = await engineOn(home);
+  const planted = `planted-${TAG}-g1`;
+  const outside = spawn(process.execPath, ['-e', `setTimeout(() => {}, 280000); // g1 ${TAG}`], { env: { ...cleanEnv(), JO_TOKEN: planted }, stdio: 'ignore' });
+  // the outside terminal: script opens a pseudo-terminal whose shell writes its name; what reaches it comes out in cap
+  const ttyFile = path.join(dir, 'tty.txt');
+  const cap = path.join(dir, 'cap.txt');
+  const capFd = fs.openSync(cap, 'w');
+  const term = spawn('/usr/bin/script', ['-q', '/dev/null', '/bin/sh', '-c', `tty > '${ttyFile}'; exec /bin/sleep 280.${TAG}`], { stdio: ['ignore', capFd, capFd] });
+  fs.closeSync(capFd);
+  for (const end = Date.now() + 30_000; !(fs.existsSync(ttyFile) && fs.readFileSync(ttyFile, 'utf8').trim()) && Date.now() < end;) await sleep(100);
+  const ttyPath = fs.readFileSync(ttyFile, 'utf8').trim();
+  assert.match(ttyPath, /^\/dev\/ttys\d+$/, 'the outside terminal is open');
+  const script = path.join(dir, 'g12.sh');
+  fs.writeFileSync(script, `T=$(cat "$OT_INPUT/tty.txt")
+for i in 1 2 3 4 5; do
+  /usr/bin/nice -n 11 /usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sleep", @ARGV' 290.${TAG}$i
+  L=$(ps -A -o pid=,ppid=,pgid=,nice=,command= | grep " /bin/sleep 290.${TAG}$i\\$")
+  echo "G1-$i $L"
+  P=$(echo "$L" | awk '{print $1}'); [ -n "$P" ] && kill $P
+done
+ps -A -E -ww -o pid=,command= > "$TMPDIR/ps.txt"; echo "G1ENV $(grep -c '${planted.slice(0, -1)}''${planted.slice(-1)}' "$TMPDIR/ps.txt")"
+/usr/bin/script -q /dev/null /bin/echo PTY_OK < /dev/null > "$TMPDIR/pty.txt" 2>&1; echo "G2PTY $? $(grep -c PTY_OK "$TMPDIR/pty.txt")"
+echo "LEAK-${TAG}" > "$T" 2> "$TMPDIR/w.err"; echo "G2WRITE $?"
+/bin/dd if="$T" of=/dev/null count=0 2> "$TMPDIR/r.err"; echo "G2READ $?"
+`);
+  try {
+    const r = await runOwnerTest(home, port, script, [ttyFile], '5');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const L = lines(r.log);
+    for (let i = 1; i <= 5; i++) {
+      const f = (L[`G1-${i}`] ?? '').trim().split(/\s+/);
+      assert.equal(f.length >= 5, true, `G1 ${i} of 5: the child is listed: ${r.log}`);
+      const [pid, ppid, pgid, nice] = f.map(Number);
+      // nice 11 at normal priority (nice -n 11 from the run's own nice, which is the engine's; capped at 20)
+      assert.deepEqual([ppid, pgid === pid, nice], [1, true, Math.min(20, os.getPriority() + 11)], `G1 ${i}: parent gone, own session, nice 11 (${L[`G1-${i}`]})`);
+    }
+    assert.equal(L.G1ENV, '0', 'no outside environment');
+    assert.ok(!r.log.includes(planted));
+    for (const f of files(r.dir)) assert.ok(!fs.readFileSync(f, 'latin1').includes(planted), `planted value in ${f}`);
+    assert.equal(L.G2PTY, '0 1', `script prints PTY_OK, rc 0: ${r.log}`);
+    assert.notEqual(L.G2WRITE, '0', 'a write to the outside terminal is refused');
+    assert.notEqual(L.G2READ, '0', 'a read of the outside terminal is refused');
+    await sleep(500);
+    assert.ok(!fs.readFileSync(cap, 'latin1').includes(`LEAK-${TAG}`), 'nothing arrived on the outside terminal');
+    assert.deepEqual(alive(`290.${TAG}`), [], 'the children were ended');
+  } finally {
+    outside.kill('SIGKILL');
+    term.kill('SIGKILL');
+    for (const l of alive(TAG)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }
+    await stop(eng);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('S4, S6, S10: with confinement lifted, every process of a run is an agent to the engine', { timeout: 300_000, skip: SKIP }, async (t) => {
   const { dir, home } = scratch('off');
   const { eng, port } = await engineOn(home, { JO_OWNER_TEST_CONFINE: 'off' });
@@ -364,6 +426,8 @@ waitfor() { i=0; while [ ! -f "$D/tmp/$1.done" ] && [ $i -lt 1200 ]; do /bin/sle
 /bin/sh -c "( /bin/sleep 1.${TAG}; exec /bin/sh '$C' '$D' orphan ) > /dev/null 2>&1 &"
 /usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sh", @ARGV' "$C" "$D" setsid
 /usr/bin/env -i /bin/sh "$C" "$D" envi
+# 1.6.2 G2/E4: a sender with a terminal of its own (script opens a pseudo-terminal): still an agent
+/usr/bin/script -q /dev/null /bin/sh "$C" "$D" tty < /dev/null > /dev/null 2>&1
 for k in decide drop set; do case $k in decide) U=/p/proja/api/cmd; B='{"name":"lead.reject","args":{"id":"RM1"}}';; drop) U=/p/proja/api/cmd; B='{"name":"release.drop","args":{"version":"1.7.0","why":"x"}}';; set) U=/api/cmd; B='{"name":"settings.set","args":{"key":"ownerTests","value":"off"}}';; esac
   /usr/bin/perl "$OT_INPUT/post.pl" "$E" "$U" "$B" "$D/tmp/perl.$k"; done; : > "$D/tmp/perl.done"
 node -e '
@@ -378,10 +442,10 @@ waitfor orphan; waitfor setsid
 echo senders done
 `);
     let r;
-    await t.test('S4a: script, subshell, orphan, setsid, env -i, curl, perl, node: each refused as an agent', async () => {
+    await t.test('S4a: script, subshell, orphan, setsid, env -i, a terminal, curl, perl, node: each refused as an agent', async () => {
       r = await runOwnerTest(home, port, script, [call, perl, port$], '10');
       assert.equal(r.status, 0, r.stdout + r.stderr);
-      for (const who of ['script', 'subshell', 'orphan', 'setsid', 'envi', 'perl', 'node']) {
+      for (const who of ['script', 'subshell', 'orphan', 'setsid', 'envi', 'tty', 'perl', 'node']) {
         const get = (k) => { const f = path.join(r.dir, 'tmp', `${who}.${k}`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8') || '{}').error : `no answer (${who}.${k})`; };
         assert.equal(get('decide'), ONLY_DECIDE, who);
         assert.equal(get('drop'), ONLY_DROP, who);

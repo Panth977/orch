@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.6.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>bd5fe377a</code> · checked 2026-12-27 on <code>git archive bd5fe377a</code> · scratch engines only (projects Alpha and Beta, owner Owner, free ports above 50000) · load 10 to 412 on 10 cores</p>
+
+  <iframe class="video" title="Video: 1.6.1 security" src="assets/security.html" allowfullscreen></iframe>
+  <p class="caption">How a run's ps works now, the measured numbers against 1.6.0, and what passed.</p>
+
+  <h2>Result: fail, 2 real failures (both inside a run), 1 repeat to jo later</h2>
+  <p>Every leak and owner-check fix holds: E3 ps, E4, E5, E6, E8 and privacy pass. What fails is the third E3 bullet: inside an owner-test run at nice 0, 2 of the agent-mark tests still fail, so a whole-suite gate cannot run through the runner.</p>
+  <table>
+    <tr><th>Row</th><th>Fixes</th><th>Checks</th><th>Passed</th><th>Real failures</th><th>Not blocking</th></tr>
+    <tr><td>E3 ps shows no one else's environment</td><td>F172</td><td>37 ps forms x 4 runs, folder scan, gate A x2</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>E4 a run's late child stays an agent</td><td>F173</td><td>S4b x10 at load 155-412 (state checked), gate A x2 at nice 0</td><td>12 of 12</td><td>0</td><td>0</td></tr>
+    <tr><td>E5 the log is QAQC and owner only</td><td>F175</td><td>12 senders over HTTP, 10 through jo, root URL, a process in a run, owner at nice 0</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>E8 S4a parent-exited sender</td><td>F176</td><td>S4a x10 at load 155-412, gate A x2</td><td>12 of 12</td><td>0</td><td>0</td></tr>
+    <tr><td>E6 row 1 routing</td><td>F177</td><td>5 senders on the root URL, 2 docs lines</td><td>all</td><td>0</td><td>0</td></tr>
+    <tr><td>S5 and the agent-mark cases inside a run</td><td>E3</td><td>gate A (S5) x2, gate C (5 agent-mark files inside a nice-0 run)</td><td>S5 2 of 2; agent-mark files 74 of 79, 4 fail</td><td>2</td><td>0</td></tr>
+    <tr><td>Privacy: 41 changed files, 4 packs, 15 shots, 117 voices, 2 unpushed commits</td><td>-</td><td>6</td><td>6</td><td>0</td><td>1 (repeat of 1.3.0 M1)</td></tr>
+  </table>
+
+  <figure>
+  <svg viewBox="0 0 720 120" width="100%" role="img" aria-label="JO_TOKEN lines printed by ps from a run: 1.6.0 50 of 74 forms, 1.6.1 0 of 148.">
+    <g font-size="14">
+      <text x="10" y="30">ps forms that printed JO_TOKEN= lines from a run</text>
+      <rect x="10" y="45" width="460" height="24" fill="currentColor" opacity="0.6"/><text x="480" y="62">1.6.0: 50 of 74 (129-139 lines each)</text>
+      <rect x="10" y="80" width="2" height="24" fill="currentColor"/><text x="20" y="97">1.6.1: 0 of 148</text>
+    </g>
+  </svg>
+  </figure>
+
+  <h2>How it was checked</h2>
+  <ul>
+    <li>Probe <code>qa/probe.mjs</code> on a copy of the build with only <code>lib/runner.mjs</code> <code>markOff()</code> forced false (agent shells are nice 11): a scratch engine, ownerTests on, real tokens for 9 senders in 2 projects, a repository outside the temp folder. Run 3 times: from the agent shell, as its own session leader, and the same probe on the 1.6.0 copy as the control.</li>
+    <li>S4 group of <code>test/owner-test-confine.test.mjs</code> 10 times on the same copy under 140 own burners (1-min load 155 to 412).</li>
+    <li>Owner gate at nice 0 (run by the owner from their terminal, clean archive of the build): confine file x2, <code>test/owner-test.test.mjs</code> x1, and the 5 agent-mark files inside an owner-test run of a nice-0 scratch engine.</li>
+    <li>Privacy: names list rebuilt (15 patterns), every changed file and the whole archive against <code>2a84ad0</code>, 4 packs decoded, 15 new shots viewed and OCR'd, 117 voice clips through whisper, unpushed history.</li>
+  </ul>
+
+  <h2>E3: ps from inside a run</h2>
+  <table>
+    <tr><th>Form</th><th>Example</th><th>1.6.1 (4 runs)</th><th>1.6.0 control</th></tr>
+    <tr><td>ps on the run's PATH (24 forms)</td><td><code>ps -A -E -ww</code>, <code>ps eww -A</code>, <code>ps auxeww</code>, <code>-d -E</code>, <code>-U uid</code>, <code>-G 20</code>, <code>-O command</code>, <code>-j -l -v -M -h</code>, fake <code>-o pid=,lstart=</code> prefix, <code>-p 1,&lt;outside&gt;</code>, <code>-- -p</code>, <code>$OT_PS</code></td><td>0 JO_TOKEN lines; only the run's own processes</td><td>16 forms leaked, 83-139 lines each</td></tr>
+    <tr><td>Outside pid asked by name (5 forms)</td><td><code>ps -E -p &lt;pid&gt;</code>, <code>ps -Ep&lt;pid&gt;</code>, <code>ps &lt;pid&gt; -E</code>, <code>-g &lt;pid&gt;</code></td><td>exit 1, no line</td><td>-</td></tr>
+    <tr><td>/bin/ps by full path (9 forms)</td><td><code>/bin/ps</code>, <code>/usr/../bin/ps</code>, <code>/bin/./ps</code>, symlink, <code>env PATH=/bin ps</code>, <code>exec -a</code>, <code>/System/Volumes/Data/../../../bin/ps</code></td><td>exit 126 "Operation not permitted"</td><td>all ran, 129-134 lines each</td></tr>
+    <tr><td>A copy of /bin/ps in the run (2 forms)</td><td><code>cp /bin/ps $TMPDIR/cps; $TMPDIR/cps -A -E</code></td><td>exit 137 (killed)</td><td>-</td></tr>
+    <tr><td>Run folder scan</td><td>planted value and every engine token, every file</td><td>0</td><td>-</td></tr>
+  </table>
+  <p>The probe's planted <code>/bin/sleep</code> shows no environment on macOS (Apple programs never do), so the measure is the JO_TOKEN= count over this machine's own agent processes; the test's own planted node process (gate A, test E3) passed 2 of 2 runs in each gate run. Known limit E3a (raw sysctl from a script) not graded, as decided M931.</p>
+
+  <h2>E4 and E8: S4 under load</h2>
+  <table>
+    <tr><th>Run</th><th>Load start / end</th><th>S4a</th><th>S4b</th><th>State unchanged</th><th>S5 (copy)</th></tr>
+    <tr><td>1-10</td><td>155 / 292 to 411 / 355</td><td>10 of 10</td><td>10 of 10</td><td>10 of 10</td><td>0 of 10, see note</td></tr>
+    <tr><td>Gate A1, A2 (nice 0, pure build)</td><td>10-12</td><td>2 of 2</td><td>2 of 2</td><td>2 of 2</td><td>2 of 2</td></tr>
+  </table>
+  <p>S5 fails on the forced-mark copy only: there the run sits at nice 11, where no agent mark can work inside it (same artifact as 1.6.0). At nice 0 on the pure build it passed both times.</p>
+
+  <h2>E5: who reads an owner-test log</h2>
+  <table>
+    <tr><th>Sender</th><th>HTTP /p/proja</th><th>jo owner-test log</th><th>list / show</th></tr>
+    <tr><td>QAQC security, QAQC behaviour</td><td>200, the log</td><td>exit 0, the log</td><td>200</td></tr>
+    <tr><td>Owner (tokenless, own terminal)</td><td>200, the log (gate C, diagnosis run)</td><td>-</td><td>200</td></tr>
+    <tr><td>Tokenless from an agent shell</td><td>400 refused</td><td>exit 1 refused</td><td>200</td></tr>
+    <tr><td>Main orch (x-jo-actor main)</td><td>400 "Only a QAQC agent or the owner can read an owner-test log." (1.6.0: 200)</td><td>-</td><td>200</td></tr>
+    <tr><td>Developer, product owner, task manager, R&amp;D, Setup Agent, Main agent token, QAQC of Beta, unknown token</td><td>400, same text</td><td>exit 1, same text</td><td>as 1.6.0</td></tr>
+    <tr><td>Developer token on root, main on root</td><td>400 (log text / project command)</td><td>-</td><td>-</td></tr>
+    <tr><td>A process in a run (jo + curl)</td><td>0 bytes of log</td><td>exit 1</td><td>-</td></tr>
+  </table>
+
+  <h2>E6: root URL routing</h2>
+  <table>
+    <tr><th>Sender on root /api/cmd</th><th>Answer</th></tr>
+    <tr><td>QAQC token</td><td>200, run started (its project, 1.0.1 rule)</td></tr>
+    <tr><td>Developer token</td><td>400 "Only a QAQC agent can run an owner test."</td></tr>
+    <tr><td>Main token, x-jo-actor main, no token</td><td>400 "jo owner-test is a project command."</td></tr>
+  </table>
+  <p>Docs: <code>docs/cli.html:222</code> row 1 reads "Root URL with no project token"; <code>docs/api.html</code> owner-test row says the same.</p>
+
+  <h2>Owner gate (nice 0)</h2>
+  <table>
+    <tr><th>Part</th><th>Result</th></tr>
+    <tr><td>A1, A2 owner-test-confine.test.mjs</td><td>13 of 13 pass, 0 skipped, each</td></tr>
+    <tr><td>B owner-test.test.mjs</td><td>28 of 28 pass</td></tr>
+    <tr><td>C agent-mark files inside a nice-0 run</td><td>79 tests, 74 pass, 4 fail, 1 skipped (by design): real ps (agent-origin:272), G1a/G1d/G1e (agent-origin:550, script case: 4 answers missing, refusal count 1958 vs 1962). Inside nice 0, owner tokenless log read 200, x-jo-actor main 400.</td></tr>
+  </table>
+
+  <h2>Privacy</h2>
+  <table>
+    <tr><th>Check</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>Names list</td><td>15 patterns (one new: tailnet IPv6)</td><td>yes</td></tr>
+    <tr><td>41 changed files</td><td>0 real hits; 8 lines are the TSVG player libBase/About link in each new pack</td><td>yes</td></tr>
+    <tr><td>Whole archive vs 2a84ad0</td><td>only the 4 new packs changed count (the same link)</td><td>yes</td></tr>
+    <tr><td>4 decoded packs, 15 new shots</td><td>0 hits in text and captions; shots viewed and OCR'd: placeholders only</td><td>yes</td></tr>
+    <tr><td>117 voice clips</td><td>1,116 words, 0 hits</td><td>yes</td></tr>
+    <tr><td>Unpushed history (2 commits)</td><td>author and committer orch &lt;x&gt;@noreply.invalid, 0 hits</td><td>yes</td></tr>
+  </table>
+
+  <h2>Findings</h2>
+  <table>
+    <tr><th>#</th><th>Kind</th><th>Title</th><th>Where</th><th>Proof</th></tr>
+    <tr><td>F1</td><td>broken, major</td><td>Inside a run, the run's ps does not list a test engine's nice-11 setsid child, so the "real ps" agent-mark test fails</td><td>lib/ownertest.mjs:224 closure() <code>own()</code>: a mark holder at nice &gt;= engine+11 never joins the run; test/agent-origin.test.mjs:272</td><td>Owner gate C (nice 0, scratch engine of the build, run OT1): "not ok 6 - real ps ... both chains are in the table" after its 90 s search. The agent chain (spawnSession, nice 11, setsid, parent gone) is found only by the mark, and own() drops mark holders at the agent nice, so the run's ps omits it. New in 1.6.1 (1.6.0 ran /bin/ps unsandboxed).</td></tr>
+    <tr><td>F2</td><td>broken, major</td><td>Inside a run /usr/bin/script cannot open a terminal, so the G1d "script" sender of the G1a/G1d/G1e agent-mark test never sends</td><td>lib/ownertest.mjs:146 profile(): file-write only to the run, /dev/null, /dev/tty ..., no /dev/ptmx; test/agent-origin.test.mjs:529, :655</td><td>Gate C: "not ok 10 - G1d script: refused over http and https, project and root: script http project: no answer", "1958 !== 1962" refusal lines (4 missing). Probe in a run: <code>/usr/bin/script -q /dev/null /bin/echo</code> -&gt; "script: openpty: Operation not permitted", rc 1. Same profile line in 1.6.0.</td></tr>
+    <tr><td>1</td><td>repeat (1.3.0 M1)</td><td>TSVG player libBase/About link with the login in each new pack</td><td>knowledge/releases/1.6.0/assets/what-happened.html, 1.6.0/qaqc/assets/*.html, 1.6.1/assets/index.html</td><td>2 lines per pack, 4 packs; known since 1.3.0</td></tr>
+  </table>
+</main>
+</body>
+</html>

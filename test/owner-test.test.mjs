@@ -8,6 +8,9 @@
 //   R1, R3-R10  runs: pass and fail with log and exit code, the folder and environment, the time limit, the log cut,
 //        2 at a time and the queue of 10, every jo and thread line, list and log, the 7-day folder, every stop event
 //        with background, setsid and nohup children, the record and the jo show line.
+//   1.6.2 G4  jo against three stand-in engines (503 after 1.95 s, never answers, port refused): the stopped line at 15
+//        to 16 s, exit 125, 9 of 9; G5  starts made to fail at mkfifo, ps and profile (JO_OWNER_TEST_FAIL), 20 each: the
+//        engine's descriptors the same before and after.
 // The engine checks the agent mark (refusal 7) before anything that runs, so inside an agent session (nice 11 or more)
 // only rows 1 to 7 run here and the rest skip with that reason; QAQC grades the file at normal priority (W1).
 import assert from 'node:assert/strict';
@@ -211,6 +214,12 @@ test('S1-S3: the profile refuses signals outside the run and has no write outsid
   assert.ok(!p.includes('xcrun'), 'no write to the developer-tool cache');
   assert.ok(p.includes('(deny network-outbound (remote ip "localhost:50001"))'));
   assert.equal(profile({ run: '/r/a"b\\c' }).includes('(subpath "/r/a\\"b\\\\c")'), true, 'quotes and backslashes escaped');
+  // 1.6.2 G2: every terminal device refused, then /dev/ptmx and a pty the run opened (the kernel's pty extension)
+  const deny = p.indexOf('(deny file-read* file-write* file-ioctl (regex #"^/dev/(tty.+|pty.*|ptmx|console)$"))');
+  const ptmx = p.indexOf('(allow file-read* file-write* file-ioctl (literal "/dev/ptmx"))');
+  const own = p.indexOf('(allow file-read* file-write* file-ioctl (require-all (regex #"^/dev/ttys[0-9]+$") (extension "com.apple.sandbox.pty")))');
+  assert.ok(deny > p.indexOf('(deny file-write*)') && ptmx > deny && own > ptmx, 'later rules win: the deny first');
+  assert.ok(!/\(allow file-[^)]*ttys(?![^)]*extension)/.test(p.replace(/\(require-all[^]*?\)\)\)/, '')), 'no terminal allowed without the extension');
 });
 
 test('E3: the run\'s ps flags and the filter that keeps only the run\'s own lines', () => {
@@ -228,6 +237,12 @@ test('E3: the run\'s ps flags and the filter that keeps only the run\'s own line
   assert.deepEqual(psArgv(['-d', '-E'], run), [...H, '-o', 'pid,tty,time,command', '-E', '-p', '5,6'], '-d is every process too');
   assert.deepEqual(psArgv(['123'], run), [...H, '-o', 'pid,tty,time,command', '-p', '123']);
   assert.deepEqual(psArgv([], run), [...H, '-o', 'pid,tty,time,command']);
+  // 1.6.2 G1: the processes found only through the sandbox: every environment flag dropped
+  assert.deepEqual(psArgv(['-A', '-E', '-ww', '-o', 'pid=,command='], run, { env: false }), [...H, '-ww', '-o', 'pid=,command=', '-p', '5,6']);
+  assert.deepEqual(psArgv(['-AEww'], run, { env: false }), [...H, '-o', 'pid,tty,time,command', '-ww', '-p', '5,6']);
+  assert.deepEqual(psArgv(['eww', '-A'], run, { env: false }), [...H, '-o', 'pid,tt,stat,time,command', '-ww', '-p', '5,6']);
+  assert.deepEqual(psArgv(['-E'], run, { env: false }), [...H, '-o', 'pid,tty,time,command']);
+  for (const args of [['-A', '-E'], ['eww'], ['-wEw', '-A'], ['axe'], ['-o', 'pid=', '-E', '-p', '5']]) assert.ok(!psArgv(args, run, { env: false }).some((x) => /^-[^o]*E/.test(x) && x !== '-o'), args.join(' '));
   for (const bad of [null, 'x', [1], ['a\0b'], Array(65).fill('-A'), ['x'.repeat(4097)]]) assert.throws(() => psArgv(bad), /ps: bad arguments/);
   const st = (d) => `Sun Dec ${d} 14:42:01 2026`;
   const head = ' '.repeat(31);
@@ -236,6 +251,7 @@ test('E3: the run\'s ps flags and the filter that keeps only the run\'s own line
   const f = psFilter(out, keep);
   assert.equal(f.out, '  PID COMMAND\n  101 /bin/sh run.sh A=1\n  303 vis \\012 202 x\n');
   assert.deepEqual([f.dropped, f.kept], [1, 2], '202 is another process now (another start): dropped');
+  assert.deepEqual([f.head, f.rows], ['  PID COMMAND', [[101, '  101 /bin/sh run.sh A=1'], [303, '  303 vis \\012 202 x']]], 'the header and each kept line by pid (G1 merges two lists)');
   assert.ok(!psFilter(out, new Map()).out.includes('secret'));
   // a line not in the two columns' shape goes (a thread line, another width, no start)
   assert.equal(psFilter(`  101 ${st(27)} a\n      b\n1010 ${st(27)} c\n  102 d\n`, new Map([[101, st(27)], [1010, st(27)], [102, st(27)]])).out, 'a\n');
@@ -877,5 +893,108 @@ test('E5: an owner-test log is for QAQC of the project and the owner; list and s
   } finally {
     await stop(eng);
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 1.6.2 G4 (F179): jo owner-test run keeps its 15 s budget. Three stand-in engines take the run, then stop answering
+// show: 503 after 1.95 s, a connection that is taken and never answered, the port refused. 3 of each at once. From the
+// start of the first show call that got no answer (the stand-in's arrival, or for the refused port its answer to the
+// run), the last call starts before 15.0 s, the stopped line comes at 15.0 to 16.0 s, exit 125.
+test('G4: jo stops retrying 15 s after the engine first did not answer; the stopped line within 16 s, exit 125', { timeout: 120_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-g4-'));
+  const script = path.join(dir, 'gate.sh');
+  fs.writeFileSync(script, 'true\n');
+  const standIn = (mode) => new Promise((ok) => {
+    const shows = [];
+    const socks = new Set();
+    let runAt = null;
+    const srv = http.createServer((req, res) => {
+      let b = '';
+      req.on('data', (d) => { b += d; });
+      req.on('end', () => {
+        let name = null;
+        try { name = JSON.parse(b).name; } catch {}
+        if (name === 'ownerTest.run') {
+          runAt = Date.now();
+          res.writeHead(200, { 'content-type': 'application/json', connection: 'close' });
+          res.end(JSON.stringify({ result: { id: 'OT3', state: 'running' } }), () => { if (mode === 'refused') { srv.close(); for (const s of socks) s.destroy(); } });
+          return;
+        }
+        shows.push(Date.now());
+        if (mode === '503') setTimeout(() => { res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"error":"busy"}'); }, 1950);
+        // 'hang': taken, never answered
+      });
+    });
+    srv.on('connection', (s) => { socks.add(s); s.on('close', () => socks.delete(s)); });
+    srv.listen(0, '127.0.0.1', () => ok({ port: srv.address().port, shows, runAt: () => runAt, close: () => { for (const s of socks) s.destroy(); srv.close(); } }));
+  });
+  const one = async (mode) => {
+    const st = await standIn(mode);
+    try {
+      const r = await new Promise((ok) => {
+        const c = spawn(process.execPath, [JO, 'owner-test', 'run', script], { env: cleanEnv({ ORCH_HOME: dir, JO_URL: `http://127.0.0.1:${st.port}/p/proja`, JO_TOKEN: 'tok-g4' }) });
+        let out = '', err = '', lineAt = null;
+        c.stdout.on('data', (d) => { out += d; if (lineAt == null && out.includes('stopped: orch stopped.')) lineAt = Date.now(); });
+        c.stderr.on('data', (d) => { err += d; });
+        c.on('exit', (status) => ok({ status, out, err, lineAt }));
+      });
+      const base = mode === 'refused' ? st.runAt() : st.shows[0];
+      return { mode, ...r, base, line: r.lineAt - base, last: st.shows.length ? st.shows.at(-1) - base : 0, calls: st.shows.length };
+    } finally { st.close(); }
+  };
+  try {
+    const all = await Promise.all(['503', 'hang', 'refused'].flatMap((m) => [m, m, m]).map(one));
+    console.log(`G4: ${all.map((x) => `${x.mode} line ${x.line} ms, last call ${x.last} ms, ${x.calls} calls, exit ${x.status}`).join('; ')}`);
+    for (const x of all) {
+      assert.equal(x.status, 125, `${x.mode}: ${x.out}${x.err}`);
+      assert.equal(x.out, 'OT3 stopped: orch stopped.\n', x.mode);
+      assert.ok(!/jo up|not answering/.test(x.err), x.err);
+      assert.ok(x.base != null && x.last < 15_000, `${x.mode}: the last call started at ${x.last} ms`);
+      assert.ok(x.line >= 15_000 && x.line <= 16_000, `${x.mode}: the stopped line at ${x.line} ms`);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// 1.6.2 G5 (F180): starts made to fail (JO_OWNER_TEST_FAIL, tests only) at mkfifo, at the ps service and at the
+// profile build, 20 each on its own scratch engine: the engine's open descriptors (lsof -p) the same before and after,
+// every run could-not-start with one engine.log line naming the step, the engine still answers jo owner-test list.
+test('G5: a start that fails at mkfifo, ps or profile leaves no descriptor open in the engine', { timeout: 900_000, skip: RUN_SKIP }, async (t) => {
+  const fds = (pid) => spawnSync('/usr/sbin/lsof', ['-nP', '-p', String(pid), '-Ff'], { encoding: 'utf8', timeout: 30_000, maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n').filter((l) => /^f\d+$/.test(l)).length;
+  // the engine's own looks (ps, lsof) open pipes for a moment: the lowest of a few samples is its steady count
+  const steady = async (pid) => { let n = Infinity; for (let i = 0; i < 6; i++) { n = Math.min(n, fds(pid)); await sleep(250); } return n; };
+  const n = Number(process.env.OT_G5_STARTS) || 20;
+  for (const at of ['mkfifo', 'ps', 'profile']) {
+    await t.test(at, async () => {
+      const { dir, home, tok } = smallScratch();
+      writeConfig(home, 'on');
+      const { eng, port } = await engineOn(home, { JO_OWNER_TEST_FAIL: at });
+      const script = path.join(dir, 'ok.sh');
+      fs.writeFileSync(script, 'echo ok\n');
+      const P = `http://127.0.0.1:${port}/p/projb`;
+      try {
+        assert.equal(fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => l.endsWith(`owner-test starts fail at ${at} (JO_OWNER_TEST_FAIL)`)).length, 1);
+        const before = await steady(eng.pid);
+        for (let i = 0; i < n; i++) {
+          const r = await post$(P, 'ownerTest.run', { script }, { token: tok.projb.qa });
+          assert.equal(r.status, 200, JSON.stringify(r.body));
+          const x = await ended(port, 'projb', r.body.result.id);
+          assert.deepEqual([x.state, x.exit, x.why], ['failed', null, 'it could not start'], `${at} ${x.id}`);
+        }
+        const log = fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n');
+        for (let i = 1; i <= n; i++) assert.equal(log.filter((l) => l.includes(` owner test projb OT${i} could not start at ${at}: `)).length, 1, `${at} OT${i}: one line naming the step`);
+        // the runs leave tracking after 3 empty looks over 10 s; then nothing of them is open
+        let after = null;
+        for (const end = Date.now() + 60_000; Date.now() < end;) { after = await steady(eng.pid); if (after <= before) break; await sleep(1000); }
+        console.log(`G5 ${at}: ${n} starts failed; engine descriptors ${before} before, ${after} after`);
+        assert.equal(after, before, `${at}: descriptors before and after`);
+        const list = await joAt(home, port, 'projb', ['owner-test', 'list'], { token: tok.projb.qa });
+        assert.equal(list.status, 0, list.stderr);
+        assert.match(list.stdout, new RegExp(`^OT${n}  1\\.6\\.0  behaviour  ok\\.sh  failed`));
+        assert.equal(eng.exitCode, null, 'the engine is alive');
+      } finally {
+        await stop(eng);
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
   }
 });
