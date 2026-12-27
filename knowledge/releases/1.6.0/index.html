@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.6.0 Owner-test runner</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="runner.html">Runner</a><a href="safety.html">Safety</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>1.6.0 Owner-test runner</h1>
+  <p class="sub">QAQC runs its owner-only test scripts itself, at normal priority, in a closed run folder, instead of asking the owner in the room. The owner turns it on once in home Settings. Every project. Needs the owner's restart (lib/).</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.6.0 overview" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Why 1.6.0 exists, what one run does, what keeps it safe, and what the owner does after the restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Group</th><th>What must be true</th><th>Rows</th><th>Page</th><th>Weight</th></tr></thead>
+    <tbody>
+      <tr><td>R Runner</td><td><code>jo owner-test run &lt;script&gt;</code>: a QAQC agent of a release in qaqc runs one test script on a clean git archive of the build commit, at normal priority, with its own ORCH_HOME, state dir and two free test ports. It gets the log and exit code back; the release thread gets one line. 2 runs at a time, 30 min (at most 60), log 5 MB, kept 7 days.</td><td>R1-R10</td><td><a href="runner.html">Runner</a></td><td>Gate</td></tr>
+      <tr><td>S Safety</td><td>A run reaches only loopback (never the engine's own ports), writes only inside its folder, reads none of the owner's data, cannot hand a process to another service, gets no token. To the live engine every process of a run is an agent; only test engines the run starts treat it as the owner. Only the owner turns the runner on.</td><td>S1-S10</td><td><a href="safety.html">Safety</a></td><td>Gate</td></tr>
+      <tr><td>P Page, B Briefs</td><td>Home Settings &gt; Owner-test runner: Off by default, a confirm dialog to turn on, the last 5 runs. The QAQC brief and skill use the runner first and ask the owner in the room only when it is off or refused.</td><td>P1-P5, B1-B3</td><td><a href="page-and-briefs.html">Page and briefs</a></td><td>Gate</td></tr>
+      <tr><td>C Carried</td><td>1.5.0 later L1 to L5: page rule texts, the G5 order race, the code fence in roles/qaqc.md, the A4 memory line, kinds in jo story facts.</td><td>C1-C5</td><td><a href="carried-and-ship.html">Carried and ship</a></td><td>Gate</td></tr>
+      <tr><td>T Build and ship</td><td>Tests with the stand-ins, version 1.6.0, docs, briefs that work on the old lib/ until the restart, the restart note.</td><td>T1, V1, DOC, W1, O1</td><td><a href="carried-and-ship.html">Carried and ship</a></td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner (C175, 2026-12-27)</h2>
+  <pre>A built-in runner for QAQC's owner-only tests, so QAQC no longer hands scripts to the owner.
+Today every agent runs at nice 11 (the agent mark), so tests of owner-only rules skip there,
+and QAQC writes a gate script and asks the owner in the room to run it at normal priority
+(K12-K15, K17, K18 since 26 Dec: agent-origin test, the 1.3.3 gate, c3b.sh, cmp.sh, the 1.4.0
+normal-priority and security gates). A suggestion to weigh: the owner approves the runner once;
+it runs only QAQC test scripts kept in isolated folders with their own test ports, never the
+live engine, ~/.orch, real project data, accounts or publishing; it gives the log back to the
+asking agent; and agents still cannot act as the owner through it (the agent mark stays the
+rule everywhere else). Say who may run it, document it, add tests. You choose the release;
+do not move 1.4.0 or C95.</pre>
+  <p class="note">The shape (QAQC only, release in qaqc, a clean archive of the build commit, own ORCH_HOME and ports, loopback only, Off by default in home Settings, 2 runs, 30 min up to 60, 5 MB, 7 days) was set from C175 when the roadmap was planned (A417) and is recorded in knowledge/known-gaps.html. 1.4.0 waited about 4.5 h for two owner terminal runs (C179): this release removes that wait from 1.7.0 on.</p>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead><tr><th>Detail</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Command form</td><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code>, plus <code>jo owner-test list</code> and <code>jo owner-test log &lt;OTn&gt; [--tail N]</code>. Run ids OT1, OT2, ... per project.</td></tr>
+      <tr><td>Whose release</td><td>Always the asking QAQC agent's own release; there is no --release flag.</td></tr>
+      <tr><td>Script kinds</td><td>.sh runs with /bin/sh, .mjs and .js with the node the engine runs. Up to 1 MB; up to 10 --with files, 20 MB together.</td></tr>
+      <tr><td>A third run</td><td>Waits in one orch-wide queue (first in, first out, at most 10 waiting); queued time does not count toward its limit.</td></tr>
+      <tr><td>What jo prints</td><td>The last 200 lines of the log, then one result line; it exits with the script's exit code (124 timed out, 125 stopped). The whole log: jo owner-test log.</td></tr>
+      <tr><td>Log over 5 MB</td><td>The run goes on; output after 5 MB is dropped and the log ends with one marked line.</td></tr>
+      <tr><td>Where runs live</td><td>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/, deleted 7 days after the run ended; the record stays in the project state.</td></tr>
+      <tr><td>Setting</td><td>A 19th orch-wide key ownerTests, on or off, default off. Turning it on needs the owner rule (page or their own terminal), like dropping a release.</td></tr>
+      <tr><td>Confinement</td><td>macOS first: where the engine cannot confine a run, the command is refused, never run unconfined.</td></tr>
+      <tr><td>Test knob</td><td>JO_OWNER_TEST_CONFINE=off (environment, tests only, read at engine start) lifts the network, file and hand-off confinement so the owner-check layer can be tested; never the owner check itself.</td></tr>
+      <tr><td>1.5.0 L6 to L9</td><td>Duplicates of L2 to L5: not rows, dropped.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Expectations</h2>
+  <table>
+    <thead><tr><th>Expectation</th><th>How to check</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>A QAQC agent of a release in qaqc, with the runner on, runs a script and gets its log and exit code</td><td>Scratch engine, fake-claude QAQC, real token over HTTP and jo: R1, R5</td><td>Gate</td></tr>
+      <tr><td>Every refusal of R2, in order, with its exact text; nothing stored, no run folder</td><td>One case per refusal (R2 table)</td><td>Gate</td></tr>
+      <tr><td>The run sees only the build commit, its inputs and its own homes</td><td>Script prints its folder, env and git state (R3)</td><td>Gate</td></tr>
+      <tr><td>Time limit, log cap, 2 at a time, queue of 10</td><td>R4 cases with short stand-in scripts</td><td>Gate</td></tr>
+      <tr><td>One thread line per started run, every end state</td><td>R6 texts, read from the release thread</td><td>Gate</td></tr>
+      <tr><td>Every S1-S10 case of the safety table</td><td>test/owner-test-confine.test.mjs at normal priority</td><td>Gate</td></tr>
+      <tr><td>The 11 agent-mark cases of npm test pass inside a run (not skipped)</td><td>npm test of the build through the runner (S5)</td><td>Gate</td></tr>
+      <tr><td>Home Settings section, dialog, last runs, every state</td><td>test/page-owner-test.test.mjs (P1-P5)</td><td>Gate</td></tr>
+      <tr><td>C1-C5 carried fixes</td><td>C rows</td><td>Gate</td></tr>
+      <tr><td>Run starts within 15 s of the command when a place is free (orch-size repository)</td><td>Time from command to "OTn started"</td><td>Target</td></tr>
+      <tr><td>jo returns within 5 s after the run ends; a stop ends every process within 10 s</td><td>R5, R9 timings printed</td><td>Target (the 10 s stop is a gate: no process may be left)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Inner interfaces</h2>
+  <table>
+    <thead><tr><th>Interface</th><th>Shape</th><th>Written by</th><th>Read by</th></tr></thead>
+    <tbody>
+      <tr><td>Setting ownerTests</td><td>"on" | "off", default "off", in ORCH_HOME/config.json</td><td>lib/settings.mjs (settings.set)</td><td>the runner, web/settings.js, jo settings</td></tr>
+      <tr><td>API ownerTest.run</td><td>/p/&lt;id&gt;/api/cmd { cmd: "ownerTest.run", script, with: [paths], timeoutMin } -&gt; { id, state }; the jo command then waits on ownerTest.show</td><td>lib/commands.mjs (new runner module, suggested lib/ownertest.mjs)</td><td>bin/jo.mjs</td></tr>
+      <tr><td>API ownerTest.show, .list, .log</td><td>{ id } -&gt; the record; list -&gt; newest first, up to 20; log { id, tail } -&gt; text</td><td>lib/commands.mjs</td><td>bin/jo.mjs</td></tr>
+      <tr><td>Record state.ownerTests[]</td><td>{ id, release, agent, aspect, script, with, build, timeoutMin, state, exit, queuedAt, startedAt, endedAt, logBytes, logCut, why, deletedAt } (R10)</td><td>the runner, only through the engine</td><td>jo show, the page</td></tr>
+      <tr><td>/api/state (home) ownerTestRunner, ownerTestRuns</td><td>ownerTestRunner: true on the 1.6.0 lib/; ownerTestRuns: the last 5 runs over every project, newest first</td><td>lib/server.mjs, lib/home.mjs</td><td>web/settings.js (P1-P4)</td></tr>
+      <tr><td>Run folder</td><td>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/ with build/, input/, home/, tmp/, orch-home/, state/, log.txt, result.json</td><td>the runner</td><td>the script (env names in R3), jo owner-test log</td></tr>
+      <tr><td>Owner check</td><td>originOf in lib/server.mjs: any process of a run, at any depth, is an agent</td><td>the runner records each run it starts</td><td>every owner rule of the live engine</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Out of 1.6.0</h2>
+  <ul>
+    <li>A Run button for the owner on the page, or runs by any agent other than QAQC (developers, product owner, R&amp;D, Main agent, Setup Agent, main orch).</li>
+    <li>Network beyond loopback: a project whose tests install packages from the network cannot run them in the runner.</li>
+    <li>Confinement on Linux or Windows: refused there (S9).</li>
+    <li>Anything that touches the live engine, ~/.orch outside the run folder, real projects, accounts, publishing or deploys.</li>
+    <li>1.6.0's own QAQC: it is graded by the old lib/ (before the restart), so QAQC asks the owner in the room for the normal-priority gate one last time (W1).</li>
+    <li>The 1.5.0 QAQC card that may count F164 to F168 (stored without kind before the restart): known gap, not a 1.6.0 row.</li>
+    <li>1.7.0 (owner C105): QAQC modes and the status file.</li>
+    <li>Known flaky load tests (setup-from N4-N6, the 1 s sender lookup approve, frame-limit F1, settings-routing:65 in agent sessions) are not 1.6.0 failures unless one fails alone 3 of 3.</li>
+  </ul>
+</main>
+</body>
+</html>

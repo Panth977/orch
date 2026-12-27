@@ -1266,7 +1266,7 @@ function flowGuide() {
     ['developer', 'Build', 'every unblocked task at once, with tests'],
     ['lead', 'Commit', 'the release\'s paths only; QAQC reviews that commit'],
     ['qaqc', 'QAQC', 'one agent per aspect; every failure with where and proof'],
-    ['developer', 'Lessons', 'after every QAQC report: root cause, a rule in the developer memory'],
+    ['developer', 'Lessons', 'after a QAQC report with a real failure (broken, data or security), or a real owner bug.'],
     ['product-owner', 'Product Knowledge', 'brought up to date with what was built'],
     ['lead', 'Tag and ship', 'v5.N.M, then pushed; failures open patch 5.N.(M+1) instead'],
   ];
@@ -1658,6 +1658,7 @@ document.addEventListener('click', (e) => {
   if (k === 'cancel') { if (!ui.dlg?.busy) dlgClose(); return; }
   if (k === 'drop') return dropSend();
   if (k === 'major') return majorSend();
+  if (typeof ui.dlg?.onAct === 'function') return ui.dlg.onAct(k); // a dialog another file opened (web/settings.js)
 });
 // Another view (a link, Back) closes the dialog: it belongs to the view that opened it. A request already sent keeps
 // going (ui.inflight holds a second one back) and its answer shows as a toast.
@@ -1904,7 +1905,7 @@ function deployView(r) {
 function qaqcView(r) {
   return `<div class="page">${crumbs(['Releases', '#/'], [esc(r.id), href('r', r.id)], ['QAQC'])}
     <h2 class="tight">QAQC <span class="faint">${esc(r.id)}</span></h2>
-    <p class="muted">Planned by the task manager; one QAQC agent per aspect, each writes its own document. A fail or a major failure opens a patch.</p>
+    <p class="muted">Planned by the task manager; one QAQC agent per aspect, each writes its own document. Only a real failure (broken, data or security) fails an aspect and opens a patch; the rest goes to jo later.</p>
     ${r.qaqcPlan?.length ? aspectGrid(r) : '<div class="empty small">No QAQC plan yet.</div>'}</div>`;
 }
 
@@ -3408,8 +3409,10 @@ function settingsView() {
 }
 // The service worker's messages (usage, save everything, clear media) are asked by web/settings.js alone: app.js's
 // own swAsk read a progress shape web/sw.js never sent, and nothing called it (removed in 1.1.0, S9).
+// dlgOpen, dlgClose and toast: home Settings > Owner-test runner asks in the shared dialog (1.6.0 P2); its buttons
+// other than Cancel reach the opener's onAct.
 function ctx() {
-  return { data, cmd, homeCall, offline: !!ui.offline, voiceSection: ttsBody, put, schedule, route: ui.route };
+  return { data, cmd, homeCall, offline: !!ui.offline, voiceSection: ttsBody, put, schedule, route: ui.route, toast, dlgOpen, dlgClose };
 }
 /** After every render: the settings page binds to what it drew; the banner and the Install button go in their places. */
 function mounts() {

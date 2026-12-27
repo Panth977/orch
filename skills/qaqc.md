@@ -40,6 +40,26 @@ jo qaqc verdict --verdict fail --summary "1 real failure, 1 to jo later" --doc <
 ]
 ```
 
+## Recipe: Owner test
+
+A check that needs normal priority (tokenless owner cases, the agent-mark tests, the whole-suite gate) goes through
+the owner-test runner first (roles/qaqc.md "Owner-only tests"):
+
+1. Write one script (`.sh`, `.mjs` or `.js`, up to 1 MB) in your temp folder, and any helper files beside it.
+   The script runs in build/ (no .git), uses JO_PORT and JO_HTTPS_PORT for its engines, TMPDIR for scratch.
+2. Run it in the background and wait:
+
+```
+(jo owner-test run /tmp/<agent>/gate.sh --with /tmp/<agent>/cmp.sh; echo "exit $?") > /tmp/<agent>/ot.log 2>&1 &
+jo wait --log /tmp/<agent>/ot.log --until '^exit'
+```
+
+3. jo prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125
+   stopped). The whole log: `jo owner-test log OT3`; your runs: `jo owner-test list`.
+4. Cite the run id (OT3) in the finding's where; the result counts as proof like a run in the owner's terminal.
+5. Refused (the runner is off, unknown command on an older engine, not confined, nice): ask the owner in the room
+   as before, one script, one talk (attach the script).
+
 ## Screenshots show no real name
 
 Screenshots go into the repository and out with the release, so they show placeholders only (orch 1.0.1 F37: 69

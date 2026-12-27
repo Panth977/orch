@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runner</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="runner.html" class="on">Runner</a><a href="safety.html">Safety</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Runner</h1>
+  <p class="sub">1.6.0 Owner-test runner · R1-R10: the command, who may run it, the run folder, limits, states, lines and records.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Runner" src="assets/runner.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">One run from the command to the thread line: refusals, the run folder, the limits and what QAQC gets back.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>jo owner-test run &lt;script&gt; runs one script for a QAQC agent of a release in qaqc.</td></tr>
+      <tr><td>R2</td><td>Every other case is refused in a fixed order with an exact text; nothing is stored.</td></tr>
+      <tr><td>R3</td><td>The run folder holds a clean git archive of the build commit, the inputs and its own homes; the environment is a fixed list.</td></tr>
+      <tr><td>R4</td><td>Limits: 30 min (1 to 60), log 5 MB, 2 running orch-wide, 10 waiting.</td></tr>
+      <tr><td>R5</td><td>States and what jo prints and exits with.</td></tr>
+      <tr><td>R6</td><td>One release thread line per started run.</td></tr>
+      <tr><td>R7</td><td>jo owner-test list and log.</td></tr>
+      <tr><td>R8</td><td>Run folders are deleted 7 days after the run ended.</td></tr>
+      <tr><td>R9</td><td>A run stops when its release leaves QAQC or orch stops; no process is left.</td></tr>
+      <tr><td>R10</td><td>The stored record and jo show.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>R1 The command</h2>
+  <pre>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]
+jo owner-test list
+jo owner-test log &lt;OTn&gt; [--tail N]</pre>
+  <ul>
+    <li>A project command (a project agent's token, /p/&lt;id&gt;/api/cmd). The release is always the asking QAQC agent's own release.</li>
+    <li>The script: .sh runs with /bin/sh, .mjs and .js with the node binary the engine itself runs. Its working folder is build/ (the archive).</li>
+    <li>--with copies up to 10 helper files into input/ (same names; a second file with the same name is refused).</li>
+    <li>--timeout: whole minutes 1 to 60, default 30. --flag=value works as --flag value (1.4.0 rule).</li>
+    <li>The command waits for the run to end. A QAQC agent runs it in the background with a log and <code>jo wait</code> (B2). If the jo process ends first, the run goes on and its result stays readable with jo owner-test log.</li>
+  </ul>
+
+  <h2>R2 Refusals, in this order</h2>
+  <p>The first one that applies answers; exit 1 / API 400; nothing stored, no run id used, no folder made, no thread line.</p>
+  <table>
+    <thead><tr><th>#</th><th>Case</th><th>Text</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Home scope (root URL)</td><td>jo owner-test is a project command.</td></tr>
+      <tr><td>2</td><td>Any sender that is not a QAQC agent: the owner, developers, task manager, product owner, R&amp;D, Main agent, Setup Agent, main orch, no token</td><td>Only a QAQC agent can run an owner test.</td></tr>
+      <tr><td>3</td><td>Setting ownerTests is off</td><td>The owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings &gt; Owner-test runner.</td></tr>
+      <tr><td>4</td><td>The agent's release was dropped</td><td>1.6.0 was dropped.</td></tr>
+      <tr><td>5</td><td>The release is not in qaqc</td><td>1.6.0 is in build: owner tests run only while the release is in QAQC.</td></tr>
+      <tr><td>6</td><td>No build commit recorded</td><td>1.6.0 has no build commit to test.</td></tr>
+      <tr><td>7</td><td>The engine runs at nice 10 or more (agent mark off)</td><td>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</td></tr>
+      <tr><td>8</td><td>The engine cannot confine a run on this machine (S9)</td><td>Owner tests cannot run here: orch cannot confine a run on this machine (needs macOS).</td></tr>
+      <tr><td>9</td><td>No script given</td><td>jo owner-test run needs a script: jo owner-test run &lt;file&gt;</td></tr>
+      <tr><td>10</td><td>Script or --with file missing</td><td>No file &lt;path&gt;.</td></tr>
+      <tr><td>11</td><td>Script kind</td><td>An owner-test script ends in .sh, .mjs or .js.</td></tr>
+      <tr><td>12</td><td>Script over 1 MB</td><td>&lt;name&gt; is over 1 MB.</td></tr>
+      <tr><td>13</td><td>More than 10 --with files / over 20 MB together / two with one name</td><td>At most 10 --with files. / The --with files are over 20 MB together. / Two --with files are named &lt;name&gt;.</td></tr>
+      <tr><td>14</td><td>A file outside the agent's repository and the temp folder (the jo attach roots), a hard link, a link out, or a file holding an orch token</td><td>&lt;path&gt; is outside your repository and the temp folder. / &lt;path&gt; is a hard link; copy it instead. / &lt;path&gt; holds an orch token; it is not copied.</td></tr>
+      <tr><td>15</td><td>--timeout not a whole number 1 to 60</td><td>--timeout is whole minutes from 1 to 60.</td></tr>
+      <tr><td>16</td><td>10 runs already waiting orch-wide</td><td>10 owner-test runs are waiting; try again later.</td></tr>
+    </tbody>
+  </table>
+  <p>Checks 9 to 15 read only the named files and run before any git call. Check: one case per row, each sender kind of row 2 with its real token over HTTP, on /p/&lt;id&gt; and the root URL.</p>
+
+  <h2>R3 The run folder and environment</h2>
+  <pre>ORCH_HOME/owner-tests/&lt;project&gt;/OT3/
+  build/       git archive of the build commit (tracked files only, no .git)
+  input/       the script and every --with file
+  home/        HOME of the run
+  tmp/         TMPDIR of the run
+  orch-home/   ORCH_HOME of the run
+  state/       JO_STATE_DIR of the run
+  log.txt      stdout and stderr together, in order
+  result.json  { id, state, exit, ms, logBytes, logCut }</pre>
+  <table>
+    <thead><tr><th>Variable</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>PATH</td><td>/usr/bin:/bin:/usr/sbin:/sbin and the folder of the engine's node</td></tr>
+      <tr><td>HOME, TMPDIR, ORCH_HOME, JO_STATE_DIR</td><td>home/, tmp/, orch-home/, state/ of the run</td></tr>
+      <tr><td>JO_PORT, JO_HTTPS_PORT</td><td>Two free loopback ports, never the live engine's own two, never ports another running run holds</td></tr>
+      <tr><td>OT_ID, OT_BUILD, OT_INPUT</td><td>OT3, the build commit (short), the input/ path</td></tr>
+      <tr><td>LANG</td><td>en_US.UTF-8</td></tr>
+    </tbody>
+  </table>
+  <p>No other variable: no JO_TOKEN, JO_URL or other JO_*, no ANTHROPIC_* or CLAUDE_*, no SSH_AUTH_SOCK. The process starts at the engine's own priority (nice 0 at the owner's normal start), not at nice 11. Check: a script that prints <code>env</code>, <code>pwd</code>, <code>nice</code> and <code>git -C build rev-parse HEAD</code> shows exactly the names above, build/, the engine's nice, and no repository (build/ has no .git); <code>ls build</code> equals <code>git ls-tree -r --name-only &lt;build&gt;</code>; a file left uncommitted in the working tree is not in build/.</p>
+
+  <h2>R4 Limits</h2>
+  <table>
+    <thead><tr><th>Limit</th><th>Value</th><th>Counts</th><th>Over it</th></tr></thead>
+    <tbody>
+      <tr><td>Time</td><td>30 min, --timeout 1 to 60</td><td>From "started", not while queued</td><td>Every process of the run is ended (TERM, then KILL after 5 s); state timed-out, exit 124</td></tr>
+      <tr><td>Log</td><td>5 MB (5,242,880 bytes)</td><td>Bytes written to log.txt</td><td>The run goes on; more output is dropped; the log ends with the line <code>[orch: log cut at 5 MB; the run went on]</code>; logCut true</td></tr>
+      <tr><td>Running</td><td>2 at a time, orch-wide (every project)</td><td>States running</td><td>A third waits in the queue, first in first out</td></tr>
+      <tr><td>Waiting</td><td>10 orch-wide</td><td>States queued</td><td>Refusal 16</td></tr>
+      <tr><td>Script, inputs</td><td>1 MB; 10 files, 20 MB</td><td>File sizes when copied</td><td>Refusals 12, 13</td></tr>
+      <tr><td>Kept</td><td>7 days</td><td>From endedAt</td><td>R8</td></tr>
+    </tbody>
+  </table>
+  <p>Check: <code>sleep 120</code> with --timeout 1 ends timed-out at 60 s (plus up to 10 s) and leaves no process (ps by the run's command line, 5 s later); a script printing 6 MB ends with the cut line and logBytes at most 5 MB plus that line; three runs at once: the third prints queued and starts when one ends.</p>
+
+  <h2>R5 States and what jo prints</h2>
+  <table>
+    <thead><tr><th>State</th><th>jo prints (after the last 200 log lines)</th><th>Exit</th></tr></thead>
+    <tbody>
+      <tr><td>queued</td><td>First line: OT3 queued: 2 owner-test runs are running (OT1 Alpha, OT2 orch). It starts when one ends.</td><td>-</td></tr>
+      <tr><td>running</td><td>First line: OT3 started: gate.sh on 1.6.0 build 6779dec, limit 30 min.</td><td>-</td></tr>
+      <tr><td>passed</td><td>OT3 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3</td><td>0</td></tr>
+      <tr><td>failed</td><td>OT3 failed: exit 1 in 2 min 3 s. Full log: jo owner-test log OT3</td><td>the script's</td></tr>
+      <tr><td>timed-out</td><td>OT3 timed out after 30 min and was stopped. Full log: jo owner-test log OT3</td><td>124</td></tr>
+      <tr><td>stopped</td><td>OT3 stopped: 1.6.0 left QAQC. / OT3 stopped: orch stopped.</td><td>125</td></tr>
+    </tbody>
+  </table>
+  <p>Durations read "N min S s" (under a minute "S s"). jo returns within 5 s of the end (target).</p>
+
+  <h2>R6 The release thread line</h2>
+  <p>One line per run that started (never for a refusal or a queued run that was stopped before it started), posted by orch when the run ends:</p>
+  <pre>Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s.
+Owner test OT3 by QAQC security (A441): gate.sh on build 6779dec failed, exit 1 in 2 min 3 s.
+Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec timed out after 30 min.
+Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec stopped (1.6.0 left QAQC).</pre>
+  <p>The line names no path and no log content. A line after an engine stop is posted at the next start, once.</p>
+
+  <h2>R7 list and log</h2>
+  <ul>
+    <li><code>jo owner-test list</code>: every agent of the project and the owner; newest first, up to 20: <code>OT3  1.6.0  behaviour  gate.sh  passed  exit 0  4 min 12 s  18:04</code>; none: <code>No owner-test runs yet.</code></li>
+    <li><code>jo owner-test log OT3 [--tail N]</code>: QAQC agents of the project and the owner. Prints log.txt (or its last N lines, N 1 to 100000). Unknown id: <code>No owner-test run OT9.</code> Deleted: <code>OT3's log was deleted on 03 Jan (kept 7 days).</code> Still running: the log so far.</li>
+  </ul>
+
+  <h2>R8 Kept 7 days</h2>
+  <p>The engine deletes a run folder 7 days after its endedAt, checked at start and then at most once an hour; it sets deletedAt and keeps the record. A queued or running run is never deleted. Check: a record with endedAt 8 days ago and its folder: after an engine start the folder is gone, the record has deletedAt, log gives the deleted text.</p>
+
+  <h2>R9 When a run stops</h2>
+  <table>
+    <thead><tr><th>Event</th><th>Queued runs of it</th><th>Running runs of it</th></tr></thead>
+    <tbody>
+      <tr><td>Release leaves qaqc (deploy, knowledge, achieved, a patch opened) or is dropped</td><td>stopped, why "1.6.0 left QAQC", no thread line</td><td>stopped, every process ended within 10 s, thread line</td></tr>
+      <tr><td>The asking agent ends</td><td>stay queued and run</td><td>run on to the end</td></tr>
+      <tr><td>The runner is turned off</td><td>stay queued and start only once it is on again (the release leaving QAQC still stops them)</td><td>run on to the end</td></tr>
+      <tr><td>orch stops or restarts</td><td>stopped, why "orch stopped"</td><td>stopped, every process ended before the engine exits, why "orch stopped"; nothing resumes at start</td></tr>
+    </tbody>
+  </table>
+  <p>"Ended" means no process with the run's pid or command line, at any depth (a background child, a new session, a child whose parent exited), 5 s later. Check each event with a script that starts <code>sleep 600 &amp;</code>, <code>setsid sleep 600</code> and <code>nohup sleep 600 &amp;</code>.</p>
+
+  <h2>R10 The record</h2>
+  <pre>state.ownerTests[] = { id: "OT3", release: "1.6.0", agent: "A440", aspect: "behaviour",
+  script: "gate.sh", with: ["c3b.sh"], build: "6779dec", timeoutMin: 30,
+  state: "queued|running|passed|failed|timed-out|stopped", exit: 0|null,
+  queuedAt, startedAt, endedAt, logBytes, logCut: false, why: null, deletedAt: null }</pre>
+  <p>Only the engine writes it. <code>jo show &lt;v&gt;</code> gets one line when the release has runs: <code>Owner tests: OT3 passed, OT4 failed (exit 1), OT5 running</code>. Ids count per project from OT1 and are never reused.</p>
+</main>
+</body>
+</html>

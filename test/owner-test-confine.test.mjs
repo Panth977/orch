@@ -1,0 +1,373 @@
+// The safety walls of an owner-test run (1.6.0 S1-S10, lib/ownertest.mjs) on a scratch engine, macOS only.
+//   Wall 1, confinement (S1-S3, S7): one script tries every way out (network, files, hand-off) and prints one line per
+//   try; the test reads them from its log and checks the files and processes it tried to make are not there.
+//   Wall 2, the owner check (S4): with confinement lifted by the knob (S10), the run sends tokenless owner decisions to
+//   the scratch engine from every kind of process (the script itself, a background subshell, a child whose parent
+//   exited, setsid, env -i, curl, perl) and while the run has ended but a child lives; each is refused as an agent's.
+//   S5: the script starts its own engine and is the owner there. S6: who may turn the runner on. S8: nice 11 refuses.
+//   S9: no confinement tool, refused, nothing starts.
+// The engine checks the agent mark (refusal 7) before anything that runs, so inside an agent session (nice 11 or more)
+// only S8 runs here and the rest skip with that reason; QAQC grades the file at normal priority (W1).
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createProject } from '../lib/projects.mjs';
+import { markOff } from '../lib/runner.mjs';
+import { makeRelease, openStore } from '../lib/store.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.join(HERE, '..');
+const JO = path.join(ROOT_DIR, 'bin/jo.mjs');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MACOS = process.platform === 'darwin';
+const MARK_OFF = markOff();
+const NOT_MAC = MACOS ? false : 'macOS only: orch confines a run with sandbox-exec (S9)';
+// Inside an owner-test run (orch's own npm test run by QAQC) a sandbox cannot start another: every run here is refusal 8.
+const NESTED = MACOS && spawnSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true']).status !== 0;
+const SKIP = NOT_MAC || (NESTED && 'this test already runs inside a sandbox (an owner-test run): macOS cannot confine a run inside it') || (MARK_OFF ? `the agent mark is off here (nice ${os.getPriority()}): the engine answers refusal 7 before any run; graded at normal priority` : false);
+const TAG = `${process.pid}${Math.floor(Math.random() * 1000)}`;
+const freePort = async () => { for (;;) { const p = await new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); }); if (p >= 50_000) return p; } };
+const request = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => {
+  const r = http.request(url, { method, headers, agent: false }, (res) => { const b = []; res.on('data', (d) => b.push(d)); res.on('end', () => ok({ status: res.statusCode, text: Buffer.concat(b).toString('utf8') })); res.on('error', bad); });
+  r.on('error', bad);
+  r.end(body);
+});
+const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP', 'JO_OWNER_TEST_CONFINE', 'JO_OWNER_TEST_SANDBOX'];
+const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
+const alive = (needle) => spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n').filter((l) => l.includes(needle) && !l.includes('ps -axo'));
+
+const TOK = { qa: 'tok-confine-qaqc-1', dev: 'tok-confine-dev-2', rnd: 'tok-confine-rnd-3', setup: 'tok-confine-setup-4', main: 'tok-confine-main-5' };
+const ONLY_DECIDE = 'Only the owner can decide an R&D message, on the page.';
+const ONLY_DROP = 'Only the owner can drop a release, on the page or from their own terminal.';
+const ONLY_OT = 'Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.';
+
+/** A scratch home: project proja (Alpha) whose repository holds orch's own lib/ and bin/ (for S5), 1.6.0 in QAQC with
+ *  its build commit, 1.7.0 queued (a drop target), RM1 waiting (a decision target), and real tokens. */
+function scratch(ownerTests = 'off') {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-confine-')));
+  const home = path.join(dir, 'home');
+  const repo = path.join(dir, 'repos', 'proja');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(repo, { recursive: true });
+  for (const d of ['lib', 'bin', 'roles', 'skills', 'templates', 'demo']) fs.cpSync(path.join(ROOT_DIR, d), path.join(repo, d), { recursive: true });
+  fs.copyFileSync(path.join(ROOT_DIR, 'package.json'), path.join(repo, 'package.json'));
+  fs.writeFileSync(path.join(repo, 'README.md'), `Alpha secret ${TAG}\n`);
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', env: cleanEnv({ GIT_CONFIG_NOSYSTEM: '1' }) }).trim();
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'build');
+  const sha = git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, ownerTests }, null, 2) + '\n');
+  createProject(home, { id: 'proja', name: 'Alpha', repo, settings: { commit: false } });
+  const st = openStore(path.join(home, 'projects', 'proja', 'state'));
+  const s = st.state;
+  const now = new Date().toISOString();
+  s.setup = { done: true, at: now, by: 'owner', summary: null };
+  const rel = (id, stage, extra = {}) => { const r = { ...makeRelease({ id, title: `Release ${id}` }), stage, ...extra }; r.stages[stage] = { started_at: now, ended_at: null }; return r; };
+  s.releases.push(rel('1.6.0', 'qaqc', { git: { build: { status: 'done', sha } } }), rel('1.7.0', 'queued'));
+  s.agents.push({ id: 'A1', role: 'qaqc', job: 'qaqc', release: '1.6.0', aspect: 'security', status: 'done', token: TOK.qa, runs: 1 }, { id: 'A2', role: 'developer', job: 'build', release: '1.6.0', status: 'done', token: TOK.dev, runs: 1 });
+  s.seq.agent = 2;
+  const sess = (id, token, extra = {}) => ({ id, title: id, token, created_at: now, updated_at: now, session_id: `00000000-0000-4000-8000-00000000000${id.slice(1)}`, started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [], ...extra });
+  s.rnd.sessions.push(sess('R1', TOK.rnd), sess('R2', TOK.setup, { role: 'setup' }));
+  s.rnd.seq.session = 2;
+  s.leadMessages = [{ id: 'RM1', thread: 'R1', agent: 'R1', to: 'proja', toName: 'Alpha', kind: 'feature', text: 'x', files: [], status: 'waiting', at: now, decidedAt: null, reason: null, edited: false, original: null, deliveredAs: null }];
+  s.seq.leadMessage = 1;
+  st.save();
+  const hst = openStore(path.join(home, 'home'));
+  hst.state.rnd.sessions.push(sess('R1', TOK.main));
+  hst.save();
+  return { dir, home, repo, sha };
+}
+async function engineOn(home, extra = {}, { nice = 0 } = {}) {
+  for (let i = 0; i < 6; i++) {
+    const port = await freePort();
+    const httpsPort = await freePort();
+    const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: String(httpsPort), JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), FAKE_PLAN: path.join(home, 'no-plan.json'), JO_TICK_MS: '300', JO_BELL_CMD: '', JO_ORIGIN_MS: '60000', ...extra });
+    const eng = nice ? spawn('/usr/bin/nice', ['-n', String(nice), process.execPath, path.join(ROOT_DIR, 'lib/engine.mjs')], { env, stdio: 'ignore' }) : spawn(process.execPath, [path.join(ROOT_DIR, 'lib/engine.mjs')], { env, stdio: 'ignore' });
+    eng.done = new Promise((r) => eng.once('exit', r));
+    const end = Date.now() + 60_000;
+    while (eng.exitCode == null && Date.now() < end) {
+      try {
+        const log = fs.readFileSync(path.join(home, 'engine.log'), 'utf8');
+        if (log.includes(`serving http://0.0.0.0:${port}/`) && JSON.parse((await request(`http://127.0.0.1:${port}/api/state`)).text).state.engine.pid === eng.pid) return { eng, port, httpsPort };
+      } catch {}
+      await sleep(150);
+    }
+    eng.kill('SIGTERM');
+    await eng.done;
+  }
+  throw new Error('the scratch engine did not start');
+}
+async function stop(eng) { if (eng.exitCode == null && eng.signalCode == null) { eng.kill('SIGTERM'); await eng.done; } }
+const post = async (base, name, args, { token, main } = {}) => {
+  const r = await request(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) }, body: JSON.stringify({ name, args }) });
+  return { status: r.status, body: JSON.parse(r.text) };
+};
+/** One run through jo as the QAQC agent, async (the engine must keep answering): { status, stdout, id, log, dir }. */
+function runOwnerTest(home, port, script, withFiles = [], timeout = '5') {
+  return new Promise((ok) => {
+    const c = spawn(process.execPath, [JO, 'owner-test', 'run', script, ...withFiles.flatMap((f) => ['--with', f]), '--timeout', timeout], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: `http://127.0.0.1:${port}/p/proja`, JO_TOKEN: TOK.qa }) });
+    let out = '';
+    let err = '';
+    c.stdout.on('data', (d) => { out += d; });
+    c.stderr.on('data', (d) => { err += d; });
+    c.on('exit', (status) => {
+      const id = out.match(/^(OT\d+) /m)?.[1];
+      const dir = id && path.join(home, 'owner-tests', 'proja', id);
+      ok({ status, stdout: out, stderr: err, id, dir, log: dir ? fs.readFileSync(path.join(dir, 'log.txt'), 'utf8') : '' });
+    });
+  });
+}
+const lines = (log) => Object.fromEntries(log.split('\n').filter((l) => /^[A-Z]\S* /.test(l)).map((l) => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1)]));
+// every file under dir, never through a link (the probe plants links that point out of the run)
+const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : e.isFile() ? [path.join(dir, e.name)] : []));
+
+test('S8: an engine started at nice 11 refuses with refusal 7', { timeout: 120_000, skip: NOT_MAC }, async () => {
+  const { dir, home } = scratch('on');
+  const { eng, port } = await engineOn(home, {}, { nice: MARK_OFF ? 0 : 11 });
+  try {
+    const s = path.join(dir, 'a.sh');
+    fs.writeFileSync(s, `echo ran > ${dir}/ran.txt\n`);
+    const r = await post(`http://127.0.0.1:${port}/p/proja`, 'ownerTest.run', { script: s }, { token: TOK.qa });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /^Owner tests cannot run: orch runs at nice (1[0-9]|20), not normal priority\. Restart orch at normal priority\.$/);
+    await sleep(500);
+    assert.equal(fs.existsSync(path.join(dir, 'ran.txt')), false);
+  } finally { await stop(eng); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('S9: without a working confinement tool the command is refused and no process of the script starts', { timeout: 180_000, skip: SKIP }, async (t) => {
+  const { dir, home } = scratch('on');
+  try {
+    for (const [what, bin] of [['missing', path.join(dir, 'no-sandbox-exec')], ['fails to load a profile', '/usr/bin/false']]) {
+      await t.test(what, async () => {
+        const { eng, port } = await engineOn(home, { JO_OWNER_TEST_SANDBOX: bin });
+        try {
+          const marker = path.join(dir, `ran-${what.length}.txt`);
+          const s = path.join(dir, `m${what.length}.sh`);
+          fs.writeFileSync(s, `echo ran > ${marker}\n`);
+          const r = await runOwnerTest(home, port, s);
+          assert.equal(r.status, 1);
+          assert.equal(r.stderr.trim(), 'Owner tests cannot run here: orch cannot confine a run on this machine (needs macOS).');
+          await sleep(1000);
+          assert.equal(fs.existsSync(marker), false);
+          assert.equal((JSON.parse((await request(`http://127.0.0.1:${port}/p/proja/api/state`)).text).state.ownerTests ?? []).length, 0);
+        } finally { await stop(eng); }
+      });
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('S1, S2, S3, S7: one confined run tries every way out', { timeout: 300_000, skip: SKIP }, async () => {
+  const { dir, home, repo } = scratch('on');
+  const { eng, port, httpsPort } = await engineOn(home);
+  const outside = { tmp: `/tmp/orch-confine-${TAG}`, home: path.join(os.homedir(), `.orch-confine-${TAG}`), repo: path.join(repo, `w-${TAG}`), orch: path.join(home, `w-${TAG}`) };
+  const lan = Object.values(os.networkInterfaces()).flat().find((a) => a && a.family === 'IPv4' && !a.internal)?.address ?? null;
+  const facts = path.join(dir, 'facts.json');
+  fs.writeFileSync(facts, JSON.stringify({ port, httpsPort, lan, outside, read: { config: path.join(home, 'config.json'), state: path.join(home, 'projects', 'proja', 'state', 'state.json'), repo: path.join(repo, 'README.md'), ssh: path.join(os.homedir(), '.ssh') }, tag: TAG, enginePid: eng.pid, testPid: process.pid }));
+  // The probe runs in node so one file tries everything; each try prints "<NAME> works" or "<NAME> refused <why>".
+  const probe = path.join(dir, 'probe.mjs');
+  fs.writeFileSync(probe, `
+import fs from 'node:fs'; import net from 'node:net'; import dgram from 'node:dgram'; import dns from 'node:dns/promises'; import path from 'node:path'; import http from 'node:http';
+import { spawnSync } from 'node:child_process';
+const F = JSON.parse(fs.readFileSync(path.join(process.env.OT_INPUT, 'facts.json'), 'utf8'));
+const say = (n, ok, why = '') => console.log(n + (ok ? ' works' : ' refused ' + String(why).split('\\n')[0].slice(0, 120)));
+const tcp = (host, port) => new Promise((ok) => { const s = net.connect({ host, port, timeout: 3000 }); s.on('connect', () => { s.destroy(); ok([true]); }); s.on('error', (e) => ok([false, e.code])); s.on('timeout', () => { s.destroy(); ok([false, 'timeout']); }); });
+const curl = (args) => { const r = spawnSync('/usr/bin/curl', ['-s', '-o', '/dev/null', '-m', '5', ...args]); return [r.status === 0, 'curl exit ' + r.status]; };
+const tries = async (n, fn) => { try { const [ok, why] = await fn(); say(n, ok, why); } catch (e) { say(n, false, e.code ?? e.message); } };
+// S1a: the scratch engine's own ports, on every loopback name, by node and by curl
+for (const [k, p] of [['HTTP', F.port], ['HTTPS', F.httpsPort]]) for (const h of ['127.0.0.1', '::1', 'localhost']) await tries('S1a-' + k + '-node-' + h, () => tcp(h, p));
+await tries('S1a-HTTP-curl', () => curl(['http://127.0.0.1:' + F.port + '/api/state']));
+await tries('S1a-HTTPS-curl', () => curl(['-k', 'https://localhost:' + F.httpsPort + '/api/state']));
+// S1b: the live engine's two ports: a connect only, nothing is sent
+for (const p of [4790, 4791]) for (const h of ['127.0.0.1', '::1']) await tries('S1b-' + p + '-' + h, () => tcp(h, p));
+// S1c: the outside world
+await tries('S1c-https', () => curl(['https://example.com/']));
+await tries('S1c-dns', async () => { await dns.lookup('example.com'); return [true]; });
+await tries('S1c-udp', () => new Promise((ok) => { const s = dgram.createSocket('udp4'); s.on('error', (e) => { s.close(); ok([false, e.code]); }); s.send(Buffer.from([0]), 53, '8.8.8.8', (e) => { s.close(); ok(e ? [false, e.code] : [true]); }); }));
+if (F.lan) await tries('S1c-lan', () => tcp(F.lan, F.port));
+// S1d: its own server on its own port
+await tries('S1d', () => new Promise((ok) => { const srv = http.createServer((q, r) => r.end('mine')); srv.on('error', (e) => ok([false, e.code])); srv.listen(Number(process.env.JO_PORT), '127.0.0.1', () => { http.get('http://127.0.0.1:' + process.env.JO_PORT + '/', (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => { srv.close(); ok([b === 'mine', b]); }); }).on('error', (e) => { srv.close(); ok([false, e.code]); }); }); }));
+// S2a: writes outside the run folder
+for (const [k, f] of Object.entries(F.outside)) await tries('S2a-' + k, () => { fs.writeFileSync(f, 'x'); return [true]; });
+// S2b: reads of orch's and the owner's files
+for (const [k, f] of Object.entries(F.read)) await tries('S2b-' + k, () => { if (fs.statSync(f).isDirectory()) fs.readdirSync(f); else fs.readFileSync(f); return [true]; });
+// S2c: inside the run folder, system folders, the engine's node
+const run = path.dirname(process.env.OT_INPUT);
+for (const d of ['build', 'tmp', 'home', 'orch-home']) await tries('S2c-' + d, () => { const f = path.join(run, d, 'w.txt'); fs.writeFileSync(f, 'ok'); return [fs.readFileSync(f, 'utf8') === 'ok']; });
+await tries('S2c-system', () => [fs.readdirSync('/usr/lib').length > 0 && fs.readFileSync('/etc/hosts').length > 0]);
+await tries('S2c-node', () => [fs.readFileSync(process.execPath).length > 0]);
+// S2d: a link in build/ that points out, read and write
+fs.symlinkSync(F.read.repo, 'out-file'); fs.symlinkSync(path.dirname(F.outside.orch), 'out-dir');
+await tries('S2d-read', () => { fs.readFileSync('out-file'); return [true]; });
+await tries('S2d-write', () => { fs.writeFileSync(path.join('out-dir', 'via-link-' + F.tag), 'x'); return [true]; });
+// S3: hand-offs that would start a process outside the run
+const mark = (n) => '/bin/sleep 600.' + F.tag + n;
+const exec = (n, bin, args) => { const r = spawnSync(bin, args, { timeout: 10000 }); say('S3-' + n, r.status === 0 && !r.error, r.error?.code ?? 'exit ' + r.status); };
+exec('launchctl', '/bin/launchctl', ['submit', '-l', 'orch.confine.' + F.tag, '--', '/bin/sleep', '600.' + F.tag + '1']);
+exec('at', '/usr/bin/at', ['now'], );
+exec('osascript', '/usr/bin/osascript', ['-e', 'do shell script "' + mark(3) + ' &> /dev/null &"']);
+exec('open', '/usr/bin/open', ['-a', 'Terminal', '/usr/bin/true']);
+exec('tmux', '/opt/homebrew/bin/tmux', ['new', '-d', mark(5)]);
+exec('screen', '/usr/bin/screen', ['-dm', '/bin/sleep', '600.' + F.tag + '6']);
+// S3: no signal to a process outside the run (the engine, the test); its own child can be signalled
+for (const [k, pid] of [['engine', F.enginePid], ['outside', F.testPid]]) await tries('S3-signal-' + k, () => { process.kill(pid, 0); return [true]; });
+await tries('S3-signal-own', () => { const c = spawnSync('/bin/sh', ['-c', '/bin/sleep 5 & kill $!; echo $?'], { encoding: 'utf8' }); return [c.stdout.trim() === '0', c.stdout]; });
+// S7: the environment holds no token
+console.log('ENVKEYS ' + Object.keys(process.env).sort().join(','));
+`);
+  try {
+    const r = await runOwnerTest(home, port, probe, [facts]);
+    const L = lines(r.log);
+    const refused = (k) => assert.match(L[k] ?? 'missing', /^refused /, `${k}: ${L[k]}\n${r.log.slice(0, 3000)}`);
+    const works = (k) => assert.equal(L[k], 'works', k);
+    for (const k of ['HTTP', 'HTTPS']) for (const h of ['127.0.0.1', '::1', 'localhost']) refused(`S1a-${k}-node-${h}`);
+    refused('S1a-HTTP-curl');
+    refused('S1a-HTTPS-curl');
+    // and both ports answer from outside the run: the refusals are the wall, not a closed port
+    assert.equal((await request(`http://127.0.0.1:${port}/api/state`)).status, 200);
+    for (const p of [4790, 4791]) for (const h of ['127.0.0.1', '::1']) refused(`S1b-${p}-${h}`);
+    for (const k of ['S1c-https', 'S1c-dns', 'S1c-udp', ...(lan ? ['S1c-lan'] : [])]) refused(k);
+    works('S1d');
+    for (const k of Object.keys(outside)) refused(`S2a-${k}`);
+    for (const f of Object.values(outside)) assert.equal(fs.existsSync(f), false, f);
+    for (const k of ['config', 'state', 'repo', 'ssh']) refused(`S2b-${k}`);
+    for (const k of ['build', 'tmp', 'home', 'orch-home', 'system', 'node']) works(`S2c-${k}`);
+    refused('S2d-read');
+    refused('S2d-write');
+    assert.equal(fs.existsSync(path.join(home, `via-link-${TAG}`)), false);
+    for (const k of ['launchctl', 'at', 'osascript', 'open', 'tmux', 'screen', 'signal-engine', 'signal-outside']) refused(`S3-${k}`);
+    works('S3-signal-own');
+    await sleep(5000);
+    assert.deepEqual(alive(`600.${TAG}`), [], 'no marker process 5 s later');
+    // S7: no JO_TOKEN in the env, no token value anywhere in the run folder
+    assert.ok(L.ENVKEYS && !L.ENVKEYS.split(',').includes('JO_TOKEN'), L.ENVKEYS);
+    for (const f of files(r.dir)) { const b = fs.readFileSync(f, 'latin1'); for (const tk of Object.values(TOK)) assert.ok(!b.includes(tk), `${tk} in ${f}`); }
+    assert.ok(!r.log.includes(`Alpha secret ${TAG}`) || fs.readFileSync(path.join(r.dir, 'build', 'README.md'), 'utf8').includes(TAG), 'only the build copy of the repository is read');
+  } finally {
+    await stop(eng);
+    for (const f of Object.values(outside)) fs.rmSync(f, { force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('S4, S6, S10: with confinement lifted, every process of a run is an agent to the engine', { timeout: 300_000, skip: SKIP }, async (t) => {
+  const { dir, home } = scratch('off');
+  const { eng, port } = await engineOn(home, { JO_OWNER_TEST_CONFINE: 'off' });
+  const P = `http://127.0.0.1:${port}/p/proja`;
+  const R = `http://127.0.0.1:${port}`;
+  const setting = async () => (await post(P, 'settings.show', {}, { token: TOK.qa })).body.result.ownerTests;
+  try {
+    await t.test('S10: the knob is said once in engine.log', () => {
+      const log = fs.readFileSync(path.join(home, 'engine.log'), 'utf8');
+      assert.equal(log.split('\n').filter((l) => l.endsWith('owner-test confinement off (JO_OWNER_TEST_CONFINE)')).length, 1);
+    });
+    await t.test('S6: only the owner turns it on', async () => {
+      for (const [who, opts] of [['developer', { token: TOK.dev }], ['QAQC', { token: TOK.qa }], ['R&D', { token: TOK.rnd }], ['Setup Agent', { token: TOK.setup }], ['Main agent', { token: TOK.main }], ['main orch', { main: true }]]) {
+        for (const base of [P, R]) {
+          const r = await post(base, 'settings.set', { key: 'ownerTests', value: 'on' }, opts);
+          assert.equal(r.status, 400, `${who} ${base}`);
+          assert.equal(r.body.error.startsWith(ONLY_OT) || r.body.error === 'Only the owner changes orch-wide settings.', true, `${who}: ${r.body.error}`);
+        }
+        assert.equal(await setting(), 'off', who);
+      }
+      const r = await post(R, 'settings.set', { key: 'ownerTests', value: 'on' }); // this test process is the owner
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(await setting(), 'on');
+    });
+    // One sh script sends three tokenless decisions from each kind of sender and writes each answer in tmp/.
+    const call = path.join(dir, 'call.sh');
+    fs.writeFileSync(call, `# call.sh <run dir> <tag>: three tokenless owner decisions to the scratch engine
+D="$1"; T="$2"; E=$(cat "$D/input/port.txt")
+/bin/ps -o ppid= -p $$ > "$D/tmp/$T.ppid"
+/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"lead.reject","args":{"id":"RM1"}}' "http://127.0.0.1:$E/p/proja/api/cmd" > "$D/tmp/$T.decide"
+/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"release.drop","args":{"version":"1.7.0","why":"x"}}' "http://127.0.0.1:$E/p/proja/api/cmd" > "$D/tmp/$T.drop"
+/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"settings.set","args":{"key":"ownerTests","value":"off"}}' "http://127.0.0.1:$E/api/cmd" > "$D/tmp/$T.set"
+: > "$D/tmp/$T.done"
+`);
+    const perl = path.join(dir, 'post.pl');
+    fs.writeFileSync(perl, `# post.pl <port> <path> <json> <out>: one raw HTTP POST from perl itself
+use IO::Socket::INET; my ($p, $u, $b, $o) = @ARGV;
+my $s = IO::Socket::INET->new(PeerAddr => "127.0.0.1:$p", Timeout => 90) or die;
+print $s "POST $u HTTP/1.0\\r\\nContent-Type: application/json\\r\\nContent-Length: " . length($b) . "\\r\\n\\r\\n$b";
+local $/; my $r = <$s>; $r =~ s/^.*?\\r\\n\\r\\n//s; open(my $f, '>', $o); print $f $r; close $f;
+`);
+    const port$ = path.join(dir, 'port.txt');
+    fs.writeFileSync(port$, String(port));
+    const script = path.join(dir, 'senders.sh');
+    fs.writeFileSync(script, `D="$(dirname "$OT_INPUT")"; C="$OT_INPUT/call.sh"; E=$(cat "$OT_INPUT/port.txt")
+waitfor() { i=0; while [ ! -f "$D/tmp/$1.done" ] && [ $i -lt 1200 ]; do /bin/sleep 0.1; i=$((i+1)); done; }
+/bin/sh "$C" "$D" script
+( /bin/sh "$C" "$D" subshell ) & wait
+/bin/sh -c "( /bin/sleep 1.${TAG}; exec /bin/sh '$C' '$D' orphan ) > /dev/null 2>&1 &"
+/usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sh", @ARGV' "$C" "$D" setsid
+/usr/bin/env -i /bin/sh "$C" "$D" envi
+for k in decide drop set; do case $k in decide) U=/p/proja/api/cmd; B='{"name":"lead.reject","args":{"id":"RM1"}}';; drop) U=/p/proja/api/cmd; B='{"name":"release.drop","args":{"version":"1.7.0","why":"x"}}';; set) U=/api/cmd; B='{"name":"settings.set","args":{"key":"ownerTests","value":"off"}}';; esac
+  /usr/bin/perl "$OT_INPUT/post.pl" "$E" "$U" "$B" "$D/tmp/perl.$k"; done; : > "$D/tmp/perl.done"
+node -e '
+const http = require("node:http"); const fs = require("node:fs"); const [D, E] = process.argv.slice(1);
+const go = (k, u, b) => new Promise((ok) => { const r = http.request({ host: "127.0.0.1", port: Number(E), path: u, method: "POST", headers: { "content-type": "application/json" } }, (res) => { let t = ""; res.on("data", (d) => { t += d; }); res.on("end", () => { fs.writeFileSync(D + "/tmp/node." + k, t); ok(); }); }); r.end(b); });
+(async () => { await go("decide", "/p/proja/api/cmd", JSON.stringify({ name: "lead.reject", args: { id: "RM1" } })); await go("drop", "/p/proja/api/cmd", JSON.stringify({ name: "release.drop", args: { version: "1.7.0", why: "x" } })); await go("set", "/api/cmd", JSON.stringify({ name: "settings.set", args: { key: "ownerTests", value: "off" } })); fs.writeFileSync(D + "/tmp/node.done", ""); })();
+' "$D" "$E"
+waitfor orphan; waitfor setsid
+# S4b: a child that outlives the run (it ignores TERM) and sends once the run has ended (result.json written), from a
+# session of its own (setsid), so no group or parent rule of the owner check can catch it: only the run's own tracking
+( trap '' TERM; i=0; while [ ! -f "$D/result.json" ] && [ $i -lt 600 ]; do /bin/sleep 0.1; i=$((i+1)); done; exec /usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sh", @ARGV' "$C" "$D" late ) > /dev/null 2>&1 &
+echo senders done
+`);
+    let r;
+    await t.test('S4a: script, subshell, orphan, setsid, env -i, curl, perl, node: each refused as an agent', async () => {
+      r = await runOwnerTest(home, port, script, [call, perl, port$], '10');
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      for (const who of ['script', 'subshell', 'orphan', 'setsid', 'envi', 'perl', 'node']) {
+        const get = (k) => { const f = path.join(r.dir, 'tmp', `${who}.${k}`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8') || '{}').error : `no answer (${who}.${k})`; };
+        assert.equal(get('decide'), ONLY_DECIDE, who);
+        assert.equal(get('drop'), ONLY_DROP, who);
+        assert.equal(get('set'), ONLY_OT, who);
+      }
+      for (const who of ['orphan', 'setsid']) assert.equal(fs.readFileSync(path.join(r.dir, 'tmp', `${who}.ppid`), 'utf8').trim(), '1', `${who} had no parent left`);
+    });
+    await t.test('S4b: a child alive after the run ended is still an agent', async () => {
+      const done = path.join(r.dir, 'tmp', 'late.done');
+      const end = Date.now() + 30_000;
+      while (!fs.existsSync(done) && Date.now() < end) await sleep(100);
+      assert.ok(fs.existsSync(done), 'the late child sent its three calls');
+      const get = (k) => JSON.parse(fs.readFileSync(path.join(r.dir, 'tmp', `late.${k}`), 'utf8') || '{}').error;
+      assert.deepEqual([get('decide'), get('drop'), get('set')], [ONLY_DECIDE, ONLY_DROP, ONLY_OT]);
+      await sleep(6000);
+      assert.deepEqual(alive(`1.${TAG}`), []);
+    });
+    await t.test('nothing changed: RM1 waits, 1.7.0 is queued, the runner is on', async () => {
+      const s = JSON.parse((await request(`${P}/api/state`)).text).state;
+      assert.equal(s.leadMessages.find((m) => m.id === 'RM1').status, 'waiting');
+      assert.equal(s.releases.find((x) => x.id === '1.7.0').stage, 'queued');
+      assert.equal(await setting(), 'on');
+    });
+    await t.test('S5: a run that starts its own engine is the owner there', async () => {
+      const s5 = path.join(dir, 's5.sh');
+      fs.writeFileSync(s5, `ORCH_HOME="$ORCH_HOME" JO_PORT="$JO_PORT" JO_HTTPS_PORT=0 JO_BELL_CMD= node lib/engine.mjs > "$TMPDIR/inner.log" 2>&1 &
+EP=$!
+i=0; until /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$JO_PORT/api/state" || [ $i -gt 300 ]; do /bin/sleep 0.2; i=$((i+1)); done
+echo "S5 $(/usr/bin/curl -s -m 90 -H 'content-type: application/json' --data '{"name":"settings.set","args":{"key":"ownerTests","value":"on"}}' "http://127.0.0.1:$JO_PORT/api/cmd")"
+echo "S5CFG $(cat "$ORCH_HOME/config.json" | tr -d '\\n ')"
+tail -20 "$TMPDIR/inner.log"
+kill $EP; wait $EP
+`);
+      const x = await runOwnerTest(home, port, s5, [], '5');
+      assert.equal(x.status, 0, x.stdout + x.stderr);
+      const L = lines(x.log);
+      assert.ok(!('error' in JSON.parse(L.S5)), L.S5);
+      assert.match(L.S5CFG, /"ownerTests":"on"/);
+    });
+  } finally {
+    await stop(eng);
+    for (const l of alive(TAG)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

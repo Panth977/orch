@@ -6,8 +6,8 @@
 //   bind   called after every render; fills each part in place and touches only what changed: a field's value is
 //          set only when the stored value changed and the field is not being typed in
 //
-// Sections, in order, each with its anchor: Agents, Voice, Voice notes, Bell (and Commit author), Offline, Address
-// (#/settings/<id>).
+// Sections, in order, each with its anchor: Agents, Voice, Voice notes, Bell (and Commit author), Offline, Address,
+// Owner-test runner (#/settings/<id>).
 // A field saves on blur, on Enter, and at once for a switch or a choice, through the home command settings.set;
 // "Saved" shows for 2 s; a refusal shows the engine's rule in red ("Between 1 and 16. Not saved.") and the stored
 // value stays. Offline (the engine away) every field is read only with "Needs orch to be running".
@@ -52,6 +52,8 @@
     ]],
     ['offline', 'Offline', 'What this device keeps so orch opens with the engine away.', []],
     ['address', 'Address', 'Where orch is reached. Set in config.json; shown here.', []],
+    // 1.6.0 P1: last. Its switch is not a FIELDS row: Off to On asks in a dialog first, and a refusal is a toast.
+    ['owner-tests', 'Owner-test runner', 'Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.', []],
   ];
   const FIELDS = SECTIONS.flatMap(([, , , f]) => f);
   // Fields whose refusal shows in red on its own line under the hint (a long rule), not beside the field.
@@ -109,10 +111,26 @@
 .oset .oaddr code { font-family: var(--mono); font-size: 12px; word-break: break-all; }
 .oset ol.osteps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .oset ol.osteps code { font-family: var(--mono); font-size: 12px; }
+/* Owner-test runner (1.6.0 P1-P4): the state line, the switch with Off/On, the limits line, the last runs. */
+.oset .otstate { margin: -6px 0 0; color: var(--warn); font-size: 13px; }
+.oset .otstate:empty { display: none; }
+.oset [data-osot] { display: flex; flex-direction: column; gap: 10px; }
+.oset [data-osot]:empty { display: none; }
+.oset .otsw { display: flex; align-items: center; gap: 10px; }
+.oset .otsw > span { font-size: 14px; font-weight: 600; }
+.oset .osw[aria-busy=true] { cursor: progress; }
+.oset .otlim { margin: 0; color: var(--text3); font-size: 13px; }
+.oset .otruns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.oset .otruns a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 13px; }
+.oset .otruns a:hover { background: var(--raised); }
+.oset .otruns .otn { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.oset .otruns .ots { font-weight: 600; white-space: nowrap; }
+.oset .otnone { margin: 0; color: var(--text3); font-size: 13px; }
 /* Under 820 px (the drawer, D6: 820 px is desktop) every target is at least 44 x 44 px (D1). */
 @media (max-width: 819.98px) {
   .oset .onav a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
   .oset .osw { height: 44px; }
+  .oset .otruns a { min-height: 44px; }
   .oset .seg > * { min-width: 44px; min-height: 44px; }
   .oset .ofl input[type=text], .oset .ofl input[type=number], .oset .ofl select { min-height: 44px; }
 }
@@ -205,6 +223,76 @@
       <li>Run <code>jo doctor --fix</code>: it fetches the certificate (and renews it later). Install and offline then work on <code>https://&lt;name&gt;:${esc(orch?.httpsPort || 4791)}/</code>.</li>
     </ol>`;
   }
+  // ── Owner-test runner (1.6.0 P1-P4): pure parts ──
+  const OT_TEXT = {
+    limits: '2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only',
+    none: 'No owner-test runs yet.',
+    loading: 'Loading...',
+    old: 'Restart orch to use the owner-test runner.',
+    offline: 'Needs orch to be running',
+    markOff: 'Restart orch at normal priority to use the owner-test runner.',
+    dlgTitle: 'Turn on the owner-test runner?',
+    dlgBody: "QAQC agents of a release in QAQC can then run test scripts at normal priority on a copy of the build, with no network beyond this machine's loopback and no access to your projects or orch data. To orch they stay agents.",
+    on: 'Owner-test runner on',
+    off: 'Owner-test runner off',
+  };
+  // P3 colour per run state; the grey is --text3 (web/app.css has no --ink3; decision M871).
+  const OT_COLOUR = { queued: '--warn', running: '--accent', passed: '--ok', failed: '--bad', 'timed-out': '--bad', stopped: '--text3' };
+  /** The page's value rule for ownerTests: only the stored "on" is On; anything else (absent, "off", a hand edit) is Off. */
+  const otOn = (v) => v === 'on';
+  /** The section's state, in the order the engine's gates hold: no payload, offline, agent mark off, an old engine. */
+  function otState(ctx) {
+    const d = ctx?.data;
+    if (!d) return { line: OT_TEXT.loading, draw: false, disabled: true };
+    if (ctx.offline) return { line: OT_TEXT.offline, draw: true, disabled: true };
+    if (d.markOff) return { line: OT_TEXT.markOff, draw: true, disabled: true };
+    if (!d.ownerTestRunner) return { line: OT_TEXT.old, draw: true, disabled: true };
+    return { line: '', draw: true, disabled: false };
+  }
+  /** A run's length: "40 s", "4 min 12 s", "30 min"; `whole` drops the seconds (a running run, a timed-out one). */
+  function otDur(ms, whole = false) {
+    const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    if (s < 60) return `${s} s`;
+    const m = Math.floor(s / 60);
+    const rest = s % 60;
+    return whole || !rest ? `${m} min` : `${m} min ${rest} s`;
+  }
+  const otMs = (a, b) => new Date(b) - new Date(a);
+  /** P3 words of a run's state. */
+  function otWords(r, now) {
+    const at = hhmm(r.endedAt);
+    const tail = at ? ` · ${at}` : '';
+    switch (r.state) {
+      case 'queued': return 'waiting for a place';
+      case 'running': return `running · ${otDur(otMs(r.startedAt, now), true)}`;
+      case 'passed': return `passed · ${otDur(otMs(r.startedAt, r.endedAt))}${tail}`;
+      case 'failed': return `failed${r.exit != null ? ` · exit ${r.exit}` : ''}${tail}`;
+      case 'timed-out': return `timed out · ${r.timeoutMin ? `${r.timeoutMin} min` : otDur(otMs(r.startedAt, r.endedAt), true)}${tail}`;
+      case 'stopped': return `stopped${tail}`;
+      default: return String(r.state ?? '');
+    }
+  }
+  const otProject = (r) => (r.project && typeof r.project === 'object' ? { id: r.project.id, name: r.project.name ?? r.project.id } : { id: r.project ?? r.projectId, name: r.projectName ?? r.name ?? r.project ?? r.projectId });
+  /** The last 5 runs, newest first by queuedAt; each opens its release thread on the project's page. */
+  function otRunsHtml(runs, now = Date.now()) {
+    const list = [...runs].filter((r) => r && r.id).sort((a, b) => String(b.queuedAt ?? '').localeCompare(String(a.queuedAt ?? ''))).slice(0, 5);
+    if (!list.length) return `<p class="otnone">${OT_TEXT.none}</p>`;
+    return `<ul class="otruns">${list.map((r) => {
+      const p = otProject(r);
+      const to = `/p/${encodeURIComponent(p.id ?? '')}/#/r/${encodeURIComponent(r.release ?? '')}/thread`;
+      return `<li data-key="${esc(r.id)}"><a href="${esc(to)}"><span class="otn">${esc(`${r.id} · ${p.name ?? ''} ${r.release ?? ''} · ${r.script ?? ''}`)}</span><span class="ots" data-otrun="${esc(r.state)}" style="color: var(${OT_COLOUR[r.state] ?? '--text3'})">${esc(otWords(r, now))}</span></a></li>`;
+    }).join('')}</ul>`;
+  }
+  /** The section's card: the switch with its Off/On word, the limits line, the runs (not drawn with no ownerTestRuns). */
+  function otHtml(ctx, value, pending) {
+    const s = otState(ctx);
+    if (!s.draw) return '';
+    const on = otOn(value);
+    const runs = Array.isArray(ctx.data?.ownerTestRuns) ? otRunsHtml(ctx.data.ownerTestRuns) : '';
+    return `<div class="otsw"><button type="button" class="osw" role="switch" id="os-ownerTests" data-otsw aria-checked="${on}" aria-label="Owner-test runner"${pending ? ' aria-busy="true"' : ''}${s.disabled ? ' disabled' : ''}></button><span>${on ? 'On' : 'Off'}</span></div>`
+      + `<p class="otlim">${OT_TEXT.limits}</p>${runs}`;
+  }
+
   const control = ([key, label, type, , hint], value, ro) => {
     const id = `os-${key}`;
     const dis = ro ? ' disabled' : '';
@@ -220,12 +308,13 @@
   function view() {
     style();
     const nav = SECTIONS.map(([id, title]) => `<a href="#/settings/${id}" data-osnav="${id}">${title}</a>`).join('');
-    const sec = ([id, title, what, fields]) => `<section class="osec" id="settings-${id}" data-ossec="${id}"><h3>${title}</h3><p class="muted">${esc(what)}</p>`
+    const sec = ([id, title, what, fields]) => `<section class="osec" id="settings-${id}" data-ossec="${id}"><h3>${title}</h3>${id === 'owner-tests' ? '<p class="otstate" data-otstate role="status"></p>' : ''}<p class="muted">${esc(what)}</p>`
       + (id === 'voice' ? '<div data-osvoice></div>' : '')
       + (fields.length ? `<div class="card" data-osfields="${id}">${fields.map((f) => control(f, f[3], true)).join('')}</div>` : '')
       + (id === 'voice' ? '<div data-osvoice2></div>' : '')
       + (id === 'offline' ? '<div class="card" data-osoffline></div>' : '')
       + (id === 'address' ? '<div data-osaddress></div>' : '')
+      + (id === 'owner-tests' ? '<div class="card" data-osot></div>' : '')
       + '</section>';
     return `<div class="page oset"><h2 class="tight"><b>Settings</b> <span class="muted">for every project</span></h2>
       <nav class="onav" aria-label="Sections">${nav}</nav>
@@ -237,7 +326,9 @@
   // ── the live part ──
   // status: a field's "Saved" or refusal; shown: a value saved and not yet in the payload; saving: the key's request in
   // flight; next: the last value asked for while one was in flight (sent after it, if it still differs).
-  const st = { status: {}, timers: {}, shown: {}, saving: new Set(), next: {}, usage: null, busy: '', swOk: null, swErr: '', lastRoute: '' };
+  // ot: the Owner-test runner switch; pending the value asked for while the answer is out, shown a saved value not yet
+  // in the payload, tick the redraw of a running run's minutes.
+  const st = { status: {}, timers: {}, shown: {}, saving: new Set(), next: {}, usage: null, busy: '', swOk: null, swErr: '', lastRoute: '', ot: { pending: null, shown: undefined, tick: null } };
   /** The value the page last knew as stored: a save not yet in the payload, else the payload's. */
   const known = (ctx, key) => (key in st.shown ? st.shown[key] : key === 'rndModel' ? (ctx.data?.orch?.settings?.rndModel ?? '') : current(ctx, key));
   const same = (a, b) => String(a ?? '') === String(b ?? '');
@@ -383,6 +474,63 @@
     }
   }
 
+  // ── Owner-test runner (1.6.0 P2-P4): the live part ──
+  /** The value the switch shows: the one asked for while its answer is out, then a saved one until the payload has it. */
+  function otValue(ctx) {
+    const stored = ctx?.data?.orch?.settings?.ownerTests;
+    if (st.ot.pending) return st.ot.pending;
+    if (st.ot.shown !== undefined && st.ot.shown !== stored) return st.ot.shown;
+    st.ot.shown = undefined;
+    return stored;
+  }
+  const otSay = (ctx, text) => { if (typeof ctx?.toast === 'function') ctx.toast(text); };
+  function drawOt(root, ctx) {
+    const line = root.querySelector('[data-otstate]');
+    const card = root.querySelector('[data-osot]');
+    if (!card) return;
+    const s = otState(ctx);
+    if (line && line.textContent !== s.line) line.textContent = s.line;
+    ctx.put(card, otHtml(ctx, otValue(ctx), !!st.ot.pending));
+    // A running run's minutes go on while nothing else changes.
+    if (!st.ot.tick && (ctx.data?.ownerTestRuns ?? []).some?.((x) => x?.state === 'running')) {
+      st.ot.tick = setTimeout(() => { st.ot.tick = null; const c = root.__osCtx ?? ctx; if (root.isConnected !== false) drawOt(root, c); }, 15000);
+    }
+  }
+  /** settings.set ownerTests once; the switch shows the new side meanwhile and ignores presses (P2). */
+  async function otSend(root, value) {
+    if (st.ot.pending) return;
+    st.ot.pending = value;
+    drawOt(root, root.__osCtx);
+    let r = null; let body = {};
+    try {
+      r = await fetch('/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'settings.set', args: { key: 'ownerTests', value } }) });
+      body = await r.json().catch(() => ({}));
+    } catch { r = null; }
+    st.ot.pending = null;
+    const c = root.__osCtx;
+    if (r && r.ok) { st.ot.shown = body.result?.value ?? value; otSay(c, value === 'on' ? OT_TEXT.on : OT_TEXT.off); }
+    else otSay(c, r ? body.error ?? 'Not saved.' : OT_TEXT.offline); // a refusal: the switch goes back to the stored side
+    drawOt(root, c);
+  }
+  /** A press on the switch: On to Off at once; Off to On asks first in the page's dialog (Cancel has the focus). */
+  function otPress(root) {
+    const c = root.__osCtx;
+    if (st.ot.pending || otState(c).disabled) return;
+    if (otOn(otValue(c))) return otSend(root, 'off');
+    if (typeof c.dlgOpen !== 'function') { // an app.js from before 1.6.0 still in this tab
+      if (typeof confirm === 'function' && confirm(`${OT_TEXT.dlgTitle}\n\n${OT_TEXT.dlgBody}`)) otSend(root, 'on');
+      return;
+    }
+    let sent = false;
+    const d = c.dlgOpen(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgD">
+    <h2 id="dlgT">${esc(OT_TEXT.dlgTitle)}</h2>
+    <p id="dlgD">${esc(OT_TEXT.dlgBody)}</p>
+    <div class="dlgbtns"><button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="button" class="btn primary" data-dlg="ot-on">Turn on</button></div></div>`, 'ownerTests', () => root.querySelector('[data-otsw]'), {
+      onAct: (k) => { if (k !== 'ot-on' || sent) return; sent = true; c.dlgClose?.(); otSend(root, 'on'); },
+    });
+    d?.el?.querySelector?.('[data-dlg="cancel"]')?.focus?.();
+  }
+
   /** Scrolls to the section the route names, when the route changed (#/settings/<id>). */
   function follow(root) {
     const h = typeof location === 'undefined' ? '' : location.hash;
@@ -402,7 +550,7 @@
     if (!box.__osBound) {
       // A new page: what an earlier one showed (a refusal, a save not yet in the payload) does not carry over.
       for (const k of Object.keys(st.timers)) clearTimeout(st.timers[k]);
-      st.status = {}; st.timers = {}; st.shown = {}; st.next = {};
+      st.status = {}; st.timers = {}; st.shown = {}; st.next = {}; st.ot.shown = undefined;
     }
     box.__osCtx = ctx;
     const orch = ctx.data?.orch;
@@ -441,6 +589,7 @@
       const addr = box.querySelector('[data-osaddress]');
       if (addr) ctx.put(addr, addressHtml(orch, typeof location === 'undefined' ? '' : location.origin));
     }
+    drawOt(box, ctx);
     const entered = follow(box) || !box.__osBound;
     if (!box.__osBound) {
       box.__osBound = true;
@@ -464,6 +613,8 @@
       box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('input[data-oskey]')) { e.preventDefault(); send(e.target); } });
       box.addEventListener('input', (e) => { const k = e.target.dataset?.oskey; if (k && st.status[k]?.kind === 'bad') setStatus(box, k, null); });
       box.addEventListener('click', (e) => {
+        const ot = e.target.closest?.('[data-otsw]');
+        if (ot) { if (!ot.disabled) otPress(box); return; }
         const sw = e.target.closest?.('.osw');
         if (sw && !sw.disabled) { sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true')); send(sw); return; }
         const a = e.target.closest?.('[data-osact]');
@@ -476,7 +627,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, otOn, otState, otDur, otWords, otRunsHtml, otHtml, otValue, otSend, otPress, drawOt } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

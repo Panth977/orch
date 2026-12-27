@@ -104,7 +104,14 @@ functions over the state (<code>lib/flow.mjs</code>): <code>decide</code> picks 
   and its output, a screenshot); one without is refused. Only broken, data and security block: the other kinds
   (cosmetic, tidiness, docs, target, repeat) never block and the engine files each as a <code>jo later</code> item of
   the release. When it is unclear whether a finding is real, it is real. A fail needs at least one real failure; a
-  pass has none (<a href="cli.html#qaqc">the kinds and refusals</a>).</li>
+  pass has none (<a href="cli.html#qaqc">the kinds and refusals</a>).
+  <p>Owner-only checks (1.6.0): a check that needs normal priority (tokenless owner cases, the agent-mark tests, the
+  whole-suite gate) QAQC runs itself with the owner-test runner when the owner has turned it on
+  (<a href="cli.html#owner-test">jo owner-test run &lt;script&gt;</a>, home Settings &gt; Owner-test runner): one
+  script on a clean <code>git archive</code> of the build commit, at normal priority, in a closed run folder with its
+  own ORCH_HOME and test ports, loopback only; its result counts as proof like a run in the owner's terminal and the
+  finding cites the run id (OT3). Only when the command is refused (off, an engine before 1.6.0, not confined, nice)
+  does QAQC ask the owner in the room, one script, one talk.</p></li>
   <li><b>The lead's verdict.</b> A failed aspect, or a QAQC run that failed: a patch opens with only the real failures
   and this release becomes <code>patched</code>, and a developer <b>lessons</b> job starts: the root cause with
   file:line, a rule in the developer memory, or a remark when the task or document was the cause. The other kinds go to

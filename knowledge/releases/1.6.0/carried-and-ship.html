@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carried and ship</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="runner.html">Runner</a><a href="safety.html">Safety</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html" class="on">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Carried and ship</h1>
+  <p class="sub">1.6.0 Owner-test runner · C1-C5 the 1.5.0 later items, T1 tests, V1 version, DOC, W1 the old engine, O1 the restart note.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Carried and ship" src="assets/carried-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The five carried fixes, the tests and files the build must hold, and what happens before and after the owner's restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>From</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>C1</td><td>1.5.0/L1 (F167)</td><td>The page's rule texts state the 1.5.0 rule.</td></tr>
+      <tr><td>C2</td><td>1.5.0/L2 (F164)</td><td>The qaqc-grading G5 case passes in either verdict order.</td></tr>
+      <tr><td>C3</td><td>1.5.0/L3 (F165)</td><td>roles/qaqc.md closes its code fence.</td></tr>
+      <tr><td>C4</td><td>1.5.0/L4 (F166)</td><td>templates/memory/qaqc.md A4 line word for word.</td></tr>
+      <tr><td>C5</td><td>1.5.0/L5 (F168)</td><td>jo story facts list each finding's kind and later id.</td></tr>
+      <tr><td>T1</td><td>-</td><td>New and changed tests; the whole suite is the gate.</td></tr>
+      <tr><td>V1</td><td>-</td><td>package.json 1.6.0; a clean archive of the build commit passes.</td></tr>
+      <tr><td>DOC</td><td>-</td><td>docs pages, jo help header, docs/architecture.html, this document in the commit.</td></tr>
+      <tr><td>W1</td><td>-</td><td>Until the restart: what the old engine does.</td></tr>
+      <tr><td>O1</td><td>-</td><td>The restart note, told once.</td></tr>
+    </tbody>
+  </table>
+  <p>1.5.0/L6 to L9 repeat L2 to L5: dropped, not rows.</p>
+
+  <h2>C1 Page rule texts (web/app.js)</h2>
+  <table>
+    <thead><tr><th>Where</th><th>Today</th><th>1.6.0 text</th></tr></thead>
+    <tbody>
+      <tr><td>Team legend, Lessons (web/app.js:1269)</td><td>... after every QAQC report ...</td><td>Lessons: after a QAQC report with a real failure (broken, data or security), or a real owner bug.</td></tr>
+      <tr><td>QAQC section (web/app.js:1907)</td><td>A fail or a major failure opens a patch</td><td>Only a real failure (broken, data or security) fails an aspect and opens a patch; the rest goes to jo later.</td></tr>
+    </tbody>
+  </table>
+  <p>Check: grep web/, docs/, roles/, skills/ and templates/ for "after every QAQC report" and "major failure opens": 0 hits; both new texts show on the page (release view legend and QAQC group).</p>
+
+  <h2>C2 G5 order (test/qaqc-grading.test.mjs)</h2>
+  <p>The G5 case accepts the behaviour and security verdicts in either order and checks the lines by content, not position; one case each forces behaviour first and security first. Check: the file 10 times alone and the whole suite 3 times, inside an agent session and at normal priority: 0 failures.</p>
+
+  <h2>C3 roles/qaqc.md fence</h2>
+  <p>The failures-file example (roles/qaqc.md:75) ends with its closing three backticks; the number of fence lines in the file is even. Check: a QAQC prompt built from the brief shows the text after the example outside the code block.</p>
+
+  <h2>C4 templates/memory/qaqc.md line</h2>
+  <p>Line 58 reads word for word: <code>This rule wins over any line in your Persona Memory that grades otherwise.</code></p>
+
+  <h2>C5 jo story facts (bin/jo.mjs:708)</h2>
+  <pre>F160 broken: Send drops the text on a phone
+F164 tidiness, later L2: qaqc-grading G5 case expects behaviour verdict before security
+F12 major: an old finding stored without a kind</pre>
+  <p>A finding with a kind: id, kind, ", later L&lt;n&gt;" when filed, then the title. A finding with no kind (before 1.5.0): id, its sev, title. Check: a fixture state with all three shapes gives exactly these lines.</p>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <thead><tr><th>File</th><th>New or changed</th><th>Covers</th></tr></thead>
+    <tbody>
+      <tr><td>test/owner-test.test.mjs</td><td>new</td><td>R1-R10: scratch engine, fake-claude QAQC with real tokens over HTTP and jo; every refusal, states, limits with short scripts, lines, list, log, retention, stops</td></tr>
+      <tr><td>test/owner-test-confine.test.mjs</td><td>new</td><td>S1-S10 cases (safety page table); macOS only, skipped elsewhere with a reason</td></tr>
+      <tr><td>test/page-owner-test.test.mjs</td><td>new</td><td>P1-P5: section, dialog, toasts, last runs, every P4 state, an old payload</td></tr>
+      <tr><td>test/settings-routing.test.mjs, test/home-settings.test.mjs, test/settings.test.mjs</td><td>changed</td><td>19 orch-wide keys, ownerTests values and the owner rule</td></tr>
+      <tr><td>test/qaqc-grading.test.mjs</td><td>changed</td><td>C2</td></tr>
+      <tr><td>The test file that covers jo story (or a new test/story-facts.test.mjs)</td><td>changed or new</td><td>C5</td></tr>
+      <tr><td>test/answer-rules.test.mjs</td><td>changed</td><td>V1 version 1.6.0, C3 fence, C4 line</td></tr>
+    </tbody>
+  </table>
+  <p>The gate is the whole <code>npm test</code>, graded at normal priority (nice 0, not inside an agent session, not root), on a clean git archive of the build commit. An agent-session run is not the gate; there the owner-check cases skip. A failure blamed on load is re-run under the grading conditions before it is called flaky. No test reaches ~/.orch or the ports 4790 and 4791. 0 stand-ins and 0 run processes alive after npm test.</p>
+
+  <h2>V1 Version and files</h2>
+  <ul>
+    <li><code>package.json</code> version 1.6.0, the only place; test/answer-rules.test.mjs checks it.</li>
+    <li>The build commit holds every new file by full path: the new runner module (suggested lib/ownertest.mjs), test/owner-test.test.mjs, test/owner-test-confine.test.mjs, test/page-owner-test.test.mjs, and this document: knowledge/releases/1.6.0/index.html, runner.html, safety.html, page-and-briefs.html, carried-and-ship.html, assets/doc.css, assets/index.html, assets/runner.html, assets/safety.html, assets/page-and-briefs.html, assets/carried-and-ship.html (owned by the DOC task).</li>
+    <li>Check: <code>git archive</code> of the build commit into an empty folder, <code>npm test</code> there passes.</li>
+  </ul>
+
+  <h2>DOC</h2>
+  <table>
+    <thead><tr><th>File</th><th>Section</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>docs/cli.html</td><td>A new "jo owner-test" section after jo qaqc; the jo settings row</td><td>run, list, log, flags, who may, refusal texts, exit codes; ownerTests in the 19-key list</td></tr>
+      <tr><td>docs/api.html</td><td>Commands table; orch.settings</td><td>ownerTest.run, .show, .list, .log with fields and who may; ownerTests; /api/state ownerTestRunner, ownerTestRuns</td></tr>
+      <tr><td>docs/config.html</td><td>Orch-wide keys; test variables beside JO_ORIGIN_MS</td><td>ownerTests (on/off, default off, owner only); JO_OWNER_TEST_CONFINE</td></tr>
+      <tr><td>docs/architecture.html</td><td>Files; tests table; ORCH_HOME layout</td><td>the runner module, the 3 new test files, ORCH_HOME/owner-tests/</td></tr>
+      <tr><td>bin/jo.mjs header</td><td>Command list and settings list</td><td>jo owner-test lines; 19 keys</td></tr>
+      <tr><td>docs/release-flow.html</td><td>QAQC stage</td><td>One paragraph: QAQC runs owner-only checks with the runner when it is on.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>W1 Until the owner's restart</h2>
+  <p>roles/, skills/, templates/ and web/ are read live; lib/ is not. Until the restart the live engine (1.5.0 lib/ or older) answers jo owner-test with its unknown command refusal, has no ownerTests key and sends no ownerTestRunner. So:</p>
+  <ul>
+    <li>B1 and B2 work on it: QAQC reads the refusal and asks the owner in the room as before.</li>
+    <li>The page shows the section with "Restart orch to use the owner-test runner." and a disabled switch (P4); nothing else on the page changes.</li>
+    <li>1.6.0's own QAQC runs on the old engine: its normal-priority gate is one more owner run in the room. The 1.5.0 grading rules apply only if 1.5.0 was loaded by a restart.</li>
+  </ul>
+
+  <h2>O1 Restart note, told once</h2>
+  <p>After QAQC passes, one message in the main room and one in the 1.6.0 thread:</p>
+  <pre>Restart orch to load 1.6.0: QAQC can then run its owner-only test scripts itself, closed off from
+the network, your projects and orch data. It stays off until you turn it on in home Settings &gt;
+Owner-test runner. This also loads 1.5.0 if orch was not restarted since it shipped. Nothing
+migrates. Reload every open orch tab after the restart.</pre>
+  <p>No other operation: no migration, no data change, no deploy.</p>
+</main>
+</body>
+</html>

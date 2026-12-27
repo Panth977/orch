@@ -1,4 +1,4 @@
-// Home Settings (web/settings.js): the six sections, every field with its control and default, the Offline and
+// Home Settings (web/settings.js): the seven sections, every field with its control and default, the Offline and
 // Address lines. The page part (saving, "Saved" for 2 s, the red rule) is checked in a browser; the engine's rules
 // are tested with lib/settings.mjs.
 import assert from 'node:assert/strict';
@@ -13,13 +13,14 @@ const S = load();
 const plain = (x) => JSON.parse(JSON.stringify(x)); // arrays from the vm context are of another realm
 const T = S._t;
 
-test('six sections in order, each with its anchor', () => {
-  assert.deepEqual(plain(T.SECTIONS.map((s) => s[0])), ['agents', 'voice', 'voice-notes', 'bell', 'offline', 'address']);
-  assert.deepEqual(plain(T.SECTIONS.map((s) => s[1])), ['Agents', 'Voice', 'Voice notes', 'Bell', 'Offline', 'Address']);
+// 1.6.0 P1: Owner-test runner is the seventh and last (its own cases: test/page-owner-test.test.mjs).
+test('seven sections in order, each with its anchor', () => {
+  assert.deepEqual(plain(T.SECTIONS.map((s) => s[0])), ['agents', 'voice', 'voice-notes', 'bell', 'offline', 'address', 'owner-tests']);
+  assert.deepEqual(plain(T.SECTIONS.map((s) => s[1])), ['Agents', 'Voice', 'Voice notes', 'Bell', 'Offline', 'Address', 'Owner-test runner']);
   const html = S.view({});
   assert.match(html, /<b>Settings<\/b> <span class="muted">for every project<\/span>/);
   let at = -1;
-  for (const id of ['agents', 'voice', 'voice-notes', 'bell', 'offline', 'address']) {
+  for (const id of ['agents', 'voice', 'voice-notes', 'bell', 'offline', 'address', 'owner-tests']) {
     assert.match(html, new RegExp(`href="#/settings/${id}"`));
     const i = html.indexOf(`id="settings-${id}"`);
     assert.ok(i > at, `${id} after the one before`);

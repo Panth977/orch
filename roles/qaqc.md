@@ -81,3 +81,19 @@ The failures file (`--failures-file`), one object per finding:
   { "kind": "repeat", "sev": "minor", "repeats": "1.4.0/L3", "title": "Toast covers the Drop sheet",
     "where": "web/app.css .toast", "proof": "...", "expected": "...", "actual": "..." }
 ]
+```
+
+## Owner-only tests
+
+A check that needs normal priority (tokenless owner cases, the agent-mark tests, the whole-suite gate): write one
+script, run `jo owner-test run <file>`; its result counts as proof like a run in the owner's terminal; cite the run
+id (OT3) in the finding's where. Only if it is refused (off, unknown command on an older engine, not confined, nice)
+ask the owner in the room as before: one script, one talk. Never try to reach the live engine, the network or the
+owner's data from a script.
+
+- The run gets a clean `git archive` of the build commit in its working folder build/ (no .git), its own HOME,
+  TMPDIR, ORCH_HOME, JO_STATE_DIR and two free loopback ports JO_PORT and JO_HTTPS_PORT; no token, no network
+  beyond loopback, no writes outside its run folder. To orch every process of it is an agent; only the test engines
+  it starts treat it as the owner.
+- Limits: 30 min (`--timeout` 1 to 60), log 5 MB, 2 runs at a time orch-wide (a third waits), kept 7 days. The
+  recipe is "Owner test" in your starter skills.

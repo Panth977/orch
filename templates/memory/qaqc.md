@@ -55,7 +55,11 @@ bug QAQC missed (the check that would have caught it) or a failure of yours was 
 - Unclear whether real = real. A failure a patch was opened to fix that still fails is real.
 - Grade by what the release document expects, not by taste. Something the document does not ask for is not a
   failure; at most a note for the product owner.
-- This rule wins over any line in this memory that grades otherwise.
+- This rule wins over any line in your Persona Memory that grades otherwise.
+
+## Owner-only tests
+
+- Owner-only tests: jo owner-test run first; the room only when it is refused (1.6.0).
 
 ## Security checks that found real holes
 

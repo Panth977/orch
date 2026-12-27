@@ -68,8 +68,8 @@ file's header comment.</p>
 <h2 id="settings">Orch-wide settings (home: the owner)</h2>
 <div class="tbl"><table>
 <tr><th>Command</th><th>What</th></tr>
-<tr><td><code>jo settings</code></td><td>Every orch-wide setting and its value: model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor.</td></tr>
-<tr class="wrap"><td class="wrap"><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only (an agent gets <code>Only the owner changes orch-wide settings.</code>). The same rules as home Settings (<a href="config.html#orch-wide">Configuration</a>); a refused value prints the rule (<code>Between 1 and Agents at once (8). Not saved.</code>) and nothing changes. Applies to every project from its next job, no restart. The voice: <code>jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'</code>.</td></tr>
+<tr><td><code>jo settings</code></td><td>Every orch-wide setting and its value: model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests (the owner-test runner, on or off). 19 keys.</td></tr>
+<tr class="wrap"><td class="wrap"><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only (an agent gets <code>Only the owner changes orch-wide settings.</code>). The same rules as home Settings (<a href="config.html#orch-wide">Configuration</a>); a refused value prints the rule (<code>Between 1 and Agents at once (8). Not saved.</code>) and nothing changes. Applies to every project from its next job, no restart. <code>ownerTests</code> takes <code>on</code> or <code>off</code> (anything else: <code>ownerTests is on or off.</code>) and follows the owner rule of a release drop: the owner on the page or from a terminal they opened; any other sender gets <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>, and with the agent mark off <code>Restart orch at normal priority to turn the owner-test runner on or off.</code> The voice: <code>jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'</code>.</td></tr>
 </table></div>
 
 <h2 id="owner">The owner and the main orch</h2>
@@ -198,6 +198,66 @@ with the same title and where once. The thread says, for example,
 <code>QAQC says 1.5.0 works (4 findings went to jo later).</code>; a patch line counts only real failures
 (<code>QAQC says 1.5.0 needs a patch (2 real failures). Opened 1.5.1.</code>). <code>jo show</code> reads per aspect, for example
 <code>behaviour pass 3 to later (L4-L6)</code>.</p>
+
+<h3 id="owner-test">jo owner-test: owner-only tests at normal priority (1.6.0)</h3>
+<p>A QAQC agent runs one test script that needs normal priority (tokenless owner cases, the agent-mark tests, the
+whole-suite gate) without the agent mark, in a closed run folder that holds a clean <code>git archive</code> of the
+build commit. The owner turns the runner on once (home Settings &gt; Owner-test runner, <code>ownerTests</code>, off by
+default). A run reaches only loopback (never the live engine's two ports), writes only inside its folder, gets no
+token, and to the live engine every process of it is an agent; only the test engines it starts treat it as the owner.
+A project command (<code>/p/&lt;id&gt;/api/cmd</code>); the release is always the asking QAQC agent's own.</p>
+<div class="tbl"><table>
+<tr><th>Command</th><th>Who</th><th>What</th></tr>
+<tr><td class="wrap"><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code></td><td>QAQC agents of a release in qaqc</td><td>Runs the script (<code>.sh</code> with <code>/bin/sh</code>, <code>.mjs</code> and <code>.js</code> with the engine's own node, up to 1 MB) in the run's <code>build/</code>. <code>--with</code> copies up to 10 helper files (20 MB together, distinct names) into <code>input/</code>. <code>--timeout</code>: whole minutes 1 to 60, default 30; <code>--flag=value</code> works as <code>--flag value</code>. It waits for the end, prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125 stopped). If jo ends first the run goes on; read it with <code>jo owner-test log</code>.</td></tr>
+<tr><td><code>jo owner-test list</code></td><td>Every agent of the project and the owner</td><td>Newest first, up to 20: <code>OT3  1.6.0  behaviour  gate.sh  passed  exit 0  4 min 12 s  18:04</code>; none: <code>No owner-test runs yet.</code></td></tr>
+<tr><td class="wrap"><code>jo owner-test log &lt;OTn&gt; [--tail N]</code></td><td>QAQC agents of the project and the owner</td><td>Prints <code>log.txt</code> (or its last N lines, N 1 to 100000); still running: the log so far. Unknown id: <code>No owner-test run OT9.</code> Deleted: <code>OT3's log was deleted on 03 Jan (kept 7 days).</code></td></tr>
+</table></div>
+<p>A QAQC agent runs it in the background and waits (skills/qaqc.md "Owner test"):</p>
+<pre>(jo owner-test run /tmp/&lt;agent&gt;/gate.sh --with /tmp/&lt;agent&gt;/cmp.sh; echo "exit $?") &gt; /tmp/&lt;agent&gt;/ot.log 2&gt;&amp;1 &amp;
+jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</pre>
+<p>Refused, checked in this order: the first that applies answers, exit 1 (API 400), nothing stored, no run id used,
+no folder made, no thread line. Checks 9 to 15 read only the named files and run before any git call.</p>
+<div class="tbl"><table>
+<tr><th>#</th><th>Case</th><th>Text</th></tr>
+<tr><td>1</td><td>Home scope (root URL)</td><td><code>jo owner-test is a project command.</code></td></tr>
+<tr><td>2</td><td>Any sender that is not a QAQC agent (the owner, developers, task manager, product owner, R&amp;D, Main agent, Setup Agent, main orch, no token)</td><td><code>Only a QAQC agent can run an owner test.</code></td></tr>
+<tr><td>3</td><td>Setting <code>ownerTests</code> is off</td><td><code>The owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings &gt; Owner-test runner.</code></td></tr>
+<tr><td>4</td><td>The agent's release was dropped</td><td><code>1.6.0 was dropped.</code></td></tr>
+<tr><td>5</td><td>The release is not in qaqc</td><td><code>1.6.0 is in build: owner tests run only while the release is in QAQC.</code></td></tr>
+<tr><td>6</td><td>No build commit recorded</td><td><code>1.6.0 has no build commit to test.</code></td></tr>
+<tr><td>7</td><td>The engine runs at nice 10 or more (agent mark off)</td><td><code>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</code></td></tr>
+<tr><td>8</td><td>The engine cannot confine a run on this machine</td><td><code>Owner tests cannot run here: orch cannot confine a run on this machine (needs macOS).</code></td></tr>
+<tr><td>9</td><td>No script given</td><td><code>jo owner-test run needs a script: jo owner-test run &lt;file&gt;</code></td></tr>
+<tr><td>10</td><td>Script or <code>--with</code> file missing</td><td><code>No file &lt;path&gt;.</code></td></tr>
+<tr><td>11</td><td>Script kind</td><td><code>An owner-test script ends in .sh, .mjs or .js.</code></td></tr>
+<tr><td>12</td><td>Script over 1 MB</td><td><code>&lt;name&gt; is over 1 MB.</code></td></tr>
+<tr><td>13</td><td>More than 10 <code>--with</code> files / over 20 MB together / two with one name</td><td><code>At most 10 --with files.</code> / <code>The --with files are over 20 MB together.</code> / <code>Two --with files are named &lt;name&gt;.</code></td></tr>
+<tr><td>14</td><td>A file outside the agent's repository and the temp folder (the <code>jo attach</code> roots), a hard link, a link out, or a file holding an orch token</td><td><code>&lt;path&gt; is outside your repository and the temp folder.</code> / <code>&lt;path&gt; is a hard link; copy it instead.</code> / <code>&lt;path&gt; holds an orch token; it is not copied.</code></td></tr>
+<tr><td>15</td><td><code>--timeout</code> not a whole number 1 to 60</td><td><code>--timeout is whole minutes from 1 to 60.</code></td></tr>
+<tr><td>16</td><td>10 runs already waiting orch-wide</td><td><code>10 owner-test runs are waiting; try again later.</code></td></tr>
+</table></div>
+<p>The version in the texts is the agent's release. An engine before 1.6.0 answers with its unknown command refusal:
+QAQC then asks the owner in the room, as on every refusal.</p>
+<p>What jo prints, per state (the result line comes after the last 200 log lines):</p>
+<div class="tbl"><table>
+<tr><th>State</th><th>jo prints</th><th>Exit</th></tr>
+<tr><td>queued</td><td>First line: <code>OT3 queued: 2 owner-test runs are running (OT1 Alpha, OT2 orch). It starts when one ends.</code></td><td>-</td></tr>
+<tr><td>running</td><td>First line: <code>OT3 started: gate.sh on 1.6.0 build 6779dec, limit 30 min.</code></td><td>-</td></tr>
+<tr><td>passed</td><td><code>OT3 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3</code></td><td>0</td></tr>
+<tr><td>failed</td><td><code>OT3 failed: exit 1 in 2 min 3 s. Full log: jo owner-test log OT3</code></td><td>the script's</td></tr>
+<tr><td>timed-out</td><td><code>OT3 timed out after 30 min and was stopped. Full log: jo owner-test log OT3</code></td><td>124</td></tr>
+<tr><td>stopped</td><td><code>OT3 stopped: 1.6.0 left QAQC.</code> / <code>OT3 stopped: orch stopped.</code></td><td>125</td></tr>
+</table></div>
+<p>Durations read "N min S s" (under a minute "S s"). Limits: 2 runs at a time orch-wide (a third waits, first in
+first out, at most 10 waiting; queued time does not count), the time limit from "started" (then TERM, KILL after
+5 s), a log of 5 MB (5,242,880 bytes: the run goes on, the rest is dropped and the log ends with
+<code>[orch: log cut at 5 MB; the run went on]</code>), run folders kept 7 days after the run ended. A run stops when its
+release leaves qaqc or is dropped, and when orch stops; it goes on when the asking agent ends or the runner is
+turned off. When a started run ends orch posts one line to the release thread, for example
+<code>Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s.</code>
+(also <code>failed, exit 1 in 2 min 3 s.</code>, <code>timed out after 30 min.</code>, <code>stopped (1.6.0 left QAQC).</code>); it names no
+path and no log content. <code>jo show &lt;v&gt;</code> adds <code>Owner tests: OT3 passed, OT4 failed (exit 1), OT5 running</code>.
+The run folder, its environment and the record: <a href="api.html#owner-test">API</a>.</p>
 
 <h3 id="lead-message">A project's R&amp;D thread: messages to a Lead room</h3>
 <p>Only a project's R&amp;D thread (its session token) sends them. A message waits until the owner approves it on the page

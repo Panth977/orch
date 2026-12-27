@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.5.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="grading.html">Grading</a><a href="two-aspects.html">Two aspects</a><a href="build-and-ship.html">Build and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.5.0</h1>
+  <p class="sub">1.5.0 "QAQC grades only real failures" · achieved · QAQC 2 of 2 aspects passed, 0 real failures, 5 minor to jo later · no patch · tag v1.5.0 on GitHub · restart due</p>
+
+  <iframe class="video" title="Video: what happened in 1.5.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about five minutes: the fastest release so far (1.4 h, $41.61), passed QAQC the first time, but it was graded by the old engine, so its 5 minors were filed by hand, twice.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>3 planned, 0 added while building, 3 of 3 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>1.4 h opened to achieved: planning 9 min, tasking 28 min, build 19 min, QAQC 12 min, deploy 1 min, knowledge 15 min</td></tr>
+    <tr><td>Cost</td><td>$41.61: QAQC $11.87 (2 runs), build $9.63 (3 runs), Product Knowledge $8.47, plan $2.68, product owner remarks $2.50 (3 runs), tasking $2.45, task manager remarks $2.06, lessons $1.03, deploy $0.94</td></tr>
+    <tr><td>QAQC</td><td>Behaviour pass, security pass; 0 real failures; 5 minor (F164-F168: 2 tidiness, 2 docs, 1 page text)</td></tr>
+    <tr><td>Thread</td><td>41 items: 5 developer decisions (all accepted), 6 lessons, 9 later items (L6-L9 repeat L2-L5)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk (the restart note)</td></tr>
+    <tr><td>Persona Memory</td><td>product owner +3, developer +3 (and 2 lines widened), QAQC +2, task manager +2 (and 1 widened)</td></tr>
+  </table>
+
+  <h2>Outcome</h2>
+  <p>The owner's C95 is built. QAQC runs two aspects, <code>behaviour</code> and <code>security</code>, in every
+  project. Every finding carries one of 8 kinds; only <code>broken</code>, <code>data</code> and <code>security</code>
+  block, open a patch and start a lessons job. <code>cosmetic</code>, <code>tidiness</code>, <code>docs</code>,
+  <code>target</code> and <code>repeat</code> go to <code>jo later</code>, one item each, filed by the engine. Carried
+  fix C1: <code>jo release start</code> while setup is open is refused. Build <code>6779dec</code>. It reaches the live
+  engine at the owner's restart.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th></tr>
+    <tr><td>Tasks</td><td>3 of 3 on the first attempt, none added, none reworked; build in 19 minutes</td></tr>
+    <tr><td>Security</td><td>36 of 36 other actors' real tokens refused on the 4 grading commands; 112 refusals stored nothing; 75 odd inputs answer 400, 0 answer 500; privacy 0 hits in tree, 5 decoded packs, voice and unpushed history</td></tr>
+    <tr><td>Behaviour</td><td>Engine probe 59 of 59; briefs and docs 84 of 86; npm test 556 pass, 11 agent-mark skips</td></tr>
+    <tr><td>Speed</td><td>The fastest release so far: 1.4 h and $41.61, against 5.9 h and $73.83 for 1.4.0</td></tr>
+    <tr><td>Release</td><td>The second feature release in a row that passed QAQC without a patch</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Graded by the engine it replaces</td><td>5 minors filed by hand, twice (L6-L9 repeat L2-L5); 1 lesson sent to the product owner twice</td><td>about $2.50 of product owner remark runs; 4 duplicate later items</td><td>The live engine still runs the pre-1.5.0 lib/: it dropped kinds and filed no later items, so the task manager and the product owner each filed them.</td></tr>
+    <tr><td>Rule written in code, not everywhere in words</td><td>3 minors (F165-F167)</td><td>none blocking</td><td>The page legend and QAQC section still state the old rule (Out of scope kept the page's QAQC group); roles/qaqc.md opens a code fence it never closes; one template line is not word for word.</td></tr>
+    <tr><td>Test order race</td><td>1 minor (F164)</td><td>2 red tests in an agent-run whole suite</td><td>A test in test/qaqc-grading.test.mjs expects the behaviour verdict before security; the file alone passes 6 of 6.</td></tr>
+  </table>
+
+  <h2>How each is fixed for next time</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Fix</th><th>State</th></tr>
+    <tr><td>Rule in words</td><td>Product owner and task manager memory: a rule change lists every place that states the rule in words (web/, docs/, roles/, skills/, templates/, lib/prompts.mjs) as rows, found by a grep for the old phrases.</td><td>Fixed in memory; the page texts are later L1</td></tr>
+    <tr><td>Brief slips</td><td>Developer and QAQC memory: after editing a brief, count the code fences (even) and read its end, since lib/prompts.mjs joins more text after it.</td><td>Fixed in memory; F165, F166 are later L3, L4</td></tr>
+    <tr><td>Order race</td><td>Developer and QAQC memory: a test with two senders never asserts their order; run a new engine test file 6 times in parallel first.</td><td>Fixed in memory; F164 is later L2</td></tr>
+    <tr><td>Double filing</td><td>Task manager memory: resolving a lesson remark already tells the product owner; file the minors yourself while the old engine runs. The product owner noted the next plan drops L6-L9.</td><td>Fixed in memory</td></tr>
+    <tr><td>Old grading</td><td>The owner's restart loads the 1.5.0 lib/.</td><td>Open until the restart</td></tr>
+  </table>
+
+  <h2>How the documents changed</h2>
+  <p>The release document (3 pages: grading G1-G10, two aspects A1-A6, build and ship with C1, T1-T2, V1, DOC, W1, O1)
+  did not change during the build. At tasking the product owner agreed that lib/prompts.mjs and
+  templates/memory/task-manager.md also state the rule (M827). The Product Knowledge gained a "What 1.5.0 added" section,
+  54 test files, the 1.5.0 restart note and the roadmap with 1.6.0 and 1.7.0 next.</p>
+
+  <h2>What is next</h2>
+  <ul>
+    <li>The owner: restart orch and reload every open tab, so QAQC grades the new way in every project.</li>
+    <li>The next plan takes later L1-L5 (F164-F168) and drops L6-L9.</li>
+    <li>Roadmap: 1.6.0 (owner-test runner, <code>jo owner-test run</code>), then 1.7.0 (QAQC modes and a status file).</li>
+  </ul>
+</main>
+</body>
+</html>

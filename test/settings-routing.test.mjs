@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { showSettings } from '../lib/home.mjs';
 import { createProject } from '../lib/projects.mjs';
 import { openStore } from '../lib/store.mjs';
+import { markOff } from '../lib/runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -55,6 +56,9 @@ const fetch = (url, { method = 'GET', headers = {}, body } = {}) => new Promise(
 const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT', 'JO_MEMORY_DIR', 'JO_FLAG', 'JO_MAIN', 'JO_URL', 'JO_HOME_URL', 'JO_RND', 'JO_SETUP'];
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
 const REFUSED = 'Only the owner changes orch-wide settings.';
+// 1.6.0 S6: the owner-test runner follows the owner rule of a drop, with its own texts.
+const OT_ONLY = 'Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.';
+const OT_MARK_OFF = 'Restart orch at normal priority to turn the owner-test runner on or off.';
 
 test('the lead is refused; every other actor kind reads the settings', () => {
   const orch = { settings: () => ({ maxDevs: 3 }) };
@@ -110,7 +114,8 @@ test('settings.show and settings.set through the engine with real tokens, on the
     const owner = (await cmd(ROOT, 'settings.show', {})).body.result;
     assert.equal(owner.maxDevs, 3);
     assert.equal(owner.model, 'stand-in-0');
-    assert.equal(Object.keys(owner).length, 18); // 1.1.0 added commitAuthor
+    assert.equal(Object.keys(owner).length, 19); // 1.1.0 added commitAuthor, 1.6.0 ownerTests
+    assert.equal(owner.ownerTests, 'off', 'off by default');
     const tokens = { 'Main agent': 'tok-main-agent', 'R&D': run.token, ...Object.fromEntries(personas.map((r, i) => [r, `tok-${r}-${i}`])) };
     const before = fs.readFileSync(config);
     for (const base of URLS) {
@@ -131,7 +136,17 @@ test('settings.show and settings.set through the engine with real tokens, on the
         assert.equal(s.status, 400, `${base} ${who}`);
         assert.equal(s.body.error, REFUSED, `${base} ${who}`);
         assert.equal(jo(['settings', 'set', 'maxDevs', '2'], { JO_URL: base, JO_TOKEN: tok }).err.trim(), `error: ${REFUSED}`, `jo settings set ${base} ${who}`);
+        // ownerTests: every agent kind reads it (jo settings) and is refused with the S6 text, on and off
+        assert.match(j.out, /^ownerTests +off$/m, `jo settings ${base} ${who}`);
+        for (const v of ['on', 'off']) {
+          const o = await cmd(base, 'settings.set', { key: 'ownerTests', value: v }, tok);
+          assert.equal(o.status, 400, `${base} ${who} ${v}`);
+          assert.equal(o.body.error, OT_ONLY, `${base} ${who} ${v}`);
+        }
+        assert.equal(jo(['settings', 'set', 'ownerTests', 'on'], { JO_URL: base, JO_TOKEN: tok }).err.trim(), OT_ONLY, `jo ownerTests ${base} ${who}`);
       }
+      // the main orch (x-jo-actor: main) is never the owner either
+      assert.equal((await cmd(base, 'settings.set', { key: 'ownerTests', value: 'on' }, null, { 'x-jo-actor': 'main' })).body.error, OT_ONLY, `main ${base}`);
       // The Main agent by its header (JO_MAIN, no token) reads; it does not change them either.
       assert.deepEqual((await cmd(base, 'settings.show', {}, null, { 'x-jo-actor': 'main' })).body.result, owner);
       assert.equal((await cmd(base, 'settings.set', { key: 'maxDevs', value: 2 }, null, { 'x-jo-actor': 'main' })).body.error, REFUSED);
@@ -140,6 +155,23 @@ test('settings.show and settings.set through the engine with real tokens, on the
       assert.equal((await cmd(base, 'settings.show', {}, 'tok-nobody')).status, 401);
     }
     assert.ok(fs.readFileSync(config).equals(before), 'config.json byte for byte the same');
+    // The owner (this test process, a parent of the engine) turns it on and off; a bad value gets the rule. With the
+    // agent mark off (an agent session) the engine cannot tell the owner: the S6 text, nothing stored.
+    if (markOff()) {
+      const r = await cmd(ROOT, 'settings.set', { key: 'ownerTests', value: 'on' });
+      assert.equal(r.body.error, OT_MARK_OFF);
+      assert.ok(fs.readFileSync(config).equals(before), 'nothing stored');
+    } else {
+      for (const base of URLS) {
+        assert.equal((await cmd(base, 'settings.set', { key: 'ownerTests', value: 'maybe' })).body.error, 'ownerTests is on or off.');
+        const on = await cmd(base, 'settings.set', { key: 'ownerTests', value: 'on' });
+        assert.equal(on.status, 200, JSON.stringify(on.body));
+        assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).ownerTests, 'on');
+        assert.equal((await cmd(base, 'settings.show', {}, 'tok-qaqc-3')).body.result.ownerTests, 'on');
+        assert.equal((await cmd(base, 'settings.set', { key: 'ownerTests', value: 'off' })).status, 200);
+        assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).ownerTests, 'off');
+      }
+    }
     // A project agent's other commands still reach its project, on the root and on /p/proja.
     for (const base of URLS) assert.equal((await cmd(base, 'todo.set', { items: 'a | b | c' }, 'tok-developer-2')).status, 200, base);
   } finally {

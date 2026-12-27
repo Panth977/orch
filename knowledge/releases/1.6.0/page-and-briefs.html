@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page and briefs</title>
+<link rel="stylesheet" href="assets/doc.css">
+<style>
+.set { font-size: 12px; } .set h4 { margin: 0 0 6px; font-size: 13px; } .set p { margin: 0 0 8px; color: #a9afc2; }
+.sw { display: inline-block; width: 38px; height: 22px; border-radius: 11px; background: #3a3f50; position: relative; vertical-align: middle; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #e8eaf2; }
+.sw.on { background: #d9824a; } .sw.on::after { left: 19px; }
+.row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid #22263a; }
+.lim { color: #7d849a; font-size: 11px; }
+.ok { color: #4fbf7f; } .bad { color: #e0605e; } .dim { color: #7d849a; } .acc { color: #d9824a; }
+.dlg { background: #151823; border: 1px solid #2c3146; border-radius: 12px; padding: 12px; margin-top: 8px; }
+.btn { display: inline-block; padding: 5px 10px; border-radius: 6px; border: 1px solid #3a3f50; margin-left: 6px; }
+.btn.p { background: #d9824a; border-color: #d9824a; color: #10131c; }
+</style>
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="runner.html">Runner</a><a href="safety.html">Safety</a><a href="page-and-briefs.html" class="on">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Page and briefs</h1>
+  <p class="sub">1.6.0 Owner-test runner · P1-P5 home Settings &gt; Owner-test runner, B1-B3 what QAQC is told.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Page and briefs" src="assets/page-and-briefs.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The new Settings section in each state, the turn-on dialog, the last runs, and how QAQC's brief changes.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>Home Settings has an "Owner-test runner" section, last, after Commit author: Off by default.</td></tr>
+      <tr><td>P2</td><td>Turning on asks first in a dialog; turning off is at once.</td></tr>
+      <tr><td>P3</td><td>The section lists the last 5 runs over every project.</td></tr>
+      <tr><td>P4</td><td>Every state of the section: old engine, offline, agent mark off, saving, error.</td></tr>
+      <tr><td>P5</td><td>The thread line draws as an orch line; the release page needs nothing new.</td></tr>
+      <tr><td>B1-B3</td><td>roles/qaqc.md, skills/qaqc.md, templates/memory/qaqc.md: the runner first, the room only when it is refused.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>P1-P3 Mockups</h2>
+  <div class="mocks">
+    <div class="desk set">
+      <h4>Owner-test runner</h4>
+      <p>Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</p>
+      <div class="row"><span>Off</span><span class="sw"></span></div>
+      <div class="lim">2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only</div>
+      <div class="row"><span class="dim">No owner-test runs yet.</span></div>
+    </div>
+    <div class="desk set">
+      <h4>Owner-test runner</h4>
+      <p>Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</p>
+      <div class="row"><span>On</span><span class="sw on"></span></div>
+      <div class="lim">2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only</div>
+      <div class="row"><span>OT5 · Alpha 2.0.0 · gate.sh</span><span class="acc">running · 2 min</span></div>
+      <div class="row"><span>OT4 · orch 1.7.0 · c3b.sh</span><span class="ok">passed · 4 min 12 s · 18:04</span></div>
+      <div class="row"><span>OT3 · orch 1.7.0 · cmp.sh</span><span class="bad">failed · exit 1 · 17:50</span></div>
+      <div class="row"><span>OT2 · Beta 1.2.0 · gate.sh</span><span class="bad">timed out · 30 min · 16:10</span></div>
+    </div>
+    <div class="phone set">
+      <h4>Owner-test runner</h4>
+      <div class="dlg">
+        <b>Turn on the owner-test runner?</b>
+        <p style="margin-top:6px">QAQC agents of a release in QAQC can then run test scripts at normal priority on a copy of the build, with no network beyond this machine's loopback and no access to your projects or orch data. To orch they stay agents.</p>
+        <div style="text-align:right"><span class="btn">Cancel</span><span class="btn p">Turn on</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Off with no runs; On with the last runs (placeholder projects Alpha, Beta); the turn-on dialog as a sheet on a phone.</p>
+
+  <h2>P1 The section</h2>
+  <table>
+    <thead><tr><th>Part</th><th>Text or look</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Title</td><td>Owner-test runner</td><td>-</td></tr>
+      <tr><td>Line</td><td>Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</td><td>-</td></tr>
+      <tr><td>Switch</td><td>"Off" / "On" beside a switch, 44 x 44 px hit area under 820 px, keyboard: Tab stop, Space toggles</td><td>orch.settings.ownerTests</td></tr>
+      <tr><td>Limits line</td><td>2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only</td><td>-</td></tr>
+      <tr><td>Runs</td><td>P3</td><td>/api/state ownerTestRuns</td></tr>
+    </tbody>
+  </table>
+
+  <h2>P2 On and off</h2>
+  <ul>
+    <li>Off to On: the dialog of the mockup (480 px, a sheet under 820 px), buttons Cancel (focus first) and Turn on. Escape or Cancel: nothing sent. Turn on: sends settings.set ownerTests on once; toast <code>Owner-test runner on</code>.</li>
+    <li>On to Off: at once, no dialog; toast <code>Owner-test runner off</code>. A running run goes on (R9).</li>
+    <li>While the answer is out the switch shows the new side and ignores presses; a refusal puts it back and shows the refusal text as a toast.</li>
+  </ul>
+
+  <h2>P3 Last runs</h2>
+  <p>Up to 5 runs over every project, newest first by queuedAt: <code>OTn · &lt;project name&gt; &lt;version&gt; · &lt;script&gt;</code> and its state. A click opens that release's thread (#/p/&lt;id&gt;/r/&lt;v&gt;/thread). Live within 2 s of a change, no reload.</p>
+  <table>
+    <thead><tr><th>State</th><th>Words</th><th>Colour token</th></tr></thead>
+    <tbody>
+      <tr><td>queued</td><td>waiting for a place</td><td>--warn</td></tr>
+      <tr><td>running</td><td>running · 2 min</td><td>--accent</td></tr>
+      <tr><td>passed</td><td>passed · 4 min 12 s · 18:04</td><td>--ok</td></tr>
+      <tr><td>failed</td><td>failed · exit 1 · 17:50</td><td>--bad</td></tr>
+      <tr><td>timed-out</td><td>timed out · 30 min · 16:10</td><td>--bad</td></tr>
+      <tr><td>stopped</td><td>stopped · 15:02</td><td>--ink3 (grey)</td></tr>
+      <tr><td>none</td><td>No owner-test runs yet.</td><td>--ink3</td></tr>
+    </tbody>
+  </table>
+  <p>Times are 24-hour HH:MM.</p>
+
+  <h2>P4 Section states</h2>
+  <table>
+    <thead><tr><th>State</th><th>Switch</th><th>Line shown under the title</th></tr></thead>
+    <tbody>
+      <tr><td>Before the first payload</td><td>Not drawn</td><td>Loading...</td></tr>
+      <tr><td>Old engine (no ownerTestRunner in /api/state)</td><td>Disabled, shows the stored value</td><td>Restart orch to use the owner-test runner.</td></tr>
+      <tr><td>Offline</td><td>Disabled</td><td>Needs orch to be running</td></tr>
+      <tr><td>Agent mark off (markOff: true)</td><td>Disabled</td><td>Restart orch at normal priority to use the owner-test runner.</td></tr>
+      <tr><td>No ownerTestRuns field</td><td>As its state</td><td>Runs list not drawn</td></tr>
+    </tbody>
+  </table>
+
+  <h2>P5 Thread line</h2>
+  <p>The R6 line is a plain orch line in the release thread (#/r/&lt;v&gt;/thread) and in jo show, drawn like every other orch line. No new view, no rail entry, no file chip.</p>
+
+  <h2>B1-B3 What QAQC is told</h2>
+  <table>
+    <thead><tr><th>Row</th><th>File</th><th>Says</th></tr></thead>
+    <tbody>
+      <tr><td>B1</td><td>roles/qaqc.md, section "Owner-only tests"</td><td>A check that needs normal priority (tokenless owner cases, the agent-mark tests, the whole-suite gate): write one script, run <code>jo owner-test run &lt;file&gt;</code>; its result counts as proof like a run in the owner's terminal; cite the run id (OT3) in the finding's where. Only if it is refused (off, unknown command on an older engine, not confined, nice) ask the owner in the room as before: one script, one talk. Never try to reach the live engine, the network or the owner's data from a script.</td></tr>
+      <tr><td>B2</td><td>skills/qaqc.md, recipe "Owner test"</td><td><pre>(jo owner-test run /tmp/&lt;agent&gt;/gate.sh --with /tmp/&lt;agent&gt;/cmp.sh; echo "exit $?") &gt; /tmp/&lt;agent&gt;/ot.log 2&gt;&amp;1 &amp;
+jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</pre> and: the script runs in build/ (no .git), uses JO_PORT and JO_HTTPS_PORT for its engines, TMPDIR for scratch.</td></tr>
+      <tr><td>B3</td><td>templates/memory/qaqc.md</td><td>One line: <code>Owner-only tests: jo owner-test run first; the room only when it is refused (1.6.0).</code></td></tr>
+    </tbody>
+  </table>
+  <p>Every other place that tells QAQC to hand the owner a script (grep roles/, skills/, templates/ and lib/prompts.mjs for "normal priority" and "ask the owner") says the runner first, owned by the same task. These files are read live: they must work on the old lib/ (the refusal path), see W1.</p>
+</main>
+</body>
+</html>

@@ -222,6 +222,35 @@ test('old per-project values of moved settings are dropped once, one log line pe
   assert.equal(lines.length, 2);
 });
 
+// 1.6.0 S6: ownerTests is on or off, off by default; the owner rule of a drop decides who sets it (settingsSet).
+test('ownerTests (1.6.0 S6): on or off, default off, the rule text; only a sure owner sets it, each refusal with its text', async () => {
+  const { settingsSet } = await import('../lib/home.mjs');
+  const { ORCH_KEYS } = await import('../lib/settings.mjs');
+  assert.equal(ORCH_KEYS.length, 19);
+  assert.equal(ORCH_KEYS[18], 'ownerTests');
+  assert.equal(loadConfig({ home: fs.mkdtempSync(path.join(tmp, 'ot-')) }).ownerTests, 'off');
+  const home = fs.mkdtempSync(path.join(tmp, 'ot-set-'));
+  const cur = () => orchSettings(loadConfig({ home }));
+  assert.equal(cur().ownerTests, 'off');
+  for (const [v, want] of [['on', 'on'], ['off', 'off'], [' ON ', 'on'], [true, 'on'], [false, 'off']]) assert.equal(saveSetting(home, 'ownerTests', v, cur()).value, want, String(v));
+  for (const bad of ['yes', '1', '', null, 'onn', 0]) assert.throws(() => saveSetting(home, 'ownerTests', bad, cur()), { message: 'ownerTests is on or off.' }, String(bad));
+  assert.equal(cur().ownerTests, 'off', 'a refusal keeps the value');
+  const set = [];
+  const orch = { set: (k, v) => { set.push([k, v]); return { key: k, value: v }; } };
+  const ONLY = 'Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.';
+  for (const actor of [{ kind: 'agent', id: 'A1', role: 'qaqc' }, { kind: 'agent', id: 'A2', role: 'developer' }, { kind: 'rnd', id: 'R1' }, { kind: 'rnd', id: 'R2', role: 'setup' }, { kind: 'main' }, { kind: 'owner', origin: 'agent' }, { kind: 'owner', origin: null, late: 'not known within 1 s' }, { kind: 'owner' }]) {
+    assert.throws(() => settingsSet(orch, { key: 'ownerTests', value: 'on' }, actor), { message: ONLY }, JSON.stringify(actor));
+  }
+  let e = null;
+  try { settingsSet(orch, { key: 'ownerTests', value: 'on' }, { kind: 'owner', origin: 'agent' }); } catch (x) { e = x; }
+  assert.equal(e.log, 'settings.set ownerTests refused: tokenless sender is agent');
+  assert.throws(() => settingsSet(orch, { key: 'ownerTests', value: 'off' }, { kind: 'owner', origin: 'unmarked (agent mark off)' }), { message: 'Restart orch at normal priority to turn the owner-test runner on or off.' });
+  assert.deepEqual(set, [], 'nothing set');
+  assert.deepEqual(settingsSet(orch, { key: 'ownerTests', value: 'on' }, { kind: 'owner', origin: 'owner' }), { key: 'ownerTests', value: 'on' });
+  // the other keys keep their 1.0 rule: the owner by kind
+  assert.throws(() => settingsSet(orch, { key: 'maxDevs', value: 2 }, { kind: 'agent', role: 'qaqc' }), { message: 'Only the owner changes orch-wide settings.' });
+});
+
 test('the secure name: none when unset, the name while its certificate is valid, none once it expired', () => {
   const { key, crt } = cert(path.join(tmp, 'cert'), 'mac.example.ts.net', 2);
   const base = { httpsPort: 4791, port: 4790, tlsCert: crt, tlsKey: key };
@@ -236,7 +265,7 @@ test('the secure name: none when unset, the name while its certificate is valid,
   assert.equal(secureName({ ...base, tailscaleCert: 'mac.example.ts.net', httpsPort: 0 }), null, 'https off');
   const pay = orchPayload({ ...loadConfig(), ...base, tailscaleCert: 'mac.example.ts.net' });
   assert.deepEqual(Object.keys(pay).sort(), ['found', 'httpPort', 'httpsPort', 'secure', 'settings']);
-  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'commitAuthor', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
+  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'commitAuthor', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'ownerTests', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
   assert.equal(pay.httpPort, 4790);
 });
 

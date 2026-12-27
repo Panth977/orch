@@ -80,6 +80,18 @@
 //                   critical or major) or cosmetic, tidiness, docs, target, repeat (never block: sev minor, each becomes a
 //                   jo later item of the release; a repeat names what it repeats: "repeats": "F122" or "1.2.3/L2").
 //                   jo bug confirm takes kind too and opens a patch whatever the kind.
+//                   jo owner-test run <script> [--with <file>]... [--timeout <min>]   a release in QAQC, the owner's
+//                   runner on (home Settings > Owner-test runner): runs one .sh, .mjs or .js test script at normal
+//                   priority on a clean git archive of the build commit (build/, no .git), with its own HOME, TMPDIR,
+//                   ORCH_HOME, JO_STATE_DIR and two free ports (JO_PORT, JO_HTTPS_PORT); loopback only, writes only in
+//                   its folder, no token. Waits for the end: "OT3 started: ...", the last 200 log lines, then "OT3
+//                   passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3"; exits with the script's code (124
+//                   timed out, 125 stopped). Up to 10 --with files (20 MB), the script up to 1 MB, --timeout 1-60
+//                   (default 30). 2 runs at a time orch-wide, then queued (10 waiting). Refused, exit 1, nothing
+//                   stored: "Only a QAQC agent can run an owner test." | "The owner-test runner is off. Ask the owner
+//                   in the room, or ask them to turn it on in home Settings > Owner-test runner." | "1.6.0 is in
+//                   build: owner tests run only while the release is in QAQC." | ... (docs/cli.html)
+//                   jo owner-test list (every agent, the owner) | jo owner-test log OT3 [--tail N] (QAQC, the owner)
 //
 // Projects (the main scope; the owner and the Main agent):
 //   jo project list                          every project: running, paused, what waits for you
@@ -101,10 +113,14 @@
 //   jo settings                              every orch-wide setting: model, rndModel, permissionMode, maxAgents,
 //                                            maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache,
 //                                            rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin,
-//                                            whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor (the owner and
-//                                            every agent)
+//                                            whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests
+//                                            (the owner and every agent; 19 keys)
 //   jo settings set <key> <value>            the owner only; a value outside the rule is refused and nothing changes
 //                                            (jo settings set maxDevs 3 | jo settings set tts '{"provider":"kokoro"}')
+//                                            ownerTests on|off: the owner only, from their own terminal or the page
+//                                            (like a drop), else "Only the owner can turn the owner-test runner on or
+//                                            off, on the page or from their own terminal."; another value: "ownerTests
+//                                            is on or off." (exit 1)
 //   Any project command takes --project <id> (or JO_PROJECT), or runs inside the project's repository.
 //
 // The owner and the main orch:
@@ -146,6 +162,7 @@ import { homeUrl, loadConfig, ROOT } from '../lib/config.mjs';
 import { movedText } from '../lib/projects.mjs';
 import { isReal } from '../lib/flow.mjs';
 import { MOVED_KEYS } from '../lib/settings.mjs';
+import { showLine } from '../lib/ownertest.mjs';
 
 const cfg = loadConfig();
 const [, , ...argv] = process.argv;
@@ -156,11 +173,11 @@ const VALUE_FLAGS = ['accept', 'blocker', 'brief-file', 'chat', 'color', 'commit
   'failures-file', 'file', 'form', 'from', 'goal', 'html', 'id', 'items', 'json', 'kind', 'knowledge', 'log', 'logo', 'major',
   'max', 'metrics-file', 'min', 'must-answer', 'n', 'name', 'none', 'note', 'options', 'pages', 'paths', 'pid', 'project',
   'prompt', 'prompt-file', 'refs', 'release', 'repo', 'role', 'say', 'ship', 'summary', 'tail', 'task', 'text', 'title', 'to',
-  'topic', 'until', 'value', 'verdict', 'video', 'why'];
+  'timeout', 'topic', 'until', 'value', 'verdict', 'video', 'why', 'with'];
 // Flags that never take a value (jo show --all 1.1.0 keeps 1.1.0 as the release).
 const BARE_FLAGS = ['all', 'fix', 'list', 'product'];
 // Flags that may be given more than once (jo lead-message --file a.png --file b.png): their values make a list.
-const MANY_FLAGS = ['file'];
+const MANY_FLAGS = ['file', 'with'];
 function parseArgs(args) {
   const flags = {};
   const pos = [];
@@ -334,6 +351,7 @@ async function main() {
     case 'wait': return waitFor();
     case 'video': return videoCmd(pos[1], flags);
     case 'lead-message': return leadMessage();
+    case 'owner-test': return ownerTest(pos[1]);
     case 'attach': { // the Main agent has no project: its thread is home's, wherever its shell is (1.3.1 J2)
       const args = { paths: pos.slice(1).map((f) => (f.startsWith('~/') ? path.join(os.homedir(), f.slice(2)) : path.resolve(f))), text: flags.text };
       // A home session has JO_HOME_URL and no JO_URL (lib/rnd.mjs): BASE then comes from the cwd, and a project
@@ -393,6 +411,34 @@ async function chat() {
 }
 
 async function getState() { return (await api('/api/state')).state; }
+
+// jo owner-test (1.6.0 R1, R5, R7): the engine checks everything in the order of its refusals and runs the script; jo
+// sends absolute paths, then waits on ownerTest.show (every second) and prints the first line, the last 200 log lines
+// and the result line, exiting with the script's code (124 timed out, 125 stopped). With no project (the root URL)
+// the engine answers that it is a project command.
+async function ownerTest(sub) {
+  const base = BASE ?? HOME;
+  const call = async (name, args) => (await api('/api/cmd', { method: 'POST', body: JSON.stringify({ name, args }) }, base)).result;
+  const abs = (f) => (f === undefined || f === true ? undefined : path.resolve(String(f).startsWith('~/') ? path.join(os.homedir(), String(f).slice(2)) : String(f)));
+  if (sub === 'list') { for (const l of (await call('ownerTest.list', {})).lines) console.log(l); return; }
+  if (sub === 'log') { const r = await call('ownerTest.log', { id: pos[2], tail: flags.tail }); return process.stdout.write(r.text); }
+  if (sub !== 'run') die('jo owner-test run <script> [--with <file>]... [--timeout <min>] | jo owner-test list | jo owner-test log <OTn> [--tail N]');
+  const withs = [flags.with].flat().filter((f) => f !== undefined && f !== true).map(abs);
+  const { id } = await call('ownerTest.run', { script: abs(pos[2]), with: withs, timeoutMin: flags.timeout });
+  const said = new Set();
+  for (;;) {
+    const r = await call('ownerTest.show', { id });
+    if ((r.state === 'queued' || r.state === 'running') && r.text && !said.has(r.state)) { said.add(r.state); console.log(r.text); }
+    if (r.exitCode != null) {
+      const log = await call('ownerTest.log', { id, tail: 200 }).catch(() => ({ text: '' }));
+      if (log.text) process.stdout.write(log.text.endsWith('\n') ? log.text : `${log.text}\n`);
+      console.log(r.text);
+      process.exit(r.exitCode);
+    }
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+}
+
 
 // jo lead-message (1.2.0 R1, R5): the engine checks everything (who sends, the project, the text, the files in the
 // clone) and answers with the refusal's exact text. --list prints one line per message, the newest last.
@@ -538,6 +584,8 @@ async function show(id, all = false) {
   L.push(`Goal: ${r.goal || '-'}`, `Release document: ${r.doc ?? '-'}`);
   const fl = (f) => `- ${f.id} [${f.kind ? `${f.kind}, ` : ''}${f.sev}] (${f.aspect}) ${f.title}${f.detail ? ` :: ${f.detail}` : ''}${f.where ? `\n    where: ${f.where}` : ''}${f.proof ? `\n    proof: ${f.proof}` : ''}${f.expected ? `\n    expected: ${f.expected}  actual: ${f.actual ?? '-'}` : ''}${f.shot ? `\n    screenshot: ${f.shot}` : ''}`;
   if (r.git?.build?.sha) L.push(`Build commit: ${r.git.build.sha.slice(0, 9)} (git show ${r.git.build.sha.slice(0, 9)})`);
+  const ot = showLine((s.ownerTests ?? []).filter((x) => x.release === r.id)); // 1.6.0 R10
+  if (ot) L.push(ot);
   if (r.failures.length) { L.push('', '## Failures to fix'); for (const f of r.failures) L.push(fl(f)); }
   const qf = r.qaqc.flatMap((q) => q.failures ?? []);
   if (me?.job === 'lessons') { L.push('', '## QAQC failures to learn from'); for (const f of qf.filter((x) => isReal(x) && (me.lessons ?? []).includes(x.id))) L.push(fl(f)); for (const f of s.chat.flatMap((m) => (m.confirmed === r.id ? m.failures : [])).filter((x) => (me.lessons ?? []).includes(x.id))) L.push(fl(f)); }
@@ -675,6 +723,12 @@ function docNew(dir, f) {
   console.log('Next: write the pages; make the video with the tsvg skill and `jo video x.tsvg --html assets/walkthrough.html` (bakes the Kokoro voices); then `jo doc check`.');
 }
 
+// One finding in jo story facts (1.6.0 C5): with a kind "F164 tidiness, later L2: title" (", later L<n>" once filed),
+// a finding stored before 1.5.0 (no kind) "F12 major: title".
+function factLine(f) {
+  return f.kind ? `${f.id} ${f.kind}${f.later ? `, later ${f.later}` : ''}: ${f.title}` : `${f.id} ${f.sev}: ${f.title}`;
+}
+
 // jo story facts [<release>]: everything the release story needs, counted by the engine (the task manager
 // writes the story; the numbers are not its to guess).
 async function storyFacts(id) {
@@ -705,7 +759,7 @@ async function storyFacts(id) {
     thread: { items: r.thread.length, by_route: routes, decisions: r.thread.filter((m) => m.kind === 'decision').length, rejected: r.thread.filter((m) => m.kind === 'remark' && /cannot be built/.test(m.text)).length, lessons: r.thread.filter((m) => m.kind === 'lesson').length, read_one: 'jo show M<n>', read_all: `jo show ${r.id} --all` },
     questions_to_owner: qs.map((q) => ({ id: q.id, from: q.from, status: q.status, text: q.text, decisions: q.form?.length ?? 1, answers: q.answers ?? q.answer })),
     talks_with_owner: talks.map((t) => ({ id: t.id, role: t.role, topic: t.topic, status: t.status, outcome: t.outcome ?? null })),
-    qaqc: r.qaqc.map((q) => ({ aspect: q.aspect, title: q.title, verdict: q.verdict, summary: q.summary, doc: q.doc, failures: (q.failures ?? []).map((f) => `${f.id} [${f.sev}] ${f.title}`) })),
+    qaqc: r.qaqc.map((q) => ({ aspect: q.aspect, title: q.title, verdict: q.verdict, summary: q.summary, doc: q.doc, failures: (q.failures ?? []).map(factLine) })),
     operations: { planned: (r.ops ?? []).map((o) => ({ id: o.id, title: o.title, what: o.what, status: o.status, note: o.note })), none: r.ops_none ?? null, carried_from_parent: r.carried_ops ?? [] },
     patches: kids,
     later: r.later ?? [],

@@ -132,7 +132,7 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>cids</code></td><td>The last 500 client ids applied (<code>once()</code>)</td></tr>
 <tr><td><code>events</code>, <code>seq</code></td><td>The last 1000 events; id counters (A, Q, E, M, C, F, K)</td></tr>
 </table></div>
-<p>File locations are on <a href="projects.html#layout">Projects</a>.</p>
+<p>A project state also keeps <code>ownerTests</code> (1.6.0): one record per owner-test run (<a href="api.html#owner-test">the record</a>), kept after its folder is deleted. File locations are on <a href="projects.html#layout">Projects</a>; owner-test runs live in <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code>, each deleted 7 days after the run ended.</p>
 
 <h2 id="map">Code map</h2>
 <h3><code>lib/</code></h3>
@@ -142,7 +142,7 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>home.mjs</code></td><td>The home scope: its state and the <code>project.*</code> commands.</td></tr>
 <tr><td><code>projects.mjs</code></td><td>Project folders: create, update, order, archive, delete, import, logo.</td></tr>
 <tr><td><code>config.mjs</code></td><td>Defaults, <code>ORCH_HOME</code>, <code>PROJECT_KEYS</code> (major, commit, ship, knowledge), project and home settings, placeholder <code>fill()</code>.</td></tr>
-<tr><td><code>settings.mjs</code></td><td>Orch-wide settings: <code>ORCH_KEYS</code>, each field's rule, <code>saveSetting()</code> into <code>config.json</code> (other keys kept), <code>dropMoved()</code> of old project values, <code>secureName()</code> and the payload's <code>orch</code>.</td></tr>
+<tr><td><code>settings.mjs</code></td><td>Orch-wide settings: <code>ORCH_KEYS</code>, each field's rule, <code>saveSetting()</code> into <code>config.json</code> (other keys kept), <code>dropMoved()</code> of old project values, <code>secureName()</code> and the payload's <code>orch</code>. The 19 keys: model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests (1.6.0).</td></tr>
 <tr><td><code>flow.mjs</code></td><td>The lifecycle: <code>decide</code>, <code>claim</code>, <code>finish</code>; default answers, remark batching, escalations, the video check.</td></tr>
 <tr><td><code>commands.mjs</code></td><td>Every change agents and the owner can make, with who may make it.</td></tr>
 <tr><td><code>lead.mjs</code></td><td>The lead script: posts, opens releases and patches, says achieved, stops.</td></tr>
@@ -152,6 +152,7 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>room.mjs</code></td><td>The main room: talks between the owner and agents; how a message reaches an agent (1.3.0: working, into its running session; in <code>jo room wait</code>, returned at once; ended, resumed with it; each message once).</td></tr>
 <tr><td><code>rnd.mjs</code></td><td>R&amp;D and Main agent threads: sessions, runs, answers with a video, delete.</td></tr>
 <tr><td><code>git.mjs</code></td><td>The lead's git: commit a release's paths, tag, ship.</td></tr>
+<tr><td><code>ownertest.mjs</code></td><td>The owner-test runner (1.6.0): <code>ownerTest.*</code> checks, the run folder <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code> (build/ from <code>git archive</code> of the build commit, input/, home/, tmp/, orch-home/, state/, log.txt, result.json), the fixed environment and two free loopback ports, the macOS confinement, the orch-wide queue (2 running, 10 waiting), time limit and 5 MB log cap, stops when the release leaves qaqc or orch stops, the thread line, deletion 7 days after the end. Every process of a run is an agent to <code>originOf</code> (<code>lib/server.mjs</code>). See <a href="api.html#owner-test">API</a>.</td></tr>
 <tr><td><code>runner.mjs</code>, <code>git.mjs</code>: the agent mark</td><td>Every agent session and every git command and ship command the engine runs carry the agent mark, so whatever they start, at any depth, is an agent: only the owner, on the page or from a terminal they opened, may decide an R&amp;D message; a tokenless decision from an agent is refused <code>400 Only the owner can decide an R&amp;D message, on the page.</code> (the commit itself is still made). An engine started too nice to place the mark logs once <code>agent mark off: engine runs at nice N; restart orch at normal priority</code> and refuses every tokenless decision.</td></tr>
 <tr><td><code>doctor.mjs</code></td><td>The watchdog, the main orch wake, launchd install.</td></tr>
 <tr><td><code>bell.mjs</code></td><td>Rings on this machine while something waits for the owner.</td></tr>
@@ -250,11 +251,15 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>test/setup-from.test.mjs</code></td><td>jo setup done --from records the project's version and commit; the first feature, first bug patch and QAQC base continue it; refusals (1.2.8 F1-F6, N1-N6).</td></tr>
 <tr><td><code>test/setup-gate.test.mjs</code></td><td>1.2.7 setup gate through a scratch engine: chat.send, jo chat, the API and R&amp;D approve refused while setup is open, decide() starts no intake, the migration, jo setup reopen, the major rule, the jo start note, one intake at a time; 1.2.9: the home card says needs setup while setup is open and the release pill once done, jo project create writes the setup record, the load migration gives every record-less project one once and a later roadmap never closes setup (G1-G6, S1-S5, I1, M1, J1, H1-H3, R1-R5).</td></tr>
 <tr><td><code>test/page-setup.test.mjs</code></td><td>1.2.7 the page's one setup-open helper: setupOpen from the payload, the 1.2.6 fallback on an older lib/, the outbox refused row (S1, S5, W1, G4).</td></tr>
-<tr><td><code>test/answer-rules.test.mjs</code></td><td>How agents answer (1.0.0 R1-R5) in every brief and memory; the version (1.4.0 V1); the files rule word for word in every brief (1.3.0 F1).</td></tr>
+<tr><td><code>test/answer-rules.test.mjs</code></td><td>How agents answer (1.0.0 R1-R5) in every brief and memory; the version (1.6.0 V1); the files rule word for word in every brief (1.3.0 F1); the QAQC brief's closed fences and the memory line 58 (1.6.0 C3, C4); the owner-test lines of the QAQC briefs (1.6.0 B1-B3).</td></tr>
 <tr><td><code>test/release-drop.test.mjs</code></td><td>1.4.0 D1-D9, M6: jo release drop, who may, what stops, the record, never again, version numbers, the first use</td></tr>
 <tr><td><code>test/new-major.test.mjs</code></td><td>1.4.0 M1-M5: jo project update --major on a project with a release: owner only, refusals, N.0.0 next, lines</td></tr>
 <tr><td><code>test/page-drop.test.mjs</code></td><td>1.4.0 D7, D8, M4, W1: the Drop control and dialog, a dropped release on the page, Settings &gt; Major, the page on the old lib/</td></tr>
-<tr><td><code>test/qaqc-grading.test.mjs</code></td><td>QAQC kinds, the two aspects, later filing, the lead's patch rule (1.5.0 G1-G10, A1, C1)</td></tr>
+<tr><td><code>test/qaqc-grading.test.mjs</code></td><td>QAQC kinds, the two aspects, later filing, the lead's patch rule (1.5.0 G1-G10, A1, C1); the G5 case in either verdict order (1.6.0 C2)</td></tr>
+<tr><td><code>test/owner-test.test.mjs</code></td><td>R1-R10: the owner-test runner, scratch engine, real QAQC tokens over HTTP and jo</td></tr>
+<tr><td><code>test/owner-test-confine.test.mjs</code></td><td>S1-S10: confinement and the owner check of a run (macOS, normal priority)</td></tr>
+<tr><td><code>test/page-owner-test.test.mjs</code></td><td>P1-P5: home Settings &gt; Owner-test runner</td></tr>
+<tr><td><code>test/story-facts.test.mjs</code></td><td>C5: jo story facts lists each finding's kind and later id</td></tr>
 <tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
 </table></div>

@@ -68,7 +68,7 @@ and for <code>project.update</code> with <code>settings.major</code> on a projec
 <code>400 Only the owner can drop a release, on the page or from their own terminal.</code> and <code>400 Only the owner can
 set a new major, on the page or from their own terminal.</code> (engine.log <code>release.drop 1.1.0 refused: tokenless sender
 is agent</code>, or <code>... is not known within 1 s</code>); while the agent mark is off the page toasts <code>Restart orch at
-normal priority to drop a release or set a new major.</code> Other tokenless commands from this machine work as before.
+normal priority to drop a release or set a new major.</code> The same owner rule holds (1.6.0) for <code>settings.set</code> of <code>ownerTests</code>, on or off: <code>400 Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>, and with the agent mark off <code>400 Restart orch at normal priority to turn the owner-test runner on or off.</code> Every process of an <a href="#owner-test">owner-test run</a>, at any depth (a new session, a parent that exited, a dropped environment, a system program), is an agent to the live engine while any process of the run is alive; only the test engines the run starts treat it as the owner. Other tokenless commands from this machine work as before.
 The owner decides on the page, or with jo from a terminal they opened themselves.</p>
 <p><b>Engine too nice.</b> When the engine itself starts at a priority where agents cannot be told apart from the owner
 (nice 10 or higher, for example started by a niced command), it writes once at start to <code>engine.log</code>
@@ -85,13 +85,13 @@ logs (tokens are removed from the state first). Set <code>host</code> to <code>1
 <tr><td><code>GET /api/state</code></td><td><code>{ mode, scope, now, labels, owner, project, config, orch, state }</code>; home adds <code>projects</code> (each with its live summary: <code>running</code> agents with a live session plus agents waiting for the owner in the room,
 <code>asks</code> open questions and agents waiting in the room, <code>waiting</code> = <code>asks</code> plus the project's
 R&amp;D messages that wait for the owner, <code>lead_waiting</code> those messages alone, <code>paused</code>,
-<code>enabled</code>, <code>starred</code>, <code>order</code>, and <code>setup</code>: true while the project's setup is open, from <code>state.setup.done</code> alone, which home cards show as "needs setup" and the switcher as "Setting up"). A project's <code>state.leadMessages</code> lists its
+<code>enabled</code>, <code>starred</code>, <code>order</code>, and <code>setup</code>: true while the project's setup is open, from <code>state.setup.done</code> alone, which home cards show as "needs setup" and the switcher as "Setting up"). Home (1.6.0) also gets <code>ownerTestRunner: true</code> (absent on an engine before 1.6.0, where the page says "Restart orch to use the owner-test runner.") and <code>ownerTestRuns</code>: the last 5 <a href="#owner-test">owner-test runs</a> over every project, newest first by <code>queuedAt</code>, each <code>{ id, project, projectName, release, script, state, exit, queuedAt, startedAt, endedAt }</code> (<code>project</code> the project id). A project's <code>state.leadMessages</code> lists its
 <a href="#lead">R&amp;D messages</a>. A project (1.3.0) also gets <code>openRequests</code>: <code>[{ agent: "A51", persona: "product-owner", chat: "C80", title }]</code>, one per product owner job of kind <code>intake</code> or <code>feature</code> started from an owner chat item with a live session (the Send menu offers each as "Product owner A51 · add to its request"; absent on an engine before 1.3.0), <code>setupOpen</code> (1.2.7, top level beside <code>openRequests</code>): <code>true</code> while the project's setup is open (no <code>state.setup</code>, or <code>state.setup.done</code> not <code>true</code>; releases and the roadmap do not count), else <code>false</code>; the page chooses the Setup Agent or the Lead room from it (absent on an engine before 1.2.7: the page keeps its older guess), <code>markOff: true</code> while the agent mark is off (<a href="#who">who may write</a>), and <code>releaseDrop: true</code> (1.4.0, top level beside <code>setupOpen</code>): the engine knows <code>release.drop</code> and the new major rule; absent on an engine before 1.4.0, where the page draws no Drop control and keeps Major fixed once a release exists. A dropped release (1.4.0) in <code>state.releases</code> has <code>stage: 'dropped'</code> and <code>dropped: { at: ISO, why, stage }</code> (<code>stage</code>: the stage it was in); every other field stays as it was. Its agents have <code>status: 'stopped'</code> and <code>stop_reason: 'dropped'</code>. A chat item the lead took carries <code>reactions: [{ by: "lead", kind: "thumbsup", at: &lt;ms&gt; }]</code> (missing: no reaction; older items keep their "Feature noted." messages). Every item that lists attachments (path strings, as stored: chat items, R&amp;D
 thread messages) also gets <code>files</code>: <code>[{ name, url, bytes, kind }]</code> (<code>name</code> without the
 upload time, <code>url</code> absolute in its scope, <code>bytes</code> null when the file is missing, <code>kind</code>
 one of <code>image</code>, <code>video</code>, <code>page</code>, <code>pdf</code>, <code>text</code>, <code>archive</code>,
 <code>file</code>); an item, question or story with a video page also gets <code>videoFile</code>, the same object
-(kind <code>video</code>). Nothing of it is stored. <code>config</code> is the part the page needs: <code>bellEveryMin</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>runTimeoutMin</code>, <code>httpsPort</code>, <code>commit</code>, <code>knowledge</code>. <code>orch</code> (every scope of the engine, not the demo; missing on an engine before 1.0.0): <code>{ settings, found, secure, httpPort, httpsPort }</code>: <code>settings</code> every orch-wide setting (<code>model</code>, <code>rndModel</code>, <code>permissionMode</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>runTimeoutMin</code>, <code>defaultAnswerMin</code>, <code>remarkBatchMin</code>, <code>buildCache</code>, <code>rndClones</code>, <code>tts</code> <code>{ provider, voice, rate }</code>, <code>tsvgPlayer</code>, <code>whisperBin</code>, <code>whisperModel</code>, <code>ffmpegBin</code>, <code>bell</code>, <code>bellEveryMin</code>, <code>commitAuthor</code>); <code>found</code> whether each of the four paths exists on this machine; <code>secure</code> <code>{ url: "https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;", until: "&lt;certificate end, ISO&gt;" }</code>, or <code>null</code> when <code>tailscaleCert</code> is unset or its certificate (<code>tlsCert</code>) is missing, for another name or expired. The stream (<code>/api/stream</code>) sends the same payload.</td></tr>
+(kind <code>video</code>). Nothing of it is stored. <code>config</code> is the part the page needs: <code>bellEveryMin</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>runTimeoutMin</code>, <code>httpsPort</code>, <code>commit</code>, <code>knowledge</code>. <code>orch</code> (every scope of the engine, not the demo; missing on an engine before 1.0.0): <code>{ settings, found, secure, httpPort, httpsPort }</code>: <code>settings</code> every orch-wide setting (<code>model</code>, <code>rndModel</code>, <code>permissionMode</code>, <code>maxAgents</code>, <code>maxDevs</code>, <code>runTimeoutMin</code>, <code>defaultAnswerMin</code>, <code>remarkBatchMin</code>, <code>buildCache</code>, <code>rndClones</code>, <code>tts</code> <code>{ provider, voice, rate }</code>, <code>tsvgPlayer</code>, <code>whisperBin</code>, <code>whisperModel</code>, <code>ffmpegBin</code>, <code>bell</code>, <code>bellEveryMin</code>, <code>commitAuthor</code>, <code>ownerTests</code>; 19 keys); <code>found</code> whether each of the four paths exists on this machine; <code>secure</code> <code>{ url: "https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;", until: "&lt;certificate end, ISO&gt;" }</code>, or <code>null</code> when <code>tailscaleCert</code> is unset or its certificate (<code>tlsCert</code>) is missing, for another name or expired. The stream (<code>/api/stream</code>) sends the same payload.</td></tr>
 <tr><td><code>GET /api/stream</code></td><td>Server-sent events: the same payload on every change (batched), plus <code>here</code> (true when the page is on the engine's machine). A ping comment every 25 s.</td></tr>
 <tr><td><code>POST /api/cmd</code></td><td>Body <code>{ name, args, cid? }</code>. Runs one command (below). Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a <code>cid</code> already applied, or 400 <code>{ error }</code>; a refusal whose text names a time (<code>already answered at 17:42</code>, <code>RM3 is already sent (18:06).</code>) also carries <code>at</code>, that time as ISO, so the page shows it in the browser's time zone (the text says it in the engine machine's time). A refused command that carried <code>video_html</code> leaves no file in <code>state/media/</code>.</td></tr>
 <tr><td><code>GET /api/log/&lt;agent&gt;?n=400</code></td><td>What an agent did in all its runs, as readable lines (<code>say</code>, <code>tool</code>, <code>result</code>, <code>error</code>, <code>run</code>); the last <code>n</code> (1 to 2000).</td></tr>
@@ -184,6 +184,7 @@ commands of their role.</p>
 <code>failure N is broken: its severity is critical or major</code> and <code>failure N is cosmetic: its severity is minor</code> (the kind named),
 <code>a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass</code>,
 <code>failure N is real (broken): send --verdict fail</code> (the first real one, its kind named).</td></tr>
+<tr><td>QAQC, and for reading every agent and the owner (1.6.0)</td><td><a href="#owner-test">Owner tests</a>: <code>ownerTest.run</code> (<code>script, with: [paths], timeoutMin</code>; QAQC agents of a release in qaqc, the runner on) answers <code>{ id, state }</code>; <code>ownerTest.show</code> (<code>id</code>) the record; <code>ownerTest.list</code> newest first, up to 20 (every agent of the project and the owner); <code>ownerTest.log</code> (<code>id, tail</code>) the log text (QAQC agents of the project and the owner). On the root <code>/api/cmd</code>: <code>jo owner-test is a project command.</code></td></tr>
 </table></div>
 
 <h3 id="lead">R&amp;D messages to a Lead room (<code>lib/commands.mjs</code>)</h3>
@@ -200,6 +201,48 @@ approves it on the page. Every refusal answers 400 with the text below and store
 with it. <code>state.leadMessages[]</code>: <code>{ id, thread, agent, to, toName, kind, text, files, status:
 waiting|sent|rejected, at, decidedAt, reason, edited, original, deliveredAs }</code> (<code>files</code> stored as paths,
 given in the payload as <code>{ name, url, bytes, kind }</code>).</p>
+
+<h3 id="owner-test">Owner tests (1.6.0, <code>lib/commands.mjs</code> and the runner module)</h3>
+<p>A QAQC agent runs one owner-only test script at normal priority, without the agent mark, in a closed run folder
+(<a href="cli.html#owner-test">jo owner-test</a>). Project commands on <code>/p/&lt;id&gt;/api/cmd</code>; the release is
+always the asking QAQC agent's own. The setting <code>ownerTests</code> (<a href="config.html#orch-wide">orch-wide</a>,
+off by default) must be on.</p>
+<div class="tbl"><table>
+<tr><th>Command</th><th>Args</th><th>Answers</th><th>Who</th></tr>
+<tr><td><code>ownerTest.run</code></td><td><code>script</code> (path), <code>with: [paths]</code> (up to 10), <code>timeoutMin</code> (1 to 60, default 30)</td><td><code>{ id, state }</code>, state <code>queued</code> or <code>running</code>; jo then waits on <code>ownerTest.show</code></td><td>QAQC agents of a release in qaqc</td></tr>
+<tr><td><code>ownerTest.show</code></td><td><code>id</code></td><td>The record (below)</td><td>every agent of the project and the owner</td></tr>
+<tr><td><code>ownerTest.list</code></td><td>-</td><td>The records, newest first, up to 20</td><td>every agent of the project and the owner</td></tr>
+<tr><td><code>ownerTest.log</code></td><td><code>id, tail</code> (1 to 100000 lines)</td><td>The log text (the whole <code>log.txt</code>, or its last <code>tail</code> lines; while running the log so far)</td><td>QAQC agents of the project and the owner</td></tr>
+</table></div>
+<p><code>ownerTest.run</code> is refused (400, nothing stored, no run id used, no folder) with the 16 texts of
+<a href="cli.html#owner-test">the CLI page</a>, in that order. The record, written only by the engine:</p>
+<pre>state.ownerTests[] = { id: "OT3", release: "1.6.0", agent: "A440", aspect: "behaviour",
+  script: "gate.sh", with: ["c3b.sh"], build: "6779dec", timeoutMin: 30,
+  state: "queued|running|passed|failed|timed-out|stopped", exit: 0|null,
+  queuedAt, startedAt, endedAt, logBytes, logCut: false, why: null, deletedAt: null }</pre>
+<p>Ids count per project from OT1 and are never reused. <code>exit</code> is the script's code; 124 for timed-out, 125
+for stopped (<code>why</code>: <code>1.6.0 left QAQC</code> or <code>orch stopped</code>). <code>deletedAt</code> is set when the run
+folder is deleted, 7 days after <code>endedAt</code> (checked at start, then at most once an hour); the record stays.</p>
+<p>The run folder <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code>:</p>
+<div class="tbl"><table>
+<tr><th>Part</th><th>What</th></tr>
+<tr><td><code>build/</code></td><td><code>git archive</code> of the build commit (tracked files only, no <code>.git</code>); the script's working folder</td></tr>
+<tr><td><code>input/</code></td><td>The script and every <code>--with</code> file</td></tr>
+<tr><td><code>home/</code>, <code>tmp/</code>, <code>orch-home/</code>, <code>state/</code></td><td>HOME, TMPDIR, ORCH_HOME and JO_STATE_DIR of the run</td></tr>
+<tr><td><code>log.txt</code></td><td>stdout and stderr together, in order, up to 5 MB</td></tr>
+<tr><td><code>result.json</code></td><td><code>{ id, state, exit, ms, logBytes, logCut }</code></td></tr>
+</table></div>
+<p>The environment is exactly: <code>PATH</code> (<code>/usr/bin:/bin:/usr/sbin:/sbin</code> and the folder of the engine's
+node), <code>HOME</code>, <code>TMPDIR</code>, <code>ORCH_HOME</code>, <code>JO_STATE_DIR</code> (the run's folders),
+<code>JO_PORT</code>, <code>JO_HTTPS_PORT</code> (two free loopback ports, never the live engine's own two, never ports
+another running run holds), <code>OT_ID</code>, <code>OT_BUILD</code> (the build commit, short), <code>OT_INPUT</code> (the
+<code>input/</code> path) and <code>LANG</code> <code>en_US.UTF-8</code>. No token, no other <code>JO_*</code>, no
+<code>ANTHROPIC_*</code>, <code>CLAUDE_*</code> or <code>SSH_AUTH_SOCK</code>. It starts at the engine's own priority (nice
+0 at a normal start). The run is confined with what macOS gives the engine: loopback only and never the live
+engine's two ports, writes only inside its folder, no reads of ORCH_HOME outside it, of any repository or R&amp;D
+clone or of the owner's home folder, and no hand-off to another service (launchctl, at, osascript, open, tmux,
+screen). Where it cannot be confined the command is refused (needs macOS); a run never starts unconfined. The
+tests-only knob <a href="config.html#env">JO_OWNER_TEST_CONFINE</a> lifts the confinement, never the owner check.</p>
 
 <h3>Example</h3>
 <pre><code><span class="c"># the owner, from the engine's machine: a feature to project "app"</span>

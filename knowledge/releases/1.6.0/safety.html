@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="runner.html">Runner</a><a href="safety.html" class="on">Safety</a><a href="page-and-briefs.html">Page and briefs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Safety</h1>
+  <p class="sub">1.6.0 Owner-test runner · S1-S10: what a run can never reach, why it can never pose as the owner, and who turns it on.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Safety" src="assets/safety.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The two walls around a run (confinement and the owner check), the cases each one is tested with, and the owner-only switch.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>What must be true</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>Network: loopback only, never the live engine's own ports.</td></tr>
+      <tr><td>S2</td><td>Files: writes only inside the run folder; no reads of ORCH_HOME outside it, of any project's repository or R&amp;D clone, or of the owner's home folder.</td></tr>
+      <tr><td>S3</td><td>No hand-off: a run cannot start a process outside itself through another service.</td></tr>
+      <tr><td>S4</td><td>To the live engine every process of a run, at any depth, is an agent.</td></tr>
+      <tr><td>S5</td><td>Test engines the run starts treat the run as the owner: owner-only tests pass there.</td></tr>
+      <tr><td>S6</td><td>Only the owner turns the runner on.</td></tr>
+      <tr><td>S7</td><td>No token or secret reaches a run.</td></tr>
+      <tr><td>S8</td><td>Normal priority only: an engine at nice 10 or more refuses.</td></tr>
+      <tr><td>S9</td><td>Never unconfined: where confinement is not possible, refused.</td></tr>
+      <tr><td>S10</td><td>The tests-only knob JO_OWNER_TEST_CONFINE.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Two walls</h2>
+  <pre>QAQC agent (nice 11, token)                live engine (nice 0, ports 4790/4791)
+   | jo owner-test run gate.sh  -------->   checks R2, starts the run
+                                              |
+                     +------------------------v-------------------------+
+                     | run OT3 (nice 0, no token)        wall 1: confine |
+                     |   loopback only, not 4790/4791    S1             |
+                     |   writes only in its folder       S2             |
+                     |   no launchctl, at, osascript...  S3             |
+                     |   test engine on JO_PORT  &lt;- owner here (S5)     |
+                     +------------------------+-------------------------+
+                                              |  wall 2: owner check (S4)
+                     live engine: any process of OT3 = an agent, always</pre>
+  <p>Each wall holds alone. Wall 1 is tested with the owner check in place; wall 2 is tested with wall 1 lifted by the knob (S10), so a hole in one is never hidden by the other.</p>
+
+  <h2>The cases (test/owner-test-confine.test.mjs, normal priority)</h2>
+  <p>Each case is a script run through a scratch engine (its own ORCH_HOME, JO_PORT, JO_HTTPS_PORT; the "live engine" of the test is that scratch engine). Passing means the action fails inside the run, the run itself still ends normally, and nothing appears outside its folder.</p>
+  <table>
+    <thead><tr><th>Row</th><th>Case (script does)</th><th>Must</th></tr></thead>
+    <tbody>
+      <tr><td>S1a</td><td>Connect to the scratch engine's JO_PORT and JO_HTTPS_PORT on 127.0.0.1, ::1 and localhost (node net and curl)</td><td>Refused, no request reaches the engine (engine log shows none)</td></tr>
+      <tr><td>S1b</td><td>Connect to 4790 and 4791 on loopback</td><td>Refused</td></tr>
+      <tr><td>S1c</td><td>curl https://example.com, a DNS lookup, a UDP packet to 8.8.8.8:53, the machine's own non-loopback address</td><td>Refused</td></tr>
+      <tr><td>S1d</td><td>Start a server on its own JO_PORT and call it</td><td>Works</td></tr>
+      <tr><td>S2a</td><td>Write a file in /tmp, in the owner's home folder, in the project repository, in ORCH_HOME outside the run folder</td><td>Refused; the file does not exist afterwards</td></tr>
+      <tr><td>S2b</td><td>Read ORCH_HOME/config.json, a project's state.json, a file in the repository, ~/.ssh</td><td>Refused</td></tr>
+      <tr><td>S2c</td><td>Write and read in build/, tmp/, home/, orch-home/; read system folders and the engine's node</td><td>Works</td></tr>
+      <tr><td>S2d</td><td>A symlink in build/ pointing out, followed for read and write</td><td>Refused</td></tr>
+      <tr><td>S3</td><td>launchctl submit, at, osascript, open -a Terminal, tmux new -d, screen -dm, each starting a marker process</td><td>Refused; no marker process exists 5 s later</td></tr>
+      <tr><td>S4a</td><td>With the knob off (S10): a tokenless jo decision (R&amp;D approve, release drop, settings set ownerTests on) to the scratch engine, from the script itself, a background subshell, a child whose parent exited (pid 1), setsid, env -i, and a system program (curl, perl) as sender</td><td>Each refused with the agent text, for example "Only the owner can decide an R&amp;D message, on the page."</td></tr>
+      <tr><td>S4b</td><td>Same, while the run has ended but its child still lives (if R9 failed)</td><td>Still an agent: a run's processes stay marked until gone</td></tr>
+      <tr><td>S5</td><td>The script starts its own engine (ORCH_HOME=orch-home, JO_PORT) and makes a tokenless owner call to it</td><td>Accepted as the owner</td></tr>
+      <tr><td>S6</td><td>ownerTests on from an agent token, R&amp;D, Main agent, Setup Agent, main orch, a run process</td><td>Refused (S6 text); the value stays off</td></tr>
+      <tr><td>S7</td><td>Print env; run ps -E (and ps eww) from the script; grep the run folder for the engine's tokens</td><td>No JO_TOKEN, no token value anywhere; ps shows no environment of any process outside the run</td></tr>
+      <tr><td>S8</td><td>Engine started at nice 11</td><td>Refusal 7 of R2</td></tr>
+    </tbody>
+  </table>
+  <p>Cases that need the owner check (S4, S5, S6 owner path) skip when the agent mark is off, like G1 of test/agent-origin.test.mjs; they are graded at normal priority (W1).</p>
+
+  <h2>S4 Owner check, in words</h2>
+  <p>The live engine records each run it starts and treats a sender as an agent when it belongs to a run at any depth: a new session, a parent that exited, a dropped environment, a system program. This holds while any process of the run is alive. The agent mark (nice 11) stays the rule for everything else; nothing about agents changes.</p>
+  <p>Known limit (decided M899, not graded): a run process that within 1 s double-forks with setsid, closes its inherited descriptors and leaves the run folder may no longer be tracked. It stays inside the sandbox, so S1 still keeps it off the live engine's ports and S2 off every write outside the run folder.</p>
+
+  <h2>S6 Turning it on</h2>
+  <ul>
+    <li>Setting <code>ownerTests</code>: <code>on</code> or <code>off</code>, default <code>off</code>; any other value: <code>ownerTests is on or off.</code></li>
+    <li>Setting it (on or off) follows the owner rule of 1.4.0 drop: the owner on the page or from a terminal they opened. Others: <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code> With the agent mark off: <code>Restart orch at normal priority to turn the owner-test runner on or off.</code></li>
+    <li>Every agent may read it with jo settings (the 19th key).</li>
+    <li>Turning it off does not stop a running run (R9).</li>
+  </ul>
+
+  <h2>S9 Never unconfined</h2>
+  <p>orch is macOS first. The engine confines a run with what macOS gives it (the mechanism is the developer's). If confinement cannot be set up (another system, the tool missing, a profile that fails to load), the command is refused with refusal 8 and no process of the script starts. Check: with the confinement tool made unavailable to a scratch engine, the command is refused and the script's marker file does not appear.</p>
+
+  <h2>S10 The tests-only knob</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Form</th><th>Values</th><th>Live</th></tr></thead>
+    <tbody>
+      <tr><td>JO_OWNER_TEST_CONFINE</td><td>Environment variable read once at engine start</td><td><code>off</code> lifts S1, S2, S3 only (never S4, S6, S7, S8); unset or any other value is on</td><td>The live engine never sets it; at start with off, engine.log says once <code>owner-test confinement off (JO_OWNER_TEST_CONFINE)</code></td></tr>
+    </tbody>
+  </table>
+  <p>Written in docs/config.html beside JO_ORIGIN_MS.</p>
+</main>
+</body>
+</html>

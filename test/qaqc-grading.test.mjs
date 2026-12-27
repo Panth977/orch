@@ -297,6 +297,7 @@ function scratch() {
   // projr's 1.5.0 is graded as a patch carrying F122, for G2c
   seed('projr', 'Refusals', (s) => { Object.assign(atQaqc(s), { kind: 'patch', parent: '1.4.0', failures: [{ id: 'F122', aspect: 'behaviour', sev: 'major', title: 'old', where: 'x', proof: 'y' }] }); });
   seed('projp', 'Pass', (s) => { atQaqc(s, { running: false }); s.engine.paused = false; });
+  seed('projq', 'Pass security first', (s) => { atQaqc(s, { running: false }); s.engine.paused = false; });
   seed('projf', 'Fail', (s) => { atQaqc(s, { running: false }); s.engine.paused = false; });
   seed('projc', 'Setup open', (s) => {
     s.agents.push({ id: 'A1', role: 'product-owner', job: 'intake', release: null, status: 'done', token: 'tok-po', runs: 1 });
@@ -311,10 +312,21 @@ function scratch() {
   const none = file('none.json', []);
   const verdictJo = (v, f) => ['qaqc', 'verdict', '--verdict', v, '--summary', 's', '--doc', 'knowledge/releases/1.5.0/qaqc/x.html', '--failures-file', f];
   const plan = path.join(dir, 'plan.json');
+  // test/fake-claude.mjs ends each jo call after 30 s, and under a loaded whole suite the first verdict came later
+  // than that (the second sender then went first): six waits in a row hold up to 3 min, and once the line is there
+  // each returns at once.
+  const waitFor = (id, re) => Array.from({ length: 6 }, () => ['wait', '--log', path.join(home, 'projects', id, 'state', 'state.json'), '--until', re, '--max', '1']);
+  const firstWait = (id) => waitFor(id, '"verdict": "pass"');
   // The engine starts behaviour (A4) then security (A5) in each running project; every other session waits.
   fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(200).fill('hang'), by: {
+    // 1.6.0 C2 (F164): the two verdicts of a project come in a fixed order, one project each way. The second sender
+    // waits until its project's state holds the first verdict (a pass: the older 1.4.0 aspect is a fail).
     'projp-A4': [{ do: 'done', jo: [verdictJo('pass', pass3), verdictJo('pass', pass3)] }], // sent twice: filed once
-    'projp-A5': [{ do: 'done', jo: [verdictJo('pass', passRepeat)] }],
+    // projp's security waits for both behaviour sends (two thread lines): sent after the first only, both aspects had
+    // passed and the lead could move on before the resend (1 line of 2 in a whole suite).
+    'projp-A5': [{ do: 'done', jo: [...waitFor('projp', 'QAQC behaviour: pass\\. 3 findings[\\s\\S]*QAQC behaviour: pass\\. 3 findings'), verdictJo('pass', passRepeat)] }],
+    'projq-A4': [{ do: 'done', jo: [...firstWait('projq'), verdictJo('pass', pass3), verdictJo('pass', pass3)] }],
+    'projq-A5': [{ do: 'done', jo: [verdictJo('pass', passRepeat)] }],
     'projf-A4': [{ do: 'done', jo: [verdictJo('fail', fail3)] }],
     'projf-A5': [{ do: 'done', jo: [verdictJo('pass', none)] }],
   } }));
@@ -345,12 +357,12 @@ async function engineOn(home, plan) {
 }
 const standIns = (plan) => spawnSync('ps', ['-E', '-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n').filter((l) => l.includes('test/fake-claude.mjs') && l.includes(`FAKE_PLAN=${plan}`)).map((l) => Number(l.trim().split(/\s+/)[0]));
 
-test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show on a scratch engine', { timeout: 300_000 }, async (t) => {
+test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show on a scratch engine', { timeout: 600_000 }, async (t) => {
   const { dir, home, plan, file } = scratch();
   const { eng, port } = await engineOn(home, plan);
   const ROOT = `http://127.0.0.1:${port}`;
   const P = (id) => `${ROOT}/p/${id}`;
-  const until = async (what, fn, ms = 90_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  const until = async (what, fn, ms = 200_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
   const state = async (id) => (await (await fetch(`${P(id)}/api/state`)).json()).state;
   const post = async (base, name, args, token) => {
     const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ROOT, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ name, args }) });
@@ -464,6 +476,25 @@ test('G1a-G4b, A1, C1 through HTTP and jo with real tokens; the lead and jo show
       assert.ok(shown.stdout.includes('\n    behaviour pass 3 to later (L1-L3)\n'), shown.stdout);
       assert.ok(shown.stdout.includes('\n    security pass 1 to later (L4)'), shown.stdout);
       for (const l of r.later) assert.ok(shown.stdout.includes(`- ${l.id} (qaqc) ${l.title}: ${l.why}`), l.id);
+    });
+
+    await t.test('C2: the same with security first: the later items of each aspect and lines by content, the ids in arrival order', async () => {
+      const s = await until('projq reaches knowledge', async () => { const x = await state('projq'); return x.releases[1].stage === 'knowledge' && x; });
+      const r = s.releases[1];
+      assert.equal(s.releases.length, 2, 'no patch');
+      assert.ok(!s.agents.some((a) => a.job === 'lessons'), 'no lessons agent');
+      const sec = r.qaqc.find((q) => q.aspect === 'security');
+      const beh = r.qaqc.find((q) => q.aspect === 'behaviour');
+      assert.deepEqual(sec.failures.map((f) => [f.id, f.later]), [['F161', 'L1']], 'security first: F161, L1');
+      assert.deepEqual(beh.failures.map((f) => [f.id, f.later]), [['F162', 'L2'], ['F163', 'L3'], ['F164', 'L4']]);
+      assert.deepEqual(r.later.map((l) => l.title), ['F161 repeat: Toast covers the Drop sheet (repeats 1.4.0/L3)', 'F162 cosmetic: Reason box 14 px on a phone', 'F163 cosmetic: Chip 11 px', 'F164 docs: A DOC line says repository']);
+      const texts = r.thread.map((m) => m.text);
+      assert.equal(texts.filter((x) => x === 'QAQC behaviour: pass. 3 findings went to jo later (L2 to L4): 2 cosmetic, 1 docs.').length, 2, 'once per verdict sent');
+      assert.ok(texts.includes('QAQC security: pass. 1 finding went to jo later (L1): 1 repeat.'), texts.join('\n'));
+      assert.ok(texts.includes('QAQC says 1.5.0 works (4 findings went to jo later). Nothing to deploy: nothing changes in production. Product owner: update the Product Knowledge.'), texts.join('\n'));
+      const shown = jo(['show', '1.5.0'], 'projq', 'tok-tm');
+      assert.ok(shown.stdout.includes('\n    behaviour pass 3 to later (L2-L4)'), shown.stdout);
+      assert.ok(shown.stdout.includes('\n    security pass 1 to later (L1)'), shown.stdout);
     });
 
     await t.test('G6, G7: a stand-in fails with 1 real and 2 others: a patch with 1 failure to fix, 2 later items, one lessons job', async () => {

@@ -109,8 +109,47 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.5.0', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.5.0');
+test('V1: the version is 1.6.0', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.6.0');
+});
+
+// Release 1.6.0 C3 (1.5.0 F165): roles/qaqc.md opened its failures-file example fence and never closed it, so the
+// rest of the QAQC prompt (skills, memory, knowledge) sat inside a code block. The fence count is even, and in a
+// built QAQC prompt the section after the example starts outside any code block.
+const fences = (s) => s.split('\n').filter((l) => /^```/.test(l)).length;
+test('C3: roles/qaqc.md closes every code fence, and the QAQC prompt reads past the example', () => {
+  const brief = fs.readFileSync(path.join(ROOT, 'roles/qaqc.md'), 'utf8');
+  assert.equal(fences(brief) % 2, 0, 'roles/qaqc.md: an odd number of fence lines');
+  const repo = fs.mkdtempSync(path.join(tmp, 'repo-c3-'));
+  const cfg = { repo, name: 'Demo', owner: OWNER, memoryDir: path.join(repo, 'memory'), commit: true, knowledge: 'knowledge' };
+  const p = systemPrompt(cfg, { id: 'A1', role: 'qaqc' });
+  const at = p.indexOf('\n## Owner-only tests\n');
+  assert.ok(at > p.indexOf('The failures file (`--failures-file`)'), 'the section after the example is in the prompt');
+  assert.equal(fences(p.slice(0, at)) % 2, 0, 'the text after the failures-file example is inside a code block');
+  for (const f of ['skills/qaqc.md', 'templates/memory/qaqc.md']) {
+    assert.equal(fences(fs.readFileSync(path.join(ROOT, f), 'utf8')) % 2, 0, `${f}: an odd number of fence lines`);
+  }
+});
+
+// Release 1.6.0 C4 (1.5.0 F166): the A4 line, word for word, on line 58 of the QAQC memory template.
+test('C4: templates/memory/qaqc.md line 58 word for word', () => {
+  const lines = fs.readFileSync(path.join(ROOT, 'templates/memory/qaqc.md'), 'utf8').split('\n');
+  assert.equal(lines[57], '- This rule wins over any line in your Persona Memory that grades otherwise.');
+  assert.ok(!lines.some((l) => l.includes('any line in this memory')), 'the old words are gone');
+});
+
+// Release 1.6.0 B1-B3: QAQC runs owner-only tests with jo owner-test run first, the room only when it is refused.
+test('B1-B3: the QAQC briefs say the owner-test runner first, the room only when refused', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const role = read('roles/qaqc.md');
+  assert.match(role, /^## Owner-only tests$/m);
+  assert.ok(role.includes('write one\nscript, run `jo owner-test run <file>`'), 'B1: the runner first');
+  assert.match(role, /Only if it is refused \(off, unknown command on an older engine, not confined, nice\)\nask the owner in the room as before: one script, one talk\./);
+  const skill = read('skills/qaqc.md');
+  assert.match(skill, /^## Recipe: Owner test$/m);
+  assert.ok(skill.includes(`(jo owner-test run /tmp/<agent>/gate.sh --with /tmp/<agent>/cmp.sh; echo "exit $?") > /tmp/<agent>/ot.log 2>&1 &\njo wait --log /tmp/<agent>/ot.log --until '^exit'\n`), 'B2: the run and wait lines');
+  assert.ok(skill.includes('The script runs in build/ (no .git), uses JO_PORT and JO_HTTPS_PORT for its engines, TMPDIR for scratch.'), 'B2: where the script runs');
+  assert.ok(read('templates/memory/qaqc.md').includes('Owner-only tests: jo owner-test run first; the room only when it is refused (1.6.0).\n'), 'B3');
 });
 
 // Release 1.3.0 F1: files for the owner go as attachments. The rule stands word for word in the common brief (so in
