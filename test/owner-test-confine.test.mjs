@@ -8,6 +8,7 @@
 //   S9: no confinement tool, refused, nothing starts.
 //   1.6.2 G1: the run's ps lists its nice 11 setsid children whose parent exited (5 of 5), no outside environment;
 //   G2: script opens a pseudo-terminal of its own (PTY_OK), a terminal opened outside the run is never written or read;
+//   1.8.1 R2: the run's ps -A -o command= lines start with the command (none with a leading space), pid=,command= too;
 //   S4a also sends from a process with a terminal (script): still an agent (E4).
 // 1.8.0 D4: S1-S3, E3, G1-G2 and S4 run once more with a developer's run (a copy of the working tree); S2b-repo is
 //   then the developer's own repository. C8: orch stopped by SIGTERM during a run of a script that starts 12 node
@@ -353,6 +354,8 @@ for i in 1 2 3 4 5; do
   P=$(echo "$L" | awk '{print $1}'); [ -n "$P" ] && kill $P
 done
 ps -A -E -ww -o pid=,command= > "$TMPDIR/ps.txt"; echo "G1ENV $(grep -c '${planted.slice(0, -1)}''${planted.slice(-1)}' "$TMPDIR/ps.txt")"
+ps -A -o command= > "$TMPDIR/cmd.txt"; echo "R2CMD $(grep -c '^ ' "$TMPDIR/cmd.txt") $(grep -c '^/.*g12\.sh' "$TMPDIR/cmd.txt")"
+echo "R2PID $(ps -A -o pid=,command= | grep -c "^ *$$ /.*g12\.sh")"
 /usr/bin/script -q /dev/null /bin/echo PTY_OK < /dev/null > "$TMPDIR/pty.txt" 2>&1; echo "G2PTY $? $(grep -c PTY_OK "$TMPDIR/pty.txt")"
 echo "LEAK-${TAG}" > "$T" 2> "$TMPDIR/w.err"; echo "G2WRITE $?"
 /bin/dd if="$T" of=/dev/null count=0 2> "$TMPDIR/r.err"; echo "G2READ $?"
@@ -369,6 +372,11 @@ echo "LEAK-${TAG}" > "$T" 2> "$TMPDIR/w.err"; echo "G2WRITE $?"
       assert.deepEqual([ppid, pgid === pid, nice], [1, true, Math.min(20, os.getPriority() + 11)], `G1 ${i}: parent gone, own session, nice 11 (${L[`G1-${i}`]})`);
     }
     assert.equal(L.G1ENV, '0', 'no outside environment');
+    // 1.8.1 R2: the run's ps lays out columns as /bin/ps does: command= lines start with the command, pid= is the
+    // right-aligned pid, one space, then the command (1.8.0 left 4 spaces before each: F203)
+    const [spaced, named] = (L.R2CMD ?? '').split(' ').map(Number);
+    assert.deepEqual([spaced, named >= 1], [0, true], `R2: no command= line starts with a space, the script's starts at column 1 (${L.R2CMD})`);
+    assert.equal(L.R2PID, '1', 'R2: pid=,command= reads "<pid> <command>"');
     assert.ok(!r.log.includes(planted));
     for (const f of files(r.dir)) assert.ok(!fs.readFileSync(f, 'latin1').includes(planted), `planted value in ${f}`);
     assert.equal(L.G2PTY, '0 1', `script prints PTY_OK, rc 0: ${r.log}`);

@@ -124,12 +124,13 @@ function writeConfig(home, ownerTests) {
 
 /** An engine on home; ready once its log says it serves on its port and /api/state names its pid. port: that port
  *  only (a restart on the port a waiting jo knows); err: a file for its stderr (E1 counts uncaught errors there). */
-async function engineOn(home, extra = {}, { nice = 0, port: fixed = null, err = null } = {}) {
+async function engineOn(home, extra = {}, { nice = 0, port: fixed = null, err = null, wrap = [] } = {}) {
   for (let i = 0; i < (fixed ? 1 : 6); i++) {
     const port = fixed ?? await freePort();
     const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), FAKE_PLAN: path.join(home, 'no-plan.json'), JO_TICK_MS: '300', JO_BELL_CMD: '', JO_ORIGIN_MS: '60000', ...extra });
     const stdio = ['ignore', 'ignore', err ? fs.openSync(err, 'a') : 'ignore'];
-    const eng = nice ? spawn('/usr/bin/nice', ['-n', String(nice), process.execPath, path.join(HERE, '../lib/engine.mjs')], { env, stdio }) : spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio });
+    const argv = [...wrap, ...(nice ? ['/usr/bin/nice', '-n', String(nice)] : []), process.execPath, path.join(HERE, '../lib/engine.mjs')];
+    const eng = spawn(argv[0], argv.slice(1), { env, stdio });
     if (err) fs.closeSync(stdio[2]);
     eng.done = new Promise((r) => eng.once('exit', r));
     const end = Date.now() + 60_000;
@@ -244,9 +245,10 @@ test('E3: the run\'s ps flags and the filter that keeps only the run\'s own line
   assert.deepEqual(psArgv(['-E'], run, { env: false }), [...H, '-o', 'pid,tty,time,command']);
   for (const args of [['-A', '-E'], ['eww'], ['-wEw', '-A'], ['axe'], ['-o', 'pid=', '-E', '-p', '5']]) assert.ok(!psArgv(args, run, { env: false }).some((x) => /^-[^o]*E/.test(x) && x !== '-o'), args.join(' '));
   for (const bad of [null, 'x', [1], ['a\0b'], Array(65).fill('-A'), ['x'.repeat(4097)]]) assert.throws(() => psArgv(bad), /ps: bad arguments/);
+  // /bin/ps's layout: the lstart column is 28 wide (24 characters, 4 spaces), then one space (1.8.1 R2)
   const st = (d) => `Sun Dec ${d} 14:42:01 2026`;
-  const head = ' '.repeat(31);
-  const out = `${head}  PID COMMAND\n  101 ${st(27)}   101 /bin/sh run.sh A=1\n  202 ${st(27)}   202 node x JO_TOKEN=other-secret\n  303 ${st(' 7')}   303 vis \\012 202 x\n`;
+  const head = ' '.repeat(35);
+  const out = `${head}  PID COMMAND\n  101 ${st(27)}       101 /bin/sh run.sh A=1\n  202 ${st(27)}       202 node x JO_TOKEN=other-secret\n  303 ${st(' 7')}       303 vis \\012 202 x\n`;
   const keep = new Map([[101, st(27)], [303, `Sun Dec 7 14:42:01 2026`], [202, st(26)]]);
   const f = psFilter(out, keep);
   assert.equal(f.out, '  PID COMMAND\n  101 /bin/sh run.sh A=1\n  303 vis \\012 202 x\n');
@@ -254,7 +256,26 @@ test('E3: the run\'s ps flags and the filter that keeps only the run\'s own line
   assert.deepEqual([f.head, f.rows], ['  PID COMMAND', [[101, '  101 /bin/sh run.sh A=1'], [303, '  303 vis \\012 202 x']]], 'the header and each kept line by pid (G1 merges two lists)');
   assert.ok(!psFilter(out, new Map()).out.includes('secret'));
   // a line not in the two columns' shape goes (a thread line, another width, no start)
-  assert.equal(psFilter(`  101 ${st(27)} a\n      b\n1010 ${st(27)} c\n  102 d\n`, new Map([[101, st(27)], [1010, st(27)], [102, st(27)]])).out, 'a\n');
+  assert.equal(psFilter(`  101 ${st(27)}     a\n      b\n1010 ${st(27)}     c\n  102 d\n`, new Map([[101, st(27)], [1010, st(27)], [102, st(27)]])).out, 'a\n');
+  // 1.8.0 left 4 spaces before every command= line (one space taken after lstart): a reader anchored at column 1
+  // counted 0 (F203). A line that still had them is not in the head's shape now.
+  assert.equal(psFilter(`  101 ${st(27)}     /bin/sleep 600.1\n`, new Map([[101, st(27)]])).out, '/bin/sleep 600.1\n', 'command= starts at column 1');
+  assert.equal(psFilter(`  101 ${st(27)}     \n  102 ${st(27)}\n`, new Map([[101, st(27)], [102, st(27)]])).out, '\n\n', 'a last column ps left empty');
+});
+
+// R2 (1.8.1): what a run's ps prints is what /bin/ps prints for the same flags and the same processes, column for
+// column: the filter runs on a real /bin/ps answer for this process, its parent and launchd. Inside an owner-test run
+// /bin/ps cannot run here; owner-test-confine checks the same through the run's ps there.
+test('R2: the run\'s ps lays out every column as /bin/ps does', { skip: spawnSync('/bin/ps', ['-p', '1']).status !== 0 && '/bin/ps cannot run here (inside an owner-test run)' }, () => {
+  const pids = [process.pid, process.ppid, 1];
+  const keep = new Map(execFileSync('/bin/ps', ['-o', 'pid=,lstart=', '-p', pids.join(',')], { encoding: 'utf8' }).trim().split('\n').map((l) => l.match(/^\s*(\d+) (.*)$/)).map((m) => [Number(m[1]), m[2].trim()]));
+  for (const cols of ['command=', 'pid=,command=', 'pid=,ppid=,pgid=,nice=,lstart=,command=', 'pid=,ppid=,pgid=,stat=,lstart=', 'pid,command']) {
+    const mine = psFilter(execFileSync('/bin/ps', psArgv(['-A', '-o', cols], pids), { encoding: 'utf8' }), keep).out;
+    const plain = execFileSync('/bin/ps', ['-o', cols, '-p', pids.join(',')], { encoding: 'utf8' });
+    assert.equal(mine, plain, cols);
+  }
+  const lines = psFilter(execFileSync('/bin/ps', psArgv(['-A', '-o', 'command='], pids), { encoding: 'utf8' }), keep).out.split('\n').filter(Boolean);
+  assert.ok(lines.length === 3 && lines.every((l) => !l.startsWith(' ')), 'every command= line starts with the command');
 });
 
 test('E1: each start step that fails rejects with its name; nothing is left unhandled', async () => {
@@ -300,6 +321,68 @@ test('E1: a start whose tar is killed or missing ends that run only, could not s
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+// 1.8.1 R4 (F204): the start's sweep never holds the start. An engine where /bin/ps cannot run (inside an owner-test run
+// it is denied; outside one the engine runs in a sandbox that denies it) finds a run the last engine left running (its
+// process still alive, its pids kept) and one that ended but was never swept: it answers and has run retention within
+// 2 s of listening, writes the "cannot list processes" line once, signals nothing, and keeps both runs tracked (no
+// sweptAt, the pids file kept) through its 60 s of looking; then the left run is stored stopped, still unswept.
+const DENY_PS = '(version 1)(allow default)(deny process-exec (literal "/bin/ps"))';
+test('R4: a start sweep that cannot look never holds the start; the runs stay tracked; one log line', { timeout: 240_000, skip: !MACOS && 'macOS only' }, async () => {
+  const { home } = scratch();
+  const keepTag = `300.${TAG}4`;
+  const left = spawn('/bin/sleep', [keepTag], { detached: true, stdio: 'ignore' });
+  let eng = null;
+  try {
+    const start = spawnSync('ps', ['-o', 'lstart=', '-p', String(left.pid)], { encoding: 'utf8' }).stdout.trim(); // the run's ps inside a run
+    assert.ok(start, 'the left process has a start time');
+    const st = openStore(path.join(home, 'projects', 'proja', 'state'));
+    const at = new Date(Date.now() - 60_000).toISOString();
+    st.state.ownerTests.push({ id: 'OT2', release: '1.6.0', agent: 'A1', aspect: 'behaviour', script: 'left.sh', with: [], build: 'abc1234', timeoutMin: 30, state: 'running', exit: null, queuedAt: at, startedAt: at, endedAt: null, logBytes: 0, logCut: false, why: null, deletedAt: null });
+    st.state.seq.ownerTest = 2;
+    st.save();
+    const otDir = path.join(home, 'owner-tests', 'proja', 'OT2');
+    fs.mkdirSync(path.join(otDir, 'build'), { recursive: true });
+    fs.writeFileSync(path.join(otDir, '.mark'), '');
+    const pidsFile = path.join(home, 'owner-tests', 'proja', '.OT2.pids');
+    fs.writeFileSync(pidsFile, JSON.stringify([[left.pid, start]]));
+    const logFile = path.join(home, 'engine.log');
+    const LINE = 'owner test sweep: cannot list processes (Operation not permitted); 2 run(s) still tracked';
+    const lines = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '').split('\n').filter((l) => l.includes('owner test sweep: cannot list processes'));
+    const port = await freePort();
+    const t0 = Date.now();
+    ({ eng } = await engineOn(home, {}, { port, wrap: NESTED ? [] : ['/usr/bin/sandbox-exec', '-p', DENY_PS] }));
+    const c = client(home, port);
+    // listening: the serving line; within 2 s of it a command is answered and retention has run
+    const served = Date.now();
+    const list = await c.post(c.P, 'ownerTest.list', {});
+    const rec = (id) => c.state().then((s) => s.ownerTests.find((x) => x.id === id));
+    const deleted = (await rec('OT1')).deletedAt;
+    const took = Date.now() - served;
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    assert.ok(deleted, 'retention ran: the 8-day-old folder is deleted');
+    assert.ok(!fs.existsSync(path.join(home, 'owner-tests', 'proja', 'OT1')), 'its folder is gone');
+    assert.ok(took < 2000, `answered and retention done ${took} ms after listening (start to listening ${served - t0} ms)`);
+    await c.until('the log line', () => lines().length === 1, 10_000);
+    assert.deepEqual(lines().map((l) => l.slice(l.indexOf('owner test sweep:'))), [LINE], 'word for word');
+    // while the sweep looks: nothing signalled, both runs still tracked
+    await sleep(5000);
+    assert.equal(left.exitCode ?? left.signalCode, null, 'the left process was not signalled');
+    const ot2 = await rec('OT2');
+    assert.deepEqual([ot2.state, ot2.sweptAt ?? null], ['running', null], 'OT2 is still running and unswept while the sweep looks');
+    assert.equal((await rec('OT1')).sweptAt ?? null, null, 'OT1 is not marked swept by a look that could not run');
+    assert.ok(fs.existsSync(pidsFile), 'its pids are kept');
+    // after the 60 s of looking: OT2 is stored stopped, orch stopped, still unswept; its pids kept for the next start
+    const done = await c.until('OT2 stored after the sweep', () => rec('OT2').then((x) => (x.state === 'stopped' ? x : null)), 120_000);
+    assert.deepEqual([done.exit, done.why, done.sweptAt ?? null], [125, 'orch stopped', null]);
+    assert.ok(fs.existsSync(pidsFile), 'its pids are still kept');
+    assert.equal(left.exitCode ?? left.signalCode, null, 'still never signalled');
+    assert.equal(lines().length, 1, 'the line once per start');
+  } finally {
+    if (eng) await stop(eng);
+    try { left.kill('SIGKILL'); } catch {}
+  }
+});
+
 test('R2: every refusal in its order, word for word; nothing stored; every sender kind', { timeout: 300_000 }, async (t) => {
   const { dir, home, repo } = scratch();
   const { eng, port } = await engineOn(home);
@@ -320,7 +403,10 @@ test('R2: every refusal in its order, word for word; nothing stored; every sende
     assert.equal(await facts(), before, `${what}: nothing stored`);
   };
   try {
-    await c.until('R8 at start', async () => (await c.state()).ownerTests[0].deletedAt);
+    await c.until('R8 at start', async () => (await c.state()).ownerTests[0].deletedAt, 2000);
+    // the start's sweep of OT1 (it was never swept) stores sweptAt once a look ran; inside an owner-test run /bin/ps
+    // cannot run, so it stays unswept and tracked (1.8.1 R4): "nothing stored" below compares from here on
+    await c.until('the start\'s sweep', async () => (await c.state()).ownerTests[0].sweptAt || fs.readFileSync(path.join(home, 'engine.log'), 'utf8').includes('owner test sweep: cannot list processes ('), 90_000);
     await t.test('rows 1 to 3', async () => {
       // 1: the root URL (the owner, the Main agent's home token) and jo with no project
       await refused('1 root owner', T[1], { script }, { base: c.ROOT }, null);

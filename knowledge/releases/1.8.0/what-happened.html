@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.8.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="developer-runs.html">Developer runs</a><a href="roadmap-nudge.html">Roadmap nudge</a><a href="carried-and-ship.html">Carried and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.8.0</h1>
+  <p class="sub">1.8.0 "Developer owner tests and the roadmap nudge" · patched: security passed, behaviour failed on 2 real faults inside the owner-test runner · 1.5 h, $58.62 · 1.8.1 fixes them</p>
+
+  <iframe class="video" title="Video: what happened in 1.8.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: a clean build of both features, and the one blind spot, the real owner-test runner, that cost a patch.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 0 added while building, 4 of 4 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>1.5 h opened to verdict: planning 17 min, tasking 3 min, build 38 min, QAQC 32 min</td></tr>
+    <tr><td>Cost</td><td>$58.62: developers $23.04 (4 runs), QAQC $22.24 (2 runs), product owner $8.97, task manager $4.38</td></tr>
+    <tr><td>QAQC</td><td>Security pass (0 real; F202 tidiness to later). Behaviour fail (F203, F204 broken; F205 docs, F206 cosmetic to later)</td></tr>
+    <tr><td>Thread</td><td>43 items: 10 developer decisions (all accepted), 0 rejected, 10 lessons, 4 later items (L1 to L4)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk (K34: the security gate; not run, security graded without it)</td></tr>
+    <tr><td>Owner tests</td><td>OT7 to OT11, 5 of 5 passed (the full suite gate OT7 in 25 min 37 s)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.8.0 built both features of owner request C250: a developer with a task in build can run <code>jo owner-test run</code> on a copy of its working tree, and a done roadmap that gains planned releases makes the lead ask the product owner again, once per change. It also carried the seven 1.7.x later items. Build 1aab7fa. Security passed; behaviour failed on two real faults, both seen only inside the owner-test runner. Patch 1.8.1 fixes them.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>The split held</td><td>4 tasks, no dependencies, 0 added mid-build, 38 min build</td></tr>
+    <tr><td>Decisions</td><td>10 of 10 developer decisions matched the document and were accepted</td></tr>
+    <tr><td>Security with real tokens</td><td>124 of 125 probe checks (the one miss a test-copy artifact), 0 new privacy hits</td></tr>
+    <tr><td>Features</td><td>Developer runs, roadmap nudge, page, docs and the C8 orch-stop sweep all passed</td></tr>
+    <tr><td>Owner not needed</td><td>QAQC ran 5 owner tests itself, all passed</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>Faults only inside the owner-test runner (/bin/ps denied there)</td><td>2 real: F203 quick-release K2 6 of 6 (ps pads the command column, the anchored match counts 0; carried since 1.7.1, first fix missed); F204 owner-test R2 3 of 3 (the new C8 start sweep calls /bin/ps and holds the engine 60 s). Cost: patch 1.8.1</td><td>Developers tested with a ps-deny stand-in, never the real runner. Developer runs, the feature this release builds, are not live until the owner restarts orch</td></tr>
+    <tr><td>Docs task done before the engine task's log lines</td><td>1 engine.log line (the 60 s start-sweep) missing from docs, to later L1; third release in a row</td><td>The docs task has no deps and finishes first</td></tr>
+  </table>
+
+  <h2>How each is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New line</th><th>Fixes</th></tr>
+    <tr><td>QAQC</td><td>Inside a run ps pads the command column; engine code calling /bin/ps stalls; start the gate first, prove causes with mutation runs</td><td>Runner faults</td></tr>
+    <tr><td>Developer</td><td>A sandbox recipe that denies /bin/ps like the runner; run the gate in a copy at a priority where run cases do not skip</td><td>Runner faults</td></tr>
+    <tr><td>Product owner</td><td>Write every log line, env variable and sweep timing into the document up front</td><td>Docs gap</td></tr>
+    <tr><td>Task manager</td><td>Give the engine task the docs lines for its own engine.log texts</td><td>Docs gap</td></tr>
+  </table>
+  <p>Still not fixed: F203 and F204 (in 1.8.1); developer runs stay off until the owner restarts orch.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document changed once: the D11 Turn on dialog text, drafted by the task manager (M1132) and accepted word for word. The Product Knowledge is unchanged; it is updated when the patch is achieved.</p>
+
+  <h2>What is next</h2>
+  <p>1.8.1 fixes F203 and F204. Then the owner restarts orch to load 1.8.x, and developers can run owner tests during the build.</p>
+</main>
+</body>
+</html>

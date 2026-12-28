@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.8.1 Patch of 1.8.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a></nav>
+<main class="doc">
+  <h1>1.8.1 Patch of 1.8.0</h1>
+  <p class="sub">Fixes the two real failures QAQC behaviour found in 1.8.0 (build 1aab7fa, gate OT7). Both happen only inside an owner-test run, where /bin/ps is denied: test/quick-release.test.mjs still failed there (F203), and the new start sweep for leftover runs held a test engine's start for 60 s (F204). Security passed 1.8.0; every other 1.8.0 row stands as graded. The owner's restart is still due.</p>
+
+  <p><b>QAQC: Full. Why: the fix changes the owner-test runner's process looks and its sandboxed ps (risk: tokens, owner-check).</b> Kept from 1.8.0; a patch never lowers its mode.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.8.1 Patch of 1.8.0" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What failed, the four rows that fix it, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Fixes</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr>
+    <tr><td>R1</td><td>F203</td><td>Every reader of ps output in lib/ and test/ (the Quick runner's end sweep, the owner-test sweeps, the K1 and K2 counts in test/quick-release.test.mjs) finds a command whether or not the line starts with spaces.</td><td>Inside a run on the live runner (which still prints 4 leading spaces until the restart): quick-release passes, see T1.</td><td>Gate</td></tr>
+    <tr><td>R2</td><td>F203</td><td>A run's own ps prints each column the way /bin/ps does for the same options: <code>ps -A -o command=</code> lines start with the command, no leading spaces.</td><td>On a scratch engine of the build: a run printing <code>ps -A -o command=</code> and <code>ps -A -o pid=,command=</code>; compared with /bin/ps outside.</td><td>Gate</td></tr>
+    <tr><td>R3</td><td>F203</td><td>A Quick test run ends every one of its processes, setsid children included, within 10 s of its end, also when the test engine runs inside an owner-test run.</td><td>K2 inside the runner, 3 of 3 whole-suite and 3 of 3 alone.</td><td>Gate</td></tr>
+    <tr><td>R4</td><td>F204</td><td>The start sweep for leftover owner-test runs never holds the engine's start: a process look that cannot run counts as "cannot tell", the run stays tracked, the sweep goes on in the background, and retention and every command answer go on at once.</td><td>owner-test.test.mjs R2 inside the runner, 3 of 3; engine answers within 2 s of listening.</td><td>Gate</td></tr>
+    <tr><td>T1, V1, DOC, PRIV, W1, O1</td><td>-</td><td>Tests, version 1.8.1, docs, privacy, the old engine until the restart, the restart note (replaces 1.8.0 O1, which never ran).</td><td>Below.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <tr><th>Detail</th><th>Decision</th></tr>
+    <tr><td>What 1.8.0 left standing</td><td>Every 1.8.0 row QAQC did not fail stands as graded (security passed; behaviour passed every row but C3 and T1). QAQC grades R1 to R4, T1, V1, DOC, W1 and the privacy scan of new or changed files.</td></tr>
+    <tr><td>Where the gate runs</td><td>The gate is an owner test on the live engine's runner. Until the owner restarts, that runner is 1.7.2 lib/: its sandboxed ps still prints 4 leading spaces. So R1 (readers ignore leading spaces) is what makes the gate pass now; R2 (the run's ps lines up) takes effect after the restart and is graded on a scratch engine of the build.</td></tr>
+    <tr><td>Task split (decided M1173)</td><td>One task owns lib/ownertest.mjs for both F203's ps hunk (R2) and F204 (R4); lib/lead.mjs and test/quick-release.test.mjs go with F203 (R1, R3). No two tasks on one file.</td></tr>
+    <tr><td>"Cannot tell" (decided M1173)</td><td>A look that cannot run (the ps program cannot be started or the system refuses it) is never read as "no such process": the run is not marked ended by it and no pid is signalled on it. It stays tracked and the sweep keeps looking in the background, with the 1.8.0 C8 limit of 60 s; on the live engine /bin/ps always runs, so nothing changes there.</td></tr>
+    <tr><td>New runs while a sweep looks</td><td>A new owner test may start while a background sweep is still at "cannot tell". On the live engine a look always runs, so C8 "leftovers ended before any new run" holds there as built.</td></tr>
+    <tr><td>Proof (decided M1173)</td><td>Every gate row is proved inside the owner-test runner (jo owner-test run, normal priority, a clean archive of the build). An agent-shell pass does not count (1.8.0 passed 8 of 8 there and failed in the runner).</td></tr>
+  </table>
+
+  <h2>R1 Readers of ps output ignore leading spaces (F203)</h2>
+  <p>In OT8 QAQC saw that inside a run <code>ps -A -o command=</code> prints <code>    /bin/sleep 600.4242</code>, so K2's <code>grep -c '^/bin/sleep 600.&lt;tag&gt;$'</code> counted 0 in 6 of 6 runs.</p>
+  <figure>
+    <div class="mocks">
+      <div class="desk"><b>1.8.0, inside a run</b><br><br><code>$ ps -A -o command= | grep -c '^/bin/sleep 600.4242$'</code><br><code>0</code><br><code>line: "    /bin/sleep 600.4242" (4 spaces)</code></div>
+      <div class="desk"><b>1.8.1, inside a run</b><br><br><code>R1 before the restart: leading spaces skipped, count 1</code><br><code>R2 after the restart: "/bin/sleep 600.4242", count 1</code><br><code>R3 10 s after the end: 0 left, setsid included</code></div>
+    </div>
+    <figcaption>What K2 reads inside a run, before and after the fix: R1 makes the gate pass on today's live runner, R2 lines the run's ps up once the owner restarts, R3 leaves nothing behind.</figcaption>
+  </figure>
+  <ul>
+    <li>Every place in lib/ and test/ that reads lines from a ps program (/bin/ps or the run's ps or JO_TESTS_PS) takes the command or column after any leading spaces. Found today: the K1 and K2 counts in test/quick-release.test.mjs (:409, :437) and the Quick runner's end sweep in lib/lead.mjs. The task greps lib/ and test/ for every ps reader and fixes each; the list above is examples, not the scope.</li>
+    <li>No reader depends on a column width.</li>
+  </ul>
+
+  <h2>R2 The run's ps lines up like /bin/ps (F203)</h2>
+  <ul>
+    <li>A run's own ps (on the run's PATH since 1.6.1) prints <code>-o command=</code> with no leading spaces, and every other column the run's tests use (pid, ppid, pgid, nice, lstart, command) with the same layout /bin/ps gives for the same options.</li>
+    <li>What it lists does not change: only the run's processes, every field but environment for processes outside the run (1.6.2 rule stands).</li>
+    <li>Check: on a scratch engine of the build, a run script prints <code>ps -A -o command=</code>; the first line that names the script starts with <code>/bin/sh</code> or the script path at column 1; same for <code>ps -A -o pid=,command=</code> against /bin/ps outside the run.</li>
+  </ul>
+
+  <h2>R3 A Quick run's end sweep ends setsid children inside a run (F203)</h2>
+  <p>With the K2 anchor relaxed (OT10) the count read 2 in 2 of 3 runs: the setsid child was still alive 10 s after the end, because the end sweep through JO_TESTS_PS did not end it inside a run.</p>
+  <ul>
+    <li>At the end of a Quick test run (pass, fail, limit, stop), every process the run started, setsid children and processes whose parent has gone included, is ended within 10 s: 0 left, counted by its unique tag.</li>
+    <li>Holds outside and inside an owner-test run (test engine pointed at the run's ps with JO_TESTS_PS, as 1.8.0 C3).</li>
+    <li>The live engine still uses /bin/ps by full path; JO_TESTS_PS stays tests only, read once at engine start.</li>
+  </ul>
+
+  <h2>R4 The start sweep never holds start (F204)</h2>
+  <p>At start the 1.8.0 C8 sweep looked with /bin/ps for a seeded ended run; inside a run /bin/ps is denied, so no look was clean and the sweep waited its full 60 s before retention ran; R2 of test/owner-test.test.mjs timed out at "R8 at start". With the cap at 1 s (OT11) R2 passed 2 of 2.</p>
+  <ul>
+    <li>The engine answers commands and runs retention (old run folders removed) within 2 s of listening, whatever the sweep is doing.</li>
+    <li>A look that cannot run is "cannot tell" (see Decided): the run stays tracked, nothing is signalled, the sweep keeps looking in the background up to 60 s.</li>
+    <li>When the first look of a start cannot run, engine.log gets one line, once per start:
+<pre>owner test sweep: cannot list processes (&lt;why&gt;); &lt;N&gt; run(s) still tracked</pre>
+      where &lt;why&gt; is the system's short error text (for example "Operation not permitted") and &lt;N&gt; the runs still tracked.</li>
+    <li>A look that runs works as in 1.8.0 C8: leftovers ended, runs marked stopped, why "orch stopped".</li>
+  </ul>
+
+  <h3>New names this patch adds</h3>
+  <table>
+    <tr><th>Kind</th><th>Name or text</th><th>Docs line (same task)</th></tr>
+    <tr><td>engine.log line</td><td><code>owner test sweep: cannot list processes (&lt;why&gt;); &lt;N&gt; run(s) still tracked</code></td><td>docs/cli.html #owner-test, where orch stops and restarts are described</td></tr>
+    <tr><td>Tests-only env variable</td><td>None planned. If the task adds one, docs/config.html #env with name, values, default.</td><td>docs/config.html #env</td></tr>
+    <tr><td>State file or field</td><td>None.</td><td>-</td></tr>
+  </table>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <tr><th>File</th><th>Covers</th></tr>
+    <tr><td>test/quick-release.test.mjs</td><td>R1 (counts read with or without leading spaces), R3 (K2: 0 left 10 s after the end, setsid included)</td></tr>
+    <tr><td>test/owner-test.test.mjs</td><td>R4: R2 passes with /bin/ps unable to run; a case where a look cannot run: start answers within 2 s, the run stays tracked, the log line once</td></tr>
+    <tr><td>test/owner-test-confine.test.mjs</td><td>R2: inside a run, <code>ps -A -o command=</code> lines start with the command</td></tr>
+    <tr><td>test/answer-rules.test.mjs</td><td>V1 (1.8.1)</td></tr>
+  </table>
+  <p><b>The gate</b> is the whole <code>npm test</code> on a clean <code>git archive</code> of the build commit at normal priority, run by QAQC as an owner test on the live runner, 3 of 3 runs; then test/quick-release.test.mjs and test/owner-test.test.mjs alone, 3 of 3 each, inside the runner. Every case passes, quick-release K1, K2 and Q1-Q9 and owner-test R2 included; skipping a case does not count. Only the known flaky list in Out may fail, and only counts if one fails alone 3 of 3. The 15 skips per run inside the runner stay allowed where the skip prints its reason. A failure blamed on load is run again under the gate's conditions before it is set aside. An agent-session run is not the gate. No process left after each run.</p>
+
+  <h2>V1 Version and files</h2>
+  <ul>
+    <li><code>package.json</code> version 1.8.1, the only place; test/answer-rules.test.mjs checks it.</li>
+    <li>The build commit holds this document by full path: knowledge/releases/1.8.1/index.html, knowledge/releases/1.8.1/assets/doc.css, knowledge/releases/1.8.1/assets/index.html; the 1.8.0 QAQC record knowledge/releases/1.8.0/qaqc/ (every file in it); knowledge/releases/1.8.0/what-happened.html with knowledge/releases/1.8.0/assets/what-happened.html, and knowledge/releases/1.8.0/index.html for its story link (added when the story job makes them).</li>
+    <li>Files the fix may change, owned by the one task: lib/ownertest.mjs, lib/lead.mjs, test/quick-release.test.mjs, test/owner-test.test.mjs, test/owner-test-confine.test.mjs, docs/cli.html, docs/config.html, package.json, test/answer-rules.test.mjs.</li>
+  </ul>
+
+  <h2>DOC</h2>
+  <table>
+    <tr><th>File</th><th>Section</th><th>What</th></tr>
+    <tr><td>docs/cli.html</td><td>#owner-test, the orch stop and restart lines</td><td>The R4 log line word for word; a sweep that cannot look does not hold orch's start. The run's ps prints like /bin/ps (R2).</td></tr>
+    <tr><td>docs/config.html</td><td>#env</td><td>Only if a tests-only variable is added or JO_TESTS_PS's meaning changes.</td></tr>
+  </table>
+  <p>Docs give behaviour and texts, never the mechanism.</p>
+
+  <h2>PRIV</h2>
+  <p>0 new hits of real names, logins, home paths, hosts, addresses or emails in every new or changed file, test fixtures included, the decoded video pack of this document, and the unpushed history, with QAQC's merged names files by path outside the repository. Standing not-a-hit list, word for word, for developers and QAQC: the public repository Panth977/orch, the TSVG player's library address, About/libBase link and font name in every packed video page, LICENSE, the 'panth' actor kind on its marked lines and the owner's picture file name, past release records under knowledge/releases/&lt;earlier&gt;/.</p>
+
+  <h2>W1 Until the restart</h2>
+  <table>
+    <tr><th>Part</th><th>Read</th><th>On the live (1.7.2) engine</th></tr>
+    <tr><td>lib/ownertest.mjs (R2, R4)</td><td>At restart</td><td>The live runner's ps keeps 4 leading spaces; the gate passes through R1. Test engines inside a run use the build's lib/, so R3 and R4 are graded there.</td></tr>
+    <tr><td>lib/lead.mjs (R1, R3)</td><td>At restart</td><td>Live Quick runs are unchanged until then; graded on test engines of the build.</td></tr>
+    <tr><td>test/</td><td>Per run</td><td>The gate runs the build's tests.</td></tr>
+  </table>
+
+  <h2>O1 Restart note, told once (replaces 1.8.0 O1)</h2>
+  <p>After QAQC passes the developer tells the owner once, in the main room (jo room join, then jo room leave) and in the 1.8.1 thread (jo thread post), exactly:</p>
+<pre>Restart orch to load 1.8.1: developers can then run owner tests during build (only while the
+owner-test runner is on in home Settings), and a roadmap called done that gains releases makes the
+lead ask the product owner again, once per change. At the first start, each project whose roadmap
+is done but still has planned releases and nothing open gets one ask. Owner-test runs also get a ps
+that prints like the system ps. Nothing else migrates. Reload every open orch tab after the restart.</pre>
+  <p>restart: true. The team never restarts the engine (no jo up/down/install/doctor --fix/launchctl, no kill). 1.8.0 O1 is not run. The owner restarts.</p>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Every 1.8.0 row QAQC passed; not graded again beyond T1.</li>
+    <li>1.8.0 minors F3 (docs) and F4 (cosmetic): already filed as later items; next release.</li>
+    <li>Known flaky under heavy load, not 1.8.1 failures unless one fails alone 3 of 3: setup-from N4-N6, the 1 s sender lookup, frame-limit F1, settings-routing:65/69, owner-test-confine S5 at high load, lead-message.</li>
+    <li>Any other change to what a run's ps lists, or to the live engine's own process looks.</li>
+    <li>Known limit of R3, not a 1.8.1 failure (decided M1188): a detached node child whose parent has ended is found through the process tree only (node closes the run's mark file for its children). R3 is graded on setsid children, inside and outside a run; K2's detached-node case keeps its parent until the limit.</li>
+    <li>Known limit of R4, not a 1.8.1 failure (decided M1193): retention runs before the start sweep, so a run that ended more than 7 days ago and was never swept loses its folder first and is swept through its kept pids and the process tree only (no sandbox look). 1.8.0 R2's seeded run is that case.</li>
+  </ul>
+</main>
+</body>
+</html>

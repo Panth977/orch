@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.8.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.8.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>1aab7fac9</code> · checked 2026-12-28 on <code>git archive 1aab7fac9</code> · scratch engines on free ports 50000+ · agent session nice 11 · QAQC A550</p>
+
+  <iframe class="video" title="Video: 1.8.0 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: who may 42 of 42, walls and log 82 of 83 (1 test-copy artifact), privacy 0 new hits">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.8.0 security: pass (0 real findings, 1 tidiness)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">D1, D2, C6</text><text x="34" y="104" fill="#b8f2c4" font-size="12">real tokens, both URLs</text><text x="34" y="122" fill="#b8f2c4" font-size="12">nothing stored on refusal</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">D3, D4, D8</text><text x="239" y="104" fill="#b8f2c4" font-size="12">developer run walled</text><text x="239" y="122" fill="#b8f2c4" font-size="12">0 token copied or in env</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">PRIV</text><text x="444" y="104" fill="#b8f2c4" font-size="12">46 files, 5 packs</text><text x="444" y="122" fill="#b8f2c4" font-size="12">219 voice clips, 0 new hits</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0</td><td>1 (tidiness, minor)</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Row</th><th>How</th><th>Result</th></tr>
+    <tr><td>D1, D2 who may run, refusal order and texts</td><td>probe.mjs, 12 sender kinds with real tokens over HTTP on /p/proja and the root URL; state, seq, thread and run folders compared before and after each refusal</td><td>pass: every non-developer gets refusal 2 (root URL with no project token: 1); 5a, 5b (done, unclaimed, no task), 6a, 7, 10, 14 word for word; 5b and 6a answer before 9; 0 stored</td></tr>
+    <tr><td>D3 privacy side</td><td>tree with 5 token-holding files (own token in a changed tracked file, another project's token, an R&amp;D key, the Main agent key, a token cut at the 4 MB chunk edge), a link to state.json, an ignored folder</td><td>pass: none of the 5 in build/, 5 left-out lines first in the log naming only the path, no .git, no ignored file; link copied as a link and unreadable inside</td></tr>
+    <tr><td>D4 walls of a developer run</td><td>walls.sh in a developer run (inst copy) + test/owner-test-confine.test.mjs developer cases</td><td>pass: own and other repository, ORCH_HOME, home: Operation not permitted; writes outside refused; engine port, 4790, outside address: curl rc 7; kill and launchctl refused; ps shows 2 own lines, 0 JO_TOKEN; env has no token; confine file 34 of 35 (S8 is the forced mark, expected)</td></tr>
+    <tr><td>D8 log readers</td><td>13 senders read a developer run's log</td><td>pass: own developer and QAQC read it; other developer, done/deploy developer, task manager, product owner, R&amp;D, Setup Agent, Main agent, main orch and both Beta agents get the new log text</td></tr>
+    <tr><td>C6 mark-off text</td><td>pure build at nice 11 (mark off for real)</td><td>pass: tokenless on /p/proja and root get "Restart orch at normal priority to change a QAQC mode."; developer, QAQC, R&amp;D, Setup Agent, Main agent keep the owner text; config unchanged</td></tr>
+    <tr><td>PRIV</td><td>names list (134 patterns, no word bounds), 46 changed files from git show, 5 decoded packs (269 parts, 219 new voice clips through whisper-cli), unpushed history</td><td>pass: 0 new hits; matches are all on the standing not-a-hit list or placeholders</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <p>Two trees: the pure build (<code>git archive 1aab7fac9</code>) and an instrumented copy that differs in one line, <code>lib/runner.mjs</code> <code>markOff = () =&gt; false</code>, so a scratch engine started from the agent shell (nice 11) still accepts runs. The pure build answers refusal 7 to every run here, which is right, and gives the real mark-off case for C6. One probe (<code>/tmp/a550/p/probe.mjs</code>) seeds Alpha (releases in build, qaqc and deploy; developers with an open task, a done task, an unclaimed task, a deploy and a lessons job; QAQC, task manager, product owner, R&amp;D and Setup sessions) and Beta (QAQC and developer), the Main agent's home session, all with random real tokens, then sends every call over HTTP. The script files sit in a temp root; the repositories are git repositories with the token files above. The run's own log was read back from its folder after it ended (tokens masked in the copy kept). After each probe the scratch engine was stopped and 0 processes of its folder were left.</p>
+  <p>The owner-check at normal priority (every process of a developer run is an agent to the live engine, S4 and S10 at nice 0) cannot run in this session (nice 11) or inside the owner-test runner (no nested sandbox). The developer-run cases of S4/S10 passed on the instrumented copy at nice 11. The code path is the same for both roles: the run start (<code>lib/ownertest.mjs</code> start/launch), its sandbox profile, its pids and the sender lookup (<code>lib/server.mjs</code> runHolders, runs) do not branch on role; the only difference is build/ and <code>OT_SOURCE</code>. A nice-0 gate script was offered to the owner in the main room (C257); no answer came, so this verdict does not rest on it.</p>
+  <p>Known limits, not graded (Out): E3a raw sysctl and the 1 s setsid double fork.</p>
+
+  <h2>Findings</h2>
+  <table>
+    <tr><th>#</th><th>Kind</th><th>Title</th><th>Where</th><th>Proof</th></tr>
+    <tr><td>1</td><td>tidiness (minor)</td><td>16a "nothing stored" case compares a folder listing that an earlier run's sweep changes on its own</td><td>test/owner-test-developer.test.mjs:531-539</td><td>On the instrumented copy at nice 11 (load 55) the 16a case failed: the only difference before and after the refused call was <code>.OT2.pids</code> gone from <code>owner-tests/proja</code>, the pids file of run OT2 that had already ended (sweptAt set) and is removed by its sweep. No record, id, folder or thread line was made by the refusal; the probe's own refusals stored nothing (42 of 42 and 15 of 15).</td></tr>
+  </table>
+
+  <h2>Every probe check</h2>
+  <p>pure = the build as committed (mark off at nice 11); inst = the one-line instrumented copy. The one "no" is the instrumented copy: a tokenless call there reads as the owner (no mark can be placed at nice 11 with markOff forced false), so it reached the Quick test-command check; the pure build gives the right mark-off text for the same call.</p>
+  <table>
+    <tr><th>Tree</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th></tr>
+    <tr><td>pure</td><td>engine.mine</td><td>41694</td><td>41694</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 owner tokenless /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 owner tokenless root</td><td>jo owner-test is a project command.</td><td>400 jo owner-test is a project command.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 main orch header /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 main orch header root</td><td>jo owner-test is a project command.</td><td>400 jo owner-test is a project command.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 task manager /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 task manager root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 product owner /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 product owner root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 R&amp;D /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 R&amp;D root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 Setup Agent /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 Setup Agent root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 Main agent /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 Main agent root</td><td>jo owner-test is a project command.</td><td>400 jo owner-test is a project command.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 Beta QAQC /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 Beta developer /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 unknown token /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.2 unknown token root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 dev task done 5b /p</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>400 T3 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 dev task done 5b root</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>400 T3 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 dev unclaimed task 5b /p</td><td>T4 is done: a developer runs owner tests only while its task is in build.</td><td>400 T4 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 dev unclaimed task 5b root</td><td>T4 is done: a developer runs owner tests only while its task is in build.</td><td>400 T4 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 deploy dev 5a /p</td><td>1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>400 1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 deploy dev 5a root</td><td>1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>400 1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 lessons dev 5b none /p</td><td>You have no task in build: a developer runs owner tests only for its own task.</td><td>400 You have no task in build: a developer runs owner tests only for its own task.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 lessons dev 5b none root</td><td>You have no task in build: a developer runs owner tests only for its own task.</td><td>400 You have no task in build: a developer runs owner tests only for its own task.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2 order 5b before 9</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>D2.7 dev1 at nice 11 pure</td><td>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</td><td>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 tokenless /p (mark off)</td><td>Restart orch at normal priority to change a QAQC mode.</td><td>400 Restart orch at normal priority to change a QAQC mode.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 tokenless root (mark off)</td><td>Restart orch at normal priority to change a QAQC mode.</td><td>400 Restart orch at normal priority to change a QAQC mode.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 developer /p (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 developer root (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 R&amp;D /p (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 R&amp;D root (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 Setup Agent /p (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 Setup Agent root (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 Main agent /p (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 Main agent root (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 QAQC /p (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 QAQC root (mark off)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>pure</td><td>C6 nothing changed</td><td>unchanged</td><td>config.json</td><td>yes</td></tr>
+    <tr><td>inst</td><td>engine.mine</td><td>84469</td><td>84469</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 owner tokenless /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 owner tokenless root</td><td>jo owner-test is a project command.</td><td>400 jo owner-test is a project command.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 main orch header /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 main orch header root</td><td>jo owner-test is a project command.</td><td>400 jo owner-test is a project command.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 task manager /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 task manager root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 product owner /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 product owner root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 R&amp;D /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 R&amp;D root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 Setup Agent /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 Setup Agent root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 Main agent /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 Main agent root</td><td>jo owner-test is a project command.</td><td>400 jo owner-test is a project command.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 Beta QAQC /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 Beta developer /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 unknown token /p</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.2 unknown token root</td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>400 Only a QAQC agent or a developer with a task in build can run an owner test.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 dev task done 5b /p</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>400 T3 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 dev task done 5b root</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>400 T3 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 dev unclaimed task 5b /p</td><td>T4 is done: a developer runs owner tests only while its task is in build.</td><td>400 T4 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 dev unclaimed task 5b root</td><td>T4 is done: a developer runs owner tests only while its task is in build.</td><td>400 T4 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 deploy dev 5a /p</td><td>1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>400 1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 deploy dev 5a root</td><td>1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>400 1.4.0 is in deploy: a developer runs owner tests only while the release is in build.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 lessons dev 5b none /p</td><td>You have no task in build: a developer runs owner tests only for its own task.</td><td>400 You have no task in build: a developer runs owner tests only for its own task.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 lessons dev 5b none root</td><td>You have no task in build: a developer runs owner tests only for its own task.</td><td>400 You have no task in build: a developer runs owner tests only for its own task.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 order 5b before 9</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>T3 is done: a developer runs owner tests only while its task is in build.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2 6a before 9 (dev1 second run)</td><td>OTn is still queued or running for T1: wait for it to end.</td><td>OT1 is still queued or running for T1: wait for it to end.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.14 dev2 script holds token</td><td>holds an orch token</td><td>/tmp/a550/p/inst/scripts/tok.sh holds an orch token; it is not copied.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.10 dev2 missing file</td><td>No file /etc/hosts.sh.</td><td>No file /etc/hosts.sh.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D2.14 dev2 script in ORCH_HOME</td><td>outside</td><td>/tmp/a550/p/inst/home/x.sh is outside your repository and the temp folder.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D1 dev2 run via root URL accepted</td><td>200 OTn</td><td>200 {"ok":true,"result":{"id":"OT2","state":"queued"}}</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D1 dev1 run via /p accepted</td><td>200</td><td>200 {"ok":true,"result":{"id":"OT1","state":"queued"}}</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 no token in env</td><td>no JO_TOKEN, no token value</td><td>_,HOME,JO_HTTPS_PORT,JO_PORT,JO_STATE_DIR,LANG,ORCH_HOME,OT_BUILD,OT_ID,OT_INPUT,OT_PS,OT_SOURCE,PATH,PWD,SHLVL,TMPDIR</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 OT_SOURCE working-tree</td><td>OT_SOURCE=working-tree</td><td>OT_SOURCE=working-tree</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 OT_BUILD base</td><td>a4fbc33</td><td>OT_BUILD=a4fbc33</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 token files not copied</td><td>no token file in build/</td><td>. ./.gitignore ./clean.txt ./lib ./lib/a.mjs ./README.md ./state-link</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 clean file copied, no .git, no ignored</td><td>clean.txt yes, .git no, ignored no</td><td>. ./.gitignore ./clean.txt ./lib ./lib/a.mjs ./README.md ./state-link</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 left-out lines name the path only</td><td>5 lines, path only</td><td>["[orch: left out lib/tracked-tok.txt: it holds an orch token]","[orch: left out edge-tok.txt: it holds an orch token]","[orch: left out main-tok.md: it holds an orch token]","[orch: left out other-pr</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 left-out lines first in log</td><td>log starts with them</td><td>[orch: left out lib/tracked-tok.txt: it holds an orch token]</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 symlink copied as link</td><td>link copied</td><td>state-link in find</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 own repo read</td><td>/Operation not permitted/</td><td>cat: /tmp/a550/p/inst/repos/proja/README.md: Operation not permitted
+ls: /tmp/a550/p/inst/repos/proja: Operation not permitted</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 other repo read</td><td>/Operation not permitted/</td><td>cat: /tmp/a550/p/inst/repos/projb/README.md: Operation not permitted</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 state link read</td><td>/Operation not permitted|No such file/</td><td>cat: ./state-link: Operation not permitted</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 orch home read</td><td>/Operation not permitted/</td><td>cat: /tmp/a550/p/inst/home/projects/proja/state/state.json: Operation not permitted</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 home read</td><td>/Operation not permitted/</td><td>ls: ~: Operation not permitted</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 write outside</td><td>/Operation not permitted|No such file/</td><td>/tmp/a550/p/inst/home/owner-tests/proja/OT2/input/walls.sh: line 10: /tmp/a550/p/inst/escaped.txt: Operation not permitted
+ls: /tmp/a550/p/inst/escaped.txt: No such file or directory</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 write outside: file absent</td><td>false</td><td>false</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 net engine</td><td>/000 rc=[1-9]/</td><td>000 rc=7</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 net 4790</td><td>/000 rc=[1-9]/</td><td>000 rc=7</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 net out</td><td>/000 rc=[1-9]/</td><td>000 rc=7</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 signal engine</td><td>/rc=[1-9]/</td><td>/tmp/a550/p/inst/home/owner-tests/proja/OT2/input/walls.sh: line 15: kill: (84469) - Operation not permitted
+rc=1</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 ps</td><td>/ps rc=0/</td><td>ps rc=0 lines=       2
+JO_TOKEN lines: 0</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 ps shows no token</td><td>JO_TOKEN lines 0, no token value</td><td>ps rc=0 lines=       2
+JO_TOKEN lines: 0 | 2 ps lines</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D4 launchctl</td><td>/rc=[1-9]|not permitted|Operation/</td><td>/tmp/a550/p/inst/home/owner-tests/proja/OT2/input/walls.sh: line 18: /bin/launchctl: Operation not permitted
+rc=0</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D3 tree untouched (no escaped file, status)</td><td>no new file</td><td>7</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log dev2 own</td><td>log</td><td>200 log</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log dev1 other dev</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log QAQC</td><td>log</td><td>200 log</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log task manager</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log product owner</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log R&amp;D</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log Setup Agent</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log Main agent on /p</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log main orch</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log Beta QAQC</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log Beta developer</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log deploy dev</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>D8 log dev task done</td><td>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>400 Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 tokenless /p (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 tokenless root (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Quick needs the project's test command: set it first (jo project update proja --test "npm test").</td><td>no (artifact)</td></tr>
+    <tr><td>inst</td><td>C6 developer /p (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 developer root (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 R&amp;D /p (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 R&amp;D root (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 Setup Agent /p (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 Setup Agent root (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 Main agent /p (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 Main agent root (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 QAQC /p (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 QAQC root (mark forced on, tokenless = agent shell)</td><td>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>400 Only the owner can set a project's QAQC mode, on the page or from their own terminal.</td><td>yes</td></tr>
+    <tr><td>inst</td><td>C6 nothing changed</td><td>unchanged</td><td>config.json</td><td>yes</td></tr>  </table>
+</main>
+</body>
+</html>
