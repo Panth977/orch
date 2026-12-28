@@ -90,22 +90,32 @@
 //                   critical or major) or cosmetic, tidiness, docs, target, repeat (never block: sev minor, each becomes a
 //                   jo later item of the release; a repeat names what it repeats: "repeats": "F122" or "1.2.3/L2").
 //                   jo bug confirm takes kind too and opens a patch whatever the kind.
-//                   jo owner-test run <script> [--with <file>]... [--timeout <min>]   a release in QAQC, the owner's
-//                   runner on (home Settings > Owner-test runner): runs one .sh, .mjs or .js test script at normal
-//                   priority on a clean git archive of the build commit (build/, no .git), with its own HOME, TMPDIR,
-//                   ORCH_HOME, JO_STATE_DIR and two free ports (JO_PORT, JO_HTTPS_PORT); loopback only, writes only in
-//                   its folder, no token. Waits for the end: "OT3 started: ...", the last 200 log lines, then "OT3
-//                   passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3"; exits with the script's code (124
-//                   timed out, 125 stopped). If orch stops while jo waits it retries for 15 s, then prints OTn
-//                   stopped: orch stopped. and exits 125. Its ps lists every process the run started (setsid, parent
-//                   gone, any nice), no environment of anyone else; it may open its own terminals, never another.
+//                   jo owner-test run <script> [--with <file>]... [--timeout <min>]
+//                   jo owner-test run: QAQC in qaqc or a developer with its task in build. The owner's runner on (home
+//                   Settings > Owner-test runner): runs one .sh, .mjs or .js test script at normal priority, for QAQC on a clean git archive of the
+//                   build commit, for a developer on a copy of the working tree when the run is accepted (tracked files
+//                   as on disk and untracked files git does not ignore; no .git, no ignored file, no file holding an
+//                   orch token: "[orch: left out <path>: ...]" first in its log; at most 1 GB and 50,000 files), in
+//                   build/ (OT_SOURCE build or working-tree, OT_BUILD the build commit or the base, HEAD at copy time),
+//                   with its own HOME, TMPDIR, ORCH_HOME, JO_STATE_DIR and two free ports (JO_PORT, JO_HTTPS_PORT);
+//                   loopback only, writes only in its folder, no token. Waits for the end: "OT3 started: ..." (a
+//                   developer's: "OT7 started: gate.sh on the working tree of 1.8.0 (T2, base fa6a77f), limit 30
+//                   min."), the last 200 log lines, then "OT3 passed: exit 0 in 4 min 12 s. Full log: jo owner-test
+//                   log OT3"; exits with the script's code (124 timed out, 125 stopped, 1 "OT7 could not start: the
+//                   working tree could not be copied (<why>)."). A developer's run stops when its release leaves build
+//                   ("OT7 stopped: 1.8.0 left build."), never when its task is done; one queued or running per
+//                   developer. If orch stops while jo waits it retries for 15 s, then prints OTn stopped: orch
+//                   stopped. and exits 125. Its ps lists every process the run started (setsid, parent gone, any
+//                   nice), no environment of anyone else; it may open its own terminals, never another.
 //                   Up to 10 --with files (20 MB), the script up to 1 MB, --timeout 1-60
 //                   (default 30). 2 runs at a time orch-wide, then queued (10 waiting). Refused, exit 1, nothing
-//                   stored: "Only a QAQC agent can run an owner test." | "The owner-test runner is off. Ask the owner
-//                   in the room, or ask them to turn it on in home Settings > Owner-test runner." | "1.6.0 is in
-//                   build: owner tests run only while the release is in QAQC." | ... (docs/cli.html)
-//                   jo owner-test list (every agent, the owner) | jo owner-test log OT3 [--tail N] (QAQC, the owner;
-//                   not the main orch)
+//                   stored: "Only a QAQC agent or a developer with a task in build can run an owner test." | "The
+//                   owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings >
+//                   Owner-test runner." | "1.6.0 is in build: owner tests run only while the release is in QAQC." |
+//                   "1.8.0 is in qaqc: a developer runs owner tests only while the release is in build." | ...
+//                   (docs/cli.html)
+//                   jo owner-test list (every agent, the owner; third column: the QAQC aspect or the developer's task)
+//                   | jo owner-test log OT3 [--tail N] (QAQC, the developer who ran it, the owner; not the main orch)
 //
 // Projects (the main scope; the owner and the Main agent):
 //   jo project list                          every project: running, paused, what waits for you

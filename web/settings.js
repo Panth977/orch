@@ -53,7 +53,7 @@
     ['offline', 'Offline', 'What this device keeps so orch opens with the engine away.', []],
     ['address', 'Address', 'Where orch is reached. Set in config.json; shown here.', []],
     // 1.6.0 P1: last. Its switch is not a FIELDS row: Off to On asks in a dialog first, and a refusal is a toast.
-    ['owner-tests', 'Owner-test runner', 'Lets QAQC run its owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.', []],
+    ['owner-tests', 'Owner-test runner', 'Lets QAQC and developers run their owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.', []],
   ];
   const FIELDS = SECTIONS.flatMap(([, , , f]) => f);
   // Fields whose refusal shows in red on its own line under the hint (a long rule), not beside the field.
@@ -232,7 +232,7 @@
     offline: 'Needs orch to be running',
     markOff: 'Restart orch at normal priority to use the owner-test runner.',
     dlgTitle: 'Turn on the owner-test runner?',
-    dlgBody: "QAQC agents of a release in QAQC can then run test scripts at normal priority on a copy of the build, with no network beyond this machine's loopback and no access to your projects or orch data. To orch they stay agents.",
+    dlgBody: "QAQC agents of a release in QAQC, and developers with a task in build, can then run test scripts at normal priority on a copy of the build or of the working tree, with no network beyond this machine's loopback and no access to your projects or orch data. To orch they stay agents.",
     on: 'Owner-test runner on',
     off: 'Owner-test runner off',
   };
@@ -273,6 +273,13 @@
     }
   }
   const otProject = (r) => (r.project && typeof r.project === 'object' ? { id: r.project.id, name: r.project.name ?? r.project.id } : { id: r.project ?? r.projectId, name: r.projectName ?? r.name ?? r.project ?? r.projectId });
+  /** Who ran it (1.8.0 D11): "T2 developer" for a developer run, the aspect for a QAQC run; nothing for an item
+   *  without role (an engine before 1.8.0 draws the 1.6.x row). */
+  function otWho(r) {
+    if (r.role === 'developer') return `${typeof r.task === 'string' && r.task ? `${r.task} ` : ''}developer`;
+    if (r.role === 'qaqc' && typeof r.aspect === 'string') return r.aspect;
+    return '';
+  }
   /** The last 5 runs, newest first by queuedAt; each opens its release thread on the project's page. */
   function otRunsHtml(runs, now = Date.now()) {
     const list = [...runs].filter((r) => r && r.id).sort((a, b) => String(b.queuedAt ?? '').localeCompare(String(a.queuedAt ?? ''))).slice(0, 5);
@@ -280,7 +287,7 @@
     return `<ul class="otruns">${list.map((r) => {
       const p = otProject(r);
       const to = `/p/${encodeURIComponent(p.id ?? '')}/#/r/${encodeURIComponent(r.release ?? '')}/thread`;
-      return `<li data-key="${esc(r.id)}"><a href="${esc(to)}"><span class="otn">${esc(`${r.id} · ${p.name ?? ''} ${r.release ?? ''} · ${r.script ?? ''}`)}</span><span class="ots" data-otrun="${esc(r.state)}" style="color: var(${OT_COLOUR[r.state] ?? '--text3'})">${esc(otWords(r, now))}</span></a></li>`;
+      return `<li data-key="${esc(r.id)}"><a href="${esc(to)}"><span class="otn">${esc(`${r.id} · ${p.name ?? ''} ${r.release ?? ''} · ${otWho(r) ? `${otWho(r)} · ` : ''}${r.script ?? ''}`)}</span><span class="ots" data-otrun="${esc(r.state)}" style="color: var(${OT_COLOUR[r.state] ?? '--text3'})">${esc(otWords(r, now))}</span></a></li>`;
     }).join('')}</ul>`;
   }
   /** The section's card: the switch with its Off/On word, the limits line, the runs (not drawn with no ownerTestRuns). */
@@ -627,7 +634,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, otOn, otState, otDur, otWords, otRunsHtml, otHtml, otValue, otSend, otPress, drawOt } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

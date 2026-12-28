@@ -31,6 +31,18 @@ release document expects.
 - Never deploy, publish or change production in a task (no server update, no upload, no store release). Build and
   test locally. What production needs is the task manager's release operations; tell them with a remark.
 
+## Owner tests: checks at normal priority
+
+- When: a check that needs normal priority before `jo task done` (the whole `npm test` of a project whose owner-check
+  cases skip at nice 11 in your session, or any owner-only script), while your task is open and the release in build.
+- How: write one script and run `jo owner-test run <script>` in the background with a log, then `jo wait`, as QAQC
+  does (the recipe "Owner test" in your starter skills). One run of yours at a time; same limits as QAQC's runs.
+- It runs on a copy of the working tree made when the run is accepted: tracked files as on disk and untracked files
+  git does not ignore, other tasks' files included; no .git, no token, no network beyond loopback.
+- A developer's run is proof for you only, never QAQC proof: QAQC grades with its own runs on the build commit.
+- Refused with "Only a QAQC agent can run an owner test.": orch has not loaded 1.8.0 yet; ask {{OWNER}} in the room
+  as before (one script, one talk). Refused because the owner-test runner is off: ask {{OWNER}} in the room.
+
 ## A Quick release (T1)
 
 A release in QAQC mode Quick has one task, T1 "Build <version>: <title>", made by orch, and no task manager or QAQC.

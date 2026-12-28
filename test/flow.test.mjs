@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { apply } from '../lib/commands.mjs';
 import { loadConfig } from '../lib/config.mjs';
-import { claim, decide, finish, remarksDue } from '../lib/flow.mjs';
+import { claim, decide, finish, releasesMade, remarksDue, roadmapDoneAt, roadmapNudge } from '../lib/flow.mjs';
 import { standing } from '../lib/doctor.mjs';
 import { checkTree, newState, nextMajor, nextPatch, pathsOverlap } from '../lib/store.mjs';
 
@@ -665,4 +665,130 @@ test('chat.send refuses while setup is open; setup.done refuses a major that doe
   assert.equal(apply(s, 'chat.send', { text: 'Build me the product' }, OWNER).status, 'new');
   const t = newState({ major: 1 });
   assert.equal(apply(t, 'setup.done', { major: 5 }, OWNER).major, 5, 'no releases: any major 0-999');
+});
+
+// ── 1.8.0 N1-N8: the roadmap nudge as a pure rule over the state ──
+// A done project: 8 releases made (1.0.0 to 1.7.0, achieved), the product owner's jo engine done after them (the
+// lead's Lead room line of kind stopped), the owner started the engine again, roadmap n 9: 1 planned.
+function doneRoadmap({ n = 9, made = 8, note = 'the plan' } = {}) {
+  const s = fresh();
+  const t0 = Date.parse('2026-12-01T00:00:00Z');
+  for (let i = 0; i < made; i++) {
+    const at = new Date(t0 + i * 3_600_000).toISOString();
+    s.releases.push({ id: `5.${i}.0`, title: `R${i}`, kind: 'major', stage: 'achieved', created_at: at, updated_at: at, stages: { achieved: { started_at: at, ended_at: null } }, thread: [], tasks: [], story: { text: 's' }, next_asked: true });
+  }
+  s.chat.push({ id: 'C1', at: new Date(t0 + 100 * 3_600_000).toISOString(), from: 'lead', text: 'The engine stopped: done', kind: 'stopped' });
+  s.roadmap = { n, set_at: new Date(t0).toISOString(), note };
+  return s;
+}
+const nudges = (s) => decide(s, cfg).filter((j) => j.role === 'product-owner' && j.job === 'next');
+
+test('N2: all six conditions give one "what is next" job; each of a-f false gives none', () => {
+  const s = doneRoadmap();
+  assert.deepEqual(roadmapNudge(s), { n: 9, note: 'the plan', made: 8, planned: 1 });
+  assert.deepEqual(nudges(s), [{ role: 'product-owner', job: 'next', release: '5.7.0', nudge: true }]);
+  const off = {
+    'a: never called done': (x) => { x.chat = []; },
+    'a: a release started after done': (x) => { x.releases.push({ id: '5.8.0', kind: 'major', stage: 'achieved', created_at: '2026-12-30T00:00:00Z', stages: { achieved: { started_at: '2026-12-30T00:00:00Z' } }, thread: [], tasks: [], story: { text: 's' }, next_asked: true }); x.roadmap.n = 10; },
+    'b: nothing planned': (x) => { x.roadmap.n = 8; },
+    'c: same roadmap as the mark': (x) => { x.roadmapAsked = { n: 9, note: 'the plan', at: '2026-12-02T00:00:00Z' }; },
+    'd: a release queued': (x) => { x.releases.push({ id: '5.7.1', kind: 'patch', parent: '5.7.0', stage: 'queued', created_at: '2026-12-29T00:00:00Z', stages: {}, thread: [], tasks: [] }); },
+    'd: a release in build': (x) => { x.releases.push({ id: '5.7.1', kind: 'patch', parent: '5.7.0', stage: 'build', created_at: '2026-12-29T00:00:00Z', stages: {}, thread: [], tasks: [] }); },
+    'e: a product owner job running': (x) => { x.agents.push({ id: 'A9', role: 'product-owner', job: 'feature', status: 'running' }); },
+    'e: a product owner job to resume': (x) => { x.agents.push({ id: 'A9', role: 'product-owner', job: 'feature', status: 'resume' }); },
+    'f: setup open': (x) => { x.setup = { done: false }; },
+    'f: paused': (x) => { x.engine.paused = true; },
+  };
+  for (const [why, fn] of Object.entries(off)) {
+    const x = doneRoadmap();
+    fn(x);
+    assert.equal(roadmapNudge(x), null, why);
+    assert.equal(decide(x, cfg).filter((j) => j.nudge).length, 0, why);
+  }
+});
+
+test('N1, N8: done is engine done with no release start after it; releases made skip patches and dropped ones', () => {
+  const s = doneRoadmap();
+  assert.equal(roadmapDoneAt(s), s.chat[0].at);
+  s.releases.push({ id: '5.7.1', kind: 'patch', parent: '5.7.0', stage: 'achieved', created_at: '2026-12-29T00:00:00Z', stages: {}, thread: [], tasks: [] });
+  assert.equal(roadmapDoneAt(s), s.chat[0].at, 'a patch is no jo release start');
+  s.releases[7].stage = 'dropped';
+  assert.equal(releasesMade(s), 7, 'patches and dropped releases are not made');
+  // jo engine done stores the mark (N8) and stops: the same roadmap never asks again
+  const t = doneRoadmap();
+  apply(t, 'engine.done', { why: 'all done' }, { kind: 'agent', id: 'A1', role: 'product-owner' });
+  assert.deepEqual([t.roadmapAsked.n, t.roadmapAsked.note], [9, 'the plan']);
+  t.engine.paused = false; t.engine.stopped = null; // the owner's Start engine
+  assert.equal(roadmapNudge(t), null);
+});
+
+test('N3, N4: once per change; what is a change and what is not', () => {
+  const s = doneRoadmap();
+  const [job] = nudges(s);
+  const a = start(s, job);
+  assert.deepEqual([s.roadmapAsked.n, s.roadmapAsked.note], [9, 'the plan'], 'the ask stores the mark (N8)');
+  assert.deepEqual(a.nudge, { n: 9, made: 8, planned: 1, note: 'the plan' });
+  assert.equal(nudges(s).length, 0, 'the ask is running (e)');
+  done(s, a); // ended with nothing: answered, not sent back (N3)
+  assert.equal(a.status, 'done');
+  assert.equal(nudges(s).length, 0, 'never a second ask for the same roadmap');
+  const set = (n, note) => apply(s, 'roadmap.set', { n, note }, { kind: 'agent', id: 'A2', role: 'product-owner' });
+  set(9, 'the plan');
+  assert.equal(nudges(s).length, 0, 'same n and note: not a change');
+  set(8, 'the plan');
+  assert.equal(nudges(s).length, 0, 'lowered so nothing is planned: b fails');
+  set(10, 'the plan');
+  assert.equal(nudges(s).length, 1, 'n raised past made: yes');
+  start(s, nudges(s)[0]).status = 'done';
+  set(10, 'a new note');
+  assert.equal(nudges(s).length, 1, 'note changed with planned releases: yes');
+  start(s, nudges(s)[0]).status = 'done';
+  assert.equal(nudges(s).length, 0);
+  // a drop opens a slot: the roadmap itself did not change
+  s.releases[7].stage = 'dropped';
+  assert.equal(nudges(s).length, 0, 'a drop opening a slot: no');
+});
+
+test('N4: a roadmap changed while a patch is open is asked once when it ends: the normal achieved ask stores the mark', () => {
+  const s = doneRoadmap();
+  s.roadmapAsked = { n: 9, note: 'the plan', at: '2026-12-02T00:00:00Z' };
+  s.releases.push({ id: '5.7.1', kind: 'patch', parent: '5.7.0', title: 'Patch of 5.7.0', stage: 'knowledge', created_at: '2026-12-29T00:00:00Z', updated_at: '2026-12-29T00:00:00Z', stages: { knowledge: { started_at: '2026-12-29T00:00:00Z' } }, thread: [], tasks: [] });
+  s.roadmap = { n: 10, set_at: '2026-12-29T01:00:00Z', note: 'the plan' };
+  assert.equal(roadmapNudge(s), null, 'not now: a release is open (d)');
+  Object.assign(s.releases[8], { stage: 'achieved', story: { text: 's' } });
+  s.releases[8].stages.achieved = { started_at: '2026-12-29T02:00:00Z' };
+  const jobs = nudges(s);
+  assert.deepEqual(jobs, [{ role: 'product-owner', job: 'next', release: '5.7.1' }], 'one ask: the normal one');
+  const a = start(s, jobs[0]);
+  assert.equal(a.nudge, undefined);
+  assert.deepEqual([s.roadmapAsked.n, s.roadmapAsked.note], [10, 'the plan'], 'the normal ask stores the mark too');
+  a.status = 'done';
+  assert.equal(nudges(s).length, 0, 'asked once');
+});
+
+test('N7: a state from before 1.8.0 (no mark) with planned releases asks once; with none planned never', () => {
+  const s = doneRoadmap({ n: 9, made: 8 });
+  assert.equal(s.roadmapAsked, undefined);
+  assert.equal(nudges(s).length, 1);
+  assert.equal(nudges(doneRoadmap({ n: 8, made: 8 })).length, 0);
+  // the home scope has no roadmap
+  const h = fresh();
+  h.chat.push({ id: 'C1', at: '2026-12-01T00:00:00Z', from: 'lead', kind: 'stopped', text: 'x' });
+  assert.equal(roadmapNudge(h), null);
+});
+
+test('prompts: the D12 developer line (I6), the story goes to the release thread (C4), the N5 lines of a nudge', async () => {
+  const { jobPrompt } = await import('../lib/prompts.mjs');
+  const pc = { ...cfg, owner: 'Owner', memoryDir: path.join(cfg.repo, 'memory') };
+  const s = doneRoadmap();
+  s.releases.push({ id: '5.8.0', title: 'Next', kind: 'major', stage: 'build', created_at: '2026-12-30T00:00:00Z', stages: {}, doc: 'knowledge/releases/5.8.0/index.html', thread: [], qaqcPlan: [], qaqc: [], failures: [],
+    tasks: [{ id: 'T2', title: 'Nudge', desc: 'Build it.', accept: 'It works.', deps: [], paths: ['lib/flow.mjs'], status: 'doing', agent: 'A1', attempts: 1 }] });
+  const dev = jobPrompt(s, pc, { id: 'A1', role: 'developer', job: 'build', release: '5.8.0', task: 'T2' });
+  assert.ok(dev.includes('Need a check at normal priority (the whole npm test, an owner-only script) while your task is open and the release in build? Run jo owner-test run <script> in the background with a log and jo wait; it runs on a copy of the working tree. It is proof for you only: QAQC grades with its own runs.'), dev);
+  const story = jobPrompt(s, pc, { id: 'A2', role: 'task-manager', job: 'story', release: '5.7.0' });
+  assert.ok(story.includes('(the lead posts it to the release thread)'));
+  assert.ok(!/posts it to (Owner|the owner)/.test(story), 'C4: never to the owner');
+  const next = jobPrompt(s, pc, { id: 'A3', role: 'product-owner', job: 'next', release: '5.7.0', nudge: { n: 10, made: 9, planned: 1, note: 'the plan' } });
+  assert.ok(next.includes('\n\nThe roadmap grew after you called it done: n 10, 9 releases made, 1 planned.\nRoadmap note: the plan\nStart the next release (jo release start), ask the owner, or call it done again (jo engine done).\n\n5.7.0 is achieved. The lead asks:'), next);
+  assert.ok(!jobPrompt(s, pc, { id: 'A4', role: 'product-owner', job: 'next', release: '5.7.0' }).includes('The roadmap grew'), 'today\'s ask has no such line');
 });

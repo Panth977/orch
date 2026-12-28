@@ -100,3 +100,6 @@ owner's data from a script.
   it starts treat it as the owner.
 - Limits: 30 min (`--timeout` 1 to 60), log 5 MB, 2 runs at a time orch-wide (a third waits), kept 7 days. The
   recipe is "Owner test" in your starter skills.
+- A developer's run is never QAQC proof: developers may run owner tests on a copy of the working tree during build
+  (the thread line names the developer and the task); grade only with your own runs on the build commit. You may
+  read a developer's log (`jo owner-test log OT7`) as a lead for what to check.

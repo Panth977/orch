@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.8.0 Developer owner tests and the roadmap nudge</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="developer-runs.html">Developer runs</a><a href="roadmap-nudge.html">Roadmap nudge</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>1.8.0 Developer owner tests and the roadmap nudge</h1>
+  <p class="sub">Two things the owner decided (C250): a developer can run its normal-priority checks itself during build, and a roadmap called done that grows no longer sits still. Plus every later item left by 1.7.x. Every project gets both; lib/ changes, so the owner restarts after the deploy.</p>
+
+  <p><b>QAQC: Full. Why: lets developer agents run owner tests, which changes who passes the owner-test check, what a run copies from the working tree and the sandbox it runs in (risk: owner-check, tokens).</b></p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.8.0 Developer owner tests and the roadmap nudge" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What 1.8.0 delivers, its rows, what is decided, what is out, and the restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Rows</th><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td><a href="developer-runs.html">D1-D12</a></td><td>A developer with its task in build runs <code>jo owner-test run</code> on a copy of the working tree; same walls, switch, limits and queue as QAQC; the thread line names developer and task; proof for the developer only.</td><td>Real tokens over HTTP on scratch engines of the build; the copy compared file by file; the confinement cases with a developer run.</td><td>Copy never blocks the engine: /api/state within 2 s during a 500 MB copy. Stops end every process within 10 s.</td></tr>
+    <tr><td><a href="roadmap-nudge.html">N1-N8</a></td><td>A done roadmap that gains planned releases, with nothing open or queued, makes the lead ask the product owner at the next tick; once per change; never a loop.</td><td>Scratch engine with the stand-ins: count product owner jobs per case over 10 ticks and a restart.</td><td>At most 60 s from the roadmap change's job ending to the ask.</td></tr>
+    <tr><td><a href="carried-and-ship.html">C1-C8</a></td><td>The seven 1.7.x later items and QAQC note M1116 (processes left after orch stopped a run).</td><td>Per row.</td><td>0 processes left 5 s after orch stops, 5 of 5.</td></tr>
+    <tr><td><a href="carried-and-ship.html">T1, V1, DOC, PRIV, W1, O1</a></td><td>Tests, version 1.8.0, docs, privacy, the old engine until the restart, the restart note.</td><td>The whole suite at normal priority as an owner test, 3 of 3, quick-release included.</td><td>-</td></tr>
+  </table>
+
+  <h2>Decided by the owner (C250)</h2>
+  <p>Recorded in knowledge/known-gaps.html, decided for 1.8.0:</p>
+  <ul>
+    <li>"A developer agent with a task in build on a release in build may run one too, on a copy of the working tree at the time of the run (its task's uncommitted files included), with the same walls as QAQC's runs: macOS sandbox, writes only in its own run folder, no token, loopback only, never the live engine, its ports, ~/.orch or any project repository, and to the live engine every process of the run is an agent. Same switch (home Settings &gt; Owner-test runner, owner only), same limits and queue (2 at a time orch-wide, 30 min, up to 60). The thread line names the developer and the task. A developer run is proof for the developer; QAQC still grades with its own runs."</li>
+    <li>"Whenever a done roadmap gains planned releases (its count raised past the releases made, by any job) and no release is open or queued, the lead asks the product owner again within one tick; once per change of the roadmap, never in a loop."</li>
+  </ul>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <tr><th>Detail</th><th>Decision</th></tr>
+    <tr><td>When the copy is made</td><td>When the run is accepted, before it queues: a queued run tests what the developer had when it asked. Read "at the time of the run" as the time the developer runs the command.</td></tr>
+    <tr><td>What the copy holds</td><td>Tracked files as on disk plus untracked files git does not ignore; no .git, no ignored files, no file holding an orch token (named in the log). git archive alone cannot do it: it misses uncommitted files.</td></tr>
+    <tr><td>Copy limit</td><td>1 GB and 50,000 files, refused before copying (16a). Keeps one developer from filling the disk; orch's own tree is far below.</td></tr>
+    <tr><td>One run per developer at a time</td><td>A developer has at most one run queued or running (6a), so developers cannot fill the shared queue of 10 ahead of QAQC. QAQC keeps no such limit.</td></tr>
+    <tr><td>Refusal texts</td><td>Refusal 2 and the log refusal reworded to name developers; new 5a, 5b, 6a, 16a. Full list on Developer runs.</td></tr>
+    <tr><td>Who reads a developer run's log</td><td>The developer who ran it, QAQC agents of the project and the owner. Other developers see it in list only.</td></tr>
+    <tr><td>Stops</td><td>A developer run stops when its release leaves build or is dropped; finishing the task does not stop it. The build commit never waits for one.</td></tr>
+    <tr><td>Which modes</td><td>Every QAQC mode, a Quick release's T1 included.</td></tr>
+    <tr><td>What "a change of the roadmap" is</td><td>A <code>jo roadmap set</code> whose n or note differs from the roadmap stored at the last ask or <code>jo engine done</code>, with at least one planned release. The lead's goal line said "n raised, or note changed": both count, but only while something is planned.</td></tr>
+    <tr><td>Ask lines</td><td>engine.log only; no Lead room message, no unread, no bell: asking an agent is not a need of the owner.</td></tr>
+    <tr><td>Stuck projects at the restart</td><td>A project already done with planned releases and nothing open gets one ask at the first start on 1.8.0 (no stored mark = never asked). This is the 10-hour case the owner saw.</td></tr>
+    <tr><td>Carried later items</td><td>All seven are in (the lead placed them in the goal). F199 and F201: the behaviour stays and docs/api.html says it. F200: the code gives the mark-off text on /p/&lt;id&gt; too. Plus QAQC note M1116 as C8: it breaks a 1.6.x R9 promise in the runner this release changes.</td></tr>
+  </table>
+
+  <h2>Inner interfaces</h2>
+  <table>
+    <tr><th>Interface</th><th>Written by</th><th>Read by</th><th>Edges</th></tr>
+    <tr><td><code>state.ownerTests[]</code> fields role, task, source (D10)</td><td>The runner (lib/ownertest.mjs), first by the developer-runs task</td><td>jo show, jo owner-test list, the home payload</td><td>Absent = qaqc, null, build. Only the engine writes.</td></tr>
+    <tr><td>Home <code>/api/state</code> <code>ownerTestRuns[]</code> items role, task, source</td><td>lib/home.mjs or lib/ownertest.mjs (developer-runs task)</td><td>web/settings.js (page task)</td><td>Absent: the page draws as 1.6.x.</td></tr>
+    <tr><td>Run env <code>OT_SOURCE</code>, <code>OT_BUILD</code> = base</td><td>The runner</td><td>The script</td><td>build or working-tree; nothing else added.</td></tr>
+    <tr><td>The roadmap mark (N8)</td><td>The engine at the ask, at <code>jo engine done</code>, at the normal achieved-release ask</td><td>The N2 rule in lib/flow.mjs; the lead (lib/lead.mjs) starts the job</td><td>Absent = never asked. Field name is the developer's.</td></tr>
+    <tr><td>The C3 tests-only ps variable</td><td>The C3 task</td><td>The engine at start; test/quick-release.test.mjs</td><td>Unset on the live engine; listed in docs/config.html #env.</td></tr>
+  </table>
+
+  <h2>Files the release changes</h2>
+  <p>Every file by full path, for the task manager's owned paths. A docs line goes with the task that changes the behaviour it describes, or one docs task owns it.</p>
+  <table>
+    <tr><th>Area</th><th>Files</th></tr>
+    <tr><td>Developer runs</td><td>lib/ownertest.mjs, lib/commands.mjs, lib/home.mjs, lib/prompts.mjs, bin/jo.mjs, web/settings.js, roles/developer.md, skills/developer.md, templates/memory/developer.md, roles/qaqc.md, skills/qaqc.md, templates/memory/qaqc.md, test/owner-test-developer.test.mjs (new), test/owner-test.test.mjs, test/owner-test-confine.test.mjs, test/page-owner-test.test.mjs</td></tr>
+    <tr><td>Roadmap nudge</td><td>lib/flow.mjs, lib/lead.mjs, lib/store.mjs, lib/commands.mjs (jo engine done stores the mark), lib/prompts.mjs, roles/product-owner.md, test/roadmap-nudge.test.mjs (new), test/flow.test.mjs</td></tr>
+    <tr><td>Carried</td><td>lib/lead.mjs and test/quick-release.test.mjs (C3), lib/prompts.mjs (C4), lib/commands.mjs and test/qaqc-mode.test.mjs (C6), lib/ownertest.mjs and lib/engine.mjs (C8)</td></tr>
+    <tr><td>Docs</td><td>docs/cli.html, docs/api.html, docs/release-flow.html, docs/architecture.html, docs/projects.html, docs/config.html, README.md</td></tr>
+    <tr><td>Version</td><td>package.json, test/answer-rules.test.mjs</td></tr>
+  </table>
+  <p>Tests that pin a text this release changes: test/owner-test.test.mjs and test/owner-test-confine.test.mjs (refusal 2 "Only a QAQC agent can run an owner test." and the log refusal), test/page-owner-test.test.mjs (the section description), test/answer-rules.test.mjs (brief lines, version). Each goes to the task that changes the text.</p>
+
+  <h2>Out</h2>
+  <ul>
+    <li>The owner running owner tests through the runner (still from their own terminal); any other agent kind running them.</li>
+    <li>A developer run counting as QAQC proof, or QAQC grading on a developer's run.</li>
+    <li>Runs on anything but a copy of the working tree for developers or the build commit for QAQC (no branch, no commit picker).</li>
+    <li>A lower or higher limit than 1.6.x for time, log, running or waiting; another platform than macOS.</li>
+    <li>A page view of a run's log; developer runs on the release view.</li>
+    <li>The roadmap nudge for roadmaps that are not done (today's flow stays), for the home scope, or any owner-facing line about it.</li>
+    <li>The known limits E3a (raw sysctl) and the 1 s setsid double fork: unchanged, still known limits.</li>
+    <li>Known flaky under heavy load, not 1.8.0 failures unless one fails alone 3 of 3: setup-from N4-N6, the 1 s sender lookup, frame-limit F1, settings-routing:65/69, owner-test-confine S5 at high load, lead-message.</li>
+  </ul>
+</main>
+</body>
+</html>

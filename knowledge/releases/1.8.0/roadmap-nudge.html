@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadmap nudge</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="developer-runs.html">Developer runs</a><a href="roadmap-nudge.html" class="on">Roadmap nudge</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Roadmap nudge</h1>
+  <p class="sub">1.8.0 · N1-N8: when a roadmap the product owner called done gains planned releases and nothing is open or queued, the lead asks the product owner what is next, once per change of the roadmap. Seen: a project sat about 10 hours with 1.2.0 and 1.3.0 planned and none started.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Roadmap nudge" src="assets/roadmap-nudge.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The stuck case, the six conditions, once per change, the first start after the restart, and what nobody sees.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr>
+    <tr><td>N1</td><td>"Done" is the product owner's <code>jo engine done</code>; a roadmap that is not done keeps today's flow.</td><td>Scratch engine, both cases.</td><td>Gate</td></tr>
+    <tr><td>N2</td><td>When all six conditions hold, the lead starts one product owner "what is next" job at the next tick, at most 60 s later.</td><td>Scratch engine with fake-claude: time from the last condition to the job.</td><td>Gate</td></tr>
+    <tr><td>N3</td><td>Once per change: never a second ask for the same roadmap, whatever the answer; never a loop.</td><td>Answer engine done again; restart; 10 ticks.</td><td>Gate</td></tr>
+    <tr><td>N4</td><td>What counts as a change, and what does not.</td><td>One case per table row.</td><td>Gate</td></tr>
+    <tr><td>N5</td><td>The product owner's prompt names why it was asked and the numbers.</td><td>Read the job prompt.</td><td>Gate</td></tr>
+    <tr><td>N6</td><td>One engine.log line; no Lead room message, no unread, no bell.</td><td>Read engine.log, the Lead room, the bell stand-in.</td><td>Gate</td></tr>
+    <tr><td>N7</td><td>At the first start on 1.8.0 a done project with planned releases and nothing open gets one ask.</td><td>Seed an old state, start, count jobs.</td><td>Gate</td></tr>
+    <tr><td>N8</td><td>The stored mark and where it lives.</td><td>Read state after each case.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>The case today</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><b>Alpha · roadmap n 9 · done</b></p>
+    <p>1.0.0 to 1.7.2 achieved (8 releases made) · nothing open · nothing queued</p>
+    <p>A feature job runs <code>jo roadmap set --n 10</code>: 1.8.0 planned</p>
+    <p>Today: nothing starts it. From 1.8.0: the lead asks the product owner at the next tick.</p>
+  </div>
+  <figcaption>The placeholder project Alpha: a done roadmap that grows.</figcaption>
+  </figure>
+
+  <h2>N1 What "done" is</h2>
+  <ul>
+    <li>A project's roadmap is <b>done</b> once its product owner ran <code>jo engine done</code> and no <code>jo release start</code> has followed.</li>
+    <li>A roadmap that is not done keeps today's flow: the lead asks the product owner what is next after each achieved release, as today. N2 to N8 change nothing there.</li>
+    <li>The home scope has no roadmap: nothing here applies to it.</li>
+  </ul>
+
+  <h2>N2 When the lead asks</h2>
+  <p>At every tick the lead checks each project. It starts one product owner "what is next" job (the same job kind it starts after an achieved release) when <b>all six</b> hold:</p>
+  <table>
+    <tr><th>#</th><th>Condition</th></tr>
+    <tr><td>a</td><td>The roadmap is done (N1).</td></tr>
+    <tr><td>b</td><td>It has planned releases: roadmap n minus the releases made is 1 or more. Releases made count as the roadmap's "N of M" counts them: every release that is not dropped, patches not counted.</td></tr>
+    <tr><td>c</td><td>The roadmap (n and note) differs from the one stored by the last ask or the last <code>jo engine done</code>, whichever came last (N8).</td></tr>
+    <tr><td>d</td><td>No release is open (queued, planning, tasking, build, qaqc, deploy, knowledge, or a stopped Quick release) and no patch is queued.</td></tr>
+    <tr><td>e</td><td>No product owner job of the project is running, queued or waiting to resume (the feature job that changed the roadmap must have ended first).</td></tr>
+    <tr><td>f</td><td>The project's setup is done and the project is not paused. A paused project gets its ask at the first tick after Start engine, once.</td></tr>
+  </table>
+  <p>Timing: the job is started by the first tick after the last condition became true; gate: at most 60 s, measured on a scratch engine with default settings from the moment the feature job that ran <code>jo roadmap set</code> ended to the product owner job's spawn.</p>
+
+  <h2>N3 Once per change</h2>
+  <ul>
+    <li>When the lead starts the ask, it stores the roadmap it asked about (N8). Condition c is then false until the roadmap changes again.</li>
+    <li>Whatever the product owner does with the ask counts as answered: <code>jo release start</code>, a question to the owner, <code>jo engine done</code> again, or ending with nothing. A job stopped by a time or usage limit resumes as any job does; it is not a new ask.</li>
+    <li><code>jo engine done</code> stores the roadmap at that moment, so "done again with the same roadmap" never asks again.</li>
+    <li>An engine restart never asks again for a roadmap already asked about.</li>
+  </ul>
+  <p>Check: after the ask, the product owner stand-in runs <code>jo engine done</code>; over the next 10 ticks and one engine restart, 0 more product owner jobs. Then <code>jo roadmap set --n 11</code> by a feature job: exactly 1 more ask.</p>
+
+  <h2>N4 What is a change</h2>
+  <table>
+    <tr><th>After done</th><th>Asks?</th></tr>
+    <tr><td><code>jo roadmap set</code> raises n past the releases made</td><td>Yes, once</td></tr>
+    <tr><td><code>jo roadmap set</code> changes the note, with planned releases (b holds)</td><td>Yes, once</td></tr>
+    <tr><td><code>jo roadmap set</code> with the same n and the same note</td><td>No (not a change)</td></tr>
+    <tr><td><code>jo roadmap set</code> lowers n so nothing is planned</td><td>No (b fails)</td></tr>
+    <tr><td>A release is dropped, so a planned slot appears (the dropped .0 does not count)</td><td>No: the roadmap itself did not change. The owner who dropped it decides.</td></tr>
+    <tr><td>Any job sets the roadmap (intake, a feature job, the product owner of a release)</td><td>Same rules: who set it does not matter</td></tr>
+    <tr><td>The roadmap changes while a release is open</td><td>Not now (d fails); asked once when the release ends and the roadmap is still done, unless the normal achieved-release ask already ran for it</td></tr>
+  </table>
+  <p>The last row: the lead's normal ask after an achieved release also stores the roadmap (N8), so one ask covers it. Check: one case per row on a scratch engine.</p>
+
+  <h2>N5 What the product owner is told</h2>
+  <pre>The roadmap grew after you called it done: n 10, 9 releases made, 1 planned.
+Roadmap note: &lt;the note&gt;
+Start the next release (jo release start), ask the owner, or call it done again (jo engine done).</pre>
+  <p>The first line is added to the normal "what is next" prompt, with the real numbers. roles/product-owner.md says the lead may ask again when a done roadmap grows, once per change.</p>
+
+  <h2>N6 Lines</h2>
+  <table>
+    <tr><th>Where</th><th>What</th></tr>
+    <tr><td>engine.log</td><td><code>roadmap grew: asked the product owner what is next (n 10, 1 planned) (project &lt;id&gt;)</code></td></tr>
+    <tr><td>Lead room, unread, bell</td><td>Nothing: no message, no unread, no bell (asking an agent is not a need of the owner)</td></tr>
+    <tr><td>Status file</td><td>The running product owner agent, as for any job; no new line</td></tr>
+  </table>
+
+  <h2>N7 The first start on 1.8.0</h2>
+  <p>A project state from before 1.8.0 has no stored mark (N8). Read as "never asked", so a project whose roadmap is done, with planned releases and nothing open, gets one ask at the first tick that meets N2 after the owner's restart, then its mark is stored. Projects with nothing planned get none. The same engine.log line. Nothing else migrates. O1 tells the owner.</p>
+  <p>Check: seed two scratch projects from 1.7.2-shaped states (done, n 9, 8 made, nothing open; and done, n 8, 8 made), start the build's engine: exactly one ask, in the first; a second start: none.</p>
+
+  <h2>N8 The stored mark</h2>
+  <ul>
+    <li>One mark per project in its state: the roadmap (n, note) last asked about or last called done, and when. Written by the engine at the ask, at <code>jo engine done</code> and at the normal achieved-release ask. It survives restarts. Its field name is the developer's.</li>
+    <li>The rule that decides (N2) is a pure function over the state in lib/flow.mjs; the lead starts the job.</li>
+  </ul>
+</main>
+</body>
+</html>

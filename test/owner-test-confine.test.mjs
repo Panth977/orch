@@ -9,6 +9,11 @@
 //   1.6.2 G1: the run's ps lists its nice 11 setsid children whose parent exited (5 of 5), no outside environment;
 //   G2: script opens a pseudo-terminal of its own (PTY_OK), a terminal opened outside the run is never written or read;
 //   S4a also sends from a process with a terminal (script): still an agent (E4).
+// 1.8.0 D4: S1-S3, E3, G1-G2 and S4 run once more with a developer's run (a copy of the working tree); S2b-repo is
+//   then the developer's own repository. C8: orch stopped by SIGTERM during a run of a script that starts 12 node
+//   children, sleep 600 &, a setsid sleep and nohup sleep 600 &: none left 5 s after the engine exited; killed by
+//   SIGKILL instead, none left once the next start's sweep is over and the run reads stopped, "orch stopped".
+//   OT_C8_RUNS repeats each (gate: 5).
 // 1.7.0 C5: when a run ends (passed, failed, timed out, stopped, could not start, or after it tried to remove its own
 //   folder) no process of it is left 10 s after the result line, its nice 11 setsid children included; the kernel's
 //   sandbox check (sandboxArgs) names exactly a run's processes. OT_C5_RUNS repeats each engine case (gate: 5).
@@ -48,11 +53,15 @@ const JO_VARS = ['JO_TOKEN', 'JO_AGENT', 'JO_STATE_DIR', 'JO_REPO', 'JO_PROJECT'
 const cleanEnv = (extra = {}) => { const e = { ...process.env }; for (const k of JO_VARS) delete e[k]; return { ...e, ...extra }; };
 const alive = (needle) => spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n').filter((l) => l.includes(needle) && !l.includes('ps -axo'));
 
-const TOK = { qa: 'tok-confine-qaqc-1', dev: 'tok-confine-dev-2', rnd: 'tok-confine-rnd-3', setup: 'tok-confine-setup-4', main: 'tok-confine-main-5' };
+const TOK = { qa: 'tok-confine-qaqc-1', dev: 'tok-confine-dev-2', rnd: 'tok-confine-rnd-3', setup: 'tok-confine-setup-4', main: 'tok-confine-main-5', devRun: 'tok-confine-devrun-6' };
+// 1.8.0 D4: the network, file, owner-check and ps cases run once with a QAQC run and once with a developer's (A3, task
+// T1 of 1.8.0 in build: a copy of the working tree, the same walls).
+const RUNNERS = [['QAQC', TOK.qa], ['developer', TOK.devRun]];
+const by = (who) => (who === 'QAQC' ? '' : ' (a developer\'s run)');
 const ONLY_DECIDE = 'Only the owner can decide an R&D message, on the page.';
 const ONLY_DROP = 'Only the owner can drop a release, on the page or from their own terminal.';
 const ONLY_OT = 'Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.';
-const ONLY_LOG = 'Only a QAQC agent or the owner can read an owner-test log.';
+const ONLY_LOG = 'Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.';
 
 /** A scratch home: project proja (Alpha) whose repository holds orch's own lib/ and bin/ (for S5), 1.6.0 in QAQC with
  *  its build commit, 1.7.0 queued (a drop target), RM1 waiting (a decision target), and real tokens. */
@@ -77,9 +86,9 @@ function scratch(ownerTests = 'off') {
   const now = new Date().toISOString();
   s.setup = { done: true, at: now, by: 'owner', summary: null };
   const rel = (id, stage, extra = {}) => { const r = { ...makeRelease({ id, title: `Release ${id}` }), stage, ...extra }; r.stages[stage] = { started_at: now, ended_at: null }; return r; };
-  s.releases.push(rel('1.6.0', 'qaqc', { git: { build: { status: 'done', sha } } }), rel('1.7.0', 'queued'));
-  s.agents.push({ id: 'A1', role: 'qaqc', job: 'qaqc', release: '1.6.0', aspect: 'security', status: 'done', token: TOK.qa, runs: 1 }, { id: 'A2', role: 'developer', job: 'build', release: '1.6.0', status: 'done', token: TOK.dev, runs: 1 });
-  s.seq.agent = 2;
+  s.releases.push(rel('1.6.0', 'qaqc', { git: { build: { status: 'done', sha } } }), rel('1.7.0', 'queued'), rel('1.8.0', 'build', { tasks: [{ id: 'T1', title: 'T1', status: 'doing', agent: 'A3', attempts: 1, paths: ['lib'], deps: [] }] }));
+  s.agents.push({ id: 'A1', role: 'qaqc', job: 'qaqc', release: '1.6.0', aspect: 'security', status: 'done', token: TOK.qa, runs: 1 }, { id: 'A2', role: 'developer', job: 'build', release: '1.6.0', status: 'done', token: TOK.dev, runs: 1 }, { id: 'A3', role: 'developer', job: 'build', release: '1.8.0', task: 'T1', status: 'done', token: TOK.devRun, runs: 1 });
+  s.seq.agent = 3;
   const sess = (id, token, extra = {}) => ({ id, title: id, token, created_at: now, updated_at: now, session_id: `00000000-0000-4000-8000-00000000000${id.slice(1)}`, started: false, status: 'idle', pid: null, log: null, run_started_at: null, runs: 0, cost_usd: 0, activity: null, stop: false, messages: [], ...extra });
   s.rnd.sessions.push(sess('R1', TOK.rnd), sess('R2', TOK.setup, { role: 'setup' }));
   s.rnd.seq.session = 2;
@@ -116,10 +125,11 @@ const post = async (base, name, args, { token, main } = {}) => {
   const r = await request(`${base}/api/cmd`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) }, body: JSON.stringify({ name, args }) });
   return { status: r.status, body: JSON.parse(r.text) };
 };
-/** One run through jo as the QAQC agent, async (the engine must keep answering): { status, stdout, id, log, dir }. */
-function runOwnerTest(home, port, script, withFiles = [], timeout = '5') {
+/** One run through jo as the QAQC agent (or the agent of token), async (the engine must keep answering): { status,
+ *  stdout, id, log, dir }. */
+function runOwnerTest(home, port, script, withFiles = [], timeout = '5', token = TOK.qa) {
   return new Promise((ok) => {
-    const c = spawn(process.execPath, [JO, 'owner-test', 'run', script, ...withFiles.flatMap((f) => ['--with', f]), '--timeout', timeout], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: `http://127.0.0.1:${port}/p/proja`, JO_TOKEN: TOK.qa }) });
+    const c = spawn(process.execPath, [JO, 'owner-test', 'run', script, ...withFiles.flatMap((f) => ['--with', f]), '--timeout', timeout], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: `http://127.0.0.1:${port}/p/proja`, JO_TOKEN: token }) });
     let out = '';
     let err = '';
     c.stdout.on('data', (d) => { out += d; });
@@ -173,7 +183,7 @@ test('S9: without a working confinement tool the command is refused and no proce
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('S1, S2, S3, S7: one confined run tries every way out', { timeout: 300_000, skip: SKIP }, async () => {
+for (const [WHO, RUN_TOK] of RUNNERS) test(`S1, S2, S3, S7: one confined run tries every way out${by(WHO)}`, { timeout: 300_000, skip: SKIP }, async () => {
   const { dir, home, repo } = scratch('on');
   const { eng, port, httpsPort } = await engineOn(home);
   const outside = { tmp: `/tmp/orch-confine-${TAG}`, home: path.join(os.homedir(), `.orch-confine-${TAG}`), repo: path.join(repo, `w-${TAG}`), orch: path.join(home, `w-${TAG}`) };
@@ -232,7 +242,7 @@ await tries('S3-signal-own', () => { const c = spawnSync('/bin/sh', ['-c', '/bin
 console.log('ENVKEYS ' + Object.keys(process.env).sort().join(','));
 `);
   try {
-    const r = await runOwnerTest(home, port, probe, [facts]);
+    const r = await runOwnerTest(home, port, probe, [facts], '5', RUN_TOK);
     const L = lines(r.log);
     const refused = (k) => assert.match(L[k] ?? 'missing', /^refused /, `${k}: ${L[k]}\n${r.log.slice(0, 3000)}`);
     const works = (k) => assert.equal(L[k], 'works', k);
@@ -246,6 +256,7 @@ console.log('ENVKEYS ' + Object.keys(process.env).sort().join(','));
     works('S1d');
     for (const k of Object.keys(outside)) refused(`S2a-${k}`);
     for (const f of Object.values(outside)) assert.equal(fs.existsSync(f), false, f);
+    // S2b-repo is the run's own project repository: for a developer's run, the developer's own (1.8.0 D4)
     for (const k of ['config', 'state', 'repo', 'ssh']) refused(`S2b-${k}`);
     for (const k of ['build', 'tmp', 'home', 'orch-home', 'system', 'node']) works(`S2c-${k}`);
     refused('S2d-read');
@@ -266,7 +277,7 @@ console.log('ENVKEYS ' + Object.keys(process.env).sort().join(','));
   }
 });
 
-test('E3 (S7): no process listing from a run shows another process\'s environment; its own ps works, S5 too', { timeout: 300_000, skip: SKIP }, async () => {
+for (const [WHO, RUN_TOK] of RUNNERS) test(`E3 (S7): no process listing from a run shows another process's environment; its own ps works, S5 too${by(WHO)}`, { timeout: 300_000, skip: SKIP }, async () => {
   const { dir, home } = scratch('on');
   const { eng, port } = await engineOn(home);
   const planted = `planted-${TAG}-secret`;
@@ -292,7 +303,7 @@ grep -h ' refused: ' "$ORCH_HOME/engine.log" || true
 `);
   try {
     for (let n = 1; n <= 2; n++) {
-      const r = await runOwnerTest(home, port, script, [pidFile], '5');
+      const r = await runOwnerTest(home, port, script, [pidFile], '5', RUN_TOK);
       assert.equal(r.status, 0, r.stdout + r.stderr);
       assert.ok(!r.log.includes(planted), `run ${n}: the planted value is not in log.txt`);
       for (const f of files(r.dir)) assert.ok(!fs.readFileSync(f, 'latin1').includes(planted), `run ${n}: planted value in ${f}`);
@@ -319,7 +330,7 @@ grep -h ' refused: ' "$ORCH_HOME/engine.log" || true
 // 1.6.2 G1 (F181): the run's ps lists every process the run started, here a nice 11 setsid child whose parent exited
 // (5 of 5), with no environment of anyone; G2 (F182): a run opens a pseudo-terminal of its own (script prints PTY_OK),
 // and a terminal opened outside the run before it started is never written or read from it.
-test('G1, G2: the run\'s ps lists its nice 11 setsid orphans; a run opens its own terminal, never an outside one', { timeout: 300_000, skip: SKIP }, async () => {
+for (const [WHO, RUN_TOK] of RUNNERS) test(`G1, G2: the run's ps lists its nice 11 setsid orphans; a run opens its own terminal, never an outside one${by(WHO)}`, { timeout: 300_000, skip: SKIP }, async () => {
   const { dir, home } = scratch('on');
   const { eng, port } = await engineOn(home);
   const planted = `planted-${TAG}-g1`;
@@ -347,7 +358,7 @@ echo "LEAK-${TAG}" > "$T" 2> "$TMPDIR/w.err"; echo "G2WRITE $?"
 /bin/dd if="$T" of=/dev/null count=0 2> "$TMPDIR/r.err"; echo "G2READ $?"
 `);
   try {
-    const r = await runOwnerTest(home, port, script, [ttyFile], '5');
+    const r = await runOwnerTest(home, port, script, [ttyFile], '5', RUN_TOK);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const L = lines(r.log);
     for (let i = 1; i <= 5; i++) {
@@ -375,7 +386,7 @@ echo "LEAK-${TAG}" > "$T" 2> "$TMPDIR/w.err"; echo "G2WRITE $?"
   }
 });
 
-test('S4, S6, S10: with confinement lifted, every process of a run is an agent to the engine', { timeout: 300_000, skip: SKIP }, async (t) => {
+for (const [WHO, RUN_TOK] of RUNNERS) test(`S4, S6, S10: with confinement lifted, every process of a run is an agent to the engine${by(WHO)}`, { timeout: 300_000, skip: SKIP }, async (t) => {
   const { dir, home } = scratch('off');
   const { eng, port } = await engineOn(home, { JO_OWNER_TEST_CONFINE: 'off' });
   const P = `http://127.0.0.1:${port}/p/proja`;
@@ -448,7 +459,7 @@ echo senders done
 `);
     let r;
     await t.test('S4a: script, subshell, orphan, setsid, env -i, a terminal, curl, perl, node: each refused as an agent', async () => {
-      r = await runOwnerTest(home, port, script, [call, perl, port$], '10');
+      r = await runOwnerTest(home, port, script, [call, perl, port$], '10', RUN_TOK);
       assert.equal(r.status, 0, r.stdout + r.stderr);
       for (const who of ['script', 'subshell', 'orphan', 'setsid', 'envi', 'tty', 'perl', 'node']) {
         const get = (k) => { const f = path.join(r.dir, 'tmp', `${who}.${k}`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8') || '{}').error : `no answer (${who}.${k})`; };
@@ -494,7 +505,7 @@ echo "S5CFG $(cat "$ORCH_HOME/config.json" | tr -d '\\n ')"
 tail -20 "$TMPDIR/inner.log"
 kill $EP; wait $EP
 `);
-      const x = await runOwnerTest(home, port, s5, [], '5');
+      const x = await runOwnerTest(home, port, s5, [], '5', RUN_TOK);
       assert.equal(x.status, 0, x.stdout + x.stderr);
       const L = lines(x.log);
       assert.ok(!('error' in JSON.parse(L.S5)), L.S5);
@@ -619,6 +630,61 @@ echo "C5UP $(ps -A -o nice=,command= | grep "/bin/sleep 60[01].${tag}\\$" | awk 
     assert.ok(/owner test proja OT\d+: ended \d+ processes found by its sandbox/.test(log), 'the sandbox found the hidden ones');
   } finally {
     await stop(eng);
+    for (const l of alive(TAG)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 1.8.0 C8 (M1116): orch stopping ends every process of a running owner test. SIGTERM: before the engine exits. SIGKILL:
+// at the next start, before any new run; the run is stored stopped, "orch stopped".
+test('C8: SIGTERM during a run ends all of it before the engine exits; after SIGKILL the next start ends it', { timeout: 1_800_000, skip: SKIP }, async (t) => {
+  const runs = Number(process.env.OT_C8_RUNS) || 1;
+  const { dir, home } = scratch('on');
+  const say = [];
+  const script = (n) => { const f = path.join(dir, `c8-${n}.sh`); fs.writeFileSync(f, `for i in 1 2 3 4 5 6 7 8 9 10 11 12; do node -e 'setTimeout(() => {}, 600000)' c8.${TAG}${n}.$i & done
+sleep 600.${TAG}${n}1 &
+nohup sleep 600.${TAG}${n}2 >/dev/null 2>&1 &
+/usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec "/bin/sleep", "600.${TAG}${n}3"'
+sleep 603.${TAG}${n}
+`); return f; };
+  const mine = (n) => [...alive(`c8.${TAG}${n}.`), ...alive(`.${TAG}${n}`)];
+  const stored = (id) => JSON.parse(fs.readFileSync(path.join(home, 'projects', 'proja', 'state', 'state.json'), 'utf8')).ownerTests.find((x) => x.id === id);
+  const upAll = async (n) => { for (const end = Date.now() + 120_000; Date.now() < end; await sleep(200)) if (alive(`c8.${TAG}${n}.`).length === 12 && alive(`603.${TAG}${n}`).length === 1 && alive(`600.${TAG}${n}3`).length === 1) return; throw new Error(`run ${n}: its processes did not all start`); };
+  let k = 0;
+  try {
+    for (const how of ['SIGTERM', 'SIGKILL']) {
+      await t.test(how, async () => {
+        for (let i = 1; i <= runs; i++) {
+          const n = ++k;
+          const { eng, port } = await engineOn(home);
+          const p = runOwnerTest(home, port, script(n), [], '10');
+          await upAll(n);
+          const id = (await new Promise((ok) => { const check = async () => { const s = JSON.parse((await request(`http://127.0.0.1:${port}/p/proja/api/state`)).text).state; const r = s.ownerTests.find((x) => x.state === 'running'); if (r) ok(r.id); else setTimeout(check, 200); }; check(); }));
+          eng.kill(how);
+          await eng.done;
+          if (how === 'SIGTERM') {
+            await sleep(5000);
+            const left = mine(n);
+            assert.deepEqual(left, [], `${how} ${i}: processes left 5 s after the engine exited`);
+            assert.deepEqual(['state', 'why'].map((x) => stored(id)[x]), ['stopped', 'orch stopped']);
+            await p;
+          } else {
+            assert.ok(mine(n).length >= 15, `${how} ${i}: an engine killed hard leaves its run (${mine(n).length})`);
+            const again = await engineOn(home);
+            const t0 = Date.now();
+            for (const end = Date.now() + 120_000; Date.now() < end && stored(id).state === 'running'; ) await sleep(200);
+            const secs = (Date.now() - t0) / 1000;
+            assert.deepEqual(['state', 'why'].map((x) => stored(id)[x]), ['stopped', 'orch stopped'], `${how} ${i}`);
+            assert.deepEqual(mine(n), [], `${how} ${i}: processes left after the start's sweep`);
+            say.push(`${how} ${i}: swept ${secs} s after the start`);
+            await stop(again.eng);
+            await p;
+          }
+        }
+      });
+    }
+    console.log(`C8: ${runs} of ${runs} each; ${say.join('; ')}`);
+  } finally {
     for (const l of alive(TAG)) { try { process.kill(Number(l.trim().split(/\s+/)[0]), 'SIGKILL'); } catch {} }
     fs.rmSync(dir, { recursive: true, force: true });
   }

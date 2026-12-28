@@ -29,9 +29,11 @@ No dependencies: plain Node.js, its own UI, no build step.
   sets up projects and answers across them. Threads can be starred, foldered, renamed and deleted. An R&D thread
   writes to any project's Lead room with `jo lead-message`; it waits in the thread as a card until you approve, edit
   or reject it; approved, it counts as your own feature or bug.
-- **Owner-only tests without you.** Turn on home Settings > Owner-test runner once (off by default) and QAQC runs
-  the tests that need normal priority itself with `jo owner-test run`: a clean copy of the build, its own data folder
-  and test ports, loopback only, never your projects or orch data. While it is off, QAQC asks you in the room.
+- **Owner-only tests without you.** Turn on home Settings > Owner-test runner once (off by default) and QAQC and
+  developers run the tests that need normal priority themselves with `jo owner-test run`: QAQC on a clean copy of the
+  build, a developer with a task in build on a copy of the working tree (proof for that developer only); each run
+  gets its own data folder and test ports, loopback only, never your projects or orch data. While it is off, they ask
+  you in the room.
 - **Setup Agent.** A project opens on a Setup Agent until its setup is done; the lead takes no work before that. It agrees the branches, finds the
   current version and writes the first Product Knowledge, asking before every decision.
 - **A better-looking page.** A refined dark look from one set of tokens, one top bar on every page, micro animations

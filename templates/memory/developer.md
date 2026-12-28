@@ -33,6 +33,11 @@ the gotchas that cost time.)
   and rename), ignore rules that re-include hidden files, trusting input that only looks like your own format,
   reads without a timeout, two runs at once in one folder.
 
+- Normal-priority checks while your task is open and the release in build: jo owner-test run <script> in the
+  background with a log and jo wait; it copies the working tree. A developer's run is never QAQC proof. "Only a QAQC
+  agent can run an owner test." means orch has not loaded 1.8.0 yet, and a runner that is off means the same: ask
+  {{OWNER}} in the room. (1.8.0)
+
 ## Tests that hold
 
 - The project's test command (in your prompt since orch 1.7.0) passes before you finish. On a Quick T1 you build the

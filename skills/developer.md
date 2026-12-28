@@ -26,6 +26,27 @@
 3. `jo task done T1 --paths <each changed file> --text "..."`. Test failed after that: T1 comes back with the last
    50 log lines in a remark; fix, run, `jo task done T1 --paths ...` again, and put the failing lines in your remark.
 
+## Recipe: Owner test
+
+A check that needs normal priority (the whole `npm test` whose owner-check cases skip at nice 11, an owner-only
+script) while your task is open and the release in build:
+
+1. Write one script (`.sh`, `.mjs` or `.js`, up to 1 MB) in your temp folder. It runs in build/, a copy of the
+   working tree made when the run is accepted (other tasks' files included, no .git); JO_PORT and JO_HTTPS_PORT for
+   its engines, TMPDIR for scratch.
+2. Run it in the background and wait:
+
+```
+(jo owner-test run /tmp/<agent>/gate.sh; echo "exit $?") > /tmp/<agent>/ot.log 2>&1 &
+jo wait --log /tmp/<agent>/ot.log --until '^exit'
+```
+
+3. jo prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125
+   stopped). The whole log: `jo owner-test log OT7`. Put the run id and result in your task remark.
+4. A developer's run is proof for you only, never QAQC proof: QAQC grades with its own runs on the build commit.
+5. Refused with "Only a QAQC agent can run an owner test.": orch has not loaded 1.8.0 yet. Refused because the
+   runner is off: either way ask {{OWNER}} in the room as before (one script, one talk, attach the script).
+
 ## Recipe: lessons (after a QAQC report)
 
 1. `jo show`: the failures under "QAQC failures to learn from" with where and proof; the QAQC documents.

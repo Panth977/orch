@@ -97,7 +97,23 @@ setting (absent = Normal; the owner sets it in project Settings &gt; QAQC, the S
   behaviour ("1.8.0 is Normal: the QAQC plan has one aspect, behaviour"), Quick none ("1.8.0 is Quick: it has no QAQC
   plan; the test command checks it"). A plan stored before 1.7.0 keeps its aspects.</li>
 </ul>
-<p>Refusals and every text: <a href="cli.html">jo release mode</a> in the command reference.</p>
+<p><code>jo release mode</code> is refused in this order, exit 1 (API 400), nothing stored (every text also in
+<a href="cli.html#owner">the command reference</a>):</p>
+<div class="tbl"><table>
+<tr><th>#</th><th>Text</th></tr>
+<tr><td>1</td><td><code>Only the product owner of 1.8.0 or the owner sets a release's QAQC mode.</code> (with the agent mark off the owner gets <code>Restart orch at normal priority to change a QAQC mode.</code>)</td></tr>
+<tr><td>2</td><td><code>No release 1.9.0.</code></td></tr>
+<tr><td>3</td><td><code>1.8.0 was dropped.</code></td></tr>
+<tr><td>4</td><td><code>1.8.0 is in build: its QAQC mode is fixed once tasking starts.</code></td></tr>
+<tr><td>5</td><td><code>QAQC mode is quick, normal or full.</code></td></tr>
+<tr><td>6</td><td><code>--why needs one line on the risk, up to 300 characters.</code></td></tr>
+<tr><td>7</td><td><code>risk "pay" is not one of money, customer-data, logins, tokens, owner-check, file-routes</code></td></tr>
+<tr><td>8</td><td><code>1.8.0 touches logins: it is always Full.</code></td></tr>
+<tr><td>9</td><td><code>1.8.1 is a patch of 1.8.0: it keeps Normal or goes higher.</code></td></tr>
+<tr><td>10</td><td><code>Quick is below Alpha's default Normal: only the owner can lower it, on the page or from their own terminal.</code></td></tr>
+<tr><td>10b</td><td><code>Normal is below the owner's Full for 1.8.0: only the owner can lower it, on the page or from their own terminal.</code> (the product owner, below a mode the owner set on that release)</td></tr>
+<tr><td>11</td><td><code>Quick needs the project's test command: the owner sets it in Settings &gt; QAQC (jo project update alpha --test "npm test").</code></td></tr>
+</table></div>
 
 <h3 id="quick">The Quick flow</h3>
 <pre><code>planning  product owner: short document, jo release mode quick --why "..."
@@ -122,7 +138,7 @@ achieved  lead: tag v1.8.0, ship; no story job</code></pre>
 <tr><td>Passed</td><td>The build commit as always (T1's paths and the release document folder), then knowledge and achieved. The skipped stages are recorded as <code>stages.qaqc = { skipped: "quick" }</code> and the same for deploy. Thread line "1.8.0 passed its test command; Quick has no QAQC. Product Knowledge next."</td></tr>
 <tr><td>Failed</td><td>T1 goes back to the developer with the last 50 log lines (tries 2 and 3). The 3rd failure stops the release: <code>stopped: { at, why, tries }</code>, no agent runs for it, and the lead writes in the Lead room "1.8.0 stopped: its test command failed 3 times. Try again (jo release retry 1.8.0) or drop it." It needs the owner (status file, bell). No test command when a run is due stops it at once.</td></tr>
 <tr><td>Try again</td><td>Only the owner: <code>jo release retry 1.8.0</code> or Try again on the page ("1.8.0 goes on: test command now (try 4 of 6)."): 3 more tries, the test command runs at once. Or drop the release (1.4.0).</td></tr>
-<tr><td>Not in Quick</td><td>No task manager, QAQC agents, release operations, owner tests, story or lessons; <code>jo task add</code>, <code>jo qaqc plan</code>, <code>jo ops plan</code> and remarks to the task manager or QAQC are refused with "1.8.0 is Quick: ...".</td></tr>
+<tr><td>Not in Quick</td><td>No task manager, QAQC agents, release operations, QAQC owner tests, story or lessons (since 1.8.0 the developer of T1 may run owner tests of its own while T1 is open); <code>jo task add</code>, <code>jo qaqc plan</code>, <code>jo ops plan</code> and remarks to the task manager or QAQC are refused with "1.8.0 is Quick: ...".</td></tr>
 </table></div>
 
 <h3 id="lines">Where the lead's release lines go</h3>
@@ -182,7 +198,10 @@ the status file (<a href="concepts.html#status">jo status</a>).</p>
   script on a clean <code>git archive</code> of the build commit, at normal priority, in a closed run folder with its
   own ORCH_HOME and test ports, loopback only; its result counts as proof like a run in the owner's terminal and the
   finding cites the run id (OT3). Only when the command is refused (off, an engine before 1.6.0, not confined, nice)
-  does QAQC ask the owner in the room, one script, one talk.</p></li>
+  does QAQC ask the owner in the room, one script, one talk.</p>
+  <p>Developers (1.8.0) may run owner tests too, while their task is open and the release in build, on a copy of the
+  working tree; such a run is proof for the developer only and never QAQC proof: QAQC grades with its own runs on the
+  build commit and may read a developer's log as a lead. The thread line names the developer and the task.</p></li>
   <li><b>The lead's verdict.</b> A failed aspect, or a QAQC run that failed: a patch opens with only the real failures
   and this release becomes <code>patched</code>, and a developer <b>lessons</b> job starts: the root cause with
   file:line, a rule in the developer memory, or a remark when the task or document was the cause. The other kinds go to
@@ -205,6 +224,20 @@ the status file (<a href="concepts.html#status">jo status</a>).</p>
   asks the product owner: start the next release, ask the owner, or say the roadmap is done
   (<code>jo engine done</code>). Done: the engine stops (paused) and the lead tells the owner.</li>
 </ol>
+
+<h3 id="roadmap-grows">When a done roadmap grows (1.8.0)</h3>
+<p>Once the product owner has called the roadmap done (<code>jo engine done</code>, with no <code>jo release start</code> after
+it), a roadmap that gains planned releases no longer sits still. A roadmap that is not done keeps the flow above: the
+lead asks after each achieved release. The home scope has no roadmap.</p>
+<div class="tbl"><table>
+<tr><th>Row</th><th>What happens</th></tr>
+<tr><td>When</td><td>The lead starts one product owner "what is next" job, at the next tick (within 60 s), when all hold: the roadmap is done; it has planned releases (roadmap n minus the releases made, dropped ones and patches not counted, is 1 or more); the roadmap (n and note) differs from the one at the last ask or the last <code>jo engine done</code>; no release is open (a stopped Quick release counts as open) and no patch is queued; no product owner job of the project is running, queued or waiting to resume; setup is done and the project is not paused (a paused project gets its ask at the first tick after Start engine).</td></tr>
+<tr><td>Once per change</td><td>Whatever the product owner does with the ask counts as the answer: start a release, ask the owner, call it done again, or end with nothing. <code>jo engine done</code> again with the same roadmap never asks again, and neither does an engine restart. A job stopped by a time or usage limit resumes; it is not a new ask.</td></tr>
+<tr><td>What is a change</td><td>Asks once: <code>jo roadmap set</code> raises n past the releases made, or changes the note while releases are planned, whoever sets it. Never asks: the same n and note; n lowered so nothing is planned; a dropped release that frees a slot (the owner who dropped it decides). A change while a release is open is asked about once when the release ends and the roadmap is still done, unless the normal ask after the achieved release already covered it.</td></tr>
+<tr><td>What the product owner reads</td><td>The normal "what is next" prompt, first line: <code>The roadmap grew after you called it done: n 10, 9 releases made, 1 planned.</code> then <code>Roadmap note: &lt;the note&gt;</code> and <code>Start the next release (jo release start), ask the owner, or call it done again (jo engine done).</code></td></tr>
+<tr><td>What the owner sees</td><td>Nothing new: no Lead room message, no unread, no bell (asking an agent is not a need of the owner); the status file shows the running product owner like any job. <code>engine.log</code>: <code>roadmap grew: asked the product owner what is next (n 10, 1 planned) (project &lt;id&gt;)</code>.</td></tr>
+<tr><td>First start on 1.8.0</td><td>A project whose roadmap is done, with planned releases and nothing open, gets one ask at the first tick after the restart (it was never asked); projects with nothing planned get none. Nothing else migrates.</td></tr>
+</table></div>
 
 <h2 id="bugs">The owner's bugs</h2>
 <p>A message sent as a bug goes to QAQC, on the last achieved release. QAQC reproduces it. Confirmed

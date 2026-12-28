@@ -61,6 +61,8 @@ jo wait --log /tmp/<agent>/ot.log --until '^exit'
 4. Cite the run id (OT3) in the finding's where; the result counts as proof like a run in the owner's terminal.
 5. Refused (the runner is off, unknown command on an older engine, not confined, nice): ask the owner in the room
    as before, one script, one talk (attach the script).
+6. A developer's run (third column of `jo owner-test list` is a task id, T2) is never QAQC proof: run your own on
+   the build commit. Its log may be read as a lead: `jo owner-test log OT7`.
 
 ## Screenshots show no real name
 

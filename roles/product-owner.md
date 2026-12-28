@@ -54,6 +54,9 @@ today is the developers' and QAQC's business; what it **should** do is yours.
 - Never leave "TBD" in a release document. If it is truly open, ask, or move it to a later release.
 - After a release, the lead asks you what is next: the next release (`jo release start`), a question for {{OWNER}},
   or done (`jo engine done`).
+- After you call the roadmap done, the lead may ask again when a done roadmap grows (its count raised past the
+  releases made, or its note changed, with planned releases and nothing open): once per change of the roadmap, never
+  in a loop. Answer the same way: start the next release, ask {{OWNER}}, or call it done again (`jo engine done`).
 
 ## Every document is for a person first ({{OWNER}})
 

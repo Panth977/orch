@@ -112,6 +112,12 @@ test('M2: home project.update qaqcMode is the owner only (mark off its own text)
       fails(() => update({ id: 'alpha', settings: { qaqcMode: 'full' } }, actor), ONLY_OWNER);
     }
     fails(() => update({ id: 'alpha', settings: { qaqcMode: 'full' } }, OWNER_OFF), MARK_OFF_TEXT);
+    // 1.8.0 C6: the project scope's project.update (/p/<id>) gives the same mark-off text; every other sender the owner text
+    const ps = newState();
+    fails(() => apply(ps, 'project.update', { id: 'alpha', settings: { qaqcMode: 'full' } }, OWNER_OFF), MARK_OFF_TEXT);
+    for (const actor of [{ kind: 'owner', origin: 'agent' }, { kind: 'agent', id: 'A1', role: 'developer' }, { kind: 'rnd', id: 'R1' }, { kind: 'rnd', id: 'R2', role: 'setup' }]) {
+      fails(() => apply(ps, 'project.update', { id: 'alpha', settings: { qaqcMode: 'full' } }, actor), ONLY_OWNER);
+    }
     fails(() => update({ id: 'alpha', settings: { qaqcMode: 'Full' } }, OWNER), MODE_TEXT);
     assert.equal(getProject(home, 'alpha').settings.qaqcMode, undefined, 'every refusal changed nothing');
     const r = update({ id: 'alpha', settings: { qaqcMode: 'full' } }, OWNER);
@@ -765,6 +771,42 @@ test('R1: with the agent mark off an R&D or Setup Agent key still gets the owner
     assert.equal(tokenless.status, 400);
     assert.equal(tokenless.body.error, MARK_OFF_TEXT);
     assert.deepEqual(k.projects(), ['alpha', 'beta'], '0 projects made');
+    // 1.8.0 C6 (F200): project.update with a qaqcMode on /p/<id> gives a tokenless caller the mark-off text too, as the
+    // root URL does; the keys keep the owner text there. Nothing changes.
+    for (const id of ['alpha', 'beta']) {
+      for (const base of [k.ROOT, `${k.ROOT}/p/${id}`]) {
+        const r = await k.post(base, 'project.update', { id, settings: { qaqcMode: 'full' } });
+        assert.equal(r.status, 400, `tokenless at ${base}`);
+        assert.equal(r.body.error, MARK_OFF_TEXT, `tokenless at ${base}`);
+      }
+    }
+    for (const [who, token, id] of KEYS) {
+      const r = await k.post(`${k.ROOT}/p/${id}`, 'project.update', { id, settings: { qaqcMode: 'full' } }, token);
+      assert.equal(r.status, 400, who);
+      assert.equal(r.body.error, ONLY_OWNER, `${who} project.update at /p/${id}`);
+    }
+    assert.equal(getProject(k.home, 'alpha').settings.qaqcMode, undefined, 'alpha: setting unchanged');
+    assert.equal(getProject(k.home, 'beta').settings.qaqcMode, undefined, 'beta: setting unchanged');
+  } finally { await k.end(); }
+});
+
+// 1.8.0 C6: with the mark on (an engine at normal priority) a tokenless sender at the agent mark (nice 11 above the
+// engine, as every agent session's children) keeps the owner text on /p/<id>; the keys too. In an agent session the
+// engine itself runs with the mark off, so the mark-on half needs a normal-priority run (QAQC's gate).
+test('C6: mark on, project.update qaqcMode on /p/<id>: a tokenless agent sender and every key get the owner text', { timeout: 300_000 }, async (t) => {
+  const k = await keyEngine();
+  try {
+    for (const [who, token, id] of KEYS) {
+      const r = await k.post(`${k.ROOT}/p/${id}`, 'project.update', { id, settings: { qaqcMode: 'full' } }, token);
+      assert.equal(r.status, 400, who);
+      assert.equal(r.body.error, ONLY_OWNER, `${who} project.update at /p/${id}`);
+    }
+    const script = `fetch(process.argv[1] + '/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json', origin: process.argv[2] }, body: JSON.stringify({ name: 'project.update', args: { id: 'alpha', settings: { qaqcMode: 'full' } } }) }).then(async (r) => console.log(JSON.stringify({ status: r.status, body: await r.json() })))`;
+    const r = spawnSync('/usr/bin/nice', ['-n', '11', process.execPath, '-e', script, `${k.ROOT}/p/alpha`, k.ROOT], { env: cleanEnv(), encoding: 'utf8', timeout: 90_000 });
+    const out = JSON.parse(r.stdout.trim());
+    assert.equal(out.status, 400, r.stderr);
+    assert.equal(out.body.error, markOff() ? MARK_OFF_TEXT : ONLY_OWNER, 'mark on: the owner text; this engine at the agent nice: the mark-off text');
+    assert.equal(getProject(k.home, 'alpha').settings.qaqcMode, undefined, 'alpha: setting unchanged');
   } finally { await k.end(); }
 });
 

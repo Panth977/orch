@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.7.2</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.7.2</h1>
+  <p class="sub">1.7.2 "Patch of 1.7.1" · achieved: both QAQC aspects passed, 0 real failures, v1.7.2 on GitHub, the 1.7 chain closed · 1.7 h, $35.36</p>
+
+  <iframe class="video" title="Video: what happened in 1.7.2" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in under five minutes: one refusal text fixed in 11 minutes of build, both aspects passed, and what the whole 1.7 chain cost.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, both done on the first attempt; T2 reworked once (a path added)</td></tr>
+    <tr><td>Time</td><td>1.7 h opened to achieved: planning 6 min, tasking 2 min, build 11 min, QAQC 1.0 h, knowledge 0.5 h</td></tr>
+    <tr><td>Cost</td><td>$35.36: Product Knowledge $17.13, QAQC $6.86 (2 runs), build $4.78 (2 runs), the rest $6.59. Chain 1.7.0 to 1.7.2: $157.26</td></tr>
+    <tr><td>QAQC</td><td>Behaviour pass (0 real; F201 docs to later), security pass (0 real; F199, F200 docs to later)</td></tr>
+    <tr><td>Thread</td><td>29 items: 2 developer decisions (both accepted), 0 rejected, 3 lessons, 3 later items (L1 to L3)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk (K33: the restart note; the owner restarted, 1.7.2 is live)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.7.2 fixed F196: R&amp;D and Setup Agent keys that try to set a QAQC mode now get the owner text, before the older R&amp;D guard and before "unknown command". Both aspects passed on build fa6a77f with 0 real failures. It was tagged v1.7.2 and pushed. It achieves the whole 1.7.0 to 1.7.2 chain: QAQC modes and the status file.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Planning and tasking</td><td>8 min, no question round: the document decided the order of refusals</td></tr>
+    <tr><td>Build</td><td>2 tasks in 11 min, 0 added, 2 of 2 decisions accepted as built</td></tr>
+    <tr><td>An old hole closed</td><td>project.import reads config.json only as a regular file up to 1 MB, so a named pipe can no longer block the engine</td></tr>
+    <tr><td>R1 owner text, every token kind</td><td>76 of 76 cells; F196 itself 12 of 12; mark on and off</td></tr>
+    <tr><td>R2 nothing else changed</td><td>182 of 182 answers word for word as 1.7.1</td></tr>
+    <tr><td>Gate</td><td>QAQC ran it on the owner-test runner at nice 0 (OT6): 3 of 3 runs in 33 min 50 s, the owner not asked</td></tr>
+    <tr><td>Privacy</td><td>0 hits in text, pictures and decoded video packs</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>The price of the chain</td><td>3 releases for one feature</td><td>$157.26 ($95.48 + $26.42 + $35.36); the knowledge job $17.13, 48% of 1.7.2</td><td>Refusal rows named senders without saying which earlier answer wins; each patch found senders the rows did not list. The knowledge job remade 8 pages for the whole chain.</td></tr>
+    <tr><td>A known miss again</td><td>3rd release (1.2.9, 1.6.3, 1.7.2)</td><td>1 rework, minutes</td><td>The parent's story video was made after tasking and was not in the records task's paths.</td></tr>
+    <tr><td>Restart cut the gate</td><td>1 run (OT5), 12 processes left running</td><td>34 min rerun (OT6)</td><td>The orch restart marked OT5 stopped but did not end its processes; QAQC ended them by hand.</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New lines</th><th>Fixes</th></tr>
+    <tr><td>Product owner</td><td>A refusal row with senders gets a senders x commands table with the exact text per cell, and says where its check sits against every earlier answer and how a caller-named file is read</td><td>The price of the chain</td></tr>
+    <tr><td>Task manager</td><td>List every token kind in the acceptance; own the parent's index.html at tasking when its story is not made yet, add the video by jo task update</td><td>The price of the chain, a known miss</td></tr>
+    <tr><td>QAQC</td><td>Grade a refusal patch by diffing every cell against the last release; end a restart-cut run by its run-folder path and rerun</td><td>Restart cut the gate</td></tr>
+    <tr><td>Developer</td><td>Re-run git status before finishing: a story video can appear mid-task</td><td>A known miss</td></tr>
+  </table>
+  <p>Still not fixed: a stopped owner-test run leaving processes behind is an engine bug and is in no later list yet; F199 to F201 (docs) wait in later; the owner-test runner still denies ps (1.7.1 L2).</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document did not change during the build: 3 lessons, each accepted as built. The Product Knowledge was brought up to the whole 1.7 chain: 8 pages and their videos remade (QAQC modes, Quick test runs, jo status, owner-only mode with R&amp;D and Setup Agent keys).</p>
+
+  <h2>What is next</h2>
+  <p>1.8.0, the owner's feature: developers may run jo owner-test run during the build.</p>
+</main>
+</body>
+</html>

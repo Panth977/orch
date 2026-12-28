@@ -51,7 +51,7 @@ const TAG = `${process.pid}${Math.floor(Math.random() * 1000)}`; // unique in ev
 // R2's texts, word for word (runner.html).
 const T = {
   1: 'jo owner-test is a project command.',
-  2: 'Only a QAQC agent can run an owner test.',
+  2: 'Only a QAQC agent or a developer with a task in build can run an owner test.', // 1.8.0 D2: the text names developers
   3: 'The owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings > Owner-test runner.',
   4: '1.5.0 was dropped.',
   5: '1.4.0 is in build: owner tests run only while the release is in QAQC.',
@@ -201,7 +201,7 @@ test('R9, S4: a run\'s processes never grow from the engine, which holds every r
 test('E5: an owner-test log for the owner only when the sender lookup said owner; not known is no owner', () => {
   const state = { ownerTests: [{ id: 'OT1', release: '1.6.0', state: 'passed', exit: 0, logBytes: 0 }], agents: [] };
   const r = createRunner({ home: fs.mkdtempSync(path.join(os.tmpdir(), 'ot-log-')), scopes: () => [], isOn: () => true, confine: false, log: () => {} });
-  const ONLY = 'Only a QAQC agent or the owner can read an owner-test log.';
+  const ONLY = 'Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.';
   for (const origin of [null, undefined, 'agent', 'main', 'unmarked (agent mark off)']) assert.throws(() => r.log(state, { id: 'OT1' }, { kind: 'owner', origin }), (e) => e.message === ONLY, `origin ${origin}`);
   assert.throws(() => r.log(state, { id: 'OT1' }, { kind: 'main' }), (e) => e.message === ONLY);
   assert.doesNotThrow(() => r.log(state, { id: 'OT1' }, { kind: 'owner', origin: 'owner' }, { cfg: { projectId: 'proja' } }));
@@ -328,13 +328,15 @@ test('R2: every refusal in its order, word for word; nothing stored; every sende
       assert.equal(j.status, 1);
       assert.equal(j.stderr.trim(), T[1], 'jo with no project');
       for (const n of ['ownerTest.list', 'ownerTest.log', 'ownerTest.show']) assert.equal((await c.post(c.ROOT, n, {})).body.error, T[1], n);
-      // 2: every sender that is not a QAQC agent, by HTTP and jo, on /p/proja (the Main agent's token is home's)
-      const senders = [['owner (no token)', {}], ['developer', { token: TOK.dev }], ['task manager', { token: TOK.tm }], ['product owner', { token: TOK.po }], ['R&D', { token: TOK.rnd }], ['Setup Agent', { token: TOK.setup }], ['Main agent', { token: TOK.main }], ['main orch', { main: true }]];
+      // 2: every sender that is neither a QAQC agent nor a developer, by HTTP and jo, on /p/proja (the Main agent's token
+      // is home's). A developer is no longer row 2 (1.8.0 D1): its rows are test/owner-test-developer.test.mjs.
+      const senders = [['owner (no token)', {}], ['task manager', { token: TOK.tm }], ['product owner', { token: TOK.po }], ['R&D', { token: TOK.rnd }], ['Setup Agent', { token: TOK.setup }], ['Main agent', { token: TOK.main }], ['main orch', { main: true }]];
       for (const [who, opts] of senders) await refused(`2 ${who}`, T[2], { script }, opts, ['owner-test', 'run', script]);
       // 3: the runner is off (the default)
       await refused('3 off', T[3], { script }, { token: TOK.qa }, ['owner-test', 'run', script]);
-      // 2 comes before 3: a developer still gets 2 while it is off
-      await refused('2 before 3', T[2], { script }, { token: TOK.dev });
+      // 2 comes before 3: a task manager still gets 2 while it is off; a developer gets 3
+      await refused('2 before 3', T[2], { script }, { token: TOK.tm });
+      await refused('3 developer', T[3], { script }, { token: TOK.dev }, ['owner-test', 'run', script]);
     });
     writeConfig(home, 'on');
     await c.until('ownerTests on', async () => (await c.post(c.P, 'settings.show', {}, { token: TOK.qa })).body.result.ownerTests === 'on');
@@ -342,6 +344,8 @@ test('R2: every refusal in its order, word for word; nothing stored; every sende
       await refused('4 dropped', T[4], { script }, { token: TOK.drop }, ['owner-test', 'run', script]);
       await refused('5 build', T[5], { script }, { token: TOK.build }, ['owner-test', 'run', script]);
       await refused('6 no build commit', T[6], { script }, { token: TOK.nosha }, ['owner-test', 'run', script]);
+      // a developer of 1.6.0 (in qaqc) gets 5a, never 5 or 6 (1.8.0 D2)
+      await refused('5a developer', '1.6.0 is in qaqc: a developer runs owner tests only while the release is in build.', { script }, { token: TOK.dev }, ['owner-test', 'run', script]);
       if (MARK_OFF) { await refused('7 nice', T[7](os.getPriority()), { script }, { token: TOK.qa }, ['owner-test', 'run', script]); return; }
       if (NESTED) { await refused('8 nested', T[8], { script }, { token: TOK.qa }, ['owner-test', 'run', script]); return; }
       await refused('9 none', T[9], {}, { token: TOK.qa }, ['owner-test', 'run']);
@@ -460,8 +464,8 @@ test('R1, R3-R10: runs on a scratch engine at normal priority', { timeout: 600_0
       // sweptAt comes once the end sweep is over, a moment after the result (1.7.0 C5): wait for it
       const r2 = await c.until('OT2 swept', () => rec('OT2').then((x) => x.sweptAt && x));
       assert.ok(Date.parse(r2.sweptAt) >= Date.parse(r2.endedAt), 'swept after it ended');
-      assert.deepEqual(Object.keys(r2).sort(), ['agent', 'aspect', 'build', 'deletedAt', 'endedAt', 'exit', 'id', 'logBytes', 'logCut', 'queuedAt', 'release', 'script', 'startedAt', 'state', 'sweptAt', 'timeoutMin', 'why', 'with'].sort());
-      assert.deepEqual({ ...r2, queuedAt: 0, startedAt: 0, endedAt: 0, sweptAt: 0 }, { id: 'OT2', release: '1.6.0', agent: 'A1', aspect: 'behaviour', script: 'pass.sh', with: [], build: short, timeoutMin: 30, state: 'passed', exit: 0, queuedAt: 0, startedAt: 0, endedAt: 0, sweptAt: 0, logBytes: 14, logCut: false, why: null, deletedAt: null });
+      assert.deepEqual(Object.keys(r2).sort(), ['agent', 'aspect', 'build', 'deletedAt', 'endedAt', 'exit', 'id', 'logBytes', 'logCut', 'queuedAt', 'release', 'role', 'script', 'source', 'startedAt', 'state', 'sweptAt', 'task', 'timeoutMin', 'why', 'with'].sort()); // 1.8.0 D10: role, task, source
+      assert.deepEqual({ ...r2, queuedAt: 0, startedAt: 0, endedAt: 0, sweptAt: 0 }, { id: 'OT2', release: '1.6.0', agent: 'A1', role: 'qaqc', task: null, source: 'build', aspect: 'behaviour', script: 'pass.sh', with: [], build: short, timeoutMin: 30, state: 'passed', exit: 0, queuedAt: 0, startedAt: 0, endedAt: 0, sweptAt: 0, logBytes: 14, logCut: false, why: null, deletedAt: null });
       const lines = await thread();
       assert.ok(lines.some((l) => /^Owner test OT2 by QAQC behaviour \(A1\): pass\.sh on build [0-9a-f]{7} passed, exit 0 in \d+ s\.$/.test(l)), lines.join('\n'));
       assert.ok(lines.some((l) => /^Owner test OT3 by QAQC security \(A2\): fail\.mjs on build [0-9a-f]{7} failed, exit 3 in \d+ s\.$/.test(l)), lines.join('\n'));
@@ -488,13 +492,13 @@ console.log('INPUT ' + JSON.stringify(fs.readdirSync(process.env.OT_INPUT).sort(
       assert.equal(r.status, 0, r.stdout + r.stderr);
       const get = (k) => r.stdout.split('\n').find((l) => l.startsWith(`${k} `)).slice(k.length + 1);
       // node on macOS sets __CF_USER_TEXT_ENCODING in its own process at start (env -i node shows it too): not the runner's
-      assert.deepEqual(JSON.parse(get('ENV')).filter((k) => k !== '__CF_USER_TEXT_ENCODING'), ['HOME', 'JO_HTTPS_PORT', 'JO_PORT', 'JO_STATE_DIR', 'LANG', 'ORCH_HOME', 'OT_BUILD', 'OT_ID', 'OT_INPUT', 'OT_PS', 'PATH', 'TMPDIR']);
+      assert.deepEqual(JSON.parse(get('ENV')).filter((k) => k !== '__CF_USER_TEXT_ENCODING'), ['HOME', 'JO_HTTPS_PORT', 'JO_PORT', 'JO_STATE_DIR', 'LANG', 'ORCH_HOME', 'OT_BUILD', 'OT_ID', 'OT_INPUT', 'OT_PS', 'OT_SOURCE', 'PATH', 'TMPDIR']);
       const v = JSON.parse(get('VALS'));
       const run = path.join(home, 'owner-tests', 'proja', 'OT4');
       assert.deepEqual([v.HOME, v.TMPDIR, v.ORCH_HOME, v.JO_STATE_DIR, v.OT_INPUT], ['home', 'tmp', 'orch-home', 'state', 'input'].map((x) => path.join(run, x)));
       assert.equal(v.PATH, `${path.join(run, '.bin')}:/usr/bin:/bin:/usr/sbin:/sbin:${path.dirname(process.execPath)}`);
       assert.equal(v.OT_PS, path.join(run, '.bin', 'ps'), 'the run\'s own ps (E3)');
-      assert.deepEqual([v.OT_ID, v.OT_BUILD, v.LANG], ['OT4', short, 'en_US.UTF-8']);
+      assert.deepEqual([v.OT_ID, v.OT_BUILD, v.LANG, v.OT_SOURCE], ['OT4', short, 'en_US.UTF-8', 'build']); // 1.8.0 I2
       assert.ok(/^\d+$/.test(v.JO_PORT) && /^\d+$/.test(v.JO_HTTPS_PORT) && v.JO_PORT !== v.JO_HTTPS_PORT);
       assert.ok(![String(port), '4790', '4791'].includes(v.JO_PORT) && ![String(port), '4790', '4791'].includes(v.JO_HTTPS_PORT));
       assert.equal(fs.realpathSync(get('CWD')), fs.realpathSync(path.join(run, 'build')));
@@ -566,7 +570,7 @@ console.log('INPUT ' + JSON.stringify(fs.readdirSync(process.env.OT_INPUT).sort(
       assert.equal(c.jo(['owner-test', 'log', 'OT9'], { token: TOK.qa }).status, 0);
       const unknown = c.jo(['owner-test', 'log', 'OT99'], { token: TOK.qa });
       assert.deepEqual([unknown.status, unknown.stderr.trim()], [1, 'No owner-test run OT99.']);
-      assert.equal(c.jo(['owner-test', 'log', 'OT7'], { token: TOK.dev }).stderr.trim(), 'Only a QAQC agent or the owner can read an owner-test log.');
+      assert.equal(c.jo(['owner-test', 'log', 'OT7'], { token: TOK.dev }).stderr.trim(), 'Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.');
       assert.equal(c.jo(['owner-test', 'log', 'OT7', '--tail', '1'], { token: TOK.qa }).stdout, 'short done\n');
       assert.equal(c.jo(['owner-test', 'log', 'OT7', '--tail', '0'], { token: TOK.qa }).stderr.trim(), '--tail is a whole number from 1 to 100000.');
       // R10 jo show
@@ -857,7 +861,7 @@ test('E5: an owner-test log is for QAQC of the project and the owner; list and s
   const { dir, home, tok } = smallScratch();
   const { eng, port } = await engineOn(home);
   const P = `http://127.0.0.1:${port}/p/proja`;
-  const WHO = 'Only a QAQC agent or the owner can read an owner-test log.';
+  const WHO = 'Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.';
   const LOG = `the log ${TAG}\n`;
   try {
     await t.test('QAQC of the project reads it, by HTTP and jo', async () => {

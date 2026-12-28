@@ -20,11 +20,17 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { apply, RETRY_MARK_OFF, RETRY_ONLY_OWNER } from '../lib/commands.mjs';
-import * as lead from '../lib/lead.mjs';
-import { createProject } from '../lib/projects.mjs';
-import { markOff } from '../lib/runner.mjs';
-import { makeRelease, newState, openStore } from '../lib/store.mjs';
+
+// 1.8.0 C3 (F197): inside an owner-test run /bin/ps is denied and the run's own ps (OT_PS) lists its processes. The test
+// engines here and this file's own runTests calls use it through the tests-only JO_TESTS_PS, which lib/lead.mjs reads
+// once when it loads: so it is set before the lib/ files are imported (test/test-env.mjs removed every JO_ variable).
+// Outside a run JO_TESTS_PS stays unset and lib/lead.mjs uses /bin/ps.
+if (/^\/[^\0]*\/ps$/.test(process.env.OT_PS ?? '')) process.env.JO_TESTS_PS = process.env.OT_PS;
+const { apply, RETRY_MARK_OFF, RETRY_ONLY_OWNER } = await import('../lib/commands.mjs');
+const lead = await import('../lib/lead.mjs');
+const { createProject } = await import('../lib/projects.mjs');
+const { markOff } = await import('../lib/runner.mjs');
+const { makeRelease, newState, openStore } = await import('../lib/store.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -492,4 +498,18 @@ test('K1: after stopTests nothing is stored, the K1 line once, and a later tick 
   assert.deepEqual(lead.runTests(cfg, s, { log: (l) => logs.push(l) }), [], 'a tick after the stop starts nothing');
   assert.equal(r.thread.filter((m) => /^Test command for 1\.0\.0 started/.test(m.text)).length, 1);
   assert.equal(spawnSync('/bin/sh', ['-c', `ps -A -o command= | grep -c '[s]leep 30\\.${tag}'`], { encoding: 'utf8' }).stdout.trim(), '0', 'the run is ended');
+});
+
+// 1.8.0 C3: the ps of the Quick test runner. Unset (the live engine) or not an absolute path: /bin/ps by full path;
+// JO_TESTS_PS an absolute path: that program, read once when lib/lead.mjs loads.
+test('C3: JO_TESTS_PS picks the test runner\'s ps; unset means /bin/ps', () => {
+  assert.equal(lead.testsPs({}), '/bin/ps');
+  assert.equal(lead.testsPs({ JO_TESTS_PS: '' }), '/bin/ps');
+  assert.equal(lead.testsPs({ JO_TESTS_PS: 'ps' }), '/bin/ps', 'not a path from PATH');
+  assert.equal(lead.testsPs({ JO_TESTS_PS: 'run/.bin/ps' }), '/bin/ps', 'not a relative path');
+  assert.equal(lead.testsPs({ JO_TESTS_PS: '/tmp/run/.bin/ps' }), '/tmp/run/.bin/ps');
+  assert.equal(lead.PS_BIN, process.env.JO_TESTS_PS ? process.env.JO_TESTS_PS : '/bin/ps', 'this file: the run\'s ps inside an owner-test run, else /bin/ps');
+  const load = (extra) => spawnSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(new URL('../lib/lead.mjs', import.meta.url).href)}); console.log(m.PS_BIN);`], { env: cleanEnv({ JO_TESTS_PS: '', ...extra }), encoding: 'utf8', timeout: 60_000 }).stdout.trim();
+  assert.equal(load({}), '/bin/ps', 'an engine with JO_TESTS_PS unset uses /bin/ps');
+  assert.equal(load({ JO_TESTS_PS: '/tmp/x/ps' }), '/tmp/x/ps');
 });

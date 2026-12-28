@@ -60,6 +60,7 @@ bug QAQC missed (the check that would have caught it) or a failure of yours was 
 ## Owner-only tests
 
 - Owner-only tests: jo owner-test run first; the room only when it is refused (1.6.0).
+- A developer's run is never QAQC proof: grade with your own runs on the build commit; read a developer's log only as a lead (1.8.0).
 
 ## Modes
 

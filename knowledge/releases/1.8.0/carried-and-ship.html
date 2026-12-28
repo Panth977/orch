@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carried and ship</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="developer-runs.html">Developer runs</a><a href="roadmap-nudge.html">Roadmap nudge</a><a href="carried-and-ship.html" class="on">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Carried and ship</h1>
+  <p class="sub">1.8.0 · C1-C8 close every later item of 1.7.x and the QAQC note M1116; T1 tests, V1 version, DOC, PRIV, W1 the old engine until the restart, O1 the restart note.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Carried and ship" src="assets/carried-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The eight carried fixes, the whole-suite gate inside the runner, the docs and the restart.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Closes</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr>
+    <tr><td>C1</td><td>1.7.0/L1</td><td>Every list of <code>jo release mode</code> refusals has 12, refusal 10b named.</td><td>Grep the named files.</td><td>Gate</td></tr>
+    <tr><td>C2</td><td>1.7.1/L1</td><td>docs name <code>tests/&lt;v&gt;/run-&lt;n&gt;.pids</code> beside <code>run-&lt;n&gt;.log</code>.</td><td>Grep the three places.</td><td>Gate</td></tr>
+    <tr><td>C3</td><td>1.7.1/L2 (F197)</td><td>test/quick-release.test.mjs passes inside the owner-test runner.</td><td>The gate run, 3 of 3.</td><td>Gate</td></tr>
+    <tr><td>C4</td><td>1.7.1/L3 (F198)</td><td>The story prompt and the jo release story row say the release thread only.</td><td>Grep.</td><td>Gate</td></tr>
+    <tr><td>C5</td><td>1.7.2/L1 (F199)</td><td>docs/api.html says what a project agent key gets on project.create.</td><td>Call and read.</td><td>Gate</td></tr>
+    <tr><td>C6</td><td>1.7.2/L2 (F200)</td><td>A tokenless sender with the agent mark off gets the mark-off text on /p/&lt;id&gt; project.update qaqcMode.</td><td>Scratch engine at nice 11.</td><td>Gate</td></tr>
+    <tr><td>C7</td><td>1.7.2/L3 (F201)</td><td>docs/api.html says what the owner's import does with an unreadable or over 1 MB config.json.</td><td>Call and read.</td><td>Gate</td></tr>
+    <tr><td>C8</td><td>QAQC note M1116</td><td>When orch stops, every process of a running owner test is ended before the engine exits.</td><td>Stop a scratch engine during a run, 5 of 5.</td><td>Gate</td></tr>
+    <tr><td>T1</td><td>-</td><td>Tests for every row; the whole suite passes at normal priority inside the runner.</td><td>Below.</td><td>Gate</td></tr>
+    <tr><td>V1</td><td>-</td><td>package.json 1.8.0; a clean archive of the build passes.</td><td>Below.</td><td>Gate</td></tr>
+    <tr><td>DOC</td><td>-</td><td>Every docs line below.</td><td>Grep.</td><td>Gate</td></tr>
+    <tr><td>PRIV</td><td>-</td><td>0 new real names in any committed file.</td><td>The privacy scan.</td><td>Gate</td></tr>
+    <tr><td>W1</td><td>-</td><td>The page, jo and the briefs work on the old engine until the restart.</td><td>Below.</td><td>Gate</td></tr>
+    <tr><td>O1</td><td>-</td><td>The restart note, restart: true.</td><td>Read jo ops.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>C1 Twelve jo release mode refusals</h2>
+  <p>1.7.0 T1 added refusal 10b (product owner below a mode the owner set): <code>Normal is below the owner's Full for 1.8.0: only the owner can lower it, on the page or from their own terminal.</code> docs/cli.html already lists it. Every other place that lists the refusals of <code>jo release mode</code> lists 12 with 10b in its place: docs/api.html (release.mode), docs/release-flow.html (#modes), roles/product-owner.md if it lists them. Check: grep each for the 10b text; the count in each list is 12.</p>
+
+  <h2>C2 run-&lt;n&gt;.pids in the state lists</h2>
+  <p>docs/architecture.html (the state table and the lib/lead.mjs row) and docs/projects.html (the state tree) name <code>tests/&lt;v&gt;/run-&lt;n&gt;.pids</code> beside <code>tests/&lt;v&gt;/run-&lt;n&gt;.log</code>: "the pids of a Quick test run, kept with its log; used to end every process of the run after a restart". Check: grep both files.</p>
+
+  <h2>C3 quick-release passes inside the runner (F197)</h2>
+  <p>Inside an owner-test run /bin/ps is denied (the run's own ps is on its PATH since 1.6.1), so the K1 and K2 cases of test/quick-release.test.mjs, which start a test engine that finds processes with /bin/ps, failed in every 1.7.1 and 1.7.2 gate run while passing 7 of 7 outside.</p>
+  <ul>
+    <li>Inside an owner-test run, test/quick-release.test.mjs passes 7 of 7 in each of the 3 gate runs; outside, it still passes 7 of 7. Skipping K1 or K2 does not count.</li>
+    <li>The live engine keeps finding processes through the system ps by full path. A test engine may be pointed at another ps only through a tests-only environment variable, read once at engine start, listed in docs/config.html #env with its name, values and default.</li>
+  </ul>
+
+  <h2>C4 The story goes to the release thread (F198)</h2>
+  <p>The task manager's story prompt (lib/prompts.mjs, which still says the lead posts it to the owner) and docs/cli.html's <code>jo release story</code> row say the story is posted to the release thread only, as 1.7.1 K4 built. Check: grep lib/prompts.mjs for "posts it to" (0 hits about the owner) and docs/cli.html's row for "release thread".</p>
+
+  <h2>C5 project.create from a project agent key (F199)</h2>
+  <p>Decided: the answer stays (nothing is made, project.create is a home command); the docs say it. docs/api.html's project.create row adds: "A project agent's token (developer, QAQC, task manager, product owner) gets 400 unknown command project.create on /p/&lt;id&gt; and on the root URL (its token routes to its project), with or without a qaqcMode; nothing is made." Check: the call with a developer token, both URLs, and the row.</p>
+
+  <h2>C6 Mark-off text on a project URL (F200)</h2>
+  <p>With the agent mark off (engine at nice 10 or more), a tokenless <code>project.update</code> carrying a qaqcMode on <code>/p/&lt;id&gt;/api/cmd</code> answers <code>400 Restart orch at normal priority to change a QAQC mode.</code>, the same as on the root URL; nothing changes. With the mark on, tokenless agent senders keep the owner text. Token senders (agents, R&amp;D, Setup Agent keys) keep the owner text in both cases (1.7.2 R1). Check: test/qaqc-mode.test.mjs adds the /p/&lt;id&gt; case to its mark-off cases; docs/api.html project.update row says so.</p>
+
+  <h2>C7 The owner's import with an unreadable config (F201)</h2>
+  <p>Decided: behaviour stays; the docs say it. docs/api.html's project.import row adds: "When the folder's config.json cannot be read (not a regular file, over 1 MB, not JSON), the owner's import still makes the project from the folder but copies no setting from that file: no repo, ship, commit, knowledge, qaqcMode or test; set them afterwards in project Settings." Check: owner import of a folder with a 1.1 MB config.json, then read the project's settings and the row.</p>
+
+  <h2>C8 orch stop ends every process of a run (M1116)</h2>
+  <p>At the 28 Dec restart OT5 was marked <code>stopped: orch stopped</code> but 12 of its processes kept running until QAQC ended them by hand. 1.6.x R9 says every process is ended before the engine exits.</p>
+  <ul>
+    <li>On SIGTERM, SIGINT or a launchd stop, the engine ends every process of each running owner test (the 1.7.0 C5 sandbox sweep included) before it exits; the run is stored as stopped, why "orch stopped".</li>
+    <li>After a SIGKILL, the next engine start ends every process still alive of runs stored as running, then marks them stopped, why "orch stopped", before it starts any new run.</li>
+    <li>Ended = no process with the run's pids or in its sandbox 5 s after the engine exited (or after the next start finished its sweep).</li>
+  </ul>
+  <p>Check: a run of a script starting 12 node children, <code>sleep 600 &amp;</code>, <code>setsid sleep 600</code> and <code>nohup sleep 600 &amp;</code>; SIGTERM the scratch engine: 0 left, 5 of 5; the same with SIGKILL and a restart: 0 left after the start, 5 of 5.</p>
+
+  <h2>T1 Tests</h2>
+  <table>
+    <tr><th>File</th><th>Covers</th></tr>
+    <tr><td>test/owner-test-developer.test.mjs (new)</td><td>D1, D2 (every new and changed refusal with real tokens), D3 (the copy table), D5, D6, D7, D8, D9, D10</td></tr>
+    <tr><td>test/owner-test.test.mjs</td><td>The changed texts of refusal 2 and the log refusal; QAQC runs unchanged; record fields role, task, source on QAQC runs</td></tr>
+    <tr><td>test/owner-test-confine.test.mjs</td><td>D4 cases with a developer run; C8</td></tr>
+    <tr><td>test/page-owner-test.test.mjs</td><td>D11</td></tr>
+    <tr><td>test/roadmap-nudge.test.mjs (new)</td><td>N1 to N8 on a scratch engine with the stand-ins; plus pure cases in test/flow.test.mjs for the N2 rule</td></tr>
+    <tr><td>test/flow.test.mjs</td><td>The N2 rule over states</td></tr>
+    <tr><td>test/quick-release.test.mjs</td><td>C3</td></tr>
+    <tr><td>test/qaqc-mode.test.mjs</td><td>C6</td></tr>
+    <tr><td>test/answer-rules.test.mjs</td><td>V1 (1.8.0), the D12 developer brief line, the N5 product owner brief line</td></tr>
+  </table>
+  <p><b>The gate</b> is the whole <code>npm test</code> on a clean <code>git archive</code> of the build commit at normal priority, run by QAQC as an owner test, 3 of 3 runs: every test passes except the known flaky ones listed in Out, which count only if one fails alone 3 of 3. The 15 skips per run inside the runner stay allowed only where the skip prints its reason. An agent-session run (nice 11) is not the gate. A failure blamed on the environment is run again under the gate's conditions before it is set aside. No process left after each run.</p>
+
+  <h2>V1 Version</h2>
+  <p>package.json <code>"version": "1.8.0"</code>; test/answer-rules.test.mjs asserts it. The build commit holds every new file by full path: test/owner-test-developer.test.mjs, test/roadmap-nudge.test.mjs. A clean checkout of the build commit passes the gate.</p>
+
+  <h2>DOC</h2>
+  <table>
+    <tr><th>File</th><th>Section</th><th>What it says</th></tr>
+    <tr><td>docs/cli.html</td><td>#owner-test</td><td>Who may run (QAQC in qaqc, a developer with its task in build), the refusal list of D2 with the changed text of 2, the new 5a, 5b, 6a, 16a, the who-may table, the copy (D3), the developer lines (D6, D7), log for the developer who ran it, OT_SOURCE; the jo release story row (C4)</td></tr>
+    <tr><td>docs/api.html</td><td>ownerTest.run, ownerTest.log; release.mode; project.create; project.update; project.import</td><td>The same texts and the record fields role, task, source; C1, C5, C6, C7</td></tr>
+    <tr><td>docs/release-flow.html</td><td>Where the lead asks what is next; #modes</td><td>N1 to N7 in one short section "When a done roadmap grows"; C1</td></tr>
+    <tr><td>docs/architecture.html</td><td>State table, lib/lead.mjs row, test table</td><td>run-&lt;n&gt;.pids (C2); the roadmap mark (N8); the two new test files</td></tr>
+    <tr><td>docs/projects.html</td><td>State tree; Owner-test runner section</td><td>run-&lt;n&gt;.pids (C2); "QAQC and developers"</td></tr>
+    <tr><td>docs/config.html</td><td>#env, ownerTests</td><td>The C3 tests-only variable and every other tests-only variable a task adds; ownerTests says QAQC and developers</td></tr>
+    <tr><td>bin/jo.mjs</td><td>Header (jo help)</td><td>jo owner-test run: QAQC in qaqc or a developer with its task in build</td></tr>
+    <tr><td>README.md</td><td>Line naming jo owner-test</td><td>QAQC and developers</td></tr>
+  </table>
+  <p>Any env variable, engine.log line or refusal a task adds while building is documented by that task in its own docs lines. Docs give the behaviour and the texts, never the mechanism.</p>
+
+  <h2>PRIV</h2>
+  <p>0 new hits of real names, logins, home paths, hosts, addresses or emails in every committed file, changed or new, test fixtures included, every decoded video pack of this release (text, captions, voice, pictures), and the unpushed history, with QAQC's merged names files by path outside the repository. Standing not-a-hit list, word for word: the public repository Panth977/orch, the TSVG player's library address, About/libBase link and font name in every packed video page, LICENSE, the 'panth' actor kind on its marked lines and the owner's picture file name, past release records under knowledge/releases/&lt;earlier&gt;/.</p>
+
+  <h2>W1 Until the restart</h2>
+  <table>
+    <tr><th>Part</th><th>Read</th><th>On the old (1.7.2) engine</th></tr>
+    <tr><td>web/settings.js</td><td>Live</td><td>Run items have no role: draw as today; the description says QAQC and developers (harmless)</td></tr>
+    <tr><td>roles/, skills/, templates/</td><td>Live, per job</td><td>Developers read that they may run owner tests; the old engine refuses with "Only a QAQC agent can run an owner test." (1.6.x refusal 2 names developers); the brief says this means orch has not loaded 1.8.0 yet: ask the owner as before</td></tr>
+    <tr><td>bin/jo.mjs</td><td>Per call</td><td>Sends the same command; the engine decides; nothing is lost</td></tr>
+    <tr><td>lib/</td><td>At restart</td><td>No developer runs, no roadmap nudge, C6 and C8 not live, until the owner restarts</td></tr>
+  </table>
+  <p>1.8.0 itself is built and graded on the old engine: its developers cannot use developer runs; QAQC grades D and N rows on scratch engines of the build. Check: the page at 1440 px against the live 1.7.2-shaped payload, 0 console errors.</p>
+
+  <h2>O1 Restart note</h2>
+  <p>Operation O1, <code>restart: true</code>, done by the deploy developer by telling the owner once in the main room and the 1.8.0 thread:</p>
+  <pre>Restart orch to load 1.8.0: developers can then run owner tests during build (only while the owner-test runner is on in home Settings), and a roadmap called done that gains releases makes the lead ask the product owner again, once per change. At the first start, each project whose roadmap is done but still has planned releases and nothing open gets one ask. Nothing else migrates. Reload every open orch tab after the restart.</pre>
+</main>
+</body>
+</html>

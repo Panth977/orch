@@ -109,8 +109,8 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.7.2', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.7.2');
+test('V1: the version is 1.8.0', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.8.0');
 });
 
 // Release 1.6.0 C3 (1.5.0 F165): roles/qaqc.md opened its failures-file example fence and never closed it, so the
@@ -319,4 +319,38 @@ test('B1-B6 (1.7.0): the briefs follow the QAQC modes, the status file and the o
       }
     }
   }
+});
+
+// Release 1.8.0 D12: developers run normal-priority checks with jo owner-test run on a copy of the working tree,
+// proof for themselves only; QAQC never grades on a developer's run. Each brief keeps the old-engine fallback (W1).
+test('D12 (1.8.0): the developer and QAQC briefs say when a developer runs an owner test and that it is never QAQC proof', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\s+/g, ' ');
+  for (const f of ['roles/developer.md', 'skills/developer.md', 'templates/memory/developer.md']) {
+    const t = read(f);
+    for (const b of ['jo owner-test run', 'never QAQC proof', 'Only a QAQC agent can run an owner test.', 'working tree', 'jo wait', 'in the room']) {
+      assert.ok(t.includes(b), `${f}: ${b}`);
+    }
+  }
+  assert.ok(read('roles/developer.md').includes('A developer\'s run is proof for you only, never QAQC proof: QAQC grades with its own runs on the build commit.'), 'roles/developer.md: the proof line');
+  assert.ok(read('roles/developer.md').includes('while your task is open and the release in build'), 'roles/developer.md: when');
+  for (const f of ['roles/qaqc.md', 'skills/qaqc.md', 'templates/memory/qaqc.md']) {
+    const t = read(f);
+    assert.ok(t.includes('A developer\'s run') && t.includes('is never QAQC proof'), `${f}: never QAQC proof`);
+    assert.ok(t.includes('jo owner-test run') || t.includes('jo owner-test log'), `${f}: names the runner`);
+    assert.ok(/as a lead/.test(t), `${f}: a developer's log is a lead`);
+  }
+  // The built developer prompt carries the section (roles/ is read live, per job).
+  const repo = fs.mkdtempSync(path.join(tmp, 'repo-d12-'));
+  const cfg = { repo, name: 'Demo', owner: OWNER, memoryDir: path.join(repo, 'memory'), commit: true, knowledge: 'knowledge' };
+  const p = systemPrompt(cfg, { id: 'A1', role: 'developer' });
+  assert.ok(p.includes('## Owner tests: checks at normal priority'), 'the developer prompt has the section');
+  assert.ok(!p.includes('{{OWNER}}'), 'placeholders filled');
+});
+
+// Release 1.8.0 N5: the product owner brief says the lead may ask again when a done roadmap grows, once per change.
+test('N5 (1.8.0): the product owner brief says a done roadmap that grows is asked about again, once per change', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'roles/product-owner.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(t.includes('the lead may ask again when a done roadmap grows'), 'the line');
+  assert.ok(t.includes('once per change of the roadmap, never in a loop'), 'once per change');
+  assert.ok(t.includes('call it done again (`jo engine done`)'), 'the answers');
 });

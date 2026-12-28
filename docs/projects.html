@@ -293,6 +293,34 @@ what every persona must know: the stack, build commands, a build lock, what neve
 </ul>
 <p>Only the owner may import.</p>
 
+<h2 id="owner-tests">Owner-test runner: QAQC and developers</h2>
+<p>Home Settings &gt; Owner-test runner (the last section, <code>#/settings/owner-tests</code>) turns the runner on or off
+for every project (<a href="config.html#orch-wide">ownerTests</a>, off by default, the owner only). While it is on, QAQC
+agents and, since 1.8.0, developers run their owner-only test scripts at normal priority in a closed run folder,
+instead of asking the owner in the room (<a href="cli.html#owner-test">jo owner-test</a>).</p>
+<div class="tbl"><table>
+<tr><th>Who runs</th><th>When</th><th>On what</th><th>Counts as</th></tr>
+<tr><td>A QAQC agent</td><td>Its release is in qaqc</td><td>A clean <code>git archive</code> of the build commit</td><td>QAQC proof, cited by run id in a finding</td></tr>
+<tr><td>A developer</td><td>Its own task is open and its release in build (every QAQC mode, a Quick T1 included)</td><td>A copy of the working tree when the run is accepted: other tasks' files too, no ignored files, no <code>.git</code>, no file holding an orch token</td><td>Proof for that developer only, never QAQC proof</td></tr>
+</table></div>
+<ul>
+  <li><b>The same walls for both.</b> Loopback only, never the live engine; writes only inside the run folder; no
+  reads of any project repository, the owner's home or orch data; no token; to orch every process of a run is an
+  agent.</li>
+  <li><b>The same limits.</b> 2 runs at a time and 10 waiting orch-wide, one queue first in first out; 30 min (up to
+  60); log 5 MB; kept 7 days. A developer has at most one run queued or running, and its copy is at most 1 GB and
+  50,000 files.</li>
+  <li><b>The section.</b> Off / On switch, the description "Lets QAQC and developers run their owner-only test
+  scripts at normal priority in a closed run folder, instead of asking you in the room.", the limits line and the
+  last 5 runs over every project; a developer run shows "T2 developer" where a QAQC run shows its aspect
+  (<code>OT7 · Alpha 1.8.0 · T2 developer · gate.sh passed · 4 min 12 s · 18:04</code>). A click opens the release
+  thread, where orch posts one line per run that started, naming the QAQC aspect or the developer and its task.</li>
+  <li><b>Turning it on</b> asks first: "QAQC agents of a release in QAQC, and developers with a task in build, can
+  then run test scripts at normal priority on a copy of the build or of the working tree, with no network beyond
+  this machine's loopback and no access to your projects or orch data. To orch they stay agents." Turning it off
+  never stops a running run.</li>
+</ul>
+
 <h2 id="layout">The ORCH_HOME folder</h2>
 <p>All data lives in <code>ORCH_HOME</code> (default <code>~/.orch</code>); the code folder holds none of it.</p>
 <pre><code>~/.orch/
@@ -323,6 +351,7 @@ what every persona must know: the stack, build commands, a build lock, what neve
       room/&lt;agent&gt;.new        <span class="c">flag: news for this running agent the hook brings</span>
       input/&lt;agent&gt;.in         <span class="c">live input pipe of a running session (1.3.0)</span>
       tests/&lt;version&gt;/run-&lt;n&gt;.log  <span class="c">a Quick release's test command runs, up to 5 MB each (1.7.0)</span>
+      tests/&lt;version&gt;/run-&lt;n&gt;.pids <span class="c">the pids of a Quick test run, kept with its log; used to end every process of the run after a restart</span>
       main.json               <span class="c">the last main orch wake</span></code></pre>
 <p>In the repository the team writes <code>knowledge/</code> (or your <code>knowledge</code> setting). R&amp;D clones go to
 <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> beside it.</p>

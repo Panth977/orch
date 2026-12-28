@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Developer runs</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="developer-runs.html" class="on">Developer runs</a><a href="roadmap-nudge.html">Roadmap nudge</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Developer runs</h1>
+  <p class="sub">1.8.0 · D1-D12: a developer with a task in build runs <code>jo owner-test run</code> on a copy of the working tree, behind the same walls, switch, limits and queue as QAQC's runs. Everything not named here stays as the 1.6.x runner is today (Product Knowledge, cli-and-api.html "Owner tests").</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Developer runs" src="assets/developer-runs.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Who may run, the refusals that change, what the working-tree copy holds, the walls, the queue, the thread line and who reads the log.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr>
+    <tr><td>D1</td><td>A developer agent whose own task is open on a release in build may run <code>jo owner-test run</code>, in every QAQC mode (a Quick T1 too). QAQC's rule is unchanged.</td><td>Real developer token over HTTP and jo, on /p/&lt;id&gt; and the root URL: the run starts.</td><td>Gate</td></tr>
+    <tr><td>D2</td><td>The refusal list below, in order, word for word; nothing stored on a refusal.</td><td>One case per row with the real sender token.</td><td>Gate</td></tr>
+    <tr><td>D3</td><td>build/ of a developer run is a copy of the working tree when the run is accepted: tracked files as on disk, untracked files that git does not ignore, no .git, no ignored file, no file holding an orch token.</td><td>Script lists build/ and prints env; compare with the tree.</td><td>Gate</td></tr>
+    <tr><td>D4</td><td>The walls of a developer run are exactly QAQC's (1.6.x S1-S10 and fixes): loopback only, writes only in the run folder, no reads of any project repository (its own included), no token, every process an agent to the live engine.</td><td>The confinement cases once with a developer-started run.</td><td>Gate</td></tr>
+    <tr><td>D5</td><td>Same switch, limits and one queue; a developer has at most one run queued or running; a copy is at most 1 GB and 50,000 files.</td><td>Queue order, 2 running, refusals 6a and 16a.</td><td>Gate</td></tr>
+    <tr><td>D6</td><td>What jo prints and exits with.</td><td>Each state once.</td><td>Gate</td></tr>
+    <tr><td>D7</td><td>One release thread line per started run, naming the developer and the task.</td><td>Read the thread.</td><td>Gate</td></tr>
+    <tr><td>D8</td><td>list, log and jo show; the log of a developer run is for the developer who ran it, QAQC and the owner.</td><td>Each sender's answer.</td><td>Gate</td></tr>
+    <tr><td>D9</td><td>A developer run stops when the release leaves build; not when its task is done.</td><td>Each event with a sleeping script.</td><td>Gate</td></tr>
+    <tr><td>D10</td><td>The record gains role, task, source; old records read as QAQC runs on a build.</td><td>Read state through jo show and /api/state.</td><td>Gate</td></tr>
+    <tr><td>D11</td><td>Home Settings &gt; Owner-test runner shows developer runs and says QAQC and developers.</td><td>Page at 1440 and 390 px, new and old payload.</td><td>Gate</td></tr>
+    <tr><td>D12</td><td>Developer and QAQC briefs say when and how a developer runs one, and that it is never QAQC proof.</td><td>Grep the named files.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>D1 Who may run</h2>
+  <ul>
+    <li>A <b>developer agent</b> (a developer's token) whose own task is open, that is in build and not done, on a release whose stage is <code>build</code>. The run is always for the developer's own release and own task: there is no <code>--release</code> and no <code>--task</code> flag.</li>
+    <li>Every QAQC mode: Quick (the one developer of T1), Normal and Full.</li>
+    <li>A QAQC agent of a release in qaqc runs as in 1.6.x; nothing about its runs changes except the texts named in D2 and D8.</li>
+    <li>Nobody else gains anything: the owner, the task manager, the product owner, R&amp;D, the Main agent, the Setup Agent, the main orch and tokenless senders get refusal 2.</li>
+    <li>A developer token on the root URL is routed to its own project (the 1.0.1 rule), as a QAQC token is.</li>
+  </ul>
+
+  <h2>D2 Refusals of run, in this order</h2>
+  <p>The first that applies answers; exit 1 / API 400; nothing stored, no run id used, no folder made, no copy made, no thread line. Rows 1 to 16 keep their numbers from 1.6.x; the new rows are lettered. "Only QAQC" rows never answer a developer and "only developers" rows never answer QAQC. <code>1.8.0</code> and <code>T2</code> stand for the asking agent's release and task.</p>
+  <table>
+    <tr><th>#</th><th>Applies to</th><th>Case</th><th>Text</th></tr>
+    <tr><td>1</td><td>all</td><td>Root URL with no project token</td><td>jo owner-test is a project command.</td></tr>
+    <tr><td>2</td><td>all</td><td>Sender is neither a QAQC agent nor a developer (the owner, task manager, product owner, R&amp;D, Main agent, Setup Agent, main orch, tokenless). <b>Text changed.</b></td><td>Only a QAQC agent or a developer with a task in build can run an owner test.</td></tr>
+    <tr><td>3</td><td>all</td><td>Setting ownerTests is off</td><td>The owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings &gt; Owner-test runner.</td></tr>
+    <tr><td>4</td><td>all</td><td>The agent's release was dropped</td><td>1.8.0 was dropped.</td></tr>
+    <tr><td>5</td><td>only QAQC</td><td>Release not in qaqc</td><td>1.8.0 is in build: owner tests run only while the release is in QAQC.</td></tr>
+    <tr><td>5a</td><td>only developers</td><td>Release not in build</td><td>1.8.0 is in qaqc: a developer runs owner tests only while the release is in build.</td></tr>
+    <tr><td>5b</td><td>only developers</td><td>The developer's task is done, or it has no task</td><td>T2 is done: a developer runs owner tests only while its task is in build. / You have no task in build: a developer runs owner tests only for its own task.</td></tr>
+    <tr><td>6</td><td>only QAQC</td><td>No build commit recorded</td><td>1.8.0 has no build commit to test.</td></tr>
+    <tr><td>6a</td><td>only developers</td><td>This developer already has a run queued or running</td><td>OT7 is still queued or running for T2: wait for it to end.</td></tr>
+    <tr><td>7</td><td>all</td><td>Engine at nice 10 or more (agent mark off)</td><td>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</td></tr>
+    <tr><td>8</td><td>all</td><td>The engine cannot confine a run on this machine</td><td>Owner tests cannot run here: orch cannot confine a run on this machine (needs macOS).</td></tr>
+    <tr><td>9</td><td>all</td><td>No script</td><td>jo owner-test run needs a script: jo owner-test run &lt;file&gt;</td></tr>
+    <tr><td>10</td><td>all</td><td>Script or --with file missing</td><td>No file &lt;path&gt;.</td></tr>
+    <tr><td>11</td><td>all</td><td>Script kind</td><td>An owner-test script ends in .sh, .mjs or .js.</td></tr>
+    <tr><td>12</td><td>all</td><td>Script over 1 MB</td><td>&lt;name&gt; is over 1 MB.</td></tr>
+    <tr><td>13</td><td>all</td><td>More than 10 --with / over 20 MB together / the same name twice</td><td>At most 10 --with files. / The --with files are over 20 MB together. / Two --with files are named &lt;name&gt;.</td></tr>
+    <tr><td>14</td><td>all</td><td>Outside the jo attach roots (the project repository, the temp folder), a hard link, a link out, a file holding an orch token</td><td>&lt;path&gt; is outside your repository and the temp folder. / &lt;path&gt; is a hard link; copy it instead. / &lt;path&gt; holds an orch token; it is not copied.</td></tr>
+    <tr><td>15</td><td>all</td><td>--timeout not whole minutes 1 to 60</td><td>--timeout is whole minutes from 1 to 60.</td></tr>
+    <tr><td>16</td><td>all</td><td>10 runs already waiting orch-wide</td><td>10 owner-test runs are waiting; try again later.</td></tr>
+    <tr><td>16a</td><td>only developers</td><td>The working tree to copy (D3's file list) is over 1 GB or over 50,000 files</td><td>The working tree is over 1 GB or 50,000 files (ignored files left out); an owner test copies at most that.</td></tr>
+  </table>
+  <p>Checks 9 to 15 read only the named files and run before any git call (as 1.6.x). 16a is the only check that lists the tree; it runs last and copies nothing.</p>
+  <p>Check: one case per row. Row 2 with each sender kind's real token over HTTP on /p/&lt;id&gt; and the root URL. 5a with the release in tasking and in qaqc; 5b with the developer's task marked done and with a deploy developer (release in deploy answers 5a first). 6a with a second run while the first is queued and while it runs. 16a with a scratch repository holding 50,001 small untracked files, and one holding a 1.1 GB untracked file.</p>
+
+  <h3>Who may, by sender</h3>
+  <table>
+    <tr><th>Sender</th><th>run</th><th>list / show</th><th>log</th></tr>
+    <tr><td>QAQC agent of the project, release in qaqc</td><td>Yes (build commit)</td><td>Yes</td><td>Yes, every run of the project</td></tr>
+    <tr><td>Developer of the project, own task open, release in build</td><td>Yes (working tree)</td><td>Yes</td><td>Its own runs only</td></tr>
+    <tr><td>Developer, any other case (task done, release not in build)</td><td>5a / 5b</td><td>Yes</td><td>Its own runs only</td></tr>
+    <tr><td>Developer, another developer's run</td><td>-</td><td>Yes</td><td>Refused: Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</td></tr>
+    <tr><td>The owner (page, own terminal, tokenless)</td><td>Refusal 2</td><td>Yes</td><td>Yes, only when the sender lookup says owner (a lookup not known in time is never the owner)</td></tr>
+    <tr><td>Task manager, product owner</td><td>Refusal 2</td><td>Yes</td><td>Refused (the log text)</td></tr>
+    <tr><td>R&amp;D, Setup Agent, Main agent token on a project URL</td><td>Refusal 2</td><td>As 1.6.x</td><td>Refused (the log text)</td></tr>
+    <tr><td>Main orch (x-jo-actor: main), tokenless from an agent shell</td><td>Refusal 2</td><td>Yes</td><td>Refused (the log text)</td></tr>
+    <tr><td>Any agent of another project</td><td>Refusal 2</td><td>Refused as 1.6.x</td><td>Refused (the log text)</td></tr>
+    <tr><td>Root URL with no project token</td><td>Refusal 1</td><td>-</td><td>-</td></tr>
+    <tr><td>A process inside a run</td><td colspan="3">Cannot reach the live engine (network wall), as 1.6.x</td></tr>
+  </table>
+  <p>The log refusal text changes for every refused sender, from "Only a QAQC agent or the owner can read an owner-test log." to <b>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</b></p>
+
+  <h2>D3 What a developer run copies</h2>
+  <pre>ORCH_HOME/owner-tests/&lt;project&gt;/OT7/
+  build/       copy of the working tree when the run was accepted (no .git)
+  input/       the script and every --with file
+  home/ tmp/ orch-home/ state/ log.txt result.json   as 1.6.x</pre>
+  <table>
+    <tr><th>Part of the tree</th><th>In build/?</th></tr>
+    <tr><td>Tracked file, unchanged or changed on disk</td><td>Yes, its bytes on disk at copy time</td></tr>
+    <tr><td>Tracked file deleted on disk</td><td>No</td></tr>
+    <tr><td>Untracked file git does not ignore (new files of any task)</td><td>Yes</td></tr>
+    <tr><td>Ignored file or folder (.gitignore, .git/info/exclude, the global excludes)</td><td>No</td></tr>
+    <tr><td>.git</td><td>No; build/ is not a repository (as QAQC's)</td></tr>
+    <tr><td>Symbolic link</td><td>Copied as a link with the same target, never followed (as git archive does)</td></tr>
+    <tr><td>Submodule</td><td>An empty folder (as git archive does)</td></tr>
+    <tr><td>A file holding an orch token (the 1.3.x jo attach check)</td><td>No; the log starts with <code>[orch: left out &lt;path&gt;: it holds an orch token]</code></td></tr>
+    <tr><td>A file that cannot be read</td><td>No; <code>[orch: left out &lt;path&gt;: it cannot be read]</code></td></tr>
+  </table>
+  <ul>
+    <li><b>When.</b> The copy is made when the run is accepted, before it queues, so a queued run tests what the developer had when it asked, not what the tree holds when its turn comes. The working tree is shared: files other tasks changed are in the copy too.</li>
+    <li><b>Never stops the engine.</b> The engine answers every other request while it copies (the 1.6.1 rule). A copy that fails ends only that run as could-not-start (exit null), its folder is removed, and engine.log gets <code>owner test &lt;project&gt; OT7 could not start at copy: &lt;why&gt;</code>; jo prints <code>OT7 could not start: the working tree could not be copied (&lt;why&gt;).</code> and exits 1.</li>
+    <li><b>Never writes the tree.</b> The copy only reads: the working tree, the index and .git are byte for byte the same after it (no git command that writes, no lock file left).</li>
+    <li><b>Environment.</b> The 1.6.x fixed list, with <code>OT_BUILD</code> = the short HEAD commit at copy time (the base) and one new variable <code>OT_SOURCE</code> = <code>working-tree</code> (QAQC runs get <code>OT_SOURCE=build</code>). Nothing else is added.</li>
+  </ul>
+  <p>Check: in a scratch repository with one changed tracked file, one deleted tracked file, one new untracked file, one ignored file and one file holding a test engine's token, a run of a script that prints <code>env</code> and <code>find build</code> shows exactly the changed file with its new bytes, the new file, no deleted, ignored or token file, no .git, the left-out line first in the log, <code>OT_SOURCE=working-tree</code> and <code>OT_BUILD</code> = HEAD. <code>git status --porcelain</code> and a hash of .git/index are the same before and after. While a 500 MB tree copies, /api/state answers within 2 s each time it is asked (every 500 ms).</p>
+
+  <h2>D4 The same walls</h2>
+  <p>A developer run is confined exactly as a QAQC run: macOS sandbox, never unconfined; loopback only and never the live engine's ports or 4790/4791; writes only inside its run folder; no reads of the owner's home, ORCH_HOME outside the run, or <b>any project repository, the developer's own included</b> (it works on build/); no launchctl, osascript, open, tmux or signals out; its ps lists only its own processes; own pseudo-terminals only; no token in its environment. To the live engine every process of the run, at any depth and after it ends, is an agent. The known limits stay as written (E3a sysctl, the 1 s setsid double fork).</p>
+  <p>Check: test/owner-test-confine.test.mjs runs its network, file-write, file-read, owner-check and ps cases once more with a run started by a developer token, plus one case that reads the developer's own repository path from inside the run and is refused.</p>
+
+  <h2>D5 Switch, limits and queue</h2>
+  <table>
+    <tr><th>Limit</th><th>Value</th><th>Note</th></tr>
+    <tr><td>Switch</td><td>ownerTests (home Settings &gt; Owner-test runner)</td><td>The same one; off refuses developers too (refusal 3)</td></tr>
+    <tr><td>Time</td><td>30 min, --timeout 1 to 60</td><td>As 1.6.x</td></tr>
+    <tr><td>Log</td><td>5 MB</td><td>As 1.6.x</td></tr>
+    <tr><td>Running</td><td>2 at a time orch-wide</td><td>QAQC and developer runs share them</td></tr>
+    <tr><td>Waiting</td><td>10 orch-wide</td><td>One queue, first in first out, QAQC and developers alike</td></tr>
+    <tr><td>Per developer</td><td>1 queued or running</td><td>Refusal 6a; QAQC agents keep no such limit</td></tr>
+    <tr><td>Copy</td><td>1 GB and 50,000 files (D3's list)</td><td>Refusal 16a; counts file sizes on disk</td></tr>
+    <tr><td>Kept</td><td>7 days</td><td>As 1.6.x</td></tr>
+  </table>
+  <p>Check: two developer runs from two developers and one QAQC run (on a second scratch release in qaqc) accepted in that order: two start, the third prints queued and starts when one ends.</p>
+
+  <h2>D6 What jo prints</h2>
+  <table>
+    <tr><th>State</th><th>First or last line</th><th>Exit</th></tr>
+    <tr><td>queued</td><td>OT7 queued: 2 owner-test runs are running (OT5 Alpha, OT6 orch). It starts when one ends.</td><td>-</td></tr>
+    <tr><td>running</td><td>OT7 started: gate.sh on the working tree of 1.8.0 (T2, base fa6a77f), limit 30 min.</td><td>-</td></tr>
+    <tr><td>passed / failed / timed out</td><td>As 1.6.x (OT7 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT7)</td><td>0 / script's / 124</td></tr>
+    <tr><td>stopped</td><td>OT7 stopped: 1.8.0 left build. / OT7 stopped: orch stopped.</td><td>125</td></tr>
+    <tr><td>could not start</td><td>OT7 could not start: the working tree could not be copied (&lt;why&gt;). (other steps as 1.6.1)</td><td>1</td></tr>
+  </table>
+
+  <h2>D7 The thread line</h2>
+  <pre>Owner test OT7 by developer A541 (T2): gate.sh on the working tree (base fa6a77f) passed, exit 0 in 4 min 12 s.
+Owner test OT7 by developer A541 (T2): gate.sh on the working tree (base fa6a77f) failed, exit 1 in 2 min 3 s.
+Owner test OT7 by developer A541 (T2): gate.sh on the working tree (base fa6a77f) timed out after 30 min.
+Owner test OT7 by developer A541 (T2): gate.sh on the working tree (base fa6a77f) stopped (1.8.0 left build).</pre>
+  <p>One line per run that started, posted by orch when it ends, in the release thread. No path, no log content. QAQC lines keep their 1.6.x form.</p>
+
+  <h2>D8 list, log and jo show</h2>
+  <pre>$ jo owner-test list
+OT8  1.8.0  T3         check.mjs  running            1 min    18:10
+OT7  1.8.0  T2         gate.sh    passed   exit 0    4 min 12 s  18:04
+OT6  1.7.2  behaviour  gate.sh    passed   exit 0    33 min 50 s 04:58
+
+$ jo show 1.8.0
+...
+Owner tests: OT7 passed (T2), OT8 running (T3)</pre>
+  <p>The third column is the QAQC aspect for a QAQC run and the task id for a developer run. QAQC entries in jo show keep their 1.6.x form.</p>
+
+  <h2>D9 When a developer run stops</h2>
+  <table>
+    <tr><th>Event</th><th>Queued run</th><th>Running run</th></tr>
+    <tr><td>The release leaves build (the build commit moves it to qaqc) or is dropped</td><td>stopped, why "1.8.0 left build", no thread line</td><td>stopped, every process ended within 10 s, thread line</td></tr>
+    <tr><td>The developer's task is done, or the developer's session ends</td><td>stays queued and runs</td><td>runs on to the end</td></tr>
+    <tr><td>The runner is turned off</td><td colspan="2">As 1.6.x R9</td></tr>
+    <tr><td>orch stops or restarts</td><td colspan="2">As 1.6.x R9, with C8 (every process ended before the engine exits)</td></tr>
+  </table>
+  <p>The build commit never waits for a developer run. Check each event with a script that starts <code>sleep 600 &amp;</code>, <code>setsid sleep 600</code> and <code>nohup sleep 600 &amp;</code>; ended = no process with the run's pid or command line 5 s later.</p>
+
+  <h2>D10 The record</h2>
+  <pre>state.ownerTests[] = { id: "OT7", release: "1.8.0", agent: "A541",
+  role: "developer", task: "T2", source: "working-tree", aspect: null,
+  script: "gate.sh", with: [], build: "fa6a77f",  // the base: HEAD at copy time
+  timeoutMin: 30, state, exit, queuedAt, startedAt, endedAt,
+  logBytes, logCut, why, deletedAt }</pre>
+  <ul>
+    <li>New fields <code>role</code> ("qaqc" | "developer"), <code>task</code> ("T2" | null), <code>source</code> ("build" | "working-tree"). A record without them (made before 1.8.0) reads role qaqc, task null, source build. Nothing migrates.</li>
+    <li>The home <code>/api/state</code> <code>ownerTestRuns</code> items carry the same three fields beside the 1.6.x ones.</li>
+  </ul>
+
+  <h2>D11 The page</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><b>Home &gt; Settings &gt; Owner-test runner</b></p>
+    <p>Off | <b>On</b></p>
+    <p>Lets QAQC and developers run their owner-only test scripts at normal priority in a closed run folder, instead of asking you in the room.</p>
+    <p>2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only</p>
+    <p>OT8 · Alpha 1.8.0 · T3 developer · check.mjs running · 1 min</p>
+    <p>OT7 · Alpha 1.8.0 · T2 developer · gate.sh passed · 4 min 12 s · 18:04</p>
+    <p>OT6 · Alpha 1.7.2 · behaviour · gate.sh passed · 33 min 50 s · 04:58</p>
+  </div>
+  <figcaption>The section on a desktop with one QAQC run and two developer runs of the placeholder project Alpha.</figcaption>
+  </figure>
+  <ul>
+    <li>A developer run shows "T2 developer" where a QAQC run shows its aspect. A run item without <code>role</code> (old engine) draws as today.</li>
+    <li>Every text in the section, its Turn on dialog included, that says only QAQC runs owner tests now says QAQC and developers (the line above is the description). The Turn on dialog body reads exactly: "QAQC agents of a release in QAQC, and developers with a task in build, can then run test scripts at normal priority on a copy of the build or of the working tree, with no network beyond this machine's loopback and no access to your projects or orch data. To orch they stay agents." (decided M1132). Its title and buttons stay as 1.6.x.</li>
+    <li>States, click target (the release thread) and 390 px layout as 1.6.x P rows; the 44 px rule holds.</li>
+  </ul>
+  <p>Check: test/page-owner-test.test.mjs seeds runs with and without role at 1440 and 390 px.</p>
+
+  <h2>D12 Briefs</h2>
+  <table>
+    <tr><th>File</th><th>Must say</th></tr>
+    <tr><td>roles/developer.md, skills/developer.md, templates/memory/developer.md</td><td>When: a check that needs normal priority before <code>jo task done</code> (the whole <code>npm test</code> of a project whose owner-check cases skip at nice 11, or any owner-only script), while the task is open and the release in build. How: in the background with a log and <code>jo wait</code>, as QAQC does. It runs on the working tree when accepted, other tasks' files included. It is proof for the developer only; QAQC grades with its own runs. If refused with "Only a QAQC agent can run an owner test." orch has not loaded 1.8.0 yet: ask the owner in the room as before. Runner off: ask the owner.</td></tr>
+    <tr><td>roles/qaqc.md, skills/qaqc.md, templates/memory/qaqc.md</td><td>A developer's run is never QAQC proof: QAQC grades with its own runs on the build commit; it may read a developer's log as a lead.</td></tr>
+    <tr><td>lib/prompts.mjs (the developer job prompt)</td><td>One line naming <code>jo owner-test run</code> for normal-priority checks while the task is open.</td></tr>
+  </table>
+  <p>Check: grep each file for "jo owner-test run" and "never QAQC proof" (or the same meaning in one sentence); test/answer-rules.test.mjs gets one brief case for the developer line.</p>
+</main>
+</body>
+</html>
