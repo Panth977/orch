@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.7.2</p>
+  <p class="sub">Orch · CLI and API · as of 1.8.1</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
@@ -44,15 +44,16 @@
     <tr><td>QAQC verdict</td><td><code>jo qaqc verdict</code> (API <code>qaqc.verdict</code>): every finding in the failures file has a <code>kind</code>, one of 8; only <code>broken</code>, <code>data</code>, <code>security</code> block. Nine refusals G1a to G4b, exit 1 / 400, nothing stored. Each non-blocking finding of an accepted verdict becomes one <code>jo later</code> item.</td><td><code>checkFinding</code>, <code>fileLater</code>, <code>qaqc.verdict</code> in <code>lib/commands.mjs</code>; <code>KINDS</code>, <code>isReal</code> in <code>lib/flow.mjs</code></td></tr>
     <tr><td>Bug confirm</td><td><code>jo bug confirm --failures-file f.json</code> (API <code>bug.confirm</code>): the failures carry a kind; the owner's bug opens a patch whatever its kind, a lessons job only if real.</td><td><code>bug.confirm</code> in <code>lib/commands.mjs</code></td></tr>
     <tr><td><code>jo show</code></td><td>Second line: the QAQC mode (<code>QAQC: Normal · project default</code>, <code>QAQC: Full · touches logins, tokens · set by the product owner</code>, <code>QAQC: Full · before modes</code>); a Quick release adds <code>Test command: passed (try 1 of 3, exit 0, 2 min 10 s)</code>. A QAQC line per aspect: <code>behaviour pass 3 to later (L4-L6)</code>.</td><td><code>bin/jo.mjs</code></td></tr>
-    <tr><td>Owner tests</td><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code>: a QAQC agent of a release in qaqc runs one owner-only test script at normal priority in a confined run folder, waits, prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125 stopped). <code>jo owner-test list</code>, <code>jo owner-test log &lt;OTn&gt; [--tail N]</code>. Off until the owner turns <code>ownerTests</code> on. 16 refusals in a fixed order (below).</td><td><code>ownerTest.run|show|list|log</code> in <code>lib/commands.mjs</code>, the runner in <code>lib/ownertest.mjs</code>, <code>bin/jo.mjs</code></td></tr>
-    <tr><td><code>jo show</code> owner tests</td><td>One line when the release has runs: <code>Owner tests: OT3 passed, OT4 failed (exit 1), OT5 running</code>.</td><td><code>bin/jo.mjs</code></td></tr>
-    <tr><td>Home payload for the runner</td><td><code>ownerTestRunner: true</code>, <code>ownerTestRuns</code> (last 5 over every project), <code>orch.settings.ownerTests</code>, <code>markOff</code>.</td><td><code>lib/server.mjs</code>, <code>lib/home.mjs</code></td></tr>
+    <tr><td>Owner tests</td><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code>: a QAQC agent of a release in qaqc (on a copy of the build commit), or since 1.8.0 a developer whose own task is open on a release in build (on a copy of the working tree), runs one owner-only test script at normal priority in a confined run folder, waits, prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125 stopped). <code>jo owner-test list</code>, <code>jo owner-test log &lt;OTn&gt; [--tail N]</code> (QAQC, the developer who ran it, the owner). Off until the owner turns <code>ownerTests</code> on. Refusals 1 to 16 in a fixed order, with 5a, 5b, 6a and 16a for developers (below).</td><td><code>ownerTest.run|show|list|log</code> in <code>lib/commands.mjs</code>, the runner in <code>lib/ownertest.mjs</code>, <code>bin/jo.mjs</code></td></tr>
+    <tr><td><code>jo show</code> owner tests</td><td>One line when the release has runs: <code>Owner tests: OT7 passed (T2), OT8 running (T3)</code> (developer runs name the task; QAQC runs <code>OT3 passed, OT4 failed (exit 1), OT5 running</code>).</td><td><code>bin/jo.mjs</code></td></tr>
+    <tr><td>Home payload for the runner</td><td><code>ownerTestRunner: true</code>, <code>ownerTestRuns</code> (last 5 over every project; since 1.8.0 each with <code>role</code>, <code>task</code>, <code>source</code>), <code>orch.settings.ownerTests</code>, <code>markOff</code>.</td><td><code>lib/server.mjs</code>, <code>lib/home.mjs</code></td></tr>
     <tr><td>QAQC mode of a release</td><td><code>jo release mode [&lt;version&gt;] &lt;quick|normal|full&gt; --why "..." [--risk logins,tokens]</code> (API <code>release.mode { version, mode, why, risks }</code>): the release's product owner or the owner, until tasking starts. 12 refusals in a fixed order (below). Accepted: <code>1.8.0 QAQC: Full · touches logins, tokens</code>.</td><td><code>release.mode</code> in <code>lib/commands.mjs</code>, <code>modeOf</code> in <code>lib/flow.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td>A project's QAQC mode and test command</td><td><code>jo project update &lt;id&gt; --qaqc-mode &lt;quick|normal|full&gt; --test "&lt;cmd&gt;"</code> (home <code>project.update { id, settings: { qaqcMode, test } }</code>); <code>jo setup done --qaqc-mode --test</code> for the Setup Agent. <code>qaqcMode</code> only the owner (every agent key, R&amp;D and Setup Agent included, gets the owner text); <code>test</code> like <code>ship</code>. Project keys are 6.</td><td><code>project.update</code> in <code>lib/home.mjs</code>, <code>holdsMode</code> in <code>lib/commands.mjs</code>, <code>PROJECT_KEYS</code> in <code>lib/config.mjs</code></td></tr>
     <tr><td>Quick releases</td><td><code>jo task done T1 --paths a b --text "..."</code> (API <code>task.done</code>): the developer finishes a Quick release's one task; the lead runs the test command. <code>jo release retry &lt;version&gt;</code> (API <code>release.retry { version }</code>), the owner only: a stopped Quick release gets 3 more tries.</td><td><code>task.done</code>, <code>release.retry</code> in <code>lib/commands.mjs</code>, <code>runTests</code> in <code>lib/lead.mjs</code></td></tr>
     <tr><td>Status</td><td><code>jo status [--json] [--detail]</code>, everyone: the orch-wide status (<code>ORCH_HOME/status.md</code>, written by the engine), also when orch is down; <code>--detail</code> is the old project detail. Route <code>GET /api/status</code> (<code>?json=1</code>), root only.</td><td><code>lib/status.mjs</code>, <code>lib/engine.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td>1.7.x payload</td><td><code>qaqcModes: true</code> at the top of every <code>/api/state</code> (the capability flag), <code>needs</code> (the owner's needs list), release <code>qaqcMode</code>, <code>stopped</code>, <code>tests</code>, settings <code>qaqcMode</code>, <code>test</code>; the test log at <code>/p/&lt;id&gt;/api/test-log/&lt;v&gt;/&lt;n&gt;</code>. <code>testRun</code> is internal, not in the payload contract.</td><td><code>lib/server.mjs</code>, <code>lib/home.mjs</code></td></tr>
     <tr><td>jo's own refusals</td><td>With <code>--qaqc-mode</code> or <code>--test</code>, jo reads the scope's <code>/api/state</code> first and, without <code>qaqcModes: true</code> (an engine before 1.7.0 <code>lib/</code>), exits 1 with nothing sent (below).</td><td><code>needModes</code> in <code>bin/jo.mjs</code></td></tr>
+    <tr><td>Roadmap nudge</td><td>Since 1.8.0, when the product owner has called the roadmap done (<code>jo engine done</code>) and the roadmap later grows (<code>jo roadmap set</code> raises n or changes the note with releases still planned), the lead starts one product owner "what is next" job, once per change, when nothing is open. No command, no owner-facing line; <code>engine.log</code> <code>roadmap grew: asked the product owner what is next (n 10, 1 planned) (project &lt;id&gt;)</code>. <code>jo engine done</code> and every "what is next" job store the mark <code>state.roadmapAsked { n, note, at }</code>.</td><td><code>roadmapNudge</code>, <code>claim</code> in <code>lib/flow.mjs</code>; <code>engine.done</code> in <code>lib/commands.mjs</code>; <code>lib/lead.mjs</code>, <code>lib/prompts.mjs</code></td></tr>
     <tr><td>Answer rules deploy step</td><td><code>bin/answer-rules.mjs</code> appends R1-R5 to every Persona Memory once.</td><td><code>bin/answer-rules.mjs</code></td></tr>
   </table>
 
@@ -72,13 +73,16 @@
     <tr><td>1.7.0</td><td><code>jo release mode</code> / <code>release.mode</code> (with refusal 10b), <code>jo release retry</code> / <code>release.retry</code>, <code>jo task done T1 --paths</code> / <code>task.done</code>, <code>--qaqc-mode</code> and <code>--test</code> on <code>jo project create|update</code> and <code>jo setup done</code>, <code>jo qaqc plan</code> by mode, <code>jo ops plan</code> <code>restart</code>, the Quick refusals (Q9), <code>jo status</code> as the orch-wide status (<code>--json</code>, <code>--detail</code>), <code>GET /api/status</code>, the test-log route, <code>qaqcModes</code>, <code>needs</code> and the release fields in <code>/api/state</code>.</td></tr>
     <tr><td>1.7.1</td><td>K3: jo refuses <code>--qaqc-mode</code>/<code>--test</code> itself on an old engine; K4: <code>release.story</code> posts in the release thread only; K5: <code>project.import</code> with a folder <code>qaqcMode</code> needs the owner (the main orch and project agents get the owner text); the <code>restart</code> refusal ends in a full stop.</td></tr>
     <tr><td>1.7.2</td><td>R1: R&amp;D and Setup Agent keys get the owner text on all four <code>qaqcMode</code> writers (before: the R&amp;D guard text, or <code>unknown command project.create</code>); the folder <code>config.json</code> is read only if it is a regular file up to 1 MB.</td></tr>
+    <tr><td>1.8.0</td><td>Developers may run <code>jo owner-test run</code> during build (refusal 2 reworded; new 5a, 5b, 6a, 16a; another project's token gets refusal 2, not 401); <code>jo owner-test log</code> for the developer who ran it (new log text); <code>OT_SOURCE</code>; the developer forms of the started, stopped, thread, <code>jo show</code> and list lines; <code>role</code>, <code>task</code>, <code>source</code> on runs; the roadmap nudge and <code>state.roadmapAsked</code>; C6: a tokenless <code>project.update</code> with <code>qaqcMode</code> on <code>/p/&lt;id&gt;</code> with the mark off gets the mark-off text; docs only: C1 (refusal 10b in every list), C4 (<code>jo release story</code> in the thread only), C5, C7.</td></tr>
+    <tr><td>1.8.1</td><td>No command or route change. The run's <code>ps</code> prints like <code>/bin/ps</code>; a new <code>engine.log</code> line <code>owner test sweep: cannot list processes (&lt;why&gt;); &lt;N&gt; run(s) still tracked</code>; the start no longer waits on the owner-test sweep.</td></tr>
   </table>
-  <p class="note">The live engine runs 1.7.2 (restarted 04:21, after the build commit); the post-restart check (an R&amp;D key's
-  <code>project.import</code> gets the owner text) is the owner's to see. So every command on this page is live, the owner-test
-  runner, QAQC modes and the status file included. An engine before 1.7.0 <code>lib/</code> answers <code>jo release mode</code> and
-  <code>jo release retry</code> with <code>unknown command release.mode</code> / <code>release.retry</code> (400, nothing stored),
-  <code>jo status</code> prints the old output plus <code>Restart orch to get the status file.</code>, and jo refuses the QAQC flags itself
-  (below).</p>
+  <p class="note">The live engine runs the 1.8.1 working tree the owner started at 22:41 on 28 Dec, before the build commit
+  <code>c00eaed</code> (02:13 on 29 Dec): every command on this page is live, developer runs and the roadmap nudge included;
+  <code>jo status</code> lists <code>O1 restart due</code> until the owner's next start loads the build. An engine before 1.8.0 <code>lib/</code>
+  answers a developer's <code>jo owner-test run</code> with <code>Only a QAQC agent can run an owner test.</code>; one before 1.7.0
+  <code>lib/</code> answers <code>jo release mode</code> and <code>jo release retry</code> with <code>unknown command release.mode</code> /
+  <code>release.retry</code> (400, nothing stored), <code>jo status</code> prints the old output plus <code>Restart orch to get the status
+  file.</code>, and jo refuses the QAQC flags itself (below).</p>
 
   <h2>jo</h2>
   <p><code>bin/jo.mjs</code> (wrapper <code>bin/jo</code>) is the one command for the owner and every agent. Its header
@@ -90,7 +94,7 @@
     <tr><td>Every agent</td><td><code>show</code>, <code>todo</code>, <code>thread post</code>, <code>remark</code>, <code>ask</code>, <code>wait</code>, <code>room join|say|wait|leave</code>, <code>read</code>, <code>doc new|check</code>, <code>video</code>, <code>settings</code> (read), <code>owner-test list</code> (its own project), <code>status [--json] [--detail]</code> (also R&amp;D, Setup and Main agent sessions and the main orch)</td></tr>
     <tr><td>Product owner</td><td><code>roadmap set</code>, <code>release start|update</code>, <code>release mode</code> (its own release, until tasking), <code>engine done</code>, <code>later add</code></td></tr>
     <tr><td>Task manager</td><td><code>task add|update</code>, <code>qaqc plan</code> (the aspects of the mode), <code>ops plan</code> (with <code>restart</code>), <code>story facts</code>, <code>release story</code> (posts in the release thread)</td></tr>
-    <tr><td>Developer</td><td><code>task reject|remark</code>, <code>task done T1 --paths</code> (a Quick release), <code>ops done|fail</code></td></tr>
+    <tr><td>Developer</td><td><code>task reject|remark</code>, <code>task done T1 --paths</code> (a Quick release), <code>ops done|fail</code>, <code>owner-test run</code> (its own open task, release in build; a copy of the working tree), <code>owner-test log</code> (its own runs)</td></tr>
     <tr><td>QAQC</td><td><code>qaqc verdict</code>, <code>bug confirm</code> (each finding with a kind), <code>owner-test run</code> (its own release, in qaqc), <code>owner-test log</code></td></tr>
     <tr><td>Setup Agent</td><td><code>setup done [--from &lt;x.y.z&gt;] [--major N] [--qaqc-mode &lt;m&gt;] [--test "&lt;cmd&gt;"] --summary</code> (<code>--major</code> may be left out with <code>--from</code>; the two QAQC flags only while its setup is open)</td></tr>
     <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code>, <code>attach</code></td></tr>
@@ -359,15 +363,17 @@ $ jo setup done --major 1 --qaqc-mode normal --test "npm test" --summary "..."  
     <tr><td>Setup Agent after setup done, or of another project</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>Owner text / 401</td></tr>
     <tr><td>R&amp;D key</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>Owner text</td></tr>
     <tr><td>Main orch (<code>x-jo-actor: main</code>)</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>-</td></tr>
-    <tr><td>Project agent keys (product owner, task manager, developer, QAQC)</td><td>Owner text</td><td><code>unknown command project.create</code> (open, 1.7.2 L1)</td><td>Owner text</td><td>-</td></tr>
+    <tr><td>Project agent keys (product owner, task manager, developer, QAQC)</td><td>Owner text</td><td><code>unknown command project.create</code> (on <code>/p/&lt;id&gt;</code> and on the root URL, where the token routes to its project; nothing is made)</td><td>Owner text</td><td>-</td></tr>
     <tr><td>Tokenless process an agent started (mark on)</td><td>Owner text</td><td>Owner text</td><td>Owner text</td><td>Owner text</td></tr>
-    <tr><td>Tokenless, agent mark off (engine at nice 10 or more)</td><td>Mark-off text (on <code>/p/&lt;id&gt;</code>: the owner text, open 1.7.2 L2)</td><td>Mark-off text</td><td>Mark-off text</td><td>-</td></tr>
+    <tr><td>Tokenless, agent mark off (engine at nice 10 or more)</td><td>Mark-off text (on the root URL and, since 1.8.0, on <code>/p/&lt;id&gt;</code>)</td><td>Mark-off text</td><td>Mark-off text</td><td>-</td></tr>
   </table>
   <p>An R&amp;D or Setup Agent key is a known agent, so it gets the owner text with the mark off too. With no mode in the call, R&amp;D
   keys get the R&amp;D guard text as for every other command: <code>R&amp;D changes nothing in the release flow; its key keeps only its
   own task list (jo todo)</code>. On <code>project.import</code> the owner check runs only when the folder config holds a mode, before
-  <code>only the owner imports a project</code> and before the value checks. Known gap (1.7.2 L3): the owner's import of a folder whose
-  <code>config.json</code> is over 1 MB or not a regular file copies no setting at all, with no message.</p>
+  <code>only the owner imports a project</code> and before the value checks. When the folder's <code>config.json</code> cannot be read (not a
+  regular file, over 1 MB, not JSON), the owner's import still makes the project from the folder but copies no setting from that file: no
+  repo, ship, commit, knowledge, qaqcMode or test; they are set afterwards in project Settings. On <code>project.update</code> with the mark
+  on, a tokenless agent sender gets the owner text, and a token sender always does.</p>
 
   <h3 id="jo-refusals">jo's own refusals before an old engine</h3>
   <p>Only when <code>--qaqc-mode</code> or <code>--test</code> is given (also <code>--qaqc-mode=normal</code>), jo first GETs the scope's
@@ -403,9 +409,9 @@ $ jo release retry 1.8.0          # the owner, after a stop
   status; the old project detail moved to <code>jo status --detail</code>. Anyone may read it: the owner, the main orch, the Main
   agent, every project agent, R&amp;D and Setup sessions. Tests: <code>test/status-file.test.mjs</code>.</p>
   <pre><code>$ jo status
-orch 1.7.2 running · pid 4242 · up 2 h 10 min
+orch 1.8.1 running · pid 4242 · up 2 h 10 min
 Needs you: 1
-orch 1.7.2 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
+orch 1.8.1 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
 
 Alpha · running 1.8.0 build · 3 agents · Normal
   Last: 1.7.2 shipped 17:20
@@ -414,7 +420,7 @@ Alpha · running 1.8.0 build · 3 agents · Normal
 Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
   <table>
     <tr><th>Case</th><th>Prints</th><th>Exit</th></tr>
-    <tr><td>orch running</td><td><code>orch 1.7.2 running · pid 4242 · up 2 h 10 min</code>, then the status text</td><td>0</td></tr>
+    <tr><td>orch running</td><td><code>orch 1.8.1 running · pid 4242 · up 2 h 10 min</code>, then the status text</td><td>0</td></tr>
     <tr><td>Not running (no answer in 2 s), file there</td><td><code>orch is not running · status written 18:04 on 27 Dec (2 h 5 min ago)</code>, then <code>status.md</code></td><td>0</td></tr>
     <tr><td>Not running, no file</td><td><code>orch is not running and has written no status yet.</code></td><td>1</td></tr>
     <tr><td>An engine before 1.7.0 <code>lib/</code></td><td>The old output, then <code>Restart orch to get the status file.</code> (also for <code>--json</code>)</td><td>0</td></tr>
@@ -509,94 +515,137 @@ Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
   checks do not. A lessons job starts only for a real kind (a cosmetic owner bug: a patch, no lessons).</p>
 
   <h2 id="owner-test">Owner tests: jo owner-test</h2>
-  <p>A QAQC agent runs its owner-only test scripts (checks that need normal priority) itself, at the engine's own priority, in a
-  confined run folder, instead of asking the owner in the room. Off by default: the owner turns it on once in home Settings &gt;
-  Owner-test runner (<code>ownerTests on</code>). A project command (<code>/p/&lt;id&gt;/api/cmd</code>). Full reference:
-  <code>docs/cli.html</code> (<code>#owner-test</code>) and <code>docs/api.html</code>. Tests: <code>test/owner-test.test.mjs</code>,
-  <code>test/owner-test-confine.test.mjs</code> (macOS only), <code>test/page-owner-test.test.mjs</code>.</p>
-  <pre><code>$ jo owner-test run /tmp/A440/gate.sh --with /tmp/A440/cmp.sh --timeout 45
+  <p>A QAQC agent of a release in qaqc, and since 1.8.0 a developer whose own task is open on a release in build, runs its owner-only
+  test scripts (checks that need normal priority) itself, at the engine's own priority, in a confined run folder, instead of asking the
+  owner in the room. QAQC runs test a copy of the build commit; developer runs test a copy of the working tree and are proof for the
+  developer only (QAQC grades with its own runs, and may read a developer's log as a lead). Off by default: the owner turns it on once in
+  home Settings &gt; Owner-test runner (<code>ownerTests on</code>); off refuses developers too. A project command
+  (<code>/p/&lt;id&gt;/api/cmd</code>). Full reference: <code>docs/cli.html</code> (<code>#owner-test</code>), <code>docs/api.html</code>,
+  <code>docs/projects.html</code> (<code>#owner-tests</code>). Tests: <code>test/owner-test.test.mjs</code>,
+  <code>test/owner-test-developer.test.mjs</code>, <code>test/owner-test-confine.test.mjs</code> (macOS only),
+  <code>test/page-owner-test.test.mjs</code>.</p>
+  <pre><code>$ jo owner-test run /tmp/A440/gate.sh --with /tmp/A440/cmp.sh --timeout 45     # QAQC, release in qaqc
+OT4 started: d5c.sh on 1.7.0 build 84246b1, limit 30 min.
 ... (the last 200 log lines)
-OT3 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3
+OT4 passed: exit 0 in 4 s. Full log: jo owner-test log OT4
+$ jo owner-test run /tmp/A541/gate.sh                                       # developer of T2, release in build
+OT7 started: gate.sh on the working tree of 1.8.0 (T2, base fa6a77f), limit 30 min.
+... (the last 200 log lines)
+OT7 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT7
 $ echo $?
 0
-$ jo owner-test list               # newest first, up to 20
-OT3  1.6.0  behaviour  gate.sh  passed  exit 0  4 min 12 s  18:04
-$ jo owner-test log OT3 --tail 50   # the log so far while it runs</code></pre>
+$ jo owner-test list               # newest first, up to 20; third column: the task (developer) or the aspect (QAQC)
+OT7  1.8.0  T2  gate.sh  passed  exit 0  4 min 12 s  18:04
+OT4  1.7.0  behaviour  d5c.sh  passed  exit 0  4 s  04:58
+$ jo owner-test log OT7 --tail 50   # the log so far while it runs</code></pre>
   <table>
     <tr><th>Command</th><th>Who may</th><th>What</th></tr>
-    <tr><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code></td><td>QAQC agents of a release in qaqc (always the agent's own release; no <code>--release</code> flag)</td><td>Runs one script in the run's <code>build/</code>, waits for the end, prints the last 200 log lines and one result line, exits with the script's code. <code>.sh</code> runs with <code>/bin/sh</code>, <code>.mjs</code> and <code>.js</code> with the engine's node. <code>--timeout</code> 1 to 60 min, default 30 (<code>--timeout ''</code> = the default; <code>--timeout=45</code> works)</td></tr>
-    <tr><td><code>jo owner-test list</code></td><td>Every agent of the project, the main orch, the owner</td><td>Newest first, up to 20; none: <code>No owner-test runs yet.</code></td></tr>
-    <tr><td><code>jo owner-test log &lt;OTn&gt; [--tail N]</code></td><td>QAQC agents of the project and the owner only</td><td><code>log.txt</code> or its last N lines (N 1 to 100000); still running: the log so far</td></tr>
+    <tr><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code></td><td>QAQC agents of a release in qaqc; a developer whose own task is open (status doing and claimed by it) on a release in build, in every QAQC mode. Always the sender's own release (and for a developer its own task): no <code>--release</code> or <code>--task</code> flag</td><td>Runs one script in the run's <code>build/</code>, waits for the end, prints the last 200 log lines and one result line, exits with the script's code. <code>.sh</code> runs with <code>/bin/sh</code>, <code>.mjs</code> and <code>.js</code> with the engine's node. <code>--timeout</code> 1 to 60 min, default 30 (<code>--timeout ''</code> = the default; <code>--timeout=45</code> works)</td></tr>
+    <tr><td><code>jo owner-test list</code></td><td>Every agent of the project, the main orch, the owner</td><td>Newest first, up to 20; none: <code>No owner-test runs yet.</code> Running and queued lines show no elapsed time or clock (known gap F206, 1.8.0 L4)</td></tr>
+    <tr><td><code>jo owner-test log &lt;OTn&gt; [--tail N]</code></td><td>QAQC agents of the project (every run), the developer who ran it (its own runs only), the owner</td><td><code>log.txt</code> or its last N lines (N 1 to 100000); still running: the log so far</td></tr>
   </table>
-  <p>Ids are <code>OT1</code>, <code>OT2</code>, ... per project (<code>state.seq.ownerTest</code>), never reused. A QAQC agent runs it in
-  the background with a log and <code>jo wait</code> (<code>skills/qaqc.md</code> "Owner test"):
+  <p>Ids are <code>OT1</code>, <code>OT2</code>, ... per project (<code>state.seq.ownerTest</code>), never reused. An agent runs it in
+  the background with a log and <code>jo wait</code> (<code>skills/qaqc.md</code> "Owner test", <code>skills/developer.md</code> "Recipe: Owner test"):
   <code>(jo owner-test run /tmp/&lt;agent&gt;/gate.sh --with /tmp/&lt;agent&gt;/cmp.sh; echo "exit $?") &gt; /tmp/&lt;agent&gt;/ot.log 2&gt;&amp;1 &amp;</code>
   then <code>jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code>. If jo ends first the run goes on; read it with
-  <code>jo owner-test log</code>.</p>
+  <code>jo owner-test log</code>. A developer's build prompt (<code>lib/prompts.mjs</code>) says: "Need a check at normal priority (the
+  whole npm test, an owner-only script) while your task is open and the release in build? Run jo owner-test run &lt;script&gt; in the
+  background with a log and jo wait; it runs on a copy of the working tree. It is proof for you..."</p>
 
   <h3>Who may, by sender</h3>
   <table>
     <tr><th>Sender</th><th>run</th><th>list / show</th><th>log</th></tr>
-    <tr><td>QAQC agent of the project, release in qaqc</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-    <tr><td>QAQC agent token on the root URL</td><td>Yes: routed to its own project</td><td>-</td><td>-</td></tr>
-    <tr><td>QAQC agent of another project</td><td>Refusal 2</td><td>Refused</td><td><code>Only a QAQC agent or the owner can read an owner-test log.</code></td></tr>
-    <tr><td>The owner (page, own terminal, tokenless)</td><td>Refusal 2</td><td>Yes</td><td>Yes, only when the sender lookup says owner (a lookup not known in time is never the owner)</td></tr>
-    <tr><td>Developer, task manager, product owner</td><td>Refusal 2</td><td>Yes</td><td>Refused (the log text)</td></tr>
+    <tr><td>QAQC agent of the project, release in qaqc</td><td>Yes (a copy of the build commit)</td><td>Yes</td><td>Yes, every run</td></tr>
+    <tr><td>Developer of the project, its own task open, release in build (1.8.0)</td><td>Yes (a copy of the working tree)</td><td>Yes</td><td>Its own runs only</td></tr>
+    <tr><td>Developer, any other case (release not in build; task done, todo, failed, claimed by another or unclaimed; no task)</td><td>Refusal 5a or 5b</td><td>Yes</td><td>Its own runs only</td></tr>
+    <tr><td>QAQC or developer token on the root URL</td><td>Routed to its own project (the 1.0.1 rule)</td><td>-</td><td>-</td></tr>
+    <tr><td>Agent of another project</td><td>Refusal 2 (before 1.8.0: 401 <code>unknown agent token</code>)</td><td>Refused</td><td><code>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</code></td></tr>
+    <tr><td>The owner (page, own terminal, tokenless)</td><td>Refusal 2 (the owner runs from their own terminal)</td><td>Yes</td><td>Yes, only when the sender lookup says owner (a lookup not known in time is never the owner)</td></tr>
+    <tr><td>Task manager, product owner</td><td>Refusal 2</td><td>Yes</td><td>Refused (the log text)</td></tr>
     <tr><td>R&amp;D, Setup Agent</td><td>Refusal 2</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code></td><td>Refused (the log text)</td></tr>
     <tr><td>Main agent token on a project URL</td><td>Refusal 2</td><td>Not in the records</td><td>Refused (the log text)</td></tr>
     <tr><td>Main orch (<code>x-jo-actor: main</code>)</td><td>Refusal 2</td><td>Yes</td><td>Refused (the log text)</td></tr>
     <tr><td>Tokenless from an agent shell</td><td>Refusal 2</td><td>Yes</td><td>Refused</td></tr>
     <tr><td>Root URL with no project token (owner, main orch, home session)</td><td>Refusal 1</td><td>-</td><td>-</td></tr>
-    <tr><td>A process inside a run</td><td colspan="3">Cannot reach the engine (network wall): jo exit 1, curl rc 7; 0 bytes</td></tr>
+    <tr><td>A process inside a run</td><td colspan="3">Cannot reach the live engine (network wall): jo exit 1, curl rc 7; 0 bytes</td></tr>
     <tr><td>Unknown token</td><td>401</td><td>-</td><td>Refused</td></tr>
   </table>
   <p>To the live engine every process of a run is an agent, at any depth and after the run ends; only a test engine the run starts
-  treats it as the owner. Safety walls (network, files, hand-off, signals, process listings, terminals): <a href="agents-at-runtime.html">Agents at runtime</a>.</p>
+  treats it as the owner. A developer run has exactly QAQC's walls (macOS sandbox, loopback only, never the live ports or 4790/4791, writes
+  only in the run folder, no reads of the owner's home, of <code>ORCH_HOME</code> outside the run or of any project repository, its own
+  included; no hand-off, no signals out, <code>ps</code> lists only the run's processes, no token). Details:
+  <a href="agents-at-runtime.html">Agents at runtime</a>.</p>
 
   <h3>Refusals of run, in this order</h3>
-  <p>Exit 1 / API 400; nothing stored, no id used, no folder, no thread line. The version is the agent's release. Checks 9 to 15
-  read only the named files and run before any git call.</p>
+  <p>Exit 1 / API 400; nothing stored, no id used, no folder, no copy, no thread line. <code>1.8.0</code>, <code>T2</code> and
+  <code>OT7</code> stand for the sender's release, task and run. Checks 9 to 15 read only the named files and run before any git call;
+  16a is the only check that lists the working tree, runs last and copies nothing.</p>
   <table>
-    <tr><th>#</th><th>Case</th><th>Text</th></tr>
-    <tr><td>1</td><td>Root URL with no project token</td><td><code>jo owner-test is a project command.</code></td></tr>
-    <tr><td>2</td><td>Any sender not a QAQC agent</td><td><code>Only a QAQC agent can run an owner test.</code></td></tr>
-    <tr><td>3</td><td><code>ownerTests</code> off</td><td><code>The owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings &gt; Owner-test runner.</code></td></tr>
-    <tr><td>4</td><td>Release dropped</td><td><code>1.6.0 was dropped.</code></td></tr>
-    <tr><td>5</td><td>Release not in qaqc</td><td><code>1.6.0 is in build: owner tests run only while the release is in QAQC.</code></td></tr>
-    <tr><td>6</td><td>No build commit</td><td><code>1.6.0 has no build commit to test.</code></td></tr>
-    <tr><td>7</td><td>Engine at nice 10 or more (agent mark off)</td><td><code>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</code></td></tr>
-    <tr><td>8</td><td>The engine cannot confine a run</td><td><code>Owner tests cannot run here: orch cannot confine a run on this machine (needs macOS).</code></td></tr>
-    <tr><td>9</td><td>No script</td><td><code>jo owner-test run needs a script: jo owner-test run &lt;file&gt;</code></td></tr>
-    <tr><td>10</td><td>Script or <code>--with</code> file missing</td><td><code>No file &lt;path&gt;.</code></td></tr>
-    <tr><td>11</td><td>Script kind</td><td><code>An owner-test script ends in .sh, .mjs or .js.</code></td></tr>
-    <tr><td>12</td><td>Script over 1 MB</td><td><code>&lt;name&gt; is over 1 MB.</code></td></tr>
-    <tr><td>13</td><td>More than 10 <code>--with</code> / over 20 MB together / the same name twice (case-insensitive)</td><td><code>At most 10 --with files.</code> / <code>The --with files are over 20 MB together.</code> / <code>Two --with files are named &lt;name&gt;.</code></td></tr>
-    <tr><td>14</td><td>Outside the jo attach roots (repository, temp folder), a hard link, a link out, a file holding an orch token</td><td><code>&lt;path&gt; is outside your repository and the temp folder.</code> / <code>&lt;path&gt; is a hard link; copy it instead.</code> / <code>&lt;path&gt; holds an orch token; it is not copied.</code></td></tr>
-    <tr><td>15</td><td><code>--timeout</code> not whole 1 to 60</td><td><code>--timeout is whole minutes from 1 to 60.</code></td></tr>
-    <tr><td>16</td><td>10 already waiting orch-wide</td><td><code>10 owner-test runs are waiting; try again later.</code></td></tr>
+    <tr><th>#</th><th>Who</th><th>Case</th><th>Text</th></tr>
+    <tr><td>1</td><td>All</td><td>Root URL with no project token</td><td><code>jo owner-test is a project command.</code></td></tr>
+    <tr><td>2</td><td>All</td><td>Neither a QAQC agent nor a developer of the project (owner, task manager, product owner, R&amp;D, Main agent, Setup Agent, main orch, tokenless, another project's agent)</td><td><code>Only a QAQC agent or a developer with a task in build can run an owner test.</code> (an engine before 1.8.0 <code>lib/</code> answers <code>Only a QAQC agent can run an owner test.</code>: orch has not loaded 1.8.x; the briefs say to ask the owner in the room)</td></tr>
+    <tr><td>3</td><td>All</td><td><code>ownerTests</code> off</td><td><code>The owner-test runner is off. Ask the owner in the room, or ask them to turn it on in home Settings &gt; Owner-test runner.</code></td></tr>
+    <tr><td>4</td><td>All</td><td>Release dropped</td><td><code>1.8.0 was dropped.</code></td></tr>
+    <tr><td>5</td><td>QAQC</td><td>Release not in qaqc</td><td><code>1.8.0 is in build: owner tests run only while the release is in QAQC.</code></td></tr>
+    <tr><td>5a</td><td>Developer</td><td>Release not in build (tasking, qaqc, deploy, ...); before 5b</td><td><code>1.8.0 is in qaqc: a developer runs owner tests only while the release is in build.</code></td></tr>
+    <tr><td>5b</td><td>Developer</td><td>Its task not open (done, todo after a failed attempt, failed, claimed by another agent, doing but unclaimed) / no task (a deploy or lessons job)</td><td><code>T2 is done: a developer runs owner tests only while its task is in build.</code> / <code>You have no task in build: a developer runs owner tests only for its own task.</code></td></tr>
+    <tr><td>6</td><td>QAQC</td><td>No build commit</td><td><code>1.8.0 has no build commit to test.</code></td></tr>
+    <tr><td>6a</td><td>Developer</td><td>It already has a run queued or running (one per developer; QAQC has no such limit)</td><td><code>OT7 is still queued or running for T2: wait for it to end.</code></td></tr>
+    <tr><td>7</td><td>All</td><td>Engine at nice 10 or more (agent mark off)</td><td><code>Owner tests cannot run: orch runs at nice 11, not normal priority. Restart orch at normal priority.</code></td></tr>
+    <tr><td>8</td><td>All</td><td>The engine cannot confine a run</td><td><code>Owner tests cannot run here: orch cannot confine a run on this machine (needs macOS).</code></td></tr>
+    <tr><td>9</td><td>All</td><td>No script</td><td><code>jo owner-test run needs a script: jo owner-test run &lt;file&gt;</code></td></tr>
+    <tr><td>10</td><td>All</td><td>Script or <code>--with</code> file missing</td><td><code>No file &lt;path&gt;.</code></td></tr>
+    <tr><td>11</td><td>All</td><td>Script kind</td><td><code>An owner-test script ends in .sh, .mjs or .js.</code></td></tr>
+    <tr><td>12</td><td>All</td><td>Script over 1 MB</td><td><code>&lt;name&gt; is over 1 MB.</code></td></tr>
+    <tr><td>13</td><td>All</td><td>More than 10 <code>--with</code> / over 20 MB together / the same name twice (case-insensitive)</td><td><code>At most 10 --with files.</code> / <code>The --with files are over 20 MB together.</code> / <code>Two --with files are named &lt;name&gt;.</code></td></tr>
+    <tr><td>14</td><td>All</td><td>Outside the jo attach roots (repository, temp folder), a hard link, a link out, a file holding an orch token</td><td><code>&lt;path&gt; is outside your repository and the temp folder.</code> / <code>&lt;path&gt; is a hard link; copy it instead.</code> / <code>&lt;path&gt; holds an orch token; it is not copied.</code></td></tr>
+    <tr><td>15</td><td>All</td><td><code>--timeout</code> not whole 1 to 60</td><td><code>--timeout is whole minutes from 1 to 60.</code></td></tr>
+    <tr><td>16</td><td>All</td><td>10 already waiting orch-wide</td><td><code>10 owner-test runs are waiting; try again later.</code></td></tr>
+    <tr><td>16a</td><td>Developer</td><td>The working tree (ignored files left out) over 1 GB or 50,000 entries (exactly 50,000 is accepted)</td><td><code>The working tree is over 1 GB or 50,000 files (ignored files left out); an owner test copies at most that.</code></td></tr>
   </table>
   <table>
     <tr><th>Other refusal (exit 1 / 400)</th><th>Text</th></tr>
     <tr><td>Bad <code>--tail</code></td><td><code>--tail is a whole number from 1 to 100000.</code></td></tr>
     <tr><td>Unknown id</td><td><code>No owner-test run OT9.</code></td></tr>
     <tr><td>Log deleted</td><td><code>OT3's log was deleted on 03 Jan (kept 7 days).</code></td></tr>
-    <tr><td>Log, not a QAQC agent of the project or the owner</td><td><code>Only a QAQC agent or the owner can read an owner-test log.</code></td></tr>
+    <tr><td>Log, not a QAQC agent of the project, the developer who ran it or the owner (changed in 1.8.0)</td><td><code>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</code> (before: <code>Only a QAQC agent or the owner can read an owner-test log.</code>)</td></tr>
     <tr><td>List, not an agent of the project or the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code></td></tr>
+    <tr><td>Engine stopping</td><td><code>orch is stopping; run it again once it is back</code></td></tr>
     <tr><td>An engine before 1.6.0 <code>lib/</code></td><td><code>unknown command ownerTest.run</code> (seen as <code>error: unknown command ownerTest.list</code>)</td></tr>
   </table>
+
+  <h3>The copy of the working tree (developer runs)</h3>
+  <p>Made when the run is accepted, before it queues, so a queued run tests what the developer had when it asked. The working tree is
+  shared: other tasks' files are in the copy. A worker thread lists it with read-only <code>git ls-files</code> (no lock, no index
+  write) and copies each file once without following links; the tree, the index and <code>.git</code> stay byte-identical, and the engine
+  keeps answering (<code>/api/state</code> 31 to 48 ms during a 500 MB copy).</p>
+  <table>
+    <tr><th>In the working tree</th><th>In <code>build/</code></th></tr>
+    <tr><td>Tracked file, changed or not</td><td>Yes, the bytes on disk (mode kept)</td></tr>
+    <tr><td>Tracked file deleted</td><td>No</td></tr>
+    <tr><td>Untracked, not ignored</td><td>Yes</td></tr>
+    <tr><td>Ignored (<code>.gitignore</code>, <code>.git/info/exclude</code>, global excludes)</td><td>No</td></tr>
+    <tr><td><code>.git</code></td><td>No (<code>build/</code> is not a repository)</td></tr>
+    <tr><td>Symlink</td><td>Copied as a link, never followed</td></tr>
+    <tr><td>Submodule, untracked nested repository</td><td>An empty folder</td></tr>
+    <tr><td>A file holding an orch token</td><td>Left out; the log starts <code>[orch: left out &lt;path&gt;: it holds an orch token]</code></td></tr>
+    <tr><td>An unreadable file, a name clash (README and readme on a case-insensitive disk), a per-file error</td><td>Left out: <code>[orch: left out &lt;path&gt;: it cannot be read]</code></td></tr>
+  </table>
+  <p>A copy that fails ends the run as could not start (no exit code), its folder removed; jo prints
+  <code>OT7 could not start: the working tree could not be copied (&lt;why&gt;).</code> and exits 1.</p>
 
   <h3>Result lines and exit codes</h3>
   <p>jo prints the last 200 log lines, then one line by the run's state (R5). Durations read <code>N min S s</code> (under a minute
   <code>S s</code>).</p>
   <table>
     <tr><th>State</th><th>jo prints</th><th>Exit</th></tr>
-    <tr><td>queued (first line)</td><td><code>OT3 queued: 2 owner-test runs are running (OT1 Alpha, OT2 orch). It starts when one ends.</code></td><td>-</td></tr>
-    <tr><td>running (first line)</td><td><code>OT3 started: gate.sh on 1.6.0 build 6779dec, limit 30 min.</code></td><td>-</td></tr>
-    <tr><td>passed</td><td><code>OT3 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT3</code></td><td>0</td></tr>
-    <tr><td>failed</td><td><code>OT3 failed: exit 1 in 2 min 3 s. Full log: jo owner-test log OT3</code></td><td>The script's</td></tr>
-    <tr><td>timed-out</td><td><code>OT3 timed out after 30 min and was stopped. Full log: jo owner-test log OT3</code></td><td>124</td></tr>
-    <tr><td>stopped</td><td><code>OT3 stopped: 1.6.0 left QAQC.</code> / <code>OT3 stopped: orch stopped.</code></td><td>125</td></tr>
-    <tr><td>could not start</td><td><code>OT3 failed: it could not start. Full log: ...</code></td><td>1</td></tr>
+    <tr><td>queued (first line)</td><td><code>OT7 queued: 2 owner-test runs are running (OT5 Alpha, OT6 orch). It starts when one ends.</code></td><td>-</td></tr>
+    <tr><td>running (first line)</td><td>QAQC: <code>OT4 started: d5c.sh on 1.7.0 build 84246b1, limit 30 min.</code>; developer: <code>OT7 started: gate.sh on the working tree of 1.8.0 (T2, base fa6a77f), limit 30 min.</code></td><td>-</td></tr>
+    <tr><td>passed</td><td><code>OT7 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT7</code></td><td>0</td></tr>
+    <tr><td>failed</td><td><code>OT7 failed: exit 1 in 2 min 3 s. Full log: jo owner-test log OT7</code></td><td>The script's</td></tr>
+    <tr><td>timed-out</td><td><code>OT6 timed out after 1 min and was stopped. Full log: jo owner-test log OT6</code></td><td>124</td></tr>
+    <tr><td>stopped</td><td><code>OT3 stopped: 1.6.0 left QAQC.</code> / <code>OT7 stopped: 1.8.0 left build.</code> / <code>OT7 stopped: orch stopped.</code></td><td>125</td></tr>
+    <tr><td>could not start</td><td><code>OT3 failed: it could not start. Full log: ...</code>; a developer copy that failed: <code>OT7 could not start: the working tree could not be copied (&lt;why&gt;).</code></td><td>1</td></tr>
   </table>
   <p><b>When orch goes away.</b> <code>jo owner-test run</code> waits with its own requests: a failed request or a 5xx is retried
   every 1 s. The 15 s count starts when the first call that got no answer started; a call with no answer in 10 s counts as none,
@@ -604,22 +653,48 @@ $ jo owner-test log OT3 --tail 50   # the log so far while it runs</code></pre>
   (never before 15 s, within 16 s). An answer resets the count; an answer within 15 s prints the record's line (after a restart the
   stopped line), exit 125. The same while queued. It never prints "jo up"; other jo commands keep the not-answering text
   (<code>jo owner-test list</code> with orch gone: "not answering ... jo up", exit 1).</p>
+  <p><b>Stops.</b> The release leaving build (the build commit moves it to qaqc) or being dropped stops a developer's queued run (why
+  <code>1.8.0 left build</code>, no thread line) and its running run (every process ended within 10 s, a thread line). The task done or the
+  developer's session ending does not stop it; the build commit never waits for a developer run. <code>orch stop</code> ends every process of
+  a running run (TERM, KILL at 5 s, the engine waits 15 s for the sweep, then KILLs every known process); after a SIGKILL the next start sweeps
+  it in the background (since 1.8.1 it never holds orch's start).</p>
   <p><code>jo show &lt;v&gt;</code> adds one line when the release has runs:
-  <code>Owner tests: OT3 passed, OT4 failed (exit 1), OT5 running</code>. When a started run ends, orch posts one release thread
-  line (a lead line with <code>ownerTest: 'OT3'</code>):
-  <code>Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s.</code></p>
+  <code>Owner tests: OT7 passed (T2), OT8 running (T3)</code>; a failed developer run <code>OT9 failed (exit 1, T2)</code>; QAQC runs as
+  before (<code>OT3 passed, OT4 failed (exit 1), OT5 running</code>). When a started run ends, orch posts one release thread line (a lead
+  line with <code>ownerTest: 'OT7'</code>; no path, no log content):</p>
+  <table>
+    <tr><th>Run</th><th>Thread line</th></tr>
+    <tr><td>Developer</td><td><code>Owner test OT7 by developer A541 (T2): gate.sh on the working tree (base fa6a77f) passed, exit 0 in 4 min 12 s.</code> (or <code>failed, exit 1 in 2 min 3 s.</code> / <code>timed out after 30 min.</code> / <code>stopped (1.8.0 left build).</code>)</td></tr>
+    <tr><td>QAQC</td><td><code>Owner test OT4 by QAQC behaviour (A20): d5c.sh on build 84246b1 passed, exit 0 in 4 s.</code></td></tr>
+  </table>
   <table>
     <tr><th>Limit</th><th>Value</th></tr>
     <tr><td>Time</td><td>Default 30 min, <code>--timeout</code> 1 to 60, counted from start; over it TERM, KILL after 5 s, exit 124</td></tr>
-    <tr><td>Running / waiting</td><td>2 at a time, 10 waiting, orch-wide, first in first out</td></tr>
+    <tr><td>Running / waiting</td><td>2 at a time, 10 waiting, orch-wide (QAQC and developers share them), one first-in-first-out queue</td></tr>
+    <tr><td>Per developer</td><td>1 queued or running (refusal 6a)</td></tr>
     <tr><td>Files</td><td>Script 1 MB; up to 10 <code>--with</code> files, 20 MB together, into <code>input/</code></td></tr>
+    <tr><td>Copy of the working tree</td><td>1 GB and 50,000 files, ignored files left out (refusal 16a)</td></tr>
     <tr><td>Log</td><td>5 MB; the run goes on, the log ends <code>[orch: log cut at 5 MB; the run went on]</code></td></tr>
     <tr><td>Kept</td><td>7 days after the end; then the folder is deleted, the record kept</td></tr>
   </table>
-  <p>Run folder: <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code> (<code>build/</code> a git archive of the build commit,
-  <code>input/</code>, <code>home/ tmp/ orch-home/ state/</code>, <code>log.txt</code>, <code>result.json</code>). The script gets
-  <code>JO_PORT</code> and <code>JO_HTTPS_PORT</code> (two free loopback ports, never the live engine's), <code>OT_ID</code>,
-  <code>OT_BUILD</code>, <code>OT_INPUT</code>, <code>OT_PS</code>; no <code>JO_TOKEN</code> or <code>JO_URL</code>.</p>
+  <p>Run folder: <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code> (<code>build/</code>: a git archive of the build commit, or
+  for a developer the copy of the working tree; <code>input/</code>, <code>home/ tmp/ orch-home/ state/</code>, <code>log.txt</code>,
+  <code>result.json</code>), and beside it <code>.&lt;OTn&gt;.pids</code> while it runs. The script gets <code>JO_PORT</code> and
+  <code>JO_HTTPS_PORT</code> (two free loopback ports, never the live engine's), <code>OT_ID</code>, <code>OT_BUILD</code> (the build commit;
+  for a developer the short HEAD at copy time, <code>none</code> in a repository with no commit), <code>OT_SOURCE</code> (<code>build</code> or
+  <code>working-tree</code>, 1.8.0), <code>OT_INPUT</code>, <code>OT_PS</code> (the run's own <code>ps</code>, which since 1.8.1 prints each
+  column as <code>/bin/ps</code> does); no <code>JO_TOKEN</code> or <code>JO_URL</code>.</p>
+  <table>
+    <tr><th><code>engine.log</code> line</th><th>When</th></tr>
+    <tr><td><code>owner test &lt;project&gt; OTn queued by ...</code> (a developer's says <code>on the working tree of 1.8.0 (T2, base fa6a77f)</code>)</td><td>A run is accepted, and when it starts</td></tr>
+    <tr><td><code>owner test &lt;project&gt; OTn copied the working tree: &lt;N&gt; entries, &lt;M&gt; left out</code></td><td>A developer copy is done</td></tr>
+    <tr><td><code>owner test &lt;project&gt; OTn could not start at copy: &lt;why&gt;</code></td><td>The copy failed</td></tr>
+    <tr><td><code>owner test &lt;project&gt; OTn: stopped while queued: &lt;v&gt; left build</code></td><td>The release left build</td></tr>
+    <tr><td><code>owner test &lt;project&gt; OTn: ended &lt;N&gt; processes left from the last engine</code></td><td>The start's sweep, once per run</td></tr>
+    <tr><td><code>owner test &lt;project&gt; OTn: the start's sweep ran out of time (60 s)</code></td><td>The sweep hit its cap (not yet in <code>docs/cli.html</code>, 1.8.0 L1)</td></tr>
+    <tr><td><code>owner tests at exit: the sweep was not over in 15 s; every known process killed</code></td><td><code>orch stop</code></td></tr>
+    <tr><td><code>owner test sweep: cannot list processes (&lt;why&gt;); &lt;N&gt; run(s) still tracked</code></td><td>1.8.1: once per start, when the first look cannot run <code>ps</code> (e.g. <code>Operation not permitted</code>)</td></tr>
+  </table>
 
   <h2>R&amp;D messages to a Lead room</h2>
   <p>A project's R&amp;D thread can write to any project's Lead room (its own included) with <code>jo lead-message</code>
@@ -812,12 +887,12 @@ $ echo $?
     <tr><td><code>releaseDrop</code></td><td><code>true</code> (top level, beside <code>setupOpen</code>) on a 1.4.0 <code>lib/</code>; absent on an older engine, where the page draws no Drop control and keeps Major fixed once a release exists</td></tr>
     <tr><td>release <code>stage</code>, <code>dropped</code></td><td><code>stage: 'dropped'</code> and <code>dropped: { at: ISO, why, stage: '&lt;stage it was in&gt;' }</code> on a dropped release</td></tr>
     <tr><td><code>ownerTestRunner</code> (home)</td><td><code>true</code> on a 1.6.0 or later <code>lib/</code>; absent on an older engine, where home Settings &gt; Owner-test runner shows <code>Restart orch to use the owner-test runner.</code> and a disabled switch</td></tr>
-    <tr><td><code>ownerTestRuns</code> (home)</td><td>The last 5 runs over every project, newest first: <code>{ id, project, projectName, release, aspect, script, state, exit, queuedAt, startedAt, endedAt, timeoutMin }</code> (<code>project</code> is the project id). The page reads <code>id</code>, <code>project</code>, <code>projectName</code>, <code>release</code>, <code>script</code>, <code>state</code>, <code>exit</code>, <code>queuedAt</code>, <code>startedAt</code>, <code>endedAt</code> (it also accepts <code>project</code> as <code>{ id, name }</code>); <code>aspect</code> and <code>timeoutMin</code> are sent and not read. No field: the runs list is not drawn</td></tr>
+    <tr><td><code>ownerTestRuns</code> (home)</td><td>The last 5 runs over every project, newest first: <code>{ id, project, projectName, release, role, task, source, aspect, script, state, exit, queuedAt, startedAt, endedAt, timeoutMin }</code> (<code>project</code> is the project id; since 1.8.0 <code>role</code> <code>qaqc</code> | <code>developer</code>, <code>task</code> <code>T2</code> or null, <code>source</code> <code>build</code> | <code>working-tree</code>, <code>aspect</code> null for a developer). Home Settings &gt; Owner-test runner shows the who-part <code>T2 developer</code> or the aspect. The page reads <code>id</code>, <code>project</code>, <code>projectName</code>, <code>release</code>, <code>script</code>, <code>state</code>, <code>exit</code>, <code>queuedAt</code>, <code>startedAt</code>, <code>endedAt</code> (it also accepts <code>project</code> as <code>{ id, name }</code>); <code>aspect</code> and <code>timeoutMin</code> are sent and not read. No field: the runs list is not drawn</td></tr>
     <tr><td><code>orch.settings.ownerTests</code></td><td><code>'on'</code> or <code>'off'</code> (default); the switch's stored value. With <code>markOff: true</code> the switch is disabled with <code>Restart orch at normal priority to use the owner-test runner.</code></td></tr>
     <tr><td><code>qaqcModes</code></td><td><code>true</code> at the top level of every <code>/api/state</code> (home and project) on a 1.7.0 or later <code>lib/</code>: the capability flag jo and the page check; absent on an older engine</td></tr>
     <tr><td>release <code>qaqcMode</code>, <code>stopped</code>, <code>tests</code></td><td><code>qaqcMode: { mode, why, risks, by: 'product-owner'|'owner'|'default'|'parent', at }</code> (absent on old releases); <code>stopped: { at, why, tries }</code> on a stopped Quick release; <code>tests: [{ n, exit, ms, at, log }]</code>, the test runs (<code>log</code> = <code>tests/&lt;v&gt;/run-&lt;n&gt;.log</code>)</td></tr>
     <tr><td><code>settings.qaqcMode</code>, <code>settings.test</code>; home <code>projects[].qaqcMode</code></td><td>The project default (absent = normal) and the test command</td></tr>
-    <tr><td>Internal, not in the payload contract</td><td><code>testRun { status: due|running, n, pid, started_at }</code>, <code>testMax</code> (3, plus 3 per retry), <code>state.rung</code> (the bell's clock), <code>state.ownerTests[].sweptAt</code></td></tr>
+    <tr><td>Internal, not in the payload contract</td><td><code>testRun { status: due|running, n, pid, started_at }</code>, <code>testMax</code> (3, plus 3 per retry), <code>state.rung</code> (the bell's clock), <code>state.ownerTests[].sweptAt</code>; <code>state.ownerTests[]</code> <code>role</code>, <code>task</code>, <code>source</code> (records before 1.8.0 read <code>qaqc</code>, null, <code>build</code>; nothing migrates); <code>state.roadmapAsked { n, note, at }</code> (1.8.0)</td></tr>
     <tr><td><code>cids</code></td><td>The client ids already applied; the page ties an outbox row to its stored message by the send's id, never by the words</td></tr>
     <tr><td>chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code>: the lead took the owner's feature or bug (in place of a "noted" text)</td></tr>
     <tr><td>chat item <code>to</code>, <code>toRole</code></td><td>The agent id and its persona a message went to</td></tr>
@@ -892,12 +967,12 @@ $ echo $?
     <tr><td><code>settings.show</code></td><td>The owner, the main orch, the Main agent, every project agent and every R&amp;D session, on the root <code>/api/cmd</code> and on <code>/p/&lt;id&gt;/api/cmd</code> (a project agent's call is answered by its project with the same check, wrapped in <code>lib/engine.mjs</code>)</td><td>The lead: <code>only the owner or an agent reads the orch-wide settings</code></td></tr>
     <tr><td><code>settings.set</code> (all 19 keys, <code>commitAuthor</code> included)</td><td>The owner only</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
     <tr><td><code>settings.set ownerTests</code> (<code>on</code> | <code>off</code>)</td><td>The owner only, on the page or from their own terminal (the owner rule), on both URLs</td><td><code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>; agent mark off: <code>Restart orch at normal priority to turn the owner-test runner on or off.</code>; bad value: <code>ownerTests is on or off.</code></td></tr>
-    <tr><td><code>ownerTest.run</code> (<code>script</code>, <code>with: [paths]</code>, <code>timeoutMin</code>) &rarr; <code>{ id, state }</code> (queued or running; jo then polls <code>ownerTest.show</code>)</td><td>A QAQC agent of a release in qaqc, on <code>/p/&lt;id&gt;/api/cmd</code></td><td>One of the 16 refusals above, in order</td></tr>
+    <tr><td><code>ownerTest.run</code> (<code>script</code>, <code>with: [paths]</code>, <code>timeoutMin</code>) &rarr; <code>{ id, state }</code> (queued or running; jo then polls <code>ownerTest.show</code>)</td><td>A QAQC agent of a release in qaqc; a developer whose own task is open on a release in build (1.8.0); on <code>/p/&lt;id&gt;/api/cmd</code> (a token on the root URL routes to its project)</td><td>One of the refusals above, in order (1 to 16 with 5a, 5b, 6a, 16a); anyone else: <code>Only a QAQC agent or a developer with a task in build can run an owner test.</code></td></tr>
     <tr><td><code>ownerTest.show</code> (<code>id</code>) &rarr; the record plus <code>text</code> (the result line), <code>running</code> <code>[{ id, project, projectName }]</code>, <code>exitCode</code></td><td>Every agent of the project, the main orch, the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code>; <code>No owner-test run OT9.</code></td></tr>
     <tr><td><code>ownerTest.list</code> &rarr; <code>{ runs, lines }</code>, newest first, up to 20</td><td>Every agent of the project, the main orch, the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code></td></tr>
-    <tr><td><code>ownerTest.log</code> (<code>id</code>, <code>tail</code>) &rarr; <code>{ id, state, text }</code></td><td>QAQC agents of the project, the owner</td><td><code>Only a QAQC agent or the owner can read an owner-test log.</code>; the tail, unknown id and deleted log texts above</td></tr>
+    <tr><td><code>ownerTest.log</code> (<code>id</code>, <code>tail</code>) &rarr; <code>{ id, state, text }</code></td><td>QAQC agents of the project, the developer who ran it (its own runs), the owner</td><td><code>Only a QAQC agent, the developer who ran it or the owner can read an owner-test log.</code>; the tail, unknown id and deleted log texts above</td></tr>
     <tr><td><code>project.update</code> settings</td><td>Owner, main, Main agent; only major, commit, ship, knowledge, qaqcMode, test</td><td><code>&lt;key&gt; is an orch-wide setting: set it in orch Settings (jo settings set &lt;key&gt; &lt;value&gt;)</code>; others: <code>error: only the owner or the Main agent changes projects</code></td></tr>
-    <tr><td><code>project.update</code> / <code>project.create</code> <code>qaqcMode</code></td><td>The owner only, on the page or from their own terminal</td><td><code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code>; mark off: <code>Restart orch at normal priority to change a QAQC mode.</code> (table above)</td></tr>
+    <tr><td><code>project.update</code> / <code>project.create</code> <code>qaqcMode</code></td><td>The owner only, on the page or from their own terminal</td><td><code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code>; a tokenless sender with the mark off, on the root URL and on <code>/p/&lt;id&gt;</code>: <code>Restart orch at normal priority to change a QAQC mode.</code>; a project agent's <code>project.create</code>: <code>unknown command project.create</code> (table above)</td></tr>
     <tr><td><code>project.update</code> major, once the project has a release</td><td>The owner only, on the page or from their own terminal, on the home <code>/api/cmd</code></td><td><code>Only the owner can set a new major, on the page or from their own terminal.</code> (also on <code>/p/&lt;id&gt;/api/cmd</code>); then refusals 2 to 4 above</td></tr>
     <tr><td><code>release.drop</code> (<code>version</code>, <code>why</code>, <code>cid</code>)</td><td>The owner only, on the page or from their own terminal, on <code>/p/&lt;id&gt;/api/cmd</code></td><td><code>Only the owner can drop a release, on the page or from their own terminal.</code>; the owner at home: <code>release.drop is a project command: /p/&lt;id&gt;/api/cmd</code></td></tr>
     <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused; <code>chat.send</code> with an unknown <code>to</code>: <code>No such agent: A99</code></td></tr>

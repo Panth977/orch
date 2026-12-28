@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.8.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.8.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>c00eaedca</code> · checked 2026-12-29 on <code>git archive c00eaedca</code>, the live owner-test runner (its lib/ownertest.mjs is the build's) and scratch engines on free ports 50000+ · agent session nice 11 · QAQC A567</p>
+
+  <iframe class="video" title="Video: 1.8.1 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: R2 pass, R4 pass with one tidiness finding, privacy 0 real hits">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.8.1 security: pass (0 real findings, 1 tidiness)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">R2 run's ps</text><text x="34" y="104" fill="#b8f2c4" font-size="12">0 spaced lines</text><text x="34" y="122" fill="#b8f2c4" font-size="12">0 outside env, 8 forms</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#3a311d"/><text x="239" y="80" fill="#f2e9dc" font-size="15">R4 cannot tell</text><text x="239" y="104" fill="#f2dcb8" font-size="12">nothing signalled</text><text x="239" y="122" fill="#f2dcb8" font-size="12">F1 tidiness</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">PRIV</text><text x="444" y="104" fill="#b8f2c4" font-size="12">20 files, 4 packs</text><text x="444" y="122" fill="#b8f2c4" font-size="12">106 voice clips, 0 hits</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0</td><td>1 (tidiness, minor)</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>R2a command= layout inside a run (OT20, live runner, nice 0)</td><td>no line starts with a space; the script at column 1</td><td>spaced=0, script_col1=1</td><td>yes</td><td>-</td></tr>
+    <tr><td>R2b pid=,command= and pid=,ppid=,pgid=,nice=,lstart=,command= against /bin/ps outside</td><td>same layout</td><td>pid, ppid, pgid width 5, NI width 2, 5 spaces after lstart, identical header line in both</td><td>yes</td><td>-</td></tr>
+    <tr><td>R2c listing: a planted outside node process with a fake JO_TOKEN (shown by /bin/ps -E outside: 1 line)</td><td>never in the run's ps, no outside environment</td><td>8 forms (-A, -A -E, -A -E -ww -o pid=,command=, -axww, -axE, aux, -A -o pid=,lstart=,command=, -A -E -o command=): tag 0, fake token 0, JO_TOKEN= 0; ps -E -p &lt;outside pid&gt;: 0 lines; /bin/ps itself: rc 126 Operation not permitted</td><td>yes</td><td>-</td></tr>
+    <tr><td>R2d owner-test-confine E3, G1, G2 (with the new R2 assertions), run and developer runs</td><td>pass</td><td>4 of 4 on the build (markOff forced false copy, engine at nice 11)</td><td>yes</td><td>-</td></tr>
+    <tr><td>R2e the check is real: same file with the 1.8.0 PS_HEAD (one space) put back</td><td>fails</td><td>G1 2 of 2 fail: "R2: no command= line starts with a space ... (3 0)"</td><td>yes</td><td>-</td></tr>
+    <tr><td>R4a build test R4 (/bin/ps denied by sandbox-exec)</td><td>pass</td><td>1 of 1: answered and retention within 2 s, the log line once word for word, left process not signalled, no sweptAt, pids file kept</td><td>yes</td><td>-</td></tr>
+    <tr><td>R4b own probe qa-r4 (look('/bin/ps') answers "cannot" in a copy; origin lookup real): a kept pid of a run left running</td><td>never signalled; run not marked swept; kept pid an agent while cannot tell</td><td>alive, rec running then stopped with no sweptAt, pids file kept; after the sweep its tokenless qaqcMode change is refused "tokenless sender is agent"; during the first 60 s it was accepted as owner (F1)</td><td>partly</td><td>tidiness</td></tr>
+    <tr><td>R4c control: the same seed with a look that runs</td><td>the left process ended, swept</td><td>"ended 1 processes left from the last engine", sweptAt set, pids file gone</td><td>yes</td><td>-</td></tr>
+    <tr><td>R4d JO_TESTS_PS tests only</td><td>live engine keeps /bin/ps by full path</td><td>lib/lead.mjs:153 absolute path else /bin/ps, unchanged; not in the launch file's environment keys (PATH, HOME only), 0 in the live engine's environment; start sweep uses '/bin/ps' literal (lib/ownertest.mjs:1388), mark holders /usr/sbin/lsof by full path with a fixed PATH</td><td>yes</td><td>-</td></tr>
+    <tr><td>R3 mark file (security side)</td><td>no file another process can plant or follow</td><td>run-&lt;n&gt;.mark opened O_CREAT|O_EXCL|O_NOFOLLOW, mode 600, in the project's state folder; only the test child gets it at fd 3</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV changed files</td><td>0 new real names, logins, home paths, hosts, addresses, emails</td><td>20 files from git show c00eaedca, 11,739 added lines, 59-entry names list without word bounds: 0 real hits; matches only the standing not-a-hit list (player libBase/About link, the PRIV row quoting it), loopback and placeholder emails</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV packs</td><td>0 hits</td><td>4 packs (1.8.1 index, 1.8.0 what-happened, 1.8.0 qaqc behaviour and security): 8 sources, 4 caption files, 0 pictures, 106 clips through whisper-cli (1,121 words): 0 hits</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV unpushed history</td><td>0 hits</td><td>origin/main..c00eaedca: 2 commits, author and committer orch &lt;orch@noreply.invalid&gt;, messages clean</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>F1 tidiness (minor): a later record's kept pids are not agents until the sweep reaches it</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td>lib/ownertest.mjs:1390 (kept pids put in lingering only inside leftovers() of that record) and :1355 (records swept one after another); comment at :1327 says "the runs stay tracked (their kept pids are agents to the owner check ...)"</td></tr>
+    <tr><td>Proof</td><td>qa-r4 probe, seed OT1 (ended, never swept) and OT2 (running, pids file with a live node process): engine.log "cannot list processes (Operation not permitted); 2 run(s) still tracked" at 20:52:45.482, then "project.update qaqcMode full by owner (project proja)" at 20:52:50.500 from OT2's kept pid; after both sweeps ran out (20:54:45) the same process got "refused: tokenless sender is agent"</td></tr>
+    <tr><td>Expected</td><td>while a look cannot tell, every kept pid of every record in the sweep is an agent</td></tr>
+    <tr><td>Actual</td><td>only the record being swept: later ones wait up to 60 s per earlier record</td></tr>
+    <tr><td>Why not real</td><td>Only an engine where /bin/ps cannot start reaches this (a test engine inside an owner-test run, where the run is that engine's owner anyway by design, S5). A run's processes cannot open a connection to the live engine's ports (wall 1, confinement profile), so a left run process can never send to the live engine; the 1.8.0 engine also answered during the sweep.</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <table>
+    <tr><th>Probe</th><th>What it does</th></tr>
+    <tr><td>OT20, OT21 (live runner)</td><td>probe.sh prints counts only: run's ps forms, layout with spaces shown as _, a planted outside node process with a fake token; p2.sh the raw shape of 7 -o forms</td></tr>
+    <tr><td>inst copy</td><td>git archive c00eaedca with lib/runner.mjs markOff() forced false, so confine tests run at nice 11; qa-r4 adds one line so look('/bin/ps') answers "cannot" while the sender lookup stays real</td></tr>
+    <tr><td>PRIV</td><td>names list rebuilt from the machine and project list, decode of each pack, whisper-cli on every clip, git log of the unpushed commits</td></tr>
+  </table>
+  <p>Note: a few run ps calls answered "the process table did not answer" under load (OT21); that is behaviour's (M1201), no listing beyond the run's processes in any form.</p>
+</main>
+</body>
+</html>

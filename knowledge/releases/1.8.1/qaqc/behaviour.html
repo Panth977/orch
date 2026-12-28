@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.8.1 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.8.1 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>c00eaedca</code> · checked 2026-12-29 on a clean <code>git archive</code> of the build · owner tests OT18, OT19, OT22 to OT28 at nice 0 on the live runner · load 10 to 240</p>
+
+  <iframe class="video" title="Video: 1.8.1 QAQC behaviour" src="assets/behaviour.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Behaviour result: pass, 0 real failures, 3 findings to later">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.8.1 behaviour: pass (0 real failures)</text>
+    <rect x="20" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="32" y="80" fill="#f2e9dc" font-size="15">R1, R3, R4</text><text x="32" y="106" fill="#b8f2c4" font-size="12">pass, mutations fail</text>
+    <rect x="175" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="187" y="80" fill="#f2e9dc" font-size="15">T1 gate</text><text x="187" y="106" fill="#b8f2c4" font-size="12">OT22 3/3, alone 3/3</text>
+    <rect x="330" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="342" y="80" fill="#f2e9dc" font-size="15">V1, DOC, O1</text><text x="342" y="106" fill="#b8f2c4" font-size="12">all pass</text>
+    <rect x="485" y="52" width="140" height="80" rx="10" fill="#3a331d"/><text x="497" y="80" fill="#f2e9dc" font-size="15">To later</text><text x="497" y="106" fill="#f2e2b8" font-size="12">1 docs, 2 tidiness</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th><th>Checks</th></tr>
+    <tr><td>behaviour</td><td class="pass">pass</td><td>0</td><td>3 (F1 docs, F2 tidiness, F3 tidiness)</td><td>9 rows; 9 owner-test runs (28 whole-suite or file runs); 1 padded-ps probe; 33 ps readers audited</td></tr>
+  </table>
+  <p>F203 and F204 are fixed. Inside the runner, quick-release (K1, K2, Q1-Q9, R1, R3) and owner-test (R2, R4) pass alone 3 of 3. The whole suite passes 3 of 3 in OT22. The only failures are the known 1 s sender-lookup flake and K2/R3 at load 166 to 240. Both pass when rerun under the gate's conditions.</p>
+
+  <h2>Every check</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Result</th><th>Kind</th></tr>
+    <tr><td>R1</td><td>Grep audit of every ps reader in lib/ and test/ of the archive; each parse fed a line with 4 leading spaces and one with none</td><td>every reader takes the command after leading spaces; none depends on a width</td><td>33 readers (5 in lib/, 28 in test/), all give the same result both ways. psFilter's PS_HEAD keys on /bin/ps's own lstart width by design (R2), and owner-test R2 checks that against the real /bin/ps</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>R1</td><td>quick-release on the build with every ps line padded with 4 spaces (as the 1.7.2 runner prints), OT_PS and PATH pointed at the padded ps; control: 1.8.0 lib and tests</td><td>build passes; control fails</td><td>build 11 of 11; 1.8.0 K2 not ok (7 of 8)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>R2</td><td>Inside the live 1.8.1 runner: ps -A -o command= and pid=,command= (OT19)</td><td>no leading spaces, command at column 1</td><td>0 lines start with a space; '/bin/sh .../gate.sh' at column 1; 'pid /bin/sh ...' (graded by security)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>R3</td><td>K2 and R3 inside the runner: 0 left 10 s after the end, setsid included</td><td>pass every run</td><td>OT19 alone 3/3 + whole 3/3; OT22 whole 3/3; OT24 whole 3/3; OT25 3/3; OT28 5/5. Not ok only at load 166-240 (OT26 run 1, OT27 whole 1): F2</td><td class="pass">pass</td><td>F2 tidiness</td></tr>
+    <tr><td>R3</td><td>Mutation OT18: parent lib/lead.mjs in the build</td><td>K2 fails</td><td>run 1: K1 timed out, K2 expected '1' actual '2'; run 2 passed</td><td class="pass">pass (the test catches it)</td><td></td></tr>
+    <tr><td>R4</td><td>owner-test R4 inside the runner (/bin/ps denied): answer and retention within 2 s of listening, run tracked, log line word for word once, nothing signalled</td><td>pass 3 of 3</td><td>OT19 alone 3/3; every OT22/OT24 whole run; owner-test R2 'R8 at start' passes within its 2 s limit</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>R4</td><td>Mutation OT18: parent lib/ownertest.mjs in the build</td><td>R4 and R2 fail</td><td>R4 'retention ran: the 8-day-old folder is deleted' fails; R2 'timed out: R8 at start'</td><td class="pass">pass (the test catches it)</td><td></td></tr>
+    <tr><td>T1</td><td>Whole npm test, 3 runs, nice 0, live runner, archive of c00eaed (OT22)</td><td>every case passes but the Out flaky list</td><td>744 tests: 722 pass, 0 fail, 22 skip with their reasons, 3 of 3; 0 processes left</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1</td><td>quick-release alone x3 and owner-test alone x3 (OT19)</td><td>every case</td><td>11/11 x3 (K1, K2, Q1-Q9, R1, R3); 17 pass 5 skip x3 (R2, R4 pass)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1</td><td>Whole-suite failures in OT19 (runs 1-2), OT24, OT27: each file alone 3x (OT23, OT19, OT28)</td><td>pass alone, or the Out list</td><td>owner-test-developer 9/9 +1 skip x3, qaqc-grading 17/17 x3, settings-routing 2/2 x3; the failing steps are owner calls refused by the 1 s lookup (Out list) or K2/R3 at load 166+</td><td class="pass">pass</td><td>F2, F3 tidiness</td></tr>
+    <tr><td>V1</td><td>package.json and the files in the build commit</td><td>1.8.1, the only place; the 1.8.1 document, 1.8.0 qaqc/, what-happened pages, 3 nav edits</td><td>"version": "1.8.1" only in package.json; all 6 named paths in the commit; qaqc/ tree equals the commit (5 files); 3 nav edits (index, developer-runs, roadmap-nudge)</td><td class="pass">pass</td><td>F1 docs</td></tr>
+    <tr><td>DOC</td><td>docs/cli.html #owner-test and docs/config.html #env</td><td>R4 line word for word, no-hold rule, run's ps like /bin/ps; env only if new</td><td>the line and its example present; "never holds orch's start"; "each column laid out as /bin/ps lays it out"; no new JO_ variable (diff of process.env reads), JO_TESTS_PS meaning unchanged</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>W1</td><td>What the live engine runs</td><td>1.7.2 until the restart</td><td>jo status reads 'orch 1.8.1 running'. The owner had already loaded the 1.8.1 tree for the developer's proof runs (M1195), so the gate ran on a 1.8.1 runner. R1 was graded with the padded-ps probe that stands in for the 1.7.2 runner</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>O1</td><td>Plan text against the document's O1 block</td><td>word for word</td><td>identical after joining lines</td><td class="pass">pass</td><td></td></tr>
+  </table>
+
+  <h2>The gate runs</h2>
+  <table>
+    <tr><th>Run</th><th>What</th><th>Load</th><th>Measured</th></tr>
+    <tr><td>OT18</td><td>mutations (parent ownertest.mjs, parent lead.mjs)</td><td>15-20</td><td>R4 and R2 fail; K1 and K2 fail 1 of 2</td></tr>
+    <tr><td>OT19</td><td>whole x3, then quick-release x3, owner-test x3</td><td>18-89</td><td>whole: 3 fail, 5 fail, 0 fail (run 3: 722 pass); alone 3/3 and 3/3; 0 left</td></tr>
+    <tr><td>OT22</td><td>whole x3, failure text printed</td><td>20-57</td><td>722 pass, 0 fail, 3 of 3</td></tr>
+    <tr><td>OT23</td><td>OT19's failing files alone x3</td><td>64-92</td><td>all pass 3 of 3</td></tr>
+    <tr><td>OT24 + OT25</td><td>whole x3 beside a busy run</td><td>25-60</td><td>whole: settings-routing:69 fails 2 of 3 (Out list), rest pass; busy quick-release 3/3</td></tr>
+    <tr><td>OT26 + OT27</td><td>whole x3 beside a busy run</td><td>10-241</td><td>at load 166-241: K2, R3, Q1-Q9 and owner-lookup cases fail; run 3: settings-routing only</td></tr>
+    <tr><td>OT28</td><td>quick-release alone x5, full failure text</td><td>10-30</td><td>11/11 x4; run 5: Q1-Q9 'Only the owner can retry a stopped release' (F3)</td></tr>
+  </table>
+
+  <h2>Findings (none blocks)</h2>
+  <h3>F1 docs (minor): 1.8.0 carried-and-ship.html has no What happened link</h3>
+  <table><tr><th>Where</th><td>knowledge/releases/1.8.0/carried-and-ship.html nav.pages</td></tr>
+  <tr><th>Proof</th><td>In the build, the page bar of index.html, developer-runs.html, roadmap-nudge.html and what-happened.html ends with What happened; carried-and-ship.html stops at Carried and ship. That page was outside T2's paths.</td></tr>
+  <tr><th>Expected</th><td>every 1.8.0 page links What happened</td></tr><tr><th>Actual</th><td>3 of 4 pages</td></tr></table>
+
+  <h3>F2 tidiness (minor): K2 and R3 miss 10 s only at load 166 to 240</h3>
+  <table><tr><th>Where</th><td>test/quick-release.test.mjs:414 (K2), :514 (R3); OT26 run 1, OT27 whole run 1</td></tr>
+  <tr><th>Proof</th><td>At load 10 to 241: K2 expected '1' actual '2', R3 expected '0' actual '1'. In OT26, R3's precondition saw the child not started yet (expected '1' actual '0'). At load up to about 100 both passed every run: OT19, OT22, OT24, OT25, OT26 runs 2-4, OT28 5/5. The T1 rule asks for a rerun under the gate's conditions: pass.</td></tr>
+  <tr><th>Expected</th><td>pass inside the runner</td></tr><tr><th>Actual</th><td>2 of 24+ runs fail, both at load 166 or more on a 10-core machine</td></tr></table>
+
+  <h3>F3 tidiness (minor): Q1-Q9's owner retry is refused by the 1 s sender lookup</h3>
+  <table><tr><th>Where</th><td>test/quick-release.test.mjs:234 (Q7 step inside Q1-Q9); OT28 run 5</td></tr>
+  <tr><th>Proof</th><td>OT28 run 5 (load 14 to 30) failed with 'Only the owner can retry a stopped release, on the page or from their own terminal.' (expected 0, actual 1). Runs 1 to 4 passed 11 of 11. The same refusal class shows in settings-routing:69, lead-message, owner-test E5 and owner-test-developer D8 in the same windows, and all of them pass alone 3 of 3. The Out list names "the 1 s sender lookup" but not Q1-Q9.</td></tr>
+  <tr><th>Expected</th><td>Q1-Q9 passes every gate run</td></tr><tr><th>Actual</th><td>OT22 3/3 and alone 3/3 pass; fails in OT19 whole runs 1-2 and OT28 run 5</td></tr></table>
+
+  <h2>How it was checked</h2>
+  <table>
+    <tr><th>Rows</th><th>How</th></tr>
+    <tr><td>T1, R3, R4</td><td><code>jo owner-test run</code> on the live runner (nice 0, clean archive of c00eaed): gate.sh, whole2.sh, alone2.sh, busy.sh, qr.sh. Each prints the counts, failure text, load and leftover sleep 600 processes.</td></tr>
+    <tr><td>R1</td><td>A subagent audited every ps reader in a copy of the archive. A padded ps (/bin/ps piped through sed adding 4 spaces) was used as OT_PS and first on PATH for quick-release, on the build and on the 1.8.0 archive.</td></tr>
+    <tr><td>Mutations</td><td>OT18 copies the parent's lib/ownertest.mjs and lib/lead.mjs over the build (--with) and runs only the R2/R4 and K1/K2 cases.</td></tr>
+    <tr><td>V1, DOC, O1, W1</td><td>git show and git ls-tree on c00eaed, word diff of docs/cli.html, jo show O1 text against the document, jo status.</td></tr>
+  </table>
+</main>
+</body>
+</html>
