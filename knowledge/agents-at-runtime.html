@@ -10,7 +10,7 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime · as of 1.8.1</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.9.1</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
   <h2>Summary</h2>
@@ -18,7 +18,7 @@
     <tr><th>What</th><th>Today</th><th>Where</th></tr>
     <tr><td>A job</td><td>One headless <code>claude -p</code> run in the repository with stream-json input through a pipe, its own process group, a log file; resumed in the same session; started through <code>/usr/bin/nice -n 11</code></td><td><code>lib/runner.mjs</code> (<code>spawnSession</code>)</td></tr>
     <tr><td>Live input</td><td>The owner's message to a working agent (room agent, R&amp;D, Main agent or Setup thread, added to a running product owner request) is written into its running session within 2 s; Claude Code queues it, orch keeps no queue</td><td><code>lib/runner.mjs</code> (<code>writeInput</code>, <code>deliverLive</code>), <code>state/input/&lt;id&gt;.in</code></td></tr>
-    <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 19 keys (<code>commitAuthor</code> and <code>ownerTests</code> included) with <code>jo settings</code>, only the owner changes one</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
+    <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 20 keys (<code>commitAuthor</code>, <code>ownerTests</code> and <code>buildCacheGB</code> included) with <code>jo settings</code>, only the owner changes one</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
     <tr><td>The owner as an actor</td><td>Kind <code>owner</code>: agents, <code>jo show</code> and the main room name the owner so; an agent token (R&amp;D included) is never the owner, and neither is a tokenless request from any process an agent session started or any process of an owner-test run</td><td><code>lib/commands.mjs</code>, <code>lib/home.mjs</code>, <code>originOf</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup, Main agent, main orch) runs at nice 11 above the engine, and so do the git and ship commands the engine runs; the kernel passes it to every child, so <code>originOf</code> reads it. An engine at nice 10 or more turns the mark off and refuses every tokenless decision</td><td><code>SESSION_NICE</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
     <tr><td>QAQC agents by mode</td><td>A release's QAQC mode decides which QAQC agents start: Quick none (the lead runs the project's test command), Normal one (behaviour), Full two (behaviour and security). The qaqc stage starts one agent per planned aspect; in Normal the behaviour agent files a security problem it meets as kind security</td><td><code>modeOf</code>, <code>aspectsOf</code> in <code>lib/flow.mjs</code>, <code>roles/qaqc.md</code>, <a href="#modes">below</a></td></tr>
@@ -29,7 +29,8 @@
     <tr><td>Owner tests</td><td>Two kinds of agent run owner-only test scripts themselves with <code>jo owner-test run</code>, in the background with a log and <code>jo wait</code>: a QAQC agent of a release in QAQC (on the build commit, its proof) and, since 1.8.0, a developer whose own task is open while the release is in build (on a copy of the working tree, proof for the developer only). The engine runs them at its own priority behind the same walls (loopback only, no projects, no orch data); to the live engine every run process is an agent. QAQC asks the owner in the room only when the run is refused. At the end, and at <code>orch stop</code>, the engine ends every process of the run</td><td><code>skills/qaqc.md</code> "Owner test", <code>skills/developer.md</code> "Recipe: Owner test", <code>roles/qaqc.md</code>, <code>roles/developer.md</code>, <code>lib/ownertest.mjs</code>, <a href="#owner-tests">below</a></td></tr>
     <tr><td>Roadmap nudge</td><td>When a roadmap the product owner called done (<code>jo engine done</code>) gains planned releases, the lead starts one product owner "what is next" job, once per change of the roadmap; only an <code>engine.log</code> line, nothing for the owner</td><td><code>roadmapNudge</code> in <code>lib/flow.mjs</code>, <code>lib/lead.mjs</code>, <code>roles/product-owner.md</code>, <a href="#roadmap-nudge">below</a></td></tr>
     <tr><td>R&amp;D messages</td><td>An R&amp;D thread sends a message to any project's Lead room; the owner approves it on the page; delivered once, routed to the product owner like the owner's own item</td><td><code>lib/commands.mjs</code>, <code>leadPort</code> in <code>lib/engine.mjs</code>, <code>ROUTED_FROM</code> in <code>lib/flow.mjs</code></td></tr>
-    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 744 tests; the gate is the whole run at normal priority as an owner test (1.8.1: OT22, 722 pass, 0 fail, 22 skipped, 3 of 3 runs inside the runner)</td><td><code>test/test-env.mjs</code></td></tr>
+    <tr><td>Clean up what you made</td><td>Every brief (personas, main orch, R&amp;D, Main agent, Setup Agent) carries the owner's standing rule: whatever you create, you remove. Scratch goes in one folder <code>/tmp/&lt;agent id&gt;</code>, deleted with every other temp file, process, simulator or emulator the agent started before its final outcome. The engine's safety net catches what an agent leaves</td><td><code>roles/_common.md</code>, <code>rnd.md</code>, <code>setup.md</code>, <code>main.md</code>, <code>home.md</code>, <code>test/brief-cleanup.test.mjs</code>, <a href="#cleanup">below</a></td></tr>
+    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 795 tests in 68 test files; the gate is the whole run at normal priority as an owner test (1.9.1: OT58, 771 pass, 0 fail, 24 skipped, 2 of 3 runs inside the runner)</td><td><code>test/test-env.mjs</code></td></tr>
     <tr><td>Something goes wrong</td><td>Stopped and resumed, or the main orch is woken</td><td><code>runTimeoutMin</code> 120, <code>maxResumes</code> 4</td></tr>
     <tr><td>Files for the owner</td><td>Every file goes as an attachment (<code>jo room say --file</code>, <code>jo ask --video</code>, <code>jo attach</code>); a message naming an unattached local path is refused</td><td><code>roles/_common.md</code>, <code>lib/commands.mjs</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>The main room</td><td>Agents join to talk to the owner; a message reaches a working agent live, a waiting one through <code>jo room wait</code>, an ended one by resume; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
@@ -54,21 +55,21 @@
   commit folders over them, so a test writes only into its own temp folders and never into the live inbox or state
   (<code>test/test-env.test.mjs</code>). Tests use stand-ins for <code>claude</code> (<code>test/fake-claude.mjs</code>,
   <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>) that read every stream-json line and end by <code>SIGKILL</code>
-  within 500 ms once their engine is gone, so none outlives a test. On the 1.8.1 build <code>c00eaed</code> the whole <code>npm test</code> at normal
-  priority ran as owner test OT22 (QAQC behaviour, an archive of the build): 744 tests, 722 pass, 0 fail, 22 skipped (each with its
-  reason), 3 of 3 runs, 0 processes left. <code>quick-release</code> now passes inside the runner too (11 of 11, 3 of 3): it reads the
-  run's own <code>ps</code> through <code>JO_TESTS_PS</code> (<a href="#run-walls">the walls</a>). The developer's own run in its agent
-  session gave 725 tests, 697 pass, 0 fail, 28 skipped. Inside an agent session (nice 11 to 20, the mark off) the tokenless owner cases are
+  within 500 ms once their engine is gone, so none outlives a test. On the 1.9.1 build <code>70a530a</code> the whole <code>npm test</code> at normal
+  priority ran as owner test OT58 (QAQC behaviour, an archive of the build): 795 tests, 771 pass, 0 fail, 24 skipped (each with its
+  reason), 2 of 3 runs; the other run had one <code>quick-release</code> Q1-Q9 retry refused by the sender lookup under load (a repeat of
+  F210, 1.9.1/L3). The developer's own whole runs (OT56, OT57) gave 795 tests, 0 fail, 3 of 3. <code>quick-release</code> passes inside the
+  runner: it reads the run's own <code>ps</code> through <code>JO_TESTS_PS</code> (<a href="#run-walls">the walls</a>).
+  Inside an agent session (nice 11 to 20, the mark off) the tokenless owner cases are
   skipped, so an agent session run is never the gate: that is what
   <code>jo owner-test</code> is for (<a href="#owner-tests">below</a>); since 1.8.0 a developer runs it too, on its working tree, before it
   finishes. <code>JO_ORIGIN_MS</code> (environment variable, 1000 to
   600000, default 1000) sets the tokenless sender lookup limit for tests; the live engine keeps 1000 ms.</p>
   <p>The engine runs the <code>lib/</code> it loaded at its start; <code>roles/</code>, <code>skills/</code> and
-  <code>templates/</code> are read live, per job, and <code>bin/jo.mjs</code> per call. The live engine was started by the owner at 22:41 on 28 Dec on
-  the 1.8.1 working tree (for the developer's proof runs), before the build commit <code>c00eaed</code> (02:13 on 29 Dec); <code>jo status</code>
-  reads <code>orch 1.8.1 running</code> with the need <code>O1 restart due: Restart orch to load 1.8.1 (replaces 1.8.0 O1)</code>. So
-  developer owner tests, the 1.8.1 run <code>ps</code> and the roadmap nudge are live; the build's final Quick end sweep in
-  <code>lib/lead.mjs</code> (written after that start) loads at the owner's next start, which also clears the need. The team never restarts orch.
+  <code>templates/</code> are read live, per job, and <code>bin/jo.mjs</code> per call. The live engine runs 1.9.1: the owner restarted it at
+  10:53 on 29 Dec, after the build commit <code>70a530a</code> (09:18), so the cleanup safety net and the <code>buildCacheGB</code> owner rule are
+  live. <code>jo status</code> still lists <code>O1 restart due: Restart orch to load 1.9.1 (replaces 1.9.0 O1)</code>, because O1 was marked done
+  after that start; the next start clears it. The team never restarts orch.
   On an engine before 1.7.0 the briefs fall back: the product owner writes the mode on the document only, the task manager plans both
   aspects (no <code>QAQC:</code> line in <code>jo show</code>, or <code>the QAQC plan needs both aspects: behaviour and security</code>), and the
   Setup Agent sets up without the QAQC flags. A state from before 1.1.0 or 1.3.0 is still rewritten once at its first load (old actor
@@ -121,12 +122,12 @@
     <tr><td>Developer</td><td><code>roles/developer.md</code>, <code>skills/developer.md</code>, the task prompt</td><td>Run the project's test command (in the prompt) before finishing; the section "A Quick release (T1)": build the whole document, finish with <code>--paths</code>, a failed test's remark carries the log lines; the section "Owner tests: checks at normal priority" and the recipe "Owner test": a check at normal priority goes through <code>jo owner-test run</code> on the working tree while the task is open, proof for the developer only (the build prompt in <code>lib/prompts.mjs</code> says the same in one line)</td></tr>
     <tr><td>QAQC</td><td><code>roles/qaqc.md</code>, <code>skills/qaqc.md</code>, the QAQC prompt</td><td>In Normal only the behaviour agent runs; it reports security problems as kind security; a developer's owner-test run is never QAQC proof (<code>skills/qaqc.md</code> step 6, <code>templates/memory/qaqc.md</code>): QAQC grades with its own runs on the build commit and may read a developer's log as a lead</td></tr>
     <tr><td>Setup Agent</td><td><code>roles/setup.md</code>, <code>templates/memory/setup.md</code></td><td>Step 8 "Test command and QAQC mode" (<a href="#setup-qaqc">below</a>)</td></tr>
-    <tr><td>Everyone</td><td><code>roles/_common.md</code>, <code>main.md</code>, <code>rnd.md</code>, <code>home.md</code>, <code>skills/main.md</code>, <code>templates/memory/main.md</code></td><td><code>jo status</code> is the orch-wide status, <code>jo status --detail</code> the old project detail; the lead posts release lines in the release thread and the status</td></tr>
+    <tr><td>Everyone</td><td><code>roles/_common.md</code>, <code>main.md</code>, <code>rnd.md</code>, <code>home.md</code>, <code>skills/main.md</code>, <code>templates/memory/main.md</code></td><td><code>jo status</code> is the orch-wide status, <code>jo status --detail</code> the old project detail; the lead posts release lines in the release thread and the status; since 1.9.0 "Clean up what you made" (<a href="#cleanup">below</a>)</td></tr>
   </table>
   <p>The story prompt (<code>lib/prompts.mjs</code>) says "(the lead posts it to the release thread)", as it goes (1.8.0 C4).
   <code>roles/product-owner.md</code> also says the lead may ask again when a done roadmap grows, once per change, never in a loop
-  (<a href="#roadmap-nudge">below</a>). Open (a later item, F205): <code>templates/memory/developer.md</code> does not yet say "before
-  jo task done" and that the copy holds other tasks' files.</p>
+  (<a href="#roadmap-nudge">below</a>). <code>templates/memory/developer.md</code> says a developer runs owner tests before <code>jo task done</code>, that the copy holds
+  other tasks' files, and that a developer's run is proof for the developer only (1.9.0).</p>
 
   <h2>Live input into a running session</h2>
   <p>Every session (release jobs, R&amp;D, Main agent, Setup, main orch) reads its standard input from a FIFO
@@ -280,7 +281,8 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
   (T2): gate.sh on the working tree (base fa6a77f) passed, exit 0 in 4 min 12 s.</code> (QAQC: <code>Owner test OT4 by QAQC behaviour (A20):
   d5c.sh on build 84246b1 passed, exit 0 in 4 s.</code>). <code>jo show &lt;v&gt;</code> adds <code>Owner tests: OT7 passed (T2), OT8 running
   (T3)</code>, a failed developer run as <code>OT9 failed (exit 1, T2)</code>. In <code>jo owner-test list</code> the third column is the task
-  for a developer run and the aspect for QAQC (running and queued lines show no elapsed time yet, a later item F206).</p>
+  for a developer run and the aspect for QAQC; since 1.9.0 a running line shows the time since its start and the start clock, a queued line
+  the time waiting and the queued clock (<code>OT8 1.8.0 T3 check.mjs running 1 min 18:10</code>, <code>OT9 1.8.0 T4 a.sh queued 2 min 18:12</code>).</p>
   <table>
     <tr><th>Event</th><th>A developer's run</th></tr>
     <tr><td>The release leaves build (the build commit moves it to qaqc) or is dropped</td><td>Queued: stopped (<code>1.8.0 left build</code>), no thread line. Running: stopped, every process ended within 10 s, a thread line. The build commit never waits for a developer run</td></tr>
@@ -358,8 +360,8 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
     <tr><td>Fast escape (M899)</td><td>A run process that within 1 s double-forks with <code>setsid</code>, closes its inherited descriptors and leaves the run folder may go untracked. It stays sandboxed (network and file walls).</td></tr>
     <tr><td>Raw sysctl (E3a)</td><td>A program in a run making a raw <code>sysctl</code> (<code>KERN_PROCARGS2</code>, from perl, python or a compiled binary) can read same-user environments, <code>JO_TOKEN</code> included. Kept: the script is the project agent's own (its shell can already read them), an agent token gives agent rights only, and the process is still an agent. Denying sysctl would break perl and node.</td></tr>
     <tr><td>Late command lines</td><td>A run that lies to the probe can see the command line of an outside process started after the run began, never its environment.</td></tr>
+    <tr><td>Blind start sweep (1.9.0)</td><td>Where <code>/bin/ps</code> cannot start (a test engine inside a run), every kept pid of every record in the start sweep is an agent from the sweep's first moment; a record decided by a look that answered drops its marks.</td></tr>
     <tr><td>Old unswept runs (1.8.1 R4)</td><td>Retention runs before the start sweep, so a run ended more than 7 days ago and never swept loses its folder first and is swept by kept pids and process tree only (no sandbox look).</td></tr>
-    <tr><td>Later records in a blind sweep (F207, later item)</td><td>Only where <code>/bin/ps</code> cannot start (a test engine inside a run): a later record's kept pids count as agents only once the sweep reaches it, so for up to 60 s per earlier record they read as the owner.</td></tr>
     <tr><td>A detached node child (1.8.1 R3)</td><td>In a Quick test run, a node child whose parent ended is found through the process tree only (node closes the mark descriptor for its children).</td></tr>
   </table>
 
@@ -389,7 +391,7 @@ Start the next release (jo release start), ask the owner, or call it done again 
   again when it changes, so a change applies from each project's next job, without a restart; a job already running
   keeps the values it started with. A project keeps six keys: <code>major</code>, <code>ship</code>, <code>commit</code>,
   <code>knowledge</code>, <code>qaqcMode</code> (only the owner sets it) and <code>test</code> (the test command, shown in developer prompts as
-  <code>The project's test command: &lt;cmd&gt;</code>). There are 19 orch-wide keys (1.7.x added none); the agent ones are below.</p>
+  <code>The project's test command: &lt;cmd&gt;</code>). There are 20 orch-wide keys (1.9.0 added <code>buildCacheGB</code>); the agent ones are below.</p>
   <table>
     <tr><th>Setting</th><th>Default</th><th>Used for</th></tr>
     <tr><td><code>model</code> / <code>rndModel</code></td><td>opus / same as model</td><td>every job / R&amp;D threads</td></tr>
@@ -399,6 +401,7 @@ Start the next release (jo release start), ask the owner, or call it done again 
     <tr><td><code>defaultAnswerMin</code></td><td>20</td><td>a form goes on with its recommended answers</td></tr>
     <tr><td><code>remarkBatchMin</code></td><td>30</td><td>remarks wait while building</td></tr>
     <tr><td><code>buildCache</code></td><td>on</td><td>shared build caches</td></tr>
+    <tr><td><code>buildCacheGB</code></td><td>10</td><td>the build cache limit in GB (1 to 500): sccache's size and the engine's trim (<a href="#build-caches">below</a>); only the owner sets it, on the page or from their own terminal</td></tr>
     <tr><td><code>rndClones</code></td><td><code>&lt;repo&gt;-rnd</code></td><td>where R&amp;D threads clone</td></tr>
     <tr><td><code>commitAuthor</code></td><td>orch &lt;orch@noreply.invalid&gt;</td><td>author and committer of every commit the lead makes (a repository with its own git email keeps it)</td></tr>
     <tr><td><code>ownerTests</code></td><td>off</td><td>whether QAQC and developers may run <code>jo owner-test</code> (<a href="#owner-tests">above</a>); off refuses developers too; only the owner turns it on, on the page or from their own terminal</td></tr>
@@ -408,7 +411,10 @@ Start the next release (jo release start), ask the owner, or call it done again 
   own token, whether the request goes to the root <code>/api/cmd</code> or to <code>/p/&lt;id&gt;/api/cmd</code>. Changing them
   stays the owner's: every agent token, R&amp;D included, gets "Only the owner changes orch-wide settings." for
   <code>commitAuthor</code> and every other key (tested through the engine's routing with
-  real tokens in <code>test/settings-routing.test.mjs</code>).</p>
+  real tokens in <code>test/settings-routing.test.mjs</code>). A tokenless call from an agent's shell (<code>env -u JO_TOKEN jo</code>,
+  <code>curl</code>, after <code>setsid</code>) is refused for <code>ownerTests</code> and, since 1.9.1, <code>buildCacheGB</code>:
+  <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code>, nothing stored
+  (<code>test/build-cache-owner.test.mjs</code>). The other 18 keys still accept it (1.9.1/L1, <a href="known-gaps.html">Known gaps</a>).</p>
   <figure>
     <pre>$ jo settings            # a developer's token
 model            opus
@@ -416,14 +422,18 @@ maxDevs          4
 rndClones        &lt;repo&gt;-rnd
 commitAuthor     orch &lt;orch@noreply.invalid&gt;
 ownerTests       off
-... (all 19 orch-wide settings)
+buildCacheGB     10
+... (all 20 orch-wide settings)
 
 $ jo settings set maxDevs 3
 Only the owner changes orch-wide settings.
 
 $ jo settings set commitAuthor "Alpha &lt;orch@noreply.invalid&gt;"
-Only the owner changes orch-wide settings.</pre>
-    <figcaption class="caption">What an agent sees: it reads all 19 orch-wide settings, and may not change one. On an engine not yet restarted onto 1.6.x the list has 18 (no <code>ownerTests</code>).</figcaption>
+Only the owner changes orch-wide settings.
+
+$ env -u JO_TOKEN jo settings set buildCacheGB 1
+Only the owner can set the build cache limit, on the page or from their own terminal.</pre>
+    <figcaption class="caption">What an agent sees: it reads all 20 orch-wide settings, and may not change one, with its token or without. On an engine not yet restarted onto 1.9.x the list has 19 (no <code>buildCacheGB</code>).</figcaption>
   </figure>
 
   <h2>When something goes wrong</h2>
@@ -595,9 +605,35 @@ Only the owner changes orch-wide settings.</pre>
   (<code>lib/mdfy.mjs</code>). Documents start from <code>templates/doc/</code> (<code>jo doc new</code>); every page carries its
   own video (<code>jo video x.tsvg --html &lt;doc&gt;/assets/&lt;page&gt;.html</code>), and voice bakes run one at a time.</p>
 
-  <h2>Shared build caches</h2>
-  <p>With <code>buildCache</code>: one sccache for every agent (<code>~/.cache/orch-sccache</code>, 40 GB) and gradle's cache
-  (<code>cacheEnv</code> in <code>lib/runner.mjs</code>). <code>bin/emu.sh</code> boots an Android emulator from a snapshot.</p>
+  <h2 id="cleanup">Clean up what you made</h2>
+  <p>Since 1.9.0 every brief carries the owner's standing rule, word for word from the owner's own edit, read live per job. It came
+  from a full disk: agents' scratch folders once filled 263 GB of <code>/tmp</code> in three days, 0.8 GB left, and engines crashed.</p>
+  <table>
+    <tr><th>Brief</th><th>What it says</th></tr>
+    <tr><td><code>roles/_common.md</code> (every persona)</td><td>Section <code>## Clean up what you made</code>: "{{OWNER}}'s standing rule: whatever you create, you remove." Scratch in one folder <code>/tmp/{{AGENT}}</code> (repository copies, builds, logs, shots, video frames, test homes); before the final outcome delete it and every other temp folder, file, process, simulator or emulator you started; keep only what a waiting request needs (a script you asked {{OWNER}} to run) and delete that when done; big runs clean as they go; never delete what you did not create, nothing in the repository outside your job's paths</td></tr>
+    <tr><td><code>roles/rnd.md</code></td><td>"Scratch files in one /tmp folder of your own; delete it, and anything else you started, before you end a turn ({{OWNER}}'s standing rule: whatever you create, you remove)."</td></tr>
+    <tr><td><code>roles/main.md</code>, <code>roles/home.md</code></td><td>The same line as <code>roles/rnd.md</code>; <code>home.md</code> keeps its older "Read freely; keep scratch files in /tmp." above it</td></tr>
+    <tr><td><code>roles/setup.md</code></td><td>The owner's line "Clean up what you make": scratch in one <code>/tmp</code> folder of your own, deleted before you end a turn ({{OWNER}}'s standing rule). The Setup Agent also waits for its subagents inside the turn</td></tr>
+  </table>
+  <p><code>test/brief-cleanup.test.mjs</code> (6 cases) builds every brief through the engine's own builders: <code>systemPrompt</code> and
+  <code>jobPrompt</code> for every role and job of <code>lib/prompts.mjs</code> plus fix (20 persona briefs), the main orch
+  (<code>wakeMain</code> in <code>lib/doctor.mjs</code>), R&amp;D, Main agent and Setup (<code>pollRnd</code> in <code>lib/rnd.mjs</code>). Each
+  persona must hold "whatever you create, you remove" and its own <code>/tmp/&lt;id&gt;</code> with no <code>{{AGENT}}</code> or
+  <code>{{OWNER}}</code> left; Setup must hold "Clean up what you make", "deleted before you end a turn" and "(&lt;owner&gt;'s standing
+  rule)". A missing rule fails naming the persona (<code>product-owner (job intake): the brief lacks the cleanup rule</code>). The user
+  docs: <code>docs/concepts.html</code> #cleanup.</p>
+  <p>The engine catches what an agent leaves: its <a href="engine-and-projects.html#cleanup">safety net</a> removes a finished agent's
+  <code>/tmp/A&lt;n&gt;</code> 30 min after every agent with that id ended and nothing in it changed, and <code>orch-test-*</code> folders
+  unchanged for 6 h, each with one <code>engine.log</code> line (<code>cleanup: removed /tmp/A541, 3.2 GB freed (agent A541 ended 28 Dec 18:04)</code>).
+  It never touches processes, simulators or emulators (the brief rule only), nor R&amp;D, Main agent or Setup session folders.</p>
+
+  <h2 id="build-caches">Shared build caches</h2>
+  <p>With <code>buildCache</code>: one sccache for every agent (<code>~/.cache/orch-sccache</code>) and gradle's cache
+  (<code>cacheEnv</code> in <code>lib/runner.mjs</code>). Since 1.9.0 each agent gets <code>SCCACHE_CACHE_SIZE=&lt;buildCacheGB&gt;G</code>
+  from its next job (10 GB by default; it was 40 GB). A running sccache server keeps its old size until it restarts; the engine's trim is
+  the backstop: at every sweep, over <code>buildCacheGB</code>, oldest files first down to 90% of it, never a file changed in the last
+  10 min (<a href="engine-and-projects.html#build-cache">Engine and projects</a>). <code>~/.gradle</code> is gradle's own and never
+  trimmed. <code>bin/emu.sh</code> boots an Android emulator from a snapshot.</p>
 </main>
 </body>
 </html>

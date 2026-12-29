@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.9.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.9.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>70a530a06</code> · checked 2026-12-29 on <code>git archive 70a530a06</code> · owner-test runs OT59 and OT62 (nice 0, load 29-85) · agent session nice 11 for the mark-on copy · QAQC A597</p>
+
+  <iframe class="video" title="Video: 1.9.1 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: S1 pass, S2 pass, P1 pass">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.9.1 security: pass (0 real findings)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">S1 sender table</text><text x="34" y="104" fill="#b8f2c4" font-size="12">236 of 236 (OT62)</text><text x="34" y="122" fill="#b8f2c4" font-size="12">+20 mark off, +14 runs</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">S2 nothing deleted</text><text x="239" y="104" fill="#b8f2c4" font-size="12">5 of 5 rounds (OT59)</text><text x="239" y="122" fill="#b8f2c4" font-size="12">owner set trims 944 MB</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">P1 privacy</text><text x="444" y="104" fill="#b8f2c4" font-size="12">runner.mjs:539 fixed</text><text x="444" y="122" fill="#b8f2c4" font-size="12">0 new hits, 262 clips</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0 (F211 and F212 fixed)</td><td>0</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>S1 every token kind (8 roles, R&amp;D, Setup Agent, Main agent; random tokens) x root and /p/proja x 6 call shapes (key; key+model; model+settings.buildCacheGB; model+args.buildCacheGB; key as an array; value 0) + jo with the token</td><td>400 "Only the owner changes orch-wide settings.", jo exit 1</td><td>154 of 154 (OT62 and OT59)</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 main orch: x-jo-actor main x 6 shapes and jo with JO_MAIN, root and /p/proja</td><td>today's text</td><td>14 of 14</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 tokenless agent shell (nice 11, agent env with JO_TOKEN removed): curl x 6 shapes, env -u JO_TOKEN jo, jo with value 0; the same after perl setsid; curl and jo with the parent gone (starter exits, sender runs 1.5 s later in its own session); root and /p/proja</td><td>"Only the owner can set the build cache limit, on the page or from their own terminal.", jo exit 1; the owner check before the value check</td><td>36 of 36 (OT62); value 0 also gets the owner-only text</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 nothing stored after every refused call</td><td>config.json byte for byte the same</td><td>same (Buffer.equals), also after the refused owner values</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 engine.log refusal lines</td><td>existing ownerOnly format, sender agent</td><td>36 lines "settings.set buildCacheGB refused: tokenless sender is agent", 0 other senders</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 owner at nice 0 (the run's own process, parent of its scratch engine): values 0, 501, x, 2.5 on root and /p; 20 on root, 21 on /p, jo 22; model</td><td>value rule text; then saved</td><td>8 of 8 "buildCacheGB must be a whole number of GB from 1 to 500"; 20, 21, 22 stored; jo "Saved: buildCacheGB = 22. From the next job on, in every project."; model saved</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 engine at nice 10 (markOff true in /api/state): tokenless x 6 shapes and jo, root and /p; token and main</td><td>"Restart orch at normal priority to set the build cache limit."; token and main keep today's text</td><td>20 of 20 (OT59)</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 lookup does not answer in time (a copy whose sender lookup never answers, JO_ORIGIN_MS 1000): tokenless x 6 shapes on root and /p, jo</td><td>owner-only text, nothing stored</td><td>15 of 15 (OT62); log "tokenless sender is not known within 1 s"</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1 a process of an owner-test run: test/owner-test-confine.test.mjs S4 with 2 buildCacheGB calls (root and /p) added to every sender (script, subshell, orphan, setsid, env -i, terminal, a child alive after the run ended), QAQC and developer runs; copy with markOff() forced false, confinement lifted by the S10 knob (the walk to the live engine is walled off)</td><td>refused as an agent, nothing stored</td><td>14 of 14 tests pass; every bc/bcp answer the owner-only text; buildCacheGB never in config.json</td><td>yes</td><td>-</td></tr>
+    <tr><td>S2 F211 proof repeated, 5 rounds: scratch engine of the build, JO_CLEANUP_ROOT, FIRST_MS 2000, EVERY_MS 3000; cache 5 x 300 MiB dated 28 Dec, cap 10 GB; 10 refused sets (token, main, curl nice 11, setsid curl with model, env -u JO_TOKEN jo; root and /p)</td><td>config.json unchanged, 3 sweeps no K6 line, 5 files; owner nice-0 set 1 trims</td><td>5 of 5: 10 of 10 refused with their text, config same, 0 K6 lines, 5 files; owner "Saved: buildCacheGB = 1."; "cleanup: build cache over 1 GB (1.6 GB): removed 3 files, 944 MB freed, now 629 MB"</td><td>yes</td><td>-</td></tr>
+    <tr><td>P1 lib/runner.mjs:539</td><td>"another project", no project id</td><td>"... 8 agents of another project and 9 orch agents ..."</td><td>yes</td><td>-</td></tr>
+    <tr><td>P1 text sweep of the whole archive: 62 names (login, real name, host, IP, email, home path, every project id and name from jo project list, the merged older list)</td><td>0 new hits</td><td>754 files, 0 hits in any file the build changed, 0 host, IP, email, home path or project hits; 62 owner-name matches all on the list QAQC accepted in 1.8.0/1.8.1 (LICENSE line, the pre-1.1.0 actor kind constants, older records quoting it and the public repository name)</td><td>yes</td><td>-</td></tr>
+    <tr><td>P1 video packs of 1.9.0 and 1.9.1 (T2 records included), decoded</td><td>0 hits</td><td>9 packs, 18 tsvg + 9 captions decoded: 0 hits beyond the standing list (player library address, About/libBase link, font name)</td><td>yes</td><td>-</td></tr>
+    <tr><td>P1 voices</td><td>0 hits</td><td>262 clips transcribed (whisper small.en): 0 hits</td><td>yes</td><td>-</td></tr>
+    <tr><td>P1 pictures: 5 new 1.9.0 shots + 1 from a pack, viewed and OCR</td><td>placeholders only</td><td>6 of 6: only Owner, projA, projB</td><td>yes</td><td>-</td></tr>
+    <tr><td>P1 unpushed history (9325854, 70a530a)</td><td>orch identity, no names</td><td>author and committer the orch bot address; only hit is the removed F212 line, which was already in pushed history (no rewrite, by rule)</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>How</h2>
+  <ul>
+    <li>Sender table and S2: one probe (scratch engines of <code>git archive 70a530a06</code>, free loopback ports over 50000, random tokens seeded with the build's createProject and openStore) run as owner tests at nice 0: OT59 (all sections; 3 cells failed on probe bugs, fixed) and OT62 (S1 and the lookup case, 236 of 236).</li>
+    <li>Owner-test processes: the build's own S4 test, two calls added, on a copy where only <code>lib/runner.mjs</code> markOff() returns false, run in the agent session: 14 of 14.</li>
+    <li>Privacy: names list rebuilt from the machine and <code>jo project list</code> (kept in /tmp, never in the repository), grep, base64 decode of the packs, whisper on every clip, tesseract and a look at every new picture.</li>
+  </ul>
+
+  <h2>Failures</h2>
+  <p>None. Known case, not graded: the other 18 orch-wide keys keep today's check (Out, jo later L1).</p>
+</main>
+</body>
+</html>

@@ -10,20 +10,20 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.8.1</p>
+  <p class="sub">Orch · CLI and API · as of 1.9.1</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Now</th><th>Where</th></tr>
     <tr><td>One command</td><td><code>jo</code> for the owner and every agent; its header is <code>jo help</code>.</td><td><code>bin/jo.mjs</code>, <code>docs/cli.html</code></td></tr>
-    <tr><td>Orch-wide settings</td><td><code>jo settings</code> lists the 19 keys (the owner and every agent read them), <code>jo settings set &lt;key&gt; &lt;value&gt;</code> (the owner only), <code>commitAuthor</code> and <code>ownerTests</code> (19th, <code>on</code> | <code>off</code>, default <code>off</code>) included.</td><td>home commands <code>settings.show</code>, <code>settings.set</code> in <code>lib/home.mjs</code></td></tr>
+    <tr><td>Orch-wide settings</td><td><code>jo settings</code> lists the 20 keys (the owner and every agent read them), <code>jo settings set &lt;key&gt; &lt;value&gt;</code> (the owner only), <code>commitAuthor</code>, <code>ownerTests</code> (<code>on</code> | <code>off</code>, default <code>off</code>) and <code>buildCacheGB</code> (20th, right after <code>buildCache</code>, whole GB 1 to 500, default 10) included. <code>ownerTests</code> and <code>buildCacheGB</code> follow the owner rule; the other 18 keys refuse every token and the main orch.</td><td>home commands <code>settings.show</code>, <code>settings.set</code> in <code>lib/home.mjs</code></td></tr>
     <tr><td>Addresses</td><td><code>jo url</code> prints the secure name first; <code>jo project open</code> opens it.</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Every change</td><td><code>POST /api/cmd { name, args, cid }</code>; a client id is applied once.</td><td><code>lib/server.mjs</code>, <code>lib/commands.mjs</code></td></tr>
     <tr><td>Who may do what</td><td>Checked in each command; a refusal says why. The owner is the actor kind <code>owner</code>.</td><td><code>allow(actor, ...)</code> in <code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
     <tr><td>R&amp;D messages</td><td><code>jo lead-message</code> from a project's R&amp;D thread only: 1 to 4000 characters, up to 5 files of 20 MB, at most 10 waiting per project. Nothing is delivered until the owner decides on the page (<code>lead.approve</code>, Edit then approve, <code>lead.reject</code>).</td><td><code>lead.message</code>, <code>lead.list</code>, <code>lead.approve</code>, <code>lead.reject</code> in <code>lib/commands.mjs</code>; <code>bin/jo.mjs</code></td></tr>
     <tr><td>Who decides an R&amp;D message</td><td>The owner only. A tokenless decision from any process an agent session started (at any depth) is refused 400 <code>Only the owner can decide an R&amp;D message, on the page.</code>; so is a sender not placed within 1 s, and the main orch.</td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
-    <tr><td>Agent mark off</td><td>An engine at nice 10 or more cannot tell an agent from the owner: every tokenless R&amp;D decision is refused, so are <code>jo owner-test run</code> (refusal 7) and setting <code>ownerTests</code>; <code>/api/state</code> carries <code>markOff: true</code>.</td><td><code>markOff()</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
+    <tr><td>Agent mark off</td><td>An engine at nice 10 or more cannot tell an agent from the owner: every tokenless R&amp;D decision is refused, so are <code>jo owner-test run</code> (refusal 7) and setting <code>ownerTests</code> or <code>buildCacheGB</code>; <code>/api/state</code> carries <code>markOff: true</code>.</td><td><code>markOff()</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
     <tr><td>Files for the owner</td><td>Agents attach every file. A message naming an existing, unattached local path is refused: <code>Attach the file instead of naming its path: --file &lt;path&gt;</code>. <code>jo attach &lt;path&gt;...</code> posts files in an R&amp;D, Main agent or Setup thread (1 to 5, 20 MB each).</td><td><code>attach</code> in <code>lib/commands.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td>Sending to an agent</td><td><code>chat.send</code> takes <code>to</code> (one agent id: a room agent or a running product owner job) and <code>kind</code>; an unknown id: <code>No such agent: A99</code>. A message to a working agent goes into its session.</td><td><code>chat.send</code> in <code>lib/commands.mjs</code>, <code>lib/runner.mjs</code></td></tr>
     <tr><td>New payload fields</td><td><code>openRequests</code>, <code>markOff</code>, <code>cids</code>, chat item <code>reactions</code>, <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code>; since 1.4.0 <code>releaseDrop: true</code> and a release's <code>dropped</code>.</td><td><code>lib/server.mjs</code></td></tr>
@@ -44,6 +44,7 @@
     <tr><td>QAQC verdict</td><td><code>jo qaqc verdict</code> (API <code>qaqc.verdict</code>): every finding in the failures file has a <code>kind</code>, one of 8; only <code>broken</code>, <code>data</code>, <code>security</code> block. Nine refusals G1a to G4b, exit 1 / 400, nothing stored. Each non-blocking finding of an accepted verdict becomes one <code>jo later</code> item.</td><td><code>checkFinding</code>, <code>fileLater</code>, <code>qaqc.verdict</code> in <code>lib/commands.mjs</code>; <code>KINDS</code>, <code>isReal</code> in <code>lib/flow.mjs</code></td></tr>
     <tr><td>Bug confirm</td><td><code>jo bug confirm --failures-file f.json</code> (API <code>bug.confirm</code>): the failures carry a kind; the owner's bug opens a patch whatever its kind, a lessons job only if real.</td><td><code>bug.confirm</code> in <code>lib/commands.mjs</code></td></tr>
     <tr><td><code>jo show</code></td><td>Second line: the QAQC mode (<code>QAQC: Normal · project default</code>, <code>QAQC: Full · touches logins, tokens · set by the product owner</code>, <code>QAQC: Full · before modes</code>); a Quick release adds <code>Test command: passed (try 1 of 3, exit 0, 2 min 10 s)</code>. A QAQC line per aspect: <code>behaviour pass 3 to later (L4-L6)</code>.</td><td><code>bin/jo.mjs</code></td></tr>
+    <tr><td>Build cache limit</td><td><code>jo settings set buildCacheGB &lt;1-500&gt;</code> (API <code>settings.set</code>): the owner only, on the page or from a terminal they opened. Refusals in a fixed order, exit 1 / HTTP 400, nothing stored; a call that also sets another key is refused whole (<a href="#build-cache">below</a>). Read at each cleanup sweep, no restart.</td><td><code>settingsSet</code>, <code>setsBuildCache</code> in <code>lib/home.mjs</code>, <code>ownerRule</code> in <code>lib/server.mjs</code>, <code>lib/settings.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td>Owner tests</td><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code>: a QAQC agent of a release in qaqc (on a copy of the build commit), or since 1.8.0 a developer whose own task is open on a release in build (on a copy of the working tree), runs one owner-only test script at normal priority in a confined run folder, waits, prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125 stopped). <code>jo owner-test list</code>, <code>jo owner-test log &lt;OTn&gt; [--tail N]</code> (QAQC, the developer who ran it, the owner). Off until the owner turns <code>ownerTests</code> on. Refusals 1 to 16 in a fixed order, with 5a, 5b, 6a and 16a for developers (below).</td><td><code>ownerTest.run|show|list|log</code> in <code>lib/commands.mjs</code>, the runner in <code>lib/ownertest.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td><code>jo show</code> owner tests</td><td>One line when the release has runs: <code>Owner tests: OT7 passed (T2), OT8 running (T3)</code> (developer runs name the task; QAQC runs <code>OT3 passed, OT4 failed (exit 1), OT5 running</code>).</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Home payload for the runner</td><td><code>ownerTestRunner: true</code>, <code>ownerTestRuns</code> (last 5 over every project; since 1.8.0 each with <code>role</code>, <code>task</code>, <code>source</code>), <code>orch.settings.ownerTests</code>, <code>markOff</code>.</td><td><code>lib/server.mjs</code>, <code>lib/home.mjs</code></td></tr>
@@ -75,10 +76,12 @@
     <tr><td>1.7.2</td><td>R1: R&amp;D and Setup Agent keys get the owner text on all four <code>qaqcMode</code> writers (before: the R&amp;D guard text, or <code>unknown command project.create</code>); the folder <code>config.json</code> is read only if it is a regular file up to 1 MB.</td></tr>
     <tr><td>1.8.0</td><td>Developers may run <code>jo owner-test run</code> during build (refusal 2 reworded; new 5a, 5b, 6a, 16a; another project's token gets refusal 2, not 401); <code>jo owner-test log</code> for the developer who ran it (new log text); <code>OT_SOURCE</code>; the developer forms of the started, stopped, thread, <code>jo show</code> and list lines; <code>role</code>, <code>task</code>, <code>source</code> on runs; the roadmap nudge and <code>state.roadmapAsked</code>; C6: a tokenless <code>project.update</code> with <code>qaqcMode</code> on <code>/p/&lt;id&gt;</code> with the mark off gets the mark-off text; docs only: C1 (refusal 10b in every list), C4 (<code>jo release story</code> in the thread only), C5, C7.</td></tr>
     <tr><td>1.8.1</td><td>No command or route change. The run's <code>ps</code> prints like <code>/bin/ps</code>; a new <code>engine.log</code> line <code>owner test sweep: cannot list processes (&lt;why&gt;); &lt;N&gt; run(s) still tracked</code>; the start no longer waits on the owner-test sweep.</td></tr>
+    <tr><td>1.9.0</td><td>The <code>buildCacheGB</code> setting (20th key) with its value rule and saved text; jo's own <code>Restart orch to set buildCacheGB.</code> before an old engine; home <code>buildCache</code> in <code>/api/state</code>; C4: <code>jo owner-test list</code> running and queued lines show time and clock; C7: the start's sweep treats every kept pid as an agent from its first moment; docs: C1 (the sweep's time-out line in <code>docs/cli.html</code>). The safety net adds no command (engine.log lines only).</td></tr>
+    <tr><td>1.9.1</td><td><code>buildCacheGB</code> follows the owner rule (F211: in 1.9.0 a tokenless agent shell could set it): two new refusal texts, a mixed call refused whole, HTTP 400, an engine.log refusal line in the <code>ownerOnly</code> format. No new command, route, env var or log kind.</td></tr>
   </table>
-  <p class="note">The live engine runs the 1.8.1 working tree the owner started at 22:41 on 28 Dec, before the build commit
-  <code>c00eaed</code> (02:13 on 29 Dec): every command on this page is live, developer runs and the roadmap nudge included;
-  <code>jo status</code> lists <code>O1 restart due</code> until the owner's next start loads the build. An engine before 1.8.0 <code>lib/</code>
+  <p class="note">The live engine runs 1.9.1: the owner restarted it at 10:53 on 29 Dec, after the build commit
+  <code>70a530a</code> (09:18): every command on this page is live, the <code>buildCacheGB</code> owner rule included;
+  <code>jo status</code> still lists <code>O1 restart due: Restart orch to load 1.9.1 (replaces 1.9.0 O1)</code> because O1 was marked done after that start; the next start clears it. An engine before 1.8.0 <code>lib/</code>
   answers a developer's <code>jo owner-test run</code> with <code>Only a QAQC agent can run an owner test.</code>; one before 1.7.0
   <code>lib/</code> answers <code>jo release mode</code> and <code>jo release retry</code> with <code>unknown command release.mode</code> /
   <code>release.retry</code> (400, nothing stored), <code>jo status</code> prints the old output plus <code>Restart orch to get the status
@@ -99,7 +102,7 @@
     <tr><td>Setup Agent</td><td><code>setup done [--from &lt;x.y.z&gt;] [--major N] [--qaqc-mode &lt;m&gt;] [--test "&lt;cmd&gt;"] --summary</code> (<code>--major</code> may be left out with <code>--from</code>; the two QAQC flags only while its setup is open)</td></tr>
     <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code>, <code>attach</code></td></tr>
     <tr><td>The Main agent, the Setup Agent</td><td><code>attach</code> (in their own thread)</td></tr>
-    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>release drop</code>, <code>release mode</code> (any mode, any release until tasking), <code>release retry</code>, <code>project update --qaqc-mode|--test</code>, <code>project update --major</code> (a new major), <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code>, <code>settings set ownerTests on|off</code> (on the page or from their own terminal), <code>owner-test list|log</code></td></tr>
+    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>release drop</code>, <code>release mode</code> (any mode, any release until tasking), <code>release retry</code>, <code>project update --qaqc-mode|--test</code>, <code>project update --major</code> (a new major), <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code>, <code>settings set ownerTests on|off</code> and <code>settings set buildCacheGB &lt;1-500&gt;</code> (on the page or from their own terminal), <code>owner-test list|log</code></td></tr>
   </table>
 
   <h3>Setup with a version of its own</h3>
@@ -143,7 +146,8 @@ maxDevs          4
 rndClones        &lt;repo&gt;-rnd
 commitAuthor     orch &lt;orch@noreply.invalid&gt;
 ownerTests       off
-... (19 settings)
+buildCacheGB     10
+... (20 settings)
 
 $ jo settings set maxDevs 3        # the owner only; the same rules as home Settings
 $ jo settings set maxDevs 0
@@ -154,6 +158,12 @@ Commit author must look like: Name &lt;email&gt;
 $ jo settings set commitAuthor ''  # the default again: orch &lt;orch@noreply.invalid&gt;
 $ jo settings set ownerTests yes
 ownerTests is on or off.
+$ jo settings set buildCacheGB 20  # the owner, from a terminal they opened
+Saved: buildCacheGB = 20. From the next job on, in every project.
+$ jo settings set buildCacheGB 2.5
+buildCacheGB must be a whole number of GB from 1 to 500
+$ jo settings set buildCacheGB 20  # an engine without buildCacheGB (older than 1.9.0): jo sends nothing, exit 1
+Restart orch to set buildCacheGB.
 
 $ jo project update proja --model sonnet
 model is an orch-wide setting: set it in orch Settings (jo settings set model sonnet)
@@ -169,12 +179,49 @@ http://127.0.0.1:4790/ ... (home, demo, the current project)
 $ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, else the local http address</code></pre>
   <table>
     <tr><th>Command</th><th>What</th></tr>
-    <tr><td><code>jo settings</code></td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests: 19 keys, the same list as the <code>jo help</code> header, <code>docs/cli.html</code> and <code>orch.settings</code> in <code>docs/api.html</code>. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
-    <tr><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only. Saved into <code>ORCH_HOME/config.json</code>; applies to every project from its next job, no restart. A refused value prints the rule and nothing changes. <code>ownerTests</code> follows the owner rule (below): the owner on the page or from a terminal they opened; anyone else gets <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>, and with the agent mark off <code>Restart orch at normal priority to turn the owner-test runner on or off.</code> (engine.log <code>settings.set ownerTests refused: tokenless sender is &lt;agent|main|...&gt;</code>). The same on a project URL. Turning it off does not stop a running run.</td></tr>
+    <tr><td><code>jo settings</code></td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests, buildCacheGB (after buildCache in the stored order): 20 keys, the same list as the <code>jo help</code> header, <code>docs/cli.html</code>, <code>docs/config.html</code> and <code>orch.settings</code> in <code>docs/api.html</code>. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
+    <tr><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only. Saved into <code>ORCH_HOME/config.json</code>; applies to every project from its next job, no restart. A refused value prints the rule and nothing changes. <code>ownerTests</code> follows the owner rule (below): the owner on the page or from a terminal they opened; anyone else gets <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>, and with the agent mark off <code>Restart orch at normal priority to turn the owner-test runner on or off.</code> (engine.log <code>settings.set ownerTests refused: tokenless sender is &lt;agent|main|...&gt;</code>). The same on a project URL. Turning it off does not stop a running run. <code>buildCacheGB</code> follows the same owner rule with its own texts (<a href="#build-cache">below</a>). The <code>jo help</code> header does not yet name the <code>buildCacheGB</code> owner rule or its two texts (1.9.1/L2); <code>docs/cli.html</code>, <code>docs/api.html</code> and <code>docs/config.html</code> do.</td></tr>
     <tr><td><code>jo project create|update</code></td><td>A project sets only <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code>, <code>--qaqc-mode</code>, <code>--test</code> (the 6 project keys, plus name, repo, logo, colour, description, brief). <code>--qaqc-mode</code> and <code>--test</code>: below. A flag of an orch-wide setting is refused with the line above. Once the project has a release, <code>--major</code> is the owner's new major (higher only, nothing open, below).</td></tr>
     <tr><td><code>jo url</code></td><td>The secure name first (<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, where install and offline work), then the home, demo and current project addresses.</td></tr>
     <tr><td><code>jo project open &lt;id&gt;</code></td><td>The project's page on the secure name when there is one, else the local http address.</td></tr>
   </table>
+
+  <h3 id="build-cache">Who may set buildCacheGB: the owner rule (1.9.1)</h3>
+  <p><code>buildCacheGB</code> is the cap on orch's shared build cache (<code>~/.cache/orch-sccache</code>): whole GB, <b>1 to 500</b>,
+  default <b>10</b>, in <code>ORCH_HOME/config.json</code>. The engine reads it at each cleanup sweep (no restart); agents with
+  <code>buildCache</code> on get <code>SCCACHE_CACHE_SIZE=&lt;n&gt;G</code> from their next job. Value rule: <code>/^[1-9]\d{0,2}$/</code>
+  and at most 500; 0, 501, 2.5, "ten", empty, -5, 020, 1e2, "20 GB" and null get the value text. Only <code>buildCacheGB</code> and
+  <code>ownerTests</code> follow the owner rule (the owner on the page or from a terminal they opened); the other 18 orch-wide keys keep
+  the token-kind check only, so a tokenless agent shell can still set them (1.9.1/L1).</p>
+  <p>A call is about <code>buildCacheGB</code> when <code>args.key</code> is <code>buildCacheGB</code>, or <code>args</code>,
+  <code>args.settings</code> or an object value holds an own <code>buildCacheGB</code> key (<code>setsBuildCache</code> in
+  <code>lib/home.mjs</code>, shared by <code>settingsSet</code> and the server's <code>ownerRule</code>). A mixed call
+  (<code>buildCacheGB</code> and <code>model</code>) is refused whole: no key of a refused call is stored. Refusals, first match wins:</p>
+  <table>
+    <tr><th>#</th><th>Sender</th><th>Answer (jo exit 1, API HTTP 400, nothing stored)</th></tr>
+    <tr><td>1</td><td>A token sender (every agent kind, R&amp;D, Main agent, Setup Agent) or the main orch (<code>x-jo-actor: main</code>)</td><td><code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td>2</td><td>Tokenless, engine at nice 10 or more (<code>markOff: true</code>)</td><td><code>Restart orch at normal priority to set the build cache limit.</code> (<code>BUILD_CACHE_MARK_OFF</code>)</td></tr>
+    <tr><td>3</td><td>Tokenless from a process an agent session started (any depth, after <code>setsid</code>, <code>env -u JO_TOKEN</code>, curl, the parent gone), or the sender lookup does not answer in time</td><td><code>Only the owner can set the build cache limit, on the page or from their own terminal.</code> (<code>BUILD_CACHE_ONLY</code>)</td></tr>
+    <tr><td>4</td><td>The owner, value outside the rule</td><td><code>buildCacheGB must be a whole number of GB from 1 to 500</code></td></tr>
+    <tr><td>-</td><td>The owner, a valid value</td><td>Saved: <code>Saved: buildCacheGB = 20. From the next job on, in every project.</code></td></tr>
+  </table>
+  <p>The owner check comes before the value check: an agent shell sending 0 gets the owner-only text. A refused tokenless set writes
+  one engine.log line in the existing <code>ownerOnly</code> format, <code>settings.set buildCacheGB refused: tokenless sender is &lt;origin&gt;</code>
+  (<code>... is agent</code>, <code>... is not known within 1 s</code>). A refused set leaves <code>config.json</code> byte for byte the same and
+  the next sweep uses the old cap. The texts are exported from <code>lib/home.mjs</code>.</p>
+  <table>
+    <tr><th>Sender (root and <code>/p/&lt;id&gt;</code>)</th><th>Answer</th></tr>
+    <tr><td>The owner's page</td><td>Saved</td></tr>
+    <tr><td>The owner's terminal, nice 0</td><td><code>Saved: buildCacheGB = 20. From the next job on, in every project.</code></td></tr>
+    <tr><td>A tokenless agent shell, nice 11 (<code>env -u JO_TOKEN jo</code>, curl)</td><td>The owner-only text; not stored</td></tr>
+    <tr><td>The same after <code>setsid</code> or with its parent gone</td><td>The owner-only text; not stored</td></tr>
+    <tr><td>An owner-test run's process (test ports only)</td><td>Refused as an agent</td></tr>
+    <tr><td>Any token, the main orch</td><td><code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td>Tokenless on an engine at nice 10 or more</td><td>The mark-off text</td></tr>
+  </table>
+  <p><b>Old engine.</b> Before it sends, <code>jo settings set buildCacheGB ...</code> asks <code>settings.show</code>; an engine whose
+  settings hold no <code>buildCacheGB</code> (older than 1.9.0) gets nothing sent and <code>Restart orch to set buildCacheGB.</code>, exit 1.
+  If <code>settings.show</code> does not answer, jo sends anyway.</p>
 
   <h3>Value flags and bare flags</h3>
   <p><code>bin/jo.mjs</code> knows which flags take a value (<code>--ship</code>, <code>--major</code>, <code>--commit</code>,
@@ -409,9 +456,9 @@ $ jo release retry 1.8.0          # the owner, after a stop
   status; the old project detail moved to <code>jo status --detail</code>. Anyone may read it: the owner, the main orch, the Main
   agent, every project agent, R&amp;D and Setup sessions. Tests: <code>test/status-file.test.mjs</code>.</p>
   <pre><code>$ jo status
-orch 1.8.1 running · pid 4242 · up 2 h 10 min
+orch 1.9.1 running · pid 4242 · up 2 h 10 min
 Needs you: 1
-orch 1.8.1 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
+orch 1.9.1 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
 
 Alpha · running 1.8.0 build · 3 agents · Normal
   Last: 1.7.2 shipped 17:20
@@ -420,7 +467,7 @@ Alpha · running 1.8.0 build · 3 agents · Normal
 Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
   <table>
     <tr><th>Case</th><th>Prints</th><th>Exit</th></tr>
-    <tr><td>orch running</td><td><code>orch 1.8.1 running · pid 4242 · up 2 h 10 min</code>, then the status text</td><td>0</td></tr>
+    <tr><td>orch running</td><td><code>orch 1.9.1 running · pid 4242 · up 2 h 10 min</code>, then the status text</td><td>0</td></tr>
     <tr><td>Not running (no answer in 2 s), file there</td><td><code>orch is not running · status written 18:04 on 27 Dec (2 h 5 min ago)</code>, then <code>status.md</code></td><td>0</td></tr>
     <tr><td>Not running, no file</td><td><code>orch is not running and has written no status yet.</code></td><td>1</td></tr>
     <tr><td>An engine before 1.7.0 <code>lib/</code></td><td>The old output, then <code>Restart orch to get the status file.</code> (also for <code>--json</code>)</td><td>0</td></tr>
@@ -535,13 +582,15 @@ OT7 passed: exit 0 in 4 min 12 s. Full log: jo owner-test log OT7
 $ echo $?
 0
 $ jo owner-test list               # newest first, up to 20; third column: the task (developer) or the aspect (QAQC)
+OT9  1.8.0  T4  a.sh  queued  2 min  18:12
+OT8  1.8.0  T3  check.mjs  running  1 min  18:10
 OT7  1.8.0  T2  gate.sh  passed  exit 0  4 min 12 s  18:04
 OT4  1.7.0  behaviour  d5c.sh  passed  exit 0  4 s  04:58
 $ jo owner-test log OT7 --tail 50   # the log so far while it runs</code></pre>
   <table>
     <tr><th>Command</th><th>Who may</th><th>What</th></tr>
     <tr><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code></td><td>QAQC agents of a release in qaqc; a developer whose own task is open (status doing and claimed by it) on a release in build, in every QAQC mode. Always the sender's own release (and for a developer its own task): no <code>--release</code> or <code>--task</code> flag</td><td>Runs one script in the run's <code>build/</code>, waits for the end, prints the last 200 log lines and one result line, exits with the script's code. <code>.sh</code> runs with <code>/bin/sh</code>, <code>.mjs</code> and <code>.js</code> with the engine's node. <code>--timeout</code> 1 to 60 min, default 30 (<code>--timeout ''</code> = the default; <code>--timeout=45</code> works)</td></tr>
-    <tr><td><code>jo owner-test list</code></td><td>Every agent of the project, the main orch, the owner</td><td>Newest first, up to 20; none: <code>No owner-test runs yet.</code> Running and queued lines show no elapsed time or clock (known gap F206, 1.8.0 L4)</td></tr>
+    <tr><td><code>jo owner-test list</code></td><td>Every agent of the project, the main orch, the owner</td><td>Newest first, up to 20; none: <code>No owner-test runs yet.</code> A running line shows the time since its start and the start clock (<code>OT8 1.8.0 T3 check.mjs running 1 min 18:10</code>), a queued line the time waiting and the queued clock (<code>OT9 1.8.0 T4 a.sh queued 2 min 18:12</code>); whole minutes drop "0 s" there; ended lines keep the full duration ("1 min 0 s")</td></tr>
     <tr><td><code>jo owner-test log &lt;OTn&gt; [--tail N]</code></td><td>QAQC agents of the project (every run), the developer who ran it (its own runs only), the owner</td><td><code>log.txt</code> or its last N lines (N 1 to 100000); still running: the log so far</td></tr>
   </table>
   <p>Ids are <code>OT1</code>, <code>OT2</code>, ... per project (<code>state.seq.ownerTest</code>), never reused. An agent runs it in
@@ -657,7 +706,9 @@ $ jo owner-test log OT7 --tail 50   # the log so far while it runs</code></pre>
   <code>1.8.0 left build</code>, no thread line) and its running run (every process ended within 10 s, a thread line). The task done or the
   developer's session ending does not stop it; the build commit never waits for a developer run. <code>orch stop</code> ends every process of
   a running run (TERM, KILL at 5 s, the engine waits 15 s for the sweep, then KILLs every known process); after a SIGKILL the next start sweeps
-  it in the background (since 1.8.1 it never holds orch's start).</p>
+  it in the background (since 1.8.1 it never holds orch's start). From the sweep's first moment, before any look answers, every kept
+  pid of every record in the sweep counts as an agent to the owner check; a record decided by a look that answered drops its marks; a
+  timed-out or failed <code>ps</code>, or a sweep that throws, decides nothing (1.9.0). The sweep's own lines are in the engine.log table below.</p>
   <p><code>jo show &lt;v&gt;</code> adds one line when the release has runs:
   <code>Owner tests: OT7 passed (T2), OT8 running (T3)</code>; a failed developer run <code>OT9 failed (exit 1, T2)</code>; QAQC runs as
   before (<code>OT3 passed, OT4 failed (exit 1), OT5 running</code>). When a started run ends, orch posts one release thread line (a lead
@@ -691,7 +742,7 @@ $ jo owner-test log OT7 --tail 50   # the log so far while it runs</code></pre>
     <tr><td><code>owner test &lt;project&gt; OTn could not start at copy: &lt;why&gt;</code></td><td>The copy failed</td></tr>
     <tr><td><code>owner test &lt;project&gt; OTn: stopped while queued: &lt;v&gt; left build</code></td><td>The release left build</td></tr>
     <tr><td><code>owner test &lt;project&gt; OTn: ended &lt;N&gt; processes left from the last engine</code></td><td>The start's sweep, once per run</td></tr>
-    <tr><td><code>owner test &lt;project&gt; OTn: the start's sweep ran out of time (60 s)</code></td><td>The sweep hit its cap (not yet in <code>docs/cli.html</code>, 1.8.0 L1)</td></tr>
+    <tr><td><code>owner test &lt;project&gt; OTn: the start's sweep ran out of time (60 s)</code></td><td>The start's sweep hit its 60 s cap (listed in <code>docs/cli.html</code> <code>#owner-test</code> with the other start-sweep lines since 1.9.0)</td></tr>
     <tr><td><code>owner tests at exit: the sweep was not over in 15 s; every known process killed</code></td><td><code>orch stop</code></td></tr>
     <tr><td><code>owner test sweep: cannot list processes (&lt;why&gt;); &lt;N&gt; run(s) still tracked</code></td><td>1.8.1: once per start, when the first look cannot run <code>ps</code> (e.g. <code>Operation not permitted</code>)</td></tr>
   </table>
@@ -883,7 +934,9 @@ $ echo $?
   <table>
     <tr><th>Field</th><th>Value</th></tr>
     <tr><td><code>openRequests</code></td><td><code>[{ agent, persona: 'product-owner', chat, title }]</code>: the product owner jobs (intake or feature from an owner item, with a live session) a message can be added to; <code>title</code> is the item's first line, up to 80 characters</td></tr>
-    <tr><td><code>markOff</code></td><td><code>true</code> when the engine runs at nice 10 or more (above)</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> when the engine runs at nice 10 or more (above); since 1.9.1 also disables home Settings &gt; Build cache limit</td></tr>
+    <tr><td><code>buildCache</code> (home, top level)</td><td><code>null</code> before the first sweep since the start (always on a test home), else <code>{ bytes, at }</code>: the cache size after the trim, written at each sweep's end (1.9.0)</td></tr>
+    <tr><td><code>orch.settings.buildCacheGB</code> (home)</td><td>Whole GB 1 to 500, default 10 (1.9.0); absent on an older engine, where the page field reads <code>Restart orch to set the build cache limit.</code></td></tr>
     <tr><td><code>releaseDrop</code></td><td><code>true</code> (top level, beside <code>setupOpen</code>) on a 1.4.0 <code>lib/</code>; absent on an older engine, where the page draws no Drop control and keeps Major fixed once a release exists</td></tr>
     <tr><td>release <code>stage</code>, <code>dropped</code></td><td><code>stage: 'dropped'</code> and <code>dropped: { at: ISO, why, stage: '&lt;stage it was in&gt;' }</code> on a dropped release</td></tr>
     <tr><td><code>ownerTestRunner</code> (home)</td><td><code>true</code> on a 1.6.0 or later <code>lib/</code>; absent on an older engine, where home Settings &gt; Owner-test runner shows <code>Restart orch to use the owner-test runner.</code> and a disabled switch</td></tr>
@@ -965,7 +1018,8 @@ $ echo $?
   <table>
     <tr><th>Command</th><th>Who may</th><th>Anyone else gets</th></tr>
     <tr><td><code>settings.show</code></td><td>The owner, the main orch, the Main agent, every project agent and every R&amp;D session, on the root <code>/api/cmd</code> and on <code>/p/&lt;id&gt;/api/cmd</code> (a project agent's call is answered by its project with the same check, wrapped in <code>lib/engine.mjs</code>)</td><td>The lead: <code>only the owner or an agent reads the orch-wide settings</code></td></tr>
-    <tr><td><code>settings.set</code> (all 19 keys, <code>commitAuthor</code> included)</td><td>The owner only</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td><code>settings.set</code> (the other 18 keys, <code>commitAuthor</code> included)</td><td>The owner only, by token kind: a call with no token passes (1.9.1/L1)</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td><code>settings.set buildCacheGB</code> (1 to 500; a mixed call refused whole)</td><td>The owner only, on the page or from their own terminal (the owner rule), on both URLs</td><td>Token or main orch: <code>Only the owner changes orch-wide settings.</code>; agent mark off: <code>Restart orch at normal priority to set the build cache limit.</code>; tokenless from an agent's process or not placed in time: <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code>; bad value: <code>buildCacheGB must be a whole number of GB from 1 to 500</code> (HTTP 400)</td></tr>
     <tr><td><code>settings.set ownerTests</code> (<code>on</code> | <code>off</code>)</td><td>The owner only, on the page or from their own terminal (the owner rule), on both URLs</td><td><code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>; agent mark off: <code>Restart orch at normal priority to turn the owner-test runner on or off.</code>; bad value: <code>ownerTests is on or off.</code></td></tr>
     <tr><td><code>ownerTest.run</code> (<code>script</code>, <code>with: [paths]</code>, <code>timeoutMin</code>) &rarr; <code>{ id, state }</code> (queued or running; jo then polls <code>ownerTest.show</code>)</td><td>A QAQC agent of a release in qaqc; a developer whose own task is open on a release in build (1.8.0); on <code>/p/&lt;id&gt;/api/cmd</code> (a token on the root URL routes to its project)</td><td>One of the refusals above, in order (1 to 16 with 5a, 5b, 6a, 16a); anyone else: <code>Only a QAQC agent or a developer with a task in build can run an owner test.</code></td></tr>
     <tr><td><code>ownerTest.show</code> (<code>id</code>) &rarr; the record plus <code>text</code> (the result line), <code>running</code> <code>[{ id, project, projectName }]</code>, <code>exitCode</code></td><td>Every agent of the project, the main orch, the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code>; <code>No owner-test run OT9.</code></td></tr>

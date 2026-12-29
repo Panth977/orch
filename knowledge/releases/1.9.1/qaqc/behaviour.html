@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.9.1 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.9.1 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>70a530a06</code> · checked 2026-12-29 on a clean <code>git archive</code> of the build · owner test OT58 at nice 0 · scratch engines with their own ORCH_HOME and ports (never the live engine) · load 16 to 430</p>
+
+  <iframe class="video" title="Video: 1.9.1 QAQC behaviour" src="assets/behaviour.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Behaviour result: pass, 0 real failures, 1 repeat finding">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.9.1 behaviour: pass (0 real failures)</text>
+    <rect x="20" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="32" y="80" fill="#f2e9dc" font-size="15">S1 page</text><text x="32" y="106" fill="#b8f2c4" font-size="12">8 of 8 cases</text>
+    <rect x="175" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="187" y="80" fill="#f2e9dc" font-size="15">DOC, V1, O1</text><text x="187" y="106" fill="#b8f2c4" font-size="12">all word for word</text>
+    <rect x="330" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="342" y="80" fill="#f2e9dc" font-size="15">T1 gate</text><text x="342" y="106" fill="#b8f2c4" font-size="12">changed files 15/15</text>
+    <rect x="485" y="52" width="140" height="80" rx="10" fill="#3a331d"/><text x="497" y="80" fill="#f2e9dc" font-size="15">To later</text><text x="497" y="106" fill="#f2e2b8" font-size="12">1 repeat (F210)</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th><th>Checks</th></tr>
+    <tr><td>behaviour</td><td class="pass">pass</td><td>0</td><td>1 (F1 repeat of F210)</td><td>34 checks: 33 pass, 1 finding</td></tr>
+  </table>
+  <p>The build does what the release document asks of the page, the docs, the version and the tests. The owner saves the build cache limit from home Settings; with the agent mark off the field is disabled with the new restart line; an engine with no buildCacheGB keeps the 1.9.0 line; a refusal shows its text and the old value stays. The whole suite at normal priority passed 2 of 3 runs in OT58 (795 tests, 0 fail); the third run failed one case in <code>test/quick-release.test.mjs</code>, a file this release did not touch, on the sender lookup timing out under load: the class already on record as F210. Every test file the release changed passed 15 of 15 runs at nice 0. Two follow-up runs (OT63, OT64, OT65) were cut by orch restarts and a load spike to 430.</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>S1 page</td><td>Owner saves, 1440 px (instrumented copy: mark on, sender owner)</td><td>Saved, config.json holds it</td><td>20 to 30, config.json 30, field enabled</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 page</td><td>Owner saves, 390 px</td><td>Saved</td><td>30 to 31, config.json 31</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 page</td><td>markOff: true (build engine at nice 11), 1440 and 390</td><td>Field and Save disabled, line "Restart orch at normal priority to set the build cache limit."</td><td>disabled true, Save disabled true, exact line, value 10 kept, 0 page errors</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 page</td><td>No buildCacheGB in payload (1.8.1 lib, build web/), 1440 and 390</td><td>"Restart orch to set the build cache limit."</td><td>exact line, disabled (order: old before markOff)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 page</td><td>Refusal (sender agent), 1440 and 390</td><td>Text under the field, old value stays</td><td>"Only the owner can set the build cache limit, on the page or from their own terminal." under the field after 800 ms; field back to 30 / 31; config.json unchanged</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 CLI</td><td>Build engine at nice 11, tokenless jo settings set buildCacheGB 20</td><td>Mark-off text, exit 1, nothing stored</td><td>"Restart orch at normal priority to set the build cache limit." exit 1, config.json md5 unchanged</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 CLI</td><td>Same engine, jo settings set model sonnet</td><td>Other keys keep today's check (Out, L1)</td><td>Saved, exit 0</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 API</td><td>Instrumented copy: sender agent, hang; key+settings mix; x-jo-actor main; root and /p/alpha</td><td>New text for tokenless agents, orch-wide text for main, refused whole, 400</td><td>3 refusals with the new text and engine.log line "settings.set buildCacheGB refused: tokenless sender is agent|hang"; main: "Only the owner changes orch-wide settings."; /p/alpha owner saved 12, agent refused; HTTP 400 like ownerTests</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S1 value</td><td>Owner, buildCacheGB 0</td><td>Value rule unchanged</td><td>"buildCacheGB must be a whole number of GB from 1 to 500" exit 1</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1</td><td>Whole npm test, nice 0, git archive (OT58)</td><td>3 of 3, 0 fail</td><td>run 1: 795 tests, 771 pass, 0 fail, 24 skip; run 2: 1 fail (quick-release Q1-Q9, F1); run 3: 771 pass, 0 fail</td><td class="pass">2 of 3</td><td>repeat</td></tr>
+    <tr><td>T1</td><td>Changed files x3 at nice 0 (build-cache-owner, cleanup, home-settings, settings, settings-routing)</td><td>0 fail</td><td>15 of 15 runs pass: 4, 20, 29, 10, 2 tests each, 0 skip</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1</td><td>Same files in an agent session (nice 11)</td><td>Owner cases skip with reason</td><td>build-cache-owner 3 pass 1 skip ("this test runs at nice 11: its engine has the agent mark off ..."); others pass</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1</td><td>Mutation: 1.9.0 lib/home.mjs, lib/server.mjs, web/settings.js in a build copy</td><td>New tests fail</td><td>build-cache-owner fails, home-settings 2 fail, settings 1, cleanup S2 1</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>V1</td><td>package.json and test/answer-rules.test.mjs</td><td>1.9.1</td><td>"version": "1.9.1"; V1 test passes</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>DOC</td><td>docs/config.html, docs/api.html, docs/cli.html</td><td>Owner rule and both texts word for word</td><td>each file holds both exact texts and the owner-only line</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>W1</td><td>Graded on scratch engines only</td><td>Never the live engine</td><td>3 scratch engines on 48961-48966, own ORCH_HOME; live engine untouched</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>O1</td><td>Release operation text</td><td>Word for word with the release document</td><td>identical, "now N GB ... only you can change it"</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Review</td><td>Code review of lib/home.mjs, lib/server.mjs, web/settings.js</td><td>No bugs</td><td>setsBuildCache reads the key as the store does (String), ownerRule and settingsSet share it; order token/main, mark off, owner check, value rule; no bug found</td><td class="pass">pass</td><td></td></tr>
+  </table>
+
+  <h2>Findings</h2>
+  <h3>F1 repeat (of F210), minor: quick-release retry refused by the sender lookup under load</h3>
+  <table>
+    <tr><th>Where</th><td>test/quick-release.test.mjs:111 (Q1-Q9), OT58 whole run 2</td></tr>
+    <tr><th>Proof</th><td>"Only the owner can retry a stopped release ... release.retry 1.0.0 refused: tokenless sender is not known within 10 s", 1 !== 0. Same again alone in OT64 run 1 (load 52-93); passed in OT58 runs 1 and 3 and OT64 run 2. The file and lib/lead.mjs are unchanged since 1.9.0; 1.9.1 only adds a settings.set term to ownerRule after release.retry.</td></tr>
+    <tr><th>Expected</th><td>0 fail in every whole run</td></tr>
+    <tr><th>Actual</th><td>1 fail in 1 of 3 whole runs, the known sender-lookup timing class</td></tr>
+  </table>
+
+  <h2>Screens</h2>
+  <p>Scratch engine, placeholder owner "Owner", no real names.</p>
+  <table>
+    <tr><th>Case</th><th>1440 px</th><th>390 px</th></tr>
+    <tr><td>markOff</td><td><img src="shots/s1-markoff-1440.png" alt="markOff at 1440" width="360"></td><td><img src="shots/s1-markoff-390.png" alt="markOff at 390" width="160"></td></tr>
+    <tr><td>No buildCacheGB</td><td><img src="shots/s1-old-1440.png" alt="old engine at 1440" width="360"></td><td><img src="shots/s1-old-390.png" alt="old engine at 390" width="160"></td></tr>
+    <tr><td>Owner saved</td><td><img src="shots/s1-saved-1440.png" alt="saved at 1440" width="360"></td><td><img src="shots/s1-saved-390.png" alt="saved at 390" width="160"></td></tr>
+    <tr><td>Refused</td><td><img src="shots/s1-refused-1440.png" alt="refused at 1440" width="360"></td><td><img src="shots/s1-refused-390.png" alt="refused at 390" width="160"></td></tr>
+  </table>
+</main>
+</body>
+</html>

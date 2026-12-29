@@ -10,9 +10,9 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html" class="on">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>The page</h1>
-  <p class="sub">Orch · The page · as of 1.8.1</p>
+  <p class="sub">Orch · The page · as of 1.9.1</p>
   <iframe class="video" title="Video: The page" src="assets/the-page.html"></iframe>
-  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, Settings &gt; QAQC, the QAQC mode chip with its Change dialog, the TEST group and test view, the stopped banner, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings with the Owner-test runner and its runs by QAQC and developers, install and offline, the drawing editor; then in short.</p>
+  <p class="caption">The page in one chapter per section: one page and what it reads, the look, the top bar and routes, the sidebar with its Releases group, the badge and switcher, the setup gate, dropping a release and how a dropped release shows, Settings &gt; Engine and Major and the running count, Settings &gt; QAQC, the QAQC mode chip with its Change dialog, the TEST group and test view, the stopped banner, threads and the right rail, file chips and the lightbox, the R&amp;D approval card, the form card, the composer with its split Send and the lead's thumbs-up, motion and reach, home and home Settings with the Build cache limit and the Owner-test runner and its runs by QAQC and developers, install and offline, the drawing editor; then in short.</p>
 
   <h2>Summary</h2>
   <table>
@@ -37,17 +37,18 @@
     <tr><td>Lead's thumbs-up</td><td>The lead takes a feature or bug with a thumbs-up mark under the owner's message (an SVG, "Lead: taken"), not a "Feature noted." text.</td><td><code>web/app.js</code>, <code>reactions</code> in <code>/api/state</code></td></tr>
     <tr><td>No autofill pop-up</td><td>Every text box carries the six no-autofill attributes, <code>web/draw.html</code> included.</td><td><code>web/*.js</code>, <code>web/*.html</code></td></tr>
     <tr><td>Motion and reach</td><td>Short transform and opacity motions, none with reduced motion; 44 px boxes under 820 px; 2 px focus rings; text at least 4.5:1; the checkbox tick in <code>--accent-ink</code>.</td><td><code>web/app.css</code></td></tr>
-    <tr><td>Home, Settings, install, offline</td><td>Home projects (the project form with QAQC mode and Test command) and Main agent; home Settings (no new section in 1.7.x or 1.8.x; 19 orch-wide settings, the last section the Owner-test runner); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
+    <tr><td>Home, Settings, install, offline</td><td>Home projects (the project form with QAQC mode and Test command) and Main agent; home Settings (seven sections, no new section since 1.6.0; 20 orch-wide settings, Build cache limit in Agents since 1.9.0, the last section the Owner-test runner); Install orch; the secure-address banner; the offline strip and outbox.</td><td><code>web/settings.js</code>, <code>web/install.js</code>, <code>web/sw.js</code>, <code>web/outbox.js</code></td></tr>
     <tr><td>Setup gate</td><td>While a project's setup is open: the Setup Agent row in the Lead room's place, <code>#/chat</code> opens <code>#/setup</code>, the home card's second pill "needs setup", the switcher "Setting up"; a feature or bug to the lead is refused with one text.</td><td><code>fresh()</code> and <code>card()</code> in <code>web/app.js</code>, <code>setupOpen</code> in <code>/api/state</code></td></tr>
     <tr><td>Drop release</td><td>A "Drop release" button in the head of <code>#/r/&lt;v&gt;/doc</code> for a release from queued to knowledge; a dialog (a sheet under 820 px) asks why, then sends <code>release.drop</code>. Owner only; drawn only on a 1.4.0 <code>lib/</code> or later (<code>releaseDrop</code>).</td><td><code>openDrop</code> in <code>web/app.js</code>, <code>web/app.css</code>, <code>releaseDrop</code> in <code>/api/state</code></td></tr>
     <tr><td>A dropped release</td><td>DROPPED chip, muted title, a grey banner in its document head, one grey dock line, its agents "stopped"; left out of the roadmap head, the home card, the switcher and the badge.</td><td><code>web/app.js</code></td></tr>
     <tr><td>Settings &gt; Major</td><td>Editable with no release, read only while a release is open, higher only with a confirm once every release is achieved, patched or dropped; the next release is N.0.0.</td><td><code>openMajor</code>, <code>nextVersion</code> in <code>web/app.js</code></td></tr>
     <tr><td>QAQC views</td><td>The QAQC group and <code>#/r/&lt;v&gt;/qaqc</code> hold the aspects of the release's mode: Full (and every release from before modes) two, behaviour and security (<code>/q/behaviour</code>, <code>/q/security</code>); Normal one, behaviour; Quick none (no QAQC group). Releases from before 1.5.0 keep the aspects they ran. An aspect card counts only real failures (broken, data, security): <code>realFail = f.real !== false</code>, so a cosmetic, tidiness, docs, target or repeat finding is not a failure there, and an older payload without <code>real</code> counts every failure. The <code>jo later</code> items QAQC files and the thread lines about them are drawn as any later item and thread line; there is no new view. The team legend and the QAQC section state the same rule (since 1.6.0, <a href="#qaqc-texts">below</a>).</td><td><code>web/app.js</code> (aspect card, <code>realFail</code>)</td></tr>
     <tr><td>Owner-test runner</td><td>The 7th and last home Settings section: one switch, Off by default, that lets QAQC and developers run their owner-only test scripts themselves (<code>jo owner-test</code>); owner only, a confirm dialog to turn it on; the last 5 runs over every project, live, each naming who ran it ("T2 developer" or the QAQC aspect). <a href="#owner-tests">Below</a>.</td><td><code>web/settings.js</code>, <code>web/app.js</code>; <code>ownerTestRunner</code>, <code>ownerTestRuns</code> in home <code>/api/state</code></td></tr>
+    <tr><td>Build cache limit</td><td>Home Settings &gt; Agents, right after Shared build caches: a number field in GB (1 to 500, default 10) with its own Save, the line "Kept under this size, oldest files first." and the size measured at the last sweep; owner only, disabled offline, on an old engine and at nice 10 or more. <a href="#build-cache">Below</a>.</td><td><code>web/settings.js</code>; <code>buildCacheGB</code>, <code>buildCache</code>, <code>markOff</code> in home <code>/api/state</code></td></tr>
     <tr><td>Owner test line</td><td>Each started owner-test run ends with one plain orch line in its release thread: "Owner test OT7 by developer A541 (T2): gate.sh on the working tree (base fa6a77f) passed, exit 0 in 4 min 12 s." or "Owner test OT3 by QAQC behaviour (A440): gate.sh on build 6779dec passed, exit 0 in 4 min 12 s."; no new view, rail entry or file chip.</td><td>Release thread <code>#/r/&lt;v&gt;/thread</code></td></tr>
   </table>
 
-  <h3>What 1.2.x to 1.8.1 added</h3>
+  <h3>What 1.2.x to 1.9.1 added</h3>
   <table>
     <tr><th>Release</th><th>On the page</th></tr>
     <tr><td>1.2.0</td><td>The redesign: tokens, one top bar, the sidebar order, the badge, the switcher divider, Settings &gt; Engine, the right rail, file chips and the lightbox, the form card, the R&amp;D approval card, motion.</td></tr>
@@ -65,6 +66,7 @@
     <tr><td>1.6.0 to 1.6.3</td><td>"Owner-test runner" with its patches, achieved at 1.6.3: home Settings &gt; Owner-test runner (switch, confirm dialog, limits line, last runs) in <code>web/settings.js</code>; the release thread's "Owner test OT..." line; the corrected team legend and QAQC section texts (1.5.0 later L1) in <code>web/app.js</code>. <code>web/app.css</code> unchanged; 1.6.1 to 1.6.3 changed no page text. Pinned by <code>test/page-owner-test.test.mjs</code> (14 cases) and <code>test/home-settings.test.mjs</code> (seven sections, 19 keys).</td></tr>
     <tr><td>1.7.0 to 1.7.2</td><td>"QAQC modes and a status file" with its patches, achieved at 1.7.2: project Settings &gt; QAQC (cards and Test command), the QAQC mode chip and Change dialog, the sidebar per mode (TEST group for Quick), the test view <code>#/r/&lt;v&gt;/test</code>, the stopped banner with Try again, the amber count from the <code>needs</code> list, QAQC mode and Test command in the home project form (<code>web/app.js</code>, <code>web/app.css</code>; home Settings in <code>web/settings.js</code> unchanged). 1.7.1 made the Change dialog cards plain and fixed the Settings order (Engine, Major, QAQC, Ship, Knowledge, Commit); 1.7.2 changed no page text. Pinned by <code>test/page-qaqc-mode.test.mjs</code> (24 cases). The status file is not on the page.</td></tr>
     <tr><td>1.8.0 + 1.8.1</td><td>"Developer owner tests and the roadmap nudge" with its patch, achieved at 1.8.1: home Settings &gt; Owner-test runner names QAQC and developers in its line and its Turn on dialog, and each Last runs row says who ran it ("T2 developer" or the aspect); the release thread gets the developer form of the "Owner test OT..." line. Only <code>web/settings.js</code> changed (<code>otWho</code>); The roadmap nudge shows nothing on the page. 1.8.1 changed no page text. Pinned by <code>test/page-owner-test.test.mjs</code>.</td></tr>
+    <tr><td>1.9.0 + 1.9.1</td><td>"Agents clean up what they make" with its patch, achieved at 1.9.1: home Settings &gt; Agents &gt; Build cache limit (number field in GB, own Save, the measured size from home <code>buildCache</code>), decimal units on the page. 1.9.1 added the mark-off state ("Restart orch at normal priority to set the build cache limit.") and the owner-only refusal shown under the field. Only <code>web/settings.js</code> changed. The safety net itself shows nothing on the page (engine.log only). Pinned by <code>test/home-settings.test.mjs</code>.</td></tr>
   </table>
 
   <h2>One page for everything</h2>
@@ -97,13 +99,15 @@
     <tr><td><code>cids</code></td><td>The send ids (<code>cid</code>) of stored messages</td><td>Hides an outbox row only when its own send is stored: one row per frame</td></tr>
     <tr><td>Chat item <code>reactions</code></td><td><code>[{ by: 'lead', kind: 'thumbsup', at }]</code></td><td>The lead's thumbs-up mark under the owner's message</td></tr>
     <tr><td>Chat item <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code></td><td>Where an owner message went</td><td>"To Developer A187", "To Product owner A51 · added to its request", the rerouted line</td></tr>
-    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."; a refused drop or major shows "Restart orch at normal priority to drop a release or set a new major."; the Owner-test runner switch is disabled with "Restart orch at normal priority to use the owner-test runner."; the QAQC cards, Change and Try again are disabled with "Restart orch at normal priority to change a QAQC mode." / "Restart orch at normal priority to retry a stopped release." (the Test command can still be saved)</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> while the engine runs at nice 10 or more (the agent mark is off)</td><td>The toast "Restart orch at normal priority to decide R&amp;D messages."; a refused drop or major shows "Restart orch at normal priority to drop a release or set a new major."; the Owner-test runner switch is disabled with "Restart orch at normal priority to use the owner-test runner."; the QAQC cards, Change and Try again are disabled with "Restart orch at normal priority to change a QAQC mode." / "Restart orch at normal priority to retry a stopped release." (the Test command can still be saved); the Build cache limit field and its Save are disabled with "Restart orch at normal priority to set the build cache limit." (since 1.9.1)</td></tr>
     <tr><td><code>releaseDrop</code></td><td><code>true</code> at the top level beside <code>setupOpen</code>, only from a 1.4.0 <code>lib/</code></td><td>Draws "Drop release" and lets Settings &gt; Major move; absent (an older engine): no Drop control, Major reads "Fixed once a release exists"</td></tr>
     <tr><td>Release <code>stage: 'dropped'</code>, <code>dropped: { at, why, stage }</code></td><td>A dropped release: when (ISO), the reason, the stage it was in</td><td>The DROPPED chip, the doc head banner in browser time, the dock line</td></tr>
     <tr><td><code>setupOpen</code>, <code>running</code></td><td>Setup open; the running count</td><td>The setup gate; the badge and Settings &gt; Engine</td></tr>
     <tr><td><code>ownerTestRunner</code> (home)</td><td><code>true</code>, only from a 1.6.0 <code>lib/</code> or later</td><td>Enables the Owner-test runner switch; absent: the switch is disabled with "Restart orch to use the owner-test runner."</td></tr>
     <tr><td><code>ownerTestRuns</code> (home)</td><td>The last 5 runs over every project, newest first: <code>{ id, project, projectName, release, aspect, script, state, exit, queuedAt, startedAt, endedAt, timeoutMin }</code></td><td>The Last runs list (it also accepts <code>project</code> as <code>{ id, name }</code>); since 1.8.0 each item also carries <code>role</code> (<code>qaqc</code> or <code>developer</code>), <code>task</code> and <code>source</code> (<code>build</code> or <code>working-tree</code>), and the row's who-part comes from <code>role</code>, <code>task</code> and <code>aspect</code>; an item without <code>role</code> (an engine before 1.8.0) draws the row with no who-part; absent: no list</td></tr>
     <tr><td><code>orch.settings.ownerTests</code> (home)</td><td><code>'on'</code> or <code>'off'</code> (default)</td><td>The switch's side</td></tr>
+    <tr><td><code>orch.settings.buildCacheGB</code> (home)</td><td>Whole GB, 1 to 500, default 10; only from a 1.9.0 <code>lib/</code> or later</td><td>The Build cache limit field's value; absent (an older engine): the field is disabled with "Restart orch to set the build cache limit."</td></tr>
+    <tr><td><code>buildCache</code> (home, top level)</td><td><code>null</code> before the first sweep since the start (and always on a test home), else <code>{ bytes, at }</code>: the cache size after the trim, written at each sweep's end</td><td>"Not measured yet." or "Now 9.0 GB (measured 18:40)." under the field (decimal units)</td></tr>
     <tr><td><code>qaqcModes</code></td><td><code>true</code> at the top level of every <code>/api/state</code> (home and project), only from a 1.7.0 <code>lib/</code> or later</td><td>Draws the mode chip, Change, the TEST group and enables Settings &gt; QAQC; absent: none of them, Settings &gt; QAQC disabled with "Restart orch to use QAQC modes.", the amber count as before</td></tr>
     <tr><td><code>needs</code> (project), <code>projects[].needs</code> (home)</td><td><code>[{ id, kind, text, since, release }]</code>, kind <code>form</code>, <code>talk</code>, <code>rd</code>, <code>restart</code> or <code>stopped</code></td><td>The amber count: <code>needs.length</code> for the own project, <code>projects[].needs.length</code> on home</td></tr>
     <tr><td><code>settings.qaqcMode</code>, <code>settings.test</code>; home <code>projects[].qaqcMode</code></td><td>The project default mode (absent = normal) and the test command</td><td>Settings &gt; QAQC, the home project form, "(default Normal)" on the chip</td></tr>
@@ -1173,6 +1177,8 @@
     <tr><td>The service worker caches a 70 MB page whole</td><td><code>web/sw.js</code></td></tr>
     <tr><td>On a phone a toast covers the Drop sheet's buttons for its 2.8 s (<code>.toast</code> z-index 99 over <code>.dlg-scrim</code> 80)</td><td><code>web/app.css</code></td></tr>
     <tr><td>The Drop reason box is 14 px on a phone, so iOS Safari zooms on focus (<code>.dlgfield</code> textarea)</td><td><code>web/app.css</code></td></tr>
+    <tr><td>Home Settings text boxes are 14 px under 820 px; only Build cache limit is 16 px, so iOS zooms on the others (1.9.0/L1)</td><td><code>web/settings.js</code>, <code>web/app.css</code></td></tr>
+    <tr><td>The disabled Save of Build cache limit is not dimmed (1.9.0/L6, cosmetic)</td><td><code>web/settings.js</code></td></tr>
   </table>
   <p>More: <a href="known-gaps.html">Known gaps</a>.</p>
 
@@ -1191,13 +1197,13 @@
   owner (a dropped release is skipped for the second pill); while a project's setup is open its second pill reads "needs setup" (<a href="#setup-gate">The setup gate on the page</a>). <code>#/projects/new</code> and <code>#/projects/&lt;id&gt;/edit</code> are the project form: name, repository, description, logo
   (Upload picture), colour, enabled, and the six project settings (Major as in <a href="#major">Settings &gt; Major</a>); in Release settings, beside Ship, a <b>QAQC mode</b> select (Quick, Normal, Full; Normal first chosen) and a <b>Test command</b> text, with the rules and texts of <a href="#qaqc-section">Settings &gt; QAQC</a>. <code>#/rnd/&lt;thread&gt;</code> are the Main agent threads.</p>
   <p><code>web/settings.js</code> draws home Settings (<code>#/settings</code>, <code>#/settings/&lt;section&gt;</code>), seven sections in this
-  order, each with an anchor. A field saves when it loses focus, on Enter, or at once for a switch or a choice; "Saved" shows beside it
+  order, each with an anchor. A field saves when it loses focus, on Enter, or at once for a switch or a choice (Build cache limit is the exception: only its own Save sends); "Saved" shows beside it
   for 2 s. A value outside the rule shows the rule in red ("Between 1 and Agents at once (8). Not saved.") and nothing is stored. Saving
   goes through the home command <code>settings.set</code> (owner only) into <code>ORCH_HOME/config.json</code>; it applies from every
   project's next job. Offline the fields are read only with "Needs orch to be running".</p>
   <table>
     <tr><th>Section</th><th>Fields (setting)</th></tr>
-    <tr><td>Agents</td><td>Model (<code>model</code>), R&amp;D model (<code>rndModel</code>), Permission mode (<code>permissionMode</code>), Agents at once (<code>maxAgents</code>, 1 to 16), Developers at once (<code>maxDevs</code>), Run limit (<code>runTimeoutMin</code>), Forms go on after (<code>defaultAnswerMin</code>), Remark batch (<code>remarkBatchMin</code>), Shared build caches (<code>buildCache</code>), R&amp;D clones (<code>rndClones</code>)</td></tr>
+    <tr><td>Agents</td><td>Model (<code>model</code>), R&amp;D model (<code>rndModel</code>), Permission mode (<code>permissionMode</code>), Agents at once (<code>maxAgents</code>, 1 to 16), Developers at once (<code>maxDevs</code>), Run limit (<code>runTimeoutMin</code>), Forms go on after (<code>defaultAnswerMin</code>), Remark batch (<code>remarkBatchMin</code>), Shared build caches (<code>buildCache</code>), Build cache limit (<code>buildCacheGB</code>, 1 to 500 GB, <a href="#build-cache">below</a>), R&amp;D clones (<code>rndClones</code>)</td></tr>
     <tr><td>Voice</td><td>The read-aloud provider and rate, the TSVG player (<code>tsvgPlayer</code>, Found / Not found), Try it, the voice list</td></tr>
     <tr><td>Voice notes</td><td>whisper (<code>whisperBin</code>), whisper model (<code>whisperModel</code>), ffmpeg (<code>ffmpegBin</code>)</td></tr>
     <tr><td>Bell</td><td>Ring when the owner is needed (<code>bell</code>), Ring again every (<code>bellEveryMin</code>), Commit author (<code>commitAuthor</code>, <code>Name &lt;email&gt;</code>, default <code>orch &lt;orch@noreply.invalid&gt;</code>; "Used when a repository has no git email of its own.")</td></tr>
@@ -1205,9 +1211,73 @@
     <tr><td>Address</td><td>Read only: the secure name (or "None"), its certificate's end date, the http and https ports, how to set one up</td></tr>
     <tr><td>Owner-test runner</td><td>One switch (<code>ownerTests</code>, Off by default) for QAQC and developers, and the last runs (<a href="#owner-tests">below</a>)</td></tr>
   </table>
-  <p>19 orch-wide settings (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>); the same with <code>jo settings set</code>; 1.7.x and 1.8.x added none. The live
-  engine runs the 1.8.1 working tree (started by the owner at 22:41 on 28 Dec; <code>web/</code> is read live), so the 1.8.0 labels below
-  are live, with the Owner-test runner, Settings &gt; QAQC, the mode chip and the TEST group; on an engine older than 1.6.0 the section shows "Restart orch to use the owner-test runner." with a disabled switch.</p>
+  <p>20 orch-wide settings (<code>ORCH_KEYS</code> in <code>lib/settings.mjs</code>; 1.9.0 added <code>buildCacheGB</code>, right after <code>buildCache</code>); the same with <code>jo settings set</code>. The live
+  engine runs 1.9.1 (restarted by the owner at 10:53 on 29 Dec; <code>web/</code> is read live), so the Build cache limit with its owner rule
+  is live, with the Owner-test runner, Settings &gt; QAQC, the mode chip and the TEST group; on an engine older than 1.6.0 the section shows "Restart orch to use the owner-test runner." with a disabled switch.</p>
+
+  <h3 id="build-cache">Home Settings &gt; Agents &gt; Build cache limit (1.9.0, 1.9.1)</h3>
+  <p>The cap on orch's shared build cache (<code>~/.cache/orch-sccache</code>, the only cache folder orch points a tool at). Place:
+  Agents section, right after Shared build caches, before R&amp;D clones. A number field with the unit <b>GB</b> and its own
+  <b>Save</b>: Enter and blur send nothing. The field is 44 px tall with 16 px text under 820 px (37 px and 14 px from 820), and carries
+  the six no-autofill attributes. Save sends <code>settings.set buildCacheGB &lt;n&gt;</code>; the engine reads it at its next sweep (every
+  30 min, no restart): a lower value trims the cache to 90% of it, oldest files first; a higher one removes nothing. Agents with
+  Shared build caches on get it as <code>SCCACHE_CACHE_SIZE</code> from their next job. Sizes are decimal (1 GB = 10^9 bytes), the
+  same as engine.log.</p>
+  <table>
+    <tr><th>Part</th><th>What it is</th></tr>
+    <tr><td>Label and value</td><td>"Build cache limit"; whole GB from 1 to 500, default 10, stored as <code>buildCacheGB</code> in <code>ORCH_HOME/config.json</code></td></tr>
+    <tr><td>Value rule</td><td>Anything else (0, 501, 2.5, "ten", empty) gets "buildCacheGB must be a whole number of GB from 1 to 500" in red under the field; nothing is stored and the field shows the stored value again</td></tr>
+    <tr><td>Who may save</td><td>The owner only, on the page or from a terminal they opened (the owner rule of <code>ownerTests</code>). Anyone else: "Only the owner can set the build cache limit, on the page or from their own terminal." in red under the field, the stored value restored</td></tr>
+  </table>
+  <p>States, checked in this order; the first that holds draws the line under the field:</p>
+  <table>
+    <tr><th>State</th><th>Field and Save</th><th>Line under the field</th></tr>
+    <tr><td>Offline</td><td>Disabled</td><td>"Needs orch to be running"</td></tr>
+    <tr><td>Old engine (no <code>buildCacheGB</code> in the settings payload)</td><td>Disabled</td><td>"Restart orch to set the build cache limit."</td></tr>
+    <tr><td>Agent mark off (<code>markOff: true</code>, engine at nice 10 or more; 1.9.1)</td><td>Disabled, value kept</td><td>"Restart orch at normal priority to set the build cache limit."</td></tr>
+    <tr><td>Not measured (<code>buildCache</code> null: before the first sweep since the start)</td><td>Enabled</td><td>"Kept under this size, oldest files first. Not measured yet."</td></tr>
+    <tr><td>Measured (after a sweep)</td><td>Enabled</td><td>"Kept under this size, oldest files first. Now 9.0 GB (measured 18:40)." (the same number as the engine.log trim line's "now")</td></tr>
+    <tr><td>Refused (value or owner)</td><td>Enabled, the stored value restored</td><td>The answer's text in the red error line</td></tr>
+  </table>
+  <div class="mocks">
+    <figure>
+      <div class="desk" style="height:auto;width:360px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="font-size:13px;font-weight:600">Build cache limit</div>
+        <div style="display:flex;align-items:center;gap:8px;margin:4px 0">
+          <span style="display:inline-block;width:90px;height:30px;line-height:30px;padding:0 8px;box-sizing:border-box;background:#1b212a;border:1px solid #2a313c;border-radius:6px;font-size:14px">10</span><span style="color:#8a94a2">GB</span>
+          <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:4px 12px">Save</span>
+        </div>
+        <div style="color:#8a94a2">Kept under this size, oldest files first. Now 9.0 GB (measured 18:40).</div>
+        <div style="margin-top:10px;border-top:1px solid #2a313c;padding-top:6px;color:#8a94a2">Kept under this size, oldest files first. Not measured yet.</div>
+      </div>
+      <figcaption>Measured after a sweep; below it the line before the first sweep since the start.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:360px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="font-size:13px;font-weight:600">Build cache limit</div>
+        <div style="display:flex;align-items:center;gap:8px;margin:4px 0">
+          <span style="display:inline-block;width:90px;height:30px;line-height:30px;padding:0 8px;box-sizing:border-box;background:#1b212a;border:1px solid #e5484d;border-radius:6px;font-size:14px">10</span><span style="color:#8a94a2">GB</span>
+          <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:4px 12px">Save</span>
+        </div>
+        <div style="color:#e5484d">buildCacheGB must be a whole number of GB from 1 to 500</div>
+        <div style="margin-top:10px;border-top:1px solid #2a313c;padding-top:6px;color:#e5484d">Only the owner can set the build cache limit, on the page or from their own terminal.</div>
+      </div>
+      <figcaption>Refused: the answer's text in red, the stored value back in the field; a value outside the rule, then a save that is not the owner's.</figcaption>
+    </figure>
+    <figure>
+      <div class="desk" style="height:auto;width:360px;background:#0e1116;font-size:12px;line-height:1.6">
+        <div style="font-size:13px;font-weight:600">Build cache limit</div>
+        <div style="display:flex;align-items:center;gap:8px;margin:4px 0">
+          <span style="display:inline-block;width:90px;height:30px;line-height:30px;padding:0 8px;box-sizing:border-box;background:#1b212a;border:1px solid #2a313c;border-radius:6px;font-size:14px;opacity:.5">10</span><span style="color:#8a94a2">GB</span>
+          <span style="background:#f0a43c;color:#1d1405;border-radius:6px;padding:4px 12px">Save</span>
+        </div>
+        <div style="color:#8a94a2">Restart orch at normal priority to set the build cache limit.</div>
+        <div style="margin-top:8px;border-top:1px solid #2a313c;padding-top:6px;color:#8a94a2">Restart orch to set the build cache limit.</div>
+        <div style="margin-top:8px;border-top:1px solid #2a313c;padding-top:6px;color:#8a94a2">Needs orch to be running</div>
+      </div>
+      <figcaption>Disabled: mark off (value kept), an old engine, offline. The Save is not dimmed (1.9.0/L6).</figcaption>
+    </figure>
+  </div>
 
   <h3 id="owner-tests">Home Settings &gt; Owner-test runner (1.6.0, 1.8.0)</h3>
   <p>The 7th and last section, after Commit author, anchor <code>#/settings/owner-tests</code>. One switch, <b>Off</b> by default: when On,
