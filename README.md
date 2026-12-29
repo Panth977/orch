@@ -107,6 +107,7 @@ test/       node:test suites, with stand-ins for claude
 ```
 
 Runtime data (state, logs, memory, uploads) lives in `ORCH_HOME` (default `~/.orch`), never in the code folder.
+Outside it, orch's safety net removes finished agents' `/tmp/A<n>` folders and its own old `orch-test-*` folders, and keeps the build cache under `buildCacheGB` (default 10 GB), one `engine.log` line per removal ([Cleaning up](docs/concepts.html#cleanup)).
 
 ## Tests
 

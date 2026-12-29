@@ -89,7 +89,9 @@ test('settings.show and settings.set through the engine with real tokens, on the
   const brain = path.join(dir, 'brain.mjs');
   fs.writeFileSync(brain, `#!/usr/bin/env node\nimport fs from 'node:fs';\nfs.appendFileSync(${JSON.stringify(seen)}, JSON.stringify({ clone: process.env.RND_CLONE, token: process.env.JO_TOKEN }) + '\\n');\nprocess.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0, result: 'ok' }) + '\\n');\n`);
   fs.chmodSync(brain, 0o755);
-  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: brain, JO_TICK_MS: '200', JO_BELL_CMD: '' }), stdio: 'ignore' }));
+  // JO_ORIGIN_MS: the tokenless owner lookup gets 60 s, as test/agent-origin.test.mjs gives it: at load 80-115 the
+  // 1 s default ran out and the owner's ownerTests set read as "Only the owner ..." (1.9.0 T1, OT34).
+  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: brain, JO_TICK_MS: '200', JO_BELL_CMD: '', JO_ORIGIN_MS: '60000' }), stdio: 'ignore' }));
   const ROOT = `http://127.0.0.1:${port}`;
   const URLS = [ROOT, `${ROOT}/p/proja`];
   const cmd = async (base, name, args, token, extra = {}) => {
@@ -114,7 +116,8 @@ test('settings.show and settings.set through the engine with real tokens, on the
     const owner = (await cmd(ROOT, 'settings.show', {})).body.result;
     assert.equal(owner.maxDevs, 3);
     assert.equal(owner.model, 'stand-in-0');
-    assert.equal(Object.keys(owner).length, 19); // 1.1.0 added commitAuthor, 1.6.0 ownerTests
+    assert.equal(Object.keys(owner).length, 20); // 1.1.0 added commitAuthor, 1.6.0 ownerTests, 1.9.0 buildCacheGB
+    assert.equal(owner.buildCacheGB, 10, '10 by default');
     assert.equal(owner.ownerTests, 'off', 'off by default');
     const tokens = { 'Main agent': 'tok-main-agent', 'R&D': run.token, ...Object.fromEntries(personas.map((r, i) => [r, `tok-${r}-${i}`])) };
     const before = fs.readFileSync(config);
@@ -162,13 +165,17 @@ test('settings.show and settings.set through the engine with real tokens, on the
       assert.equal(r.body.error, OT_MARK_OFF);
       assert.ok(fs.readFileSync(config).equals(before), 'nothing stored');
     } else {
+      // Under load the tokenless lookup can misread this process (inside an owner-test run its ps can answer empty):
+      // the owner's call is retried with pauses for up to 60 s while it gets the owner-only text, never on another one.
+      const ONLY = 'Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.';
+      const asOwner = async (base, args) => { const end = Date.now() + 60_000; for (;;) { const r = await cmd(base, 'settings.set', args); if (r.body.error !== ONLY || Date.now() > end) return r; await sleep(500); } };
       for (const base of URLS) {
-        assert.equal((await cmd(base, 'settings.set', { key: 'ownerTests', value: 'maybe' })).body.error, 'ownerTests is on or off.');
-        const on = await cmd(base, 'settings.set', { key: 'ownerTests', value: 'on' });
+        assert.equal((await asOwner(base, { key: 'ownerTests', value: 'maybe' })).body.error, 'ownerTests is on or off.');
+        const on = await asOwner(base, { key: 'ownerTests', value: 'on' });
         assert.equal(on.status, 200, JSON.stringify(on.body));
         assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).ownerTests, 'on');
         assert.equal((await cmd(base, 'settings.show', {}, 'tok-qaqc-3')).body.result.ownerTests, 'on');
-        assert.equal((await cmd(base, 'settings.set', { key: 'ownerTests', value: 'off' })).status, 200);
+        assert.equal((await asOwner(base, { key: 'ownerTests', value: 'off' })).status, 200);
         assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).ownerTests, 'off');
       }
     }

@@ -143,15 +143,19 @@
 // Orch-wide settings (one value for every project; from each project's next job on, no restart):
 //   jo settings                              every orch-wide setting: model, rndModel, permissionMode, maxAgents,
 //                                            maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache,
-//                                            rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin,
-//                                            whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests
-//                                            (the owner and every agent; 19 keys)
+//                                            buildCacheGB, rndClones, tts (the read-aloud voice), tsvgPlayer,
+//                                            whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor,
+//                                            ownerTests (the owner and every agent; 20 keys)
 //   jo settings set <key> <value>            the owner only; a value outside the rule is refused and nothing changes
 //                                            (jo settings set maxDevs 3 | jo settings set tts '{"provider":"kokoro"}')
 //                                            ownerTests on|off: the owner only, from their own terminal or the page
 //                                            (like a drop), else "Only the owner can turn the owner-test runner on or
 //                                            off, on the page or from their own terminal."; another value: "ownerTests
 //                                            is on or off." (exit 1)
+//                                            buildCacheGB: a whole number 1 to 500 (GB, default 10), else
+//                                            "buildCacheGB must be a whole number of GB from 1 to 500" (exit 1); an
+//                                            engine that has not loaded 1.9.x: exit 1, nothing sent, "Restart orch to
+//                                            set buildCacheGB."
 //   Any project command takes --project <id> (or JO_PROJECT), or runs inside the project's repository.
 //
 // The owner and the main orch:
@@ -325,6 +329,16 @@ async function needModes(base, refusal) {
 async function orchInfo() {
   try { const r = await fetch(`${HOME}/api/state`, { signal: AbortSignal.timeout(5000) }); return r.ok ? (await r.json()).orch ?? null : null; } catch { return null; }
 }
+/** The orch-wide settings the engine answers with now, or null when it does not answer (settings.set then says why). */
+async function settingsNow() {
+  const headers = { 'content-type': 'application/json' };
+  if (process.env.JO_TOKEN) headers.authorization = `Bearer ${process.env.JO_TOKEN}`;
+  if (process.env.JO_MAIN) headers['x-jo-actor'] = 'main';
+  try {
+    const r = await fetch(`${HOME}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name: 'settings.show', args: {} }), signal: AbortSignal.timeout(5000) });
+    return r.ok ? (await r.json()).result ?? null : null;
+  } catch { return null; }
+}
 async function settings(sub) {
   if (sub === 'set') {
     const k = pos[2] ?? die('jo settings set <key> <value>   (jo settings: every key)');
@@ -332,6 +346,12 @@ async function settings(sub) {
     const v = flags.value ?? pos.slice(3).join(' ');
     let value = v;
     if (k === 'tts' && /^\s*\{/.test(v)) { try { value = JSON.parse(v); } catch { die('The voice: { provider, voice, rate }. Not saved.'); } }
+    // An engine that has not loaded 1.9.x has no buildCacheGB in its settings (1.9.0 B6): it would refuse the key as
+    // unknown, so jo says what to do and sends nothing.
+    if (k === 'buildCacheGB') {
+      const all = await settingsNow();
+      if (all && typeof all === 'object' && !Array.isArray(all) && !('buildCacheGB' in all)) die('Restart orch to set buildCacheGB.');
+    }
     const r = await homeCmd('settings.set', { key: k, value });
     const show = (x) => (typeof x === 'object' && x !== null ? JSON.stringify(x) : String(x));
     return console.log(`Saved: ${r.key} = ${show(r.value)}${r.also ? `; ${Object.entries(r.also).map(([a, b]) => `${a} = ${show(b)}`).join(', ')} too` : ''}. From the next job on, in every project.`);

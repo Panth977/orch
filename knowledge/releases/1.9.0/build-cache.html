@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build cache · 1.9.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="safety-net.html">Safety net</a><a href="build-cache.html" class="on">Build cache</a><a href="rule-and-docs.html">Rule and docs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Build cache</h1>
+  <p class="sub">The shared build cache is kept under a size the owner sets: 10 GB unless changed. Rows B1-B7.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: the build cache cap" src="assets/build-cache.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">From 40 GB to under 10 GB: the folder, the setting, the trim, the page.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Rule</th><th>Check</th></tr>
+    <tr><td>B1</td><td>Which folders count</td><td>Folder list in docs/config.html</td></tr>
+    <tr><td>B2</td><td>Setting <code>buildCacheGB</code>, 1-500, default 10, owner only</td><td>Set, refuse, read back</td></tr>
+    <tr><td>B3</td><td>Trim oldest first to 90% of the cap at each sweep</td><td>Seeded files with set times</td></tr>
+    <tr><td>B4</td><td>sccache is told the cap</td><td>Agent env SCCACHE_CACHE_SIZE</td></tr>
+    <tr><td>B5</td><td>Changing the cap needs no restart</td><td>Lower it, next sweep trims</td></tr>
+    <tr><td>B6</td><td>Home Settings field with the size now</td><td>Page test at 1440 and 390 px</td></tr>
+    <tr><td>B7</td><td>20 orch-wide keys in every list</td><td>Count in every list and test</td></tr>
+  </table>
+
+  <h2>B1 Which folders count</h2>
+  <ul>
+    <li><code>~/.cache/orch-sccache</code>: the sccache folder every agent gets when <code>buildCache</code> is on (40 GB measured on 29 Dec).</li>
+    <li>Any other folder that orch's build-cache environment for agents points a tool at (gradle), when it is under <code>~/.cache/orch-</code>. The developer lists each such folder in docs/config.html under <code>buildCacheGB</code>. The cap is for all of them together.</li>
+    <li>Never counted or changed: <code>~/.gradle</code>, the owner's own caches, any folder orch does not point a tool at.</li>
+    <li>A folder that does not exist counts 0 and is not made.</li>
+  </ul>
+
+  <h2>B2 The setting</h2>
+  <table>
+    <tr><th>Key</th><th>Values</th><th>Default</th><th>Who sets it</th><th>Stored</th></tr>
+    <tr><td><code>buildCacheGB</code></td><td>whole number of GB, 1 to 500</td><td>10</td><td>The owner only (home Settings or <code>jo settings set buildCacheGB 20</code>), as every orch-wide key</td><td><code>ORCH_HOME/config.json</code></td></tr>
+  </table>
+  <ul>
+    <li>Refused, nothing stored: <code>buildCacheGB must be a whole number of GB from 1 to 500</code> (0, 501, 2.5, "ten", empty).</li>
+    <li>Any other sender: the existing orch-wide settings refusal text, unchanged.</li>
+    <li>It applies whether <code>buildCache</code> is on or off: off stops agents using the cache; what is on disk is still kept under the cap.</li>
+  </ul>
+
+  <h2>B3 The trim</h2>
+  <ul>
+    <li>At every sweep (N9) the regular files of the B1 folders are added up. Over the cap: files are removed oldest modification time first until the total is at most 90% of the cap (10 GB cap: down to 9.0 GB).</li>
+    <li>A file changed in the last 10 min is never removed (a build may be writing it). If only such files are left over the cap, the trim stops there.</li>
+    <li>Links are removed as links and never followed; folders left empty by the trim are removed; the B1 folders themselves stay.</li>
+    <li>One line K6 per trim (<a href="safety-net.html">N10</a>); under the cap: no line.</li>
+    <li>The trim runs off the event loop like the sweep; the same 2 s gate.</li>
+    <li>Check: a scratch cache of 300 files, 1 MB each, with set times; cap given as 0.2 GB by the tests-only <code>JO_CLEANUP_CACHE_BYTES</code> (bytes, overrides the cap in GB for tests only): after the sweep the newest 180 files stay (180 MB, 90% of the cap), the 10 files changed 1 min ago stay, a link to a file outside is gone and its target unchanged.</li>
+  </ul>
+
+  <h2>B4 sccache is told the cap</h2>
+  <ul>
+    <li>From its next job every agent with <code>buildCache</code> on gets <code>SCCACHE_CACHE_SIZE=&lt;buildCacheGB&gt;G</code> (today the environment gives 40 GB).</li>
+    <li>An sccache server already running keeps its old size until it restarts; the trim is the backstop.</li>
+  </ul>
+
+  <h2>B5 No restart to change it</h2>
+  <ul>
+    <li>Lowering the cap: the next sweep trims to 90% of the new value. Raising it: nothing is removed.</li>
+    <li>The sweep reads the setting each time, like every orch-wide key read per job.</li>
+  </ul>
+
+  <h2>B6 Home Settings</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><b>Home &gt; Settings &gt; Agents</b></p>
+    <p>Shared build caches · On</p>
+    <p><b>Build cache limit</b> [ 10 ] GB  <b>Save</b></p>
+    <p>Kept under this size, oldest files first. Now 9.0 GB (measured 18:40).</p>
+    <p>R&amp;D clones · ...</p>
+  </div>
+  <div class="phone">
+    <p><b>Build cache limit</b></p>
+    <p>[ 10 ] GB</p>
+    <p><b>Save</b></p>
+    <p>Kept under this size, oldest files first. Not measured yet.</p>
+  </div>
+  <figcaption>The new field right after Shared build caches, on a desktop (after a sweep) and on a phone (before the first sweep).</figcaption>
+  </figure>
+  <table>
+    <tr><th>State</th><th>Line under the field</th><th>Source</th></tr>
+    <tr><td>Before the first sweep since start</td><td>Kept under this size, oldest files first. Not measured yet.</td><td>home <code>/api/state</code> top-level <code>buildCache</code> is null</td></tr>
+    <tr><td>After a sweep</td><td>Kept under this size, oldest files first. Now 9.0 GB (measured 18:40).</td><td><code>buildCache: { bytes, at }</code>, written at each sweep's end (size after the trim)</td></tr>
+    <tr><td>Value refused</td><td>The B2 text in the field's error line; the old value stays</td><td>settings.set answer</td></tr>
+    <tr><td>Offline</td><td>Field disabled, "Needs orch to be running"</td><td>as other settings</td></tr>
+    <tr><td>Old engine (no <code>buildCacheGB</code> in the settings payload)</td><td>Field disabled: Restart orch to set the build cache limit.</td><td>key absent from orch settings</td></tr>
+  </table>
+  <ul>
+    <li>Number field, 44 px tall on a phone, 16 px text under 820 px, the six no-autofill attributes, its own Save as other fields of the section; Enter does not send.</li>
+    <li><code>jo settings set buildCacheGB</code> against an engine whose settings payload has no <code>buildCacheGB</code> (1.8.1 lib) exits 1 and sends nothing: <code>Restart orch to set buildCacheGB.</code> (bin/jo.mjs is read per call).</li>
+  </ul>
+
+  <h2>B7 Twenty keys everywhere</h2>
+  <p>The orch-wide key list grows from 19 to 20, <code>buildCacheGB</code> right after <code>buildCache</code>. Every list says 20 and holds it:</p>
+  <table>
+    <tr><th>List</th><th>File</th></tr>
+    <tr><td><code>jo help</code> header</td><td>bin/jo.mjs</td></tr>
+    <tr><td><code>jo settings</code> row</td><td>docs/cli.html</td></tr>
+    <tr><td><code>orch.settings</code></td><td>docs/api.html</td></tr>
+    <tr><td>Settings table and #env</td><td>docs/config.html</td></tr>
+    <tr><td>Key list and counts in tests</td><td>test/settings-routing.test.mjs, test/settings.test.mjs, test/home-settings.test.mjs, and every other test/ file a grep for <code>ownerTests</code> finds pinning the list or 19 (owned by the same task)</td></tr>
+  </table>
+</main>
+</body>
+</html>

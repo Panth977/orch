@@ -210,6 +210,60 @@ needs the engine or a service restarted (in orch: a release that changes <code>l
 done, and while the engine running now started before it was done, it is a need: "O1 restart due: Restart orch to
 load 1.7.0" in the status file, and the bell. It clears by itself at the next engine start; no command is needed.</p>
 
+<h2 id="cleanup">Cleaning up</h2>
+<p>Agents once filled the owner's disk with scratch folders (263 GB in <code>/tmp</code> in three days). The rule every
+brief carries (<code>roles/_common.md</code>; R&amp;D, Main agent and Setup threads carry one line of it): whatever
+you create, you remove.</p>
+<ul>
+<li>Keep your scratch in one folder, <code>/tmp/&lt;agent id&gt;</code> (<code>/tmp/A541</code>): repository copies,
+builds, logs, shots, video frames, test homes.</li>
+<li>Delete it before your final outcome, with every other temp folder, file, process, simulator or emulator you
+started; keep only what a request still waiting needs.</li>
+<li>Clean as you go: remove a copy or a build as soon as its result is read.</li>
+<li>Never delete what you did not create, and nothing in the repository outside your job's paths.</li>
+</ul>
+<p><b>The safety net</b> (<code>lib/cleanup.mjs</code>, 1.9.0) is the engine's backstop for what agents and tests
+left. It looks only at the direct children of the temp roots, <code>/tmp</code> and the system temp folder
+(<code>os.tmpdir()</code>; one when they are the same folder), and at the build cache.</p>
+<div class="tbl"><table>
+<tr><th>What</th><th>Goes when</th></tr>
+<tr><td>An agent folder: named <code>A</code> and 1 to 9 digits, a real folder (not a link) of the engine's user</td><td>Its id belongs to agents of home or a project the engine holds (an id no scope knows is kept), and every agent with that id, in every scope, is done, failed or stopped (stopped by a drop included); any other status (running, queued, resume, waiting, or one not named here) keeps it. The newest end time is at least 30 min ago (no end time: the newest time of its record; none: kept), nothing inside changed for 30 min, and no open item in any scope names a path inside it: a question not answered or withdrawn, a room talk not closed, a remark not resolved, an R&amp;D message waiting, a release operation not done, an owner-test run queued or running.</td></tr>
+<tr><td>A test folder: named <code>orch-test-*</code>, a real folder of the engine's user</td><td>Nothing inside changed for 6 h; never the folder holding the engine's own <code>ORCH_HOME</code>.</td></tr>
+<tr><td>The build cache: <code>~/.cache/orch-sccache</code></td><td>Over <a href="config.html#orch-wide">buildCacheGB</a> (default 10 GB): its regular files go oldest first until the total is at most 90% of the cap, never a file changed in the last 10 min; folders left empty go. The cap is read at every sweep, with <code>buildCache</code> on or off; agents' sccache is told it (<code>SCCACHE_CACHE_SIZE</code>).</td></tr>
+</table></div>
+<ul>
+<li>When: the first sweep 5 min after the engine starts, then every 30 min; one at a time (one due while another runs
+is skipped). The walk and every removal run off the engine's event loop, so the page keeps answering; a stop ends a
+sweep within 5 s.</li>
+<li>A removal never leaves the folder: a link inside is removed as a link, never followed; a folder holding another
+file system is kept whole; what belongs to another user or cannot be removed stays.</li>
+<li>Right before a removal the agents and open items of every scope are read again, and the folder is renamed aside
+in one step: an agent with the same id that starts then gets a fresh, empty folder and loses nothing. A removal cut
+short by a stop is finished at the next sweep.</li>
+<li>Cannot tell = keep: a project the engine cannot read skips every agent folder in that sweep; a folder whose walk
+meets an error is kept, with no line.</li>
+<li>The net writes only <code>engine.log</code>: no Lead room message, no status line, no bell, no unread. One line per
+folder removed, one per trim; a sweep that removes nothing writes nothing. Home <code>/api/state</code> carries
+<code>buildCache</code> (<code>null</code> before the first sweep, else <code>{ bytes, at }</code>) for home Settings.</li>
+<li>Tests: <code>JO_CLEANUP_ROOT</code> replaces both temp roots and holds the cache (<code>&lt;root&gt;/cache</code>);
+<code>test/test-env.mjs</code> sets it for every test file. An engine whose <code>ORCH_HOME</code> is in a temp root
+without it sweeps nothing (<a href="config.html#env">the variables</a>).</li>
+</ul>
+<div class="tbl"><table>
+<tr><th>Id</th><th>When</th><th>engine.log line</th></tr>
+<tr><td>K1</td><td>An agent folder removed</td><td><code>cleanup: removed /tmp/A541, 3.2 GB freed (agent A541 ended 28 Dec 18:04)</code></td></tr>
+<tr><td>K2</td><td>Removed only in part</td><td><code>cleanup: could not remove all of /tmp/A541: 2 items left (EACCES); 3.1 GB freed</code> (one left: <code>1 item left</code>)</td></tr>
+<tr><td>K3</td><td>Holds another file system</td><td><code>cleanup: kept /tmp/A541: it holds another file system</code></td></tr>
+<tr><td>K4</td><td>A test folder removed</td><td><code>cleanup: removed /tmp/orch-test-0J9Gwt, 12 MB freed (test folder unchanged for 6 h)</code></td></tr>
+<tr><td>K5</td><td>Agent folders skipped</td><td><code>cleanup: agent folders skipped this sweep: project &lt;id&gt; could not be read</code></td></tr>
+<tr><td>K6</td><td>Cache trimmed</td><td><code>cleanup: build cache over 10 GB (40.1 GB): removed 18234 files, 31.1 GB freed, now 9.0 GB</code> (one: <code>removed 1 file</code>)</td></tr>
+<tr><td>K7</td><td>Test home</td><td><code>cleanup: off (test home): set JO_CLEANUP_ROOT to sweep a test folder</code></td></tr>
+</table></div>
+<p>The path is the folder as matched (the system temp folder's own form for that root); the time is 24-hour with day
+and short month; sizes have one decimal from 1 GB, whole MB from 1 MB, else whole KB (1 GB = 10<sup>9</sup> bytes);
+freed counts the regular files removed; K2 names the first error met. No line names a file inside a folder, a message
+body or a token.</p>
+
 <h2 id="questions">Questions: one video and one form</h2>
 <p>The owner watches and decides; they do not read long text. A question (<code>jo ask</code>) is:</p>
 <ul>

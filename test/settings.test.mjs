@@ -226,8 +226,9 @@ test('old per-project values of moved settings are dropped once, one log line pe
 test('ownerTests (1.6.0 S6): on or off, default off, the rule text; only a sure owner sets it, each refusal with its text', async () => {
   const { settingsSet } = await import('../lib/home.mjs');
   const { ORCH_KEYS } = await import('../lib/settings.mjs');
-  assert.equal(ORCH_KEYS.length, 19);
-  assert.equal(ORCH_KEYS[18], 'ownerTests');
+  assert.equal(ORCH_KEYS.length, 20); // 1.9.0 added buildCacheGB, right after buildCache
+  assert.equal(ORCH_KEYS[19], 'ownerTests');
+  assert.equal(ORCH_KEYS[ORCH_KEYS.indexOf('buildCache') + 1], 'buildCacheGB');
   assert.equal(loadConfig({ home: fs.mkdtempSync(path.join(tmp, 'ot-')) }).ownerTests, 'off');
   const home = fs.mkdtempSync(path.join(tmp, 'ot-set-'));
   const cur = () => orchSettings(loadConfig({ home }));
@@ -265,7 +266,7 @@ test('the secure name: none when unset, the name while its certificate is valid,
   assert.equal(secureName({ ...base, tailscaleCert: 'mac.example.ts.net', httpsPort: 0 }), null, 'https off');
   const pay = orchPayload({ ...loadConfig(), ...base, tailscaleCert: 'mac.example.ts.net' });
   assert.deepEqual(Object.keys(pay).sort(), ['found', 'httpPort', 'httpsPort', 'secure', 'settings']);
-  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'commitAuthor', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'ownerTests', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
+  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'buildCacheGB', 'commitAuthor', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'ownerTests', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
   assert.equal(pay.httpPort, 4790);
 });
 
@@ -402,7 +403,24 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
     assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).tts.provider, 'voca');
     // SE6 / SE2 through jo
     const list = jo(['settings']);
-    for (const k of ['model', 'rndModel', 'permissionMode', 'maxAgents', 'maxDevs', 'runTimeoutMin', 'defaultAnswerMin', 'remarkBatchMin', 'buildCache', 'rndClones', 'tts', 'tsvgPlayer', 'whisperBin', 'whisperModel', 'ffmpegBin', 'bell', 'bellEveryMin']) assert.match(list, new RegExp(`^${k} +\\S`, 'm'), k);
+    for (const k of ['model', 'rndModel', 'permissionMode', 'maxAgents', 'maxDevs', 'runTimeoutMin', 'defaultAnswerMin', 'remarkBatchMin', 'buildCache', 'buildCacheGB', 'rndClones', 'tts', 'tsvgPlayer', 'whisperBin', 'whisperModel', 'ffmpegBin', 'bell', 'bellEveryMin', 'commitAuthor', 'ownerTests']) assert.match(list, new RegExp(`^${k} +\\S`, 'm'), k);
+    // B7: 20 keys, buildCacheGB right after buildCache, 10 by default
+    const keys = list.trim().split('\n').map((l) => l.split(/ +/)[0]);
+    assert.equal(keys.length, 20, list);
+    assert.equal(keys[keys.indexOf('buildCache') + 1], 'buildCacheGB');
+    assert.match(list, /^buildCacheGB +10$/m);
+    // B2: the owner sets it; every other value is refused with the one text and nothing stored
+    const before = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
+    for (const bad of ['0', '501', '2.5', 'ten', '', '-3', '1e2']) assert.equal(joFails(['settings', 'set', 'buildCacheGB', bad]), 'buildCacheGB must be a whole number of GB from 1 to 500\n', bad);
+    for (const bad of [0, 501, 2.5, 'ten', '', null]) {
+      const r = await fetch(`${HOME}/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'settings.set', args: { key: 'buildCacheGB', value: bad } }) });
+      assert.deepEqual([r.status, (await r.json()).error], [400, 'buildCacheGB must be a whole number of GB from 1 to 500'], String(bad));
+    }
+    assert.equal(fs.readFileSync(path.join(home, 'config.json'), 'utf8'), before, 'refused: nothing stored');
+    assert.match(jo(['settings', 'set', 'buildCacheGB', '20']), /Saved: buildCacheGB = 20/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).buildCacheGB, 20);
+    assert.match(jo(['settings']), /^buildCacheGB +20$/m, 'read back');
+    assert.equal((await get('/api/state')).orch.settings.buildCacheGB, 20);
     assert.match(jo(['settings', 'set', 'maxDevs', '3']), /Saved: maxDevs = 3/);
     let cfgFile = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
     assert.equal(cfgFile.maxDevs, 3);
@@ -453,6 +471,9 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
     // an agent may not change orch-wide settings (its key routes it to its project)
     const tok = JSON.parse(fs.readFileSync(path.join(home, 'projects', 'pa', 'state', 'state.json'), 'utf8')).agents.find((a) => a.id === c[0].agent).token;
     assert.match(joFails(['settings', 'set', 'maxDevs', '2'], { JO_TOKEN: tok, JO_URL: `${HOME}/p/pa`, JO_AGENT: c[0].agent }), /Only the owner changes orch-wide settings\./);
+    assert.match(joFails(['settings', 'set', 'buildCacheGB', '30'], { JO_TOKEN: tok, JO_URL: `${HOME}/p/pa`, JO_AGENT: c[0].agent }), /Only the owner changes orch-wide settings\./);
+    const asAgent = await fetch(`${HOME}/p/pa/api/cmd`, { method: 'POST', headers: { authorization: `Bearer ${tok}` }, body: JSON.stringify({ name: 'settings.set', args: { key: 'buildCacheGB', value: 30 } }) });
+    assert.equal((await asAgent.json()).error, 'Only the owner changes orch-wide settings.');
     const asMain = await fetch(`${HOME}/api/cmd`, { method: 'POST', headers: { 'x-jo-actor': 'main' }, body: JSON.stringify({ name: 'settings.set', args: { key: 'maxDevs', value: 2 } }) });
     assert.equal((await asMain.json()).error, 'Only the owner changes orch-wide settings.');
     cfgFile = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
@@ -482,4 +503,36 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
     for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch {} }
     if (eng.exitCode == null && eng.signalCode == null) await new Promise((r) => eng.once('exit', r)); // gone before its folder is
   }
+});
+
+// 1.9.0 B2, B7: buildCacheGB, a whole number of GB from 1 to 500, default 10; its own refusal text, nothing stored.
+test('buildCacheGB (1.9.0 B2): 1 to 500, default 10, the one refusal text, nothing stored', () => {
+  const home = fs.mkdtempSync(path.join(tmp, 'bc-'));
+  const cur = () => orchSettings(loadConfig({ home }));
+  assert.equal(cur().buildCacheGB, 10);
+  const RULE = 'buildCacheGB must be a whole number of GB from 1 to 500';
+  for (const bad of ['0', '501', '2.5', 'ten', '', ' ', null, 0, 501, 2.5, -1, '010', '1e2', 'Infinity', true]) {
+    assert.throws(() => saveSetting(home, 'buildCacheGB', bad, cur()), (e) => e.message === RULE && e.exact === true, String(bad));
+  }
+  assert.equal(fs.existsSync(path.join(home, 'config.json')), false, 'nothing stored');
+  for (const [v, want] of [['1', 1], ['500', 500], [' 20 ', 20], [37, 37]]) assert.equal(saveSetting(home, 'buildCacheGB', v, cur()).value, want, String(v));
+  assert.equal(cur().buildCacheGB, 37);
+  assert.equal(FIELDS.buildCacheGB('20'), 20);
+});
+
+test('B6: jo settings set buildCacheGB against an engine without the key: exit 1, "Restart orch to set buildCacheGB.", nothing sent', async () => {
+  const got = [];
+  const old = Object.fromEntries(['model', 'rndModel', 'permissionMode', 'maxAgents', 'maxDevs', 'runTimeoutMin', 'defaultAnswerMin', 'remarkBatchMin', 'buildCache', 'rndClones', 'tts', 'tsvgPlayer', 'whisperBin', 'whisperModel', 'ffmpegBin', 'bell', 'bellEveryMin', 'commitAuthor', 'ownerTests'].map((k) => [k, null]));
+  const srv = http.createServer((req, res) => {
+    let b = '';
+    req.on('data', (d) => { b += d; });
+    req.on('end', () => { const body = JSON.parse(b || '{}'); got.push(body.name); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ result: body.name === 'settings.show' ? old : { key: body.args?.key, value: body.args?.value } })); });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const run = () => new Promise((ok) => { const c = spawn(process.execPath, [path.join(HERE, '../bin/jo.mjs'), 'settings', 'set', 'buildCacheGB', '5'], { env: cleanEnv({ JO_HOME_URL: `http://127.0.0.1:${srv.address().port}` }) }); let err = ''; c.stderr.on('data', (d) => { err += d; }); c.on('exit', (code) => ok({ code, err })); });
+    const r = await run();
+    assert.deepEqual([r.code, r.err], [1, 'Restart orch to set buildCacheGB.\n']);
+    assert.deepEqual(got, ['settings.show'], 'settings.set never sent');
+  } finally { srv.close(); }
 });

@@ -44,6 +44,8 @@ You work in the repository itself (no clone). Be careful: it may hold work {{OWN
 - Look first, then ask. Ask {{OWNER}} one clear question at a time when something is their decision (branch,
   major version, what to do with uncommitted work, deploy); give your recommendation and why.
 - Never push, publish or deploy without their yes. Never rewrite history, force-push or delete branches.
+- Clean up what you make: scratch in one /tmp folder of your own, deleted before you end a turn, with anything else you
+  started ({{OWNER}}'s standing rule). Wait for your subagents inside the turn: ending it kills them.
 - Long explanations are a TSVG video (the `tsvg` skill, `jo video <x.tsvg> --html <x.html>`), then at most 3
   lines and `VIDEO: <x.html>` as your answer. Short answers and questions stay text.
 

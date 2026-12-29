@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.8.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.8.1</h1>
+  <p class="sub">1.8.1 "Patch of 1.8.0" · achieved, with 1.8.0: both QAQC aspects passed first time, 0 real failures · 22 h, $59.32</p>
+
+  <iframe class="video" title="Video: what happened in 1.8.1" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about five minutes: a clean fix proved inside the real runner, and one long wait for the owner before the team could prove it alone.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>22 h opened to achieved: planning 6 min, tasking 2 min, build 19.1 h (about 16.6 h waiting for the owner), QAQC 1.7 h, knowledge 1.1 h</td></tr>
+    <tr><td>Cost</td><td>$59.32: developers $18.78 (build) + $1.11 (deploy), knowledge $18.24, QAQC $12.08, product owner $5.27, task manager $3.83. Chain 1.8.0 + 1.8.1: $117.94</td></tr>
+    <tr><td>QAQC</td><td>Behaviour pass (0 real; F208 docs, F209 and F210 tidiness to later). Security pass (0 real; F207 tidiness to later)</td></tr>
+    <tr><td>Thread</td><td>52 items: 2 developer decisions (both accepted), 0 rejected, 3 lessons, 6 later items (L1 to L6)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 2 talks (K35 the proof run, K36 the restart note)</td></tr>
+    <tr><td>Owner tests</td><td>OT12 to OT28, 17 of 17 passed: 5 by the developer on its working tree, 12 by QAQC on build c00eaed</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.8.1 fixed the two 1.8.0 faults seen only inside the owner-test runner: F203 (the run's ps padded the command column, so quick-release K2 counted 0, and the Quick end sweep missed setsid children) and F204 (the start sweep held the engine 60 s where /bin/ps is denied). Build c00eaed. Both aspects passed; the whole suite passed 3 of 3 inside the runner (744 tests, 0 failing). 1.8.0 and 1.8.1 are achieved together, tagged v1.8.1 and shipped.</p>
+
+  <h2>What went right</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>The split held</td><td>1 fix task on exactly the document's files, 1 records task; no dependencies, 0 added</td></tr>
+    <tr><td>Proof where the faults live</td><td>The developer ran its own owner tests on the live runner, 5 of 5 passed: the first developer to use the feature 1.8.0 built</td></tr>
+    <tr><td>QAQC without the owner</td><td>12 owner tests on the build, all passed; gate 744 tests, 0 fail, 3 of 3; 0 processes left; privacy 0 hits</td></tr>
+    <tr><td>Decisions</td><td>Every developer decision matched a row and was accepted, no rework</td></tr>
+  </table>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>Waiting for the owner's proof</td><td>About 16.6 of 19.1 build hours; the code and scratch-runner runs took about 1.3 h</td><td>The live engine ran 1.7.2, which refuses developer owner tests, so the team could not prove the fix at normal priority alone. Once the owner started 1.8.1's tree, the developer proved it in about 1.2 h</td></tr>
+    <tr><td>Fix spilled outside its paths</td><td>2 later items: the new run-&lt;n&gt;.mark file in docs/projects.html (L1), a stale comment in lib/engine.mjs (L2)</td><td>The rows did not name the new state file or the comment that states the changed rule</td></tr>
+    <tr><td>Known limits found mid-build</td><td>2 non-blocking confirms to the product owner, both accepted as Out lines</td><td>The rows did not name the sweep's blind spots (a detached node child; a run over 7 days old)</td></tr>
+    <tr><td>Knowledge job</td><td>$18.24, 31% of the release</td><td>8 pages, each with a new video, for the whole 1.8.0 to 1.8.1 chain</td></tr>
+  </table>
+
+  <h2>How each is fixed in memory</h2>
+  <table>
+    <tr><th>Persona</th><th>New line</th><th>Fixes</th></tr>
+    <tr><td>Developer</td><td>When the live engine is too old for developer runs, start a scratch runner of the working tree and run owner tests there</td><td>The owner wait</td></tr>
+    <tr><td>Product owner</td><td>A "nothing outlives the run" row names its blind spots by process kind, every new state file with its docs page, and every comment that states the changed rule</td><td>Spill and mid-build confirms</td></tr>
+    <tr><td>Task manager</td><td>A row that may add a stored file gives the fix task docs/projects.html; a runner-only patch is 2 tasks with 3 owner-test runs in acceptance</td><td>Spill</td></tr>
+    <tr><td>QAQC</td><td>A gate script never cds to its own folder and prints the failure text in the run log</td><td>Reruns (OT17 ran nothing; OT19 cost 3 reruns)</td></tr>
+  </table>
+  <p>Still not fixed: L1 to L6 in later (2 docs and comment lines, 4 tidiness and docs findings). The live engine runs 1.8.1's tree from before the build commit: one restart loads c00eaed.</p>
+
+  <h2>How the documents changed</h2>
+  <p>The release document gained two Out lines during the build, the two known limits the product owner accepted (M1188, M1193). The Product Knowledge now covers 1.8.0 and 1.8.1 together: 8 pages updated, each with a new video, and 1.9.0 named next.</p>
+
+  <h2>What is next</h2>
+  <p>The owner restarts orch once to load build c00eaed. Then 1.9.0: agents clean up what they make (docs for the rule, a test that every brief carries it, and an engine safety net for leftover scratch folders and the build cache).</p>
+</main>
+</body>
+</html>

@@ -11,6 +11,8 @@
 // A field saves on blur, on Enter, and at once for a switch or a choice, through the home command settings.set;
 // "Saved" shows for 2 s; a refusal shows the engine's rule in red ("Between 1 and 16. Not saved.") and the stored
 // value stays. Offline (the engine away) every field is read only with "Needs orch to be running".
+// Build cache limit (1.9.0 B6) saves only with its own Save button; the line under it is cacheLine() (the last sweep's
+// size from home /api/state buildCache), and on an engine whose settings have no buildCacheGB it stays read only.
 // Settings > Offline asks the service worker (web/sw.js) what it holds: orch:usage, orch:save-all, orch:clear-media.
 // A payload without `orch` (an engine before 1.0.0) shows only what works without it: Voice and Offline.
 (() => {
@@ -21,7 +23,7 @@
   // Claude Code's permission modes (`claude --permission-mode`); the engine checks the same list (lib/settings.mjs).
   const MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'default', 'dontAsk', 'plan'];
 
-  // [key, label, control, default, hint]. Controls: text, number, choice, switch, path. Defaults as the release
+  // [key, label, control, default, hint]. Controls: text, number, choice, switch, path, gb (a number in GB with Save). Defaults as the release
   // document's "Every field" table; a path's default is the engine's own (shown from the payload).
   const SECTIONS = [
     ['agents', 'Agents', 'How every project\'s team runs. A change applies from each project\'s next job; a running job keeps its values.', [
@@ -34,6 +36,8 @@
       ['defaultAnswerMin', 'Forms go on after, minutes', 'number', 20, '1 to 1440. Then a form goes on with its recommended answers.'],
       ['remarkBatchMin', 'Remark batch, minutes', 'number', 30, '0 to 240. Remarks wait this long to be settled together.'],
       ['buildCache', 'Shared build caches', 'switch', true, 'Compiler and package caches shared by every agent.'],
+      // 1.9.0 B6: the cap of those caches, in GB, with its own Save; the line under it is cacheLine() (no fixed hint).
+      ['buildCacheGB', 'Build cache limit', 'gb', 10, ''],
       ['rndClones', 'R&D clones', 'text', '<repo>-rnd', '<repo> stands for each project\'s repository.'],
     ]],
     ['voice', 'Voice', 'Read-aloud, one voice for home and every project.', [
@@ -57,7 +61,9 @@
   ];
   const FIELDS = SECTIONS.flatMap(([, , , f]) => f);
   // Fields whose refusal shows in red on its own line under the hint (a long rule), not beside the field.
-  const REFUSED_UNDER = new Set(['commitAuthor']);
+  const REFUSED_UNDER = new Set(['commitAuthor', 'buildCacheGB']);
+  // Fields that save only with their own Save button: never on blur, and Enter sends nothing (1.9.0 B6).
+  const SAVE_BUTTON = new Set(['buildCacheGB']);
   const NEEDS_ORCH = new Set(['agents', 'voice-notes', 'bell', 'address']);
   const SAVED_MS = 2000;
 
@@ -78,6 +84,8 @@
 .oset .ofl .oin { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .oset .ofl input[type=text], .oset .ofl input[type=number], .oset .ofl select { font: inherit; font-size: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 10px; min-width: 0; }
 .oset .ofl input[type=number] { width: 8em; }
+/* Build cache limit (1.9.0 B6): the GB unit and the Save beside the box. */
+.oset .ofl .ounit { color: var(--text2); font-size: 14px; }
 .oset .ofl input[type=text] { flex: 1 1 220px; }
 .oset .ofl input.path { font-family: var(--mono); font-size: 12px; flex: 1 1 320px; }
 /* The D2 ring (1.2.1): the 2 px --accent outline of web/app.css, never removed here; the border turns accent too. */
@@ -133,6 +141,8 @@
   .oset .otruns a { min-height: 44px; }
   .oset .seg > * { min-width: 44px; min-height: 44px; }
   .oset .ofl input[type=text], .oset .ofl input[type=number], .oset .ofl select { min-height: 44px; }
+  .oset .ofl input.ocap { font-size: 16px; }
+  .oset .ofl .ocsave { min-height: 44px; min-width: 44px; }
 }
 @media (max-width: 700px) {
   .oset .ofl { grid-template-columns: minmax(0, 1fr); }
@@ -178,6 +188,33 @@
     const n = (bytes ?? 0) / unit(cap);
     return n >= 10 || n === 0 ? `${Math.round(n)} MB` : `${n.toFixed(1)} MB`;
   };
+  // ── Build cache limit (1.9.0 B6): pure parts ──
+  const CACHE_TEXT = {
+    head: 'Kept under this size, oldest files first.',
+    none: 'Not measured yet.',
+    offline: 'Needs orch to be running',
+    old: 'Restart orch to set the build cache limit.',
+  };
+  /** A size as the engine's log lines write it (safety-net N10): one decimal from 1 GB, whole MB from 1 MB, else whole
+   *  KB. Decimal units as lib/cleanup.mjs fmtSize counts them (1 GB = 10^9 bytes), so a 10 GB cap trimmed to 90% reads
+   *  9.0 GB here and in engine.log. */
+  function cacheSize(bytes) {
+    const b = Math.max(0, Number(bytes) || 0);
+    if (b >= 1e9) return `${(b / 1e9).toFixed(1)} GB`;
+    if (b >= 1e6) return `${Math.round(b / 1e6)} MB`;
+    return `${Math.round(b / 1e3)} KB`;
+  }
+  /** An engine whose settings payload has no buildCacheGB (1.8.1 and older) cannot store the limit. */
+  const cacheOld = (orch) => !orch?.settings || !Object.prototype.hasOwnProperty.call(orch.settings, 'buildCacheGB');
+  /** The line under the field, in the B6 table's order: offline, an old engine, no sweep yet, the last sweep. */
+  function cacheLine(ctx) {
+    if (ctx?.offline) return CACHE_TEXT.offline;
+    if (cacheOld(ctx?.data?.orch)) return CACHE_TEXT.old;
+    const c = ctx?.data?.buildCache;
+    const at = c && c.at != null ? hhmm(c.at) : '';
+    if (!c || typeof c.bytes !== 'number' || !Number.isFinite(c.bytes) || !at) return `${CACHE_TEXT.head} ${CACHE_TEXT.none}`;
+    return `${CACHE_TEXT.head} Now ${cacheSize(c.bytes)} (measured ${at}).`;
+  }
   const hhmm = (t) => { const d = new Date(t); return Number.isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   /** The usage lines of Settings > Offline, from the service worker's orch:usage answer. */
   function usageHtml(u, busy) {
@@ -306,9 +343,10 @@
     let input;
     if (type === 'switch') input = `<button type="button" class="osw" role="switch" id="${id}" data-oskey="${key}" aria-checked="${!!value}" aria-label="${esc(label)}"${dis}></button>`;
     else if (type === 'choice') input = `<select id="${id}" data-oskey="${key}"${dis}>${MODES.map((m) => `<option${m === value ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
+    else if (type === 'gb') input = `<input type="number" inputmode="numeric" min="1" max="500" step="1" class="ocap" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis} name="search-${id}" ${NOFILL}><span class="ounit">GB</span><button type="button" class="btn ocsave" data-ossave="${key}"${dis}>Save</button>`;
     else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis} name="search-${id}" ${NOFILL}>`;
     else input = `<input type="text" id="${id}" data-oskey="${key}" value="${esc(value)}" spellcheck="false" name="search-${id}" ${NOFILL}${type === 'path' ? ' class="path"' : ''}${key === 'model' || key === 'rndModel' ? ` list="os-models" maxlength="80"${key === 'rndModel' ? ' placeholder="(same as Model)"' : ''}` : ''}${dis}>`;
-    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}${REFUSED_UNDER.has(key) ? `<small class="orule" data-osrefused="${key}" role="status"></small>` : ''}</div>`;
+    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${type === 'gb' ? `<small data-oscache="${key}" role="status">${esc(CACHE_TEXT.old)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}${REFUSED_UNDER.has(key) ? `<small class="orule" data-osrefused="${key}" role="status"></small>` : ''}</div>`;
   };
 
   /** The page's skeleton: constant, so a re-render never replaces it. bind() fills it. */
@@ -370,7 +408,8 @@
     if (!r || !r.ok) {
       setStatus(root, key, 'bad', r ? body.error ?? 'Not saved.' : 'Needs orch to be running. Not saved.');
       // A switch shows what is stored (the rule says why); a text field keeps what was typed, to be fixed.
-      if (isSwitch) syncField(root, key, known(c, key), c.offline, true);
+      // The build cache limit goes back to the stored value too (B6: the old value stays).
+      if (isSwitch || SAVE_BUTTON.has(key)) syncField(root, key, known(c, key), c.offline || (key === 'buildCacheGB' && cacheOld(c.data?.orch)), true);
     } else {
       // Saved: keep the value as the stored one until the payload brings it, so a re-render does not flip it back.
       st.shown[key] = body.result?.value !== undefined ? (body.result.value ?? '') : value;
@@ -402,6 +441,8 @@
       if (ro && !el.classList.contains('osw') && el.__osv !== undefined && el.value !== el.__osv && st.status[key]?.kind !== 'bad') setStatus(root, key, 'bad', 'Needs orch to be running. Not saved.');
       el.disabled = !!ro;
     }
+    const sv = root.querySelector(`[data-ossave="${key}"]`);
+    if (sv && sv.disabled !== el.disabled) sv.disabled = el.disabled;
     if (!force && typeof document !== 'undefined' && document.activeElement === el) return;
     if (el.classList.contains('osw')) { const v = String(!!value); if (el.getAttribute('aria-checked') !== v) el.setAttribute('aria-checked', v); return; }
     const v = value == null ? '' : String(value);
@@ -538,6 +579,13 @@
     d?.el?.querySelector?.('[data-dlg="cancel"]')?.focus?.();
   }
 
+  /** The line under Build cache limit (B6), written only when it changed. */
+  function drawCache(root, ctx) {
+    const el = root.querySelector('[data-oscache="buildCacheGB"]');
+    const t = cacheLine(ctx);
+    if (el && el.textContent !== t) el.textContent = t;
+  }
+
   /** Scrolls to the section the route names, when the route changed (#/settings/<id>). */
   function follow(root) {
     const h = typeof location === 'undefined' ? '' : location.hash;
@@ -583,8 +631,8 @@
         const key = f[0];
         const stored = current(ctx, key);
         // A value just saved shows until the payload has it.
-        if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], ro);
-        else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, ro); }
+        if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], ro || (key === 'buildCacheGB' && cacheOld(orch)));
+        else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, ro || (key === 'buildCacheGB' && cacheOld(orch))); }
         const rule = box.querySelector(`[data-osrule="${key}"]`);
         if (rule) { const t = storedRule(key, orch.settings?.[key]); if (rule.textContent !== t) rule.textContent = t; }
         if (key in (orch.found ?? {})) {
@@ -593,6 +641,7 @@
           if (el && el.textContent !== t) { el.textContent = t; el.className = `ofound ${orch.found[key] ? 'y' : 'n'}`; }
         }
       }
+      drawCache(box, ctx);
       const addr = box.querySelector('[data-osaddress]');
       if (addr) ctx.put(addr, addressHtml(orch, typeof location === 'undefined' ? '' : location.origin));
     }
@@ -601,10 +650,11 @@
     if (!box.__osBound) {
       box.__osBound = true;
       box.__osCtx = ctx;
-      const send = (el) => {
+      const send = (el, byButton = false) => {
         const key = el.dataset.oskey;
         const f = FIELDS.find((x) => x[0] === key);
         if (!f || el.disabled) return;
+        if (SAVE_BUTTON.has(key) && !byButton) return; // Enter and blur send nothing for it (B6)
         const value = parse(f[2], el.classList.contains('osw') ? el.getAttribute('aria-checked') === 'true' : el.value);
         const c = box.__osCtx;
         // Nothing changed and nothing to fix: no command (a save in flight takes the newest value after it).
@@ -624,6 +674,8 @@
         if (ot) { if (!ot.disabled) otPress(box); return; }
         const sw = e.target.closest?.('.osw');
         if (sw && !sw.disabled) { sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true')); send(sw); return; }
+        const sv = e.target.closest?.('[data-ossave]');
+        if (sv) { const el = box.querySelector(`[data-oskey="${sv.dataset.ossave}"]`); if (!sv.disabled && el) send(el, true); return; }
         const a = e.target.closest?.('[data-osact]');
         if (a && !a.disabled) act(box, box.__osCtx, a.dataset.osact);
       });
@@ -634,7 +686,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, CACHE_TEXT, cacheSize, cacheLine, cacheOld, drawCache, syncField, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

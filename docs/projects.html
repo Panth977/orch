@@ -352,6 +352,7 @@ instead of asking the owner in the room (<a href="cli.html#owner-test">jo owner-
       input/&lt;agent&gt;.in         <span class="c">live input pipe of a running session (1.3.0)</span>
       tests/&lt;version&gt;/run-&lt;n&gt;.log  <span class="c">a Quick release's test command runs, up to 5 MB each (1.7.0)</span>
       tests/&lt;version&gt;/run-&lt;n&gt;.pids <span class="c">the pids of a Quick test run, kept with its log; used to end every process of the run after a restart</span>
+      tests/&lt;version&gt;/run-&lt;n&gt;.mark <span class="c">a file every process of a Quick test run holds open, so the end sweep finds setsid children too (1.8.1)</span>
       main.json               <span class="c">the last main orch wake</span></code></pre>
 <p>In the repository the team writes <code>knowledge/</code> (or your <code>knowledge</code> setting). R&amp;D clones go to
 <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> beside it.</p>

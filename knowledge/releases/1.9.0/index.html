@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.9.0 Agents clean up what they make</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="safety-net.html">Safety net</a><a href="build-cache.html">Build cache</a><a href="rule-and-docs.html">Rule and docs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>1.9.0 Agents clean up what they make</h1>
+  <p class="sub">Owner C261: the cleanup rule ships with docs and a test, and the engine removes what finished agents and tests left behind.</p>
+  <p><b>QAQC: Full. Why: the safety net deletes folders on the owner's disk (a wrong match or a followed link loses data), and C7 (F207) changes which processes the owner check treats as agents. Risk: owner-check.</b></p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.9.0 overview" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What 1.9.0 delivers: the rule, the safety net, the build cache cap, the ten carried fixes.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Area</th><th>Rows</th><th>What the owner gets</th><th>Page</th></tr>
+    <tr><td>Safety net</td><td>N1-N12</td><td>The engine removes a finished agent's <code>/tmp/A&lt;n&gt;</code> folder and orch's own leftover <code>orch-test-*</code> folders, safely, with one engine.log line per removal and the size freed.</td><td><a href="safety-net.html">Safety net</a></td></tr>
+    <tr><td>Build cache</td><td>B1-B7</td><td>A 20th orch-wide setting <code>buildCacheGB</code> (default 10 GB): the shared build cache is kept under it, oldest files first.</td><td><a href="build-cache.html">Build cache</a></td></tr>
+    <tr><td>Rule and docs</td><td>R1-R4</td><td>The "Clean up what you made" rule ships (it is live but uncommitted), every brief carries it (a test checks), docs describe the rule and the net.</td><td><a href="rule-and-docs.html">Rule and docs</a></td></tr>
+    <tr><td>Carried</td><td>C1-C10</td><td>All ten later items of 1.8.0 and 1.8.1.</td><td><a href="carried-and-ship.html">Carried and ship</a></td></tr>
+    <tr><td>Ship</td><td>T1, V1, DOC, PRIV, W1, O1</td><td>Tests, version 1.9.0, docs owners, privacy, the old engine, the restart note.</td><td><a href="carried-and-ship.html">Carried and ship</a></td></tr>
+  </table>
+
+  <h2>Decided by the owner (C261, 28 Dec)</h2>
+  <blockquote>"From the owner (standing rule, already live in the briefs): every agent cleans up whatever it creates. On 28 Dec agents' scratch folders in /tmp had filled the disk (263 GB in three days, 0.8 GB free, swap could not grow, engines crashed); the owner approved deleting the finished agents' folders (231 deleted, 192 GB free now). I added a 'Clean up what you made' section to roles/_common.md (scratch in /tmp/&lt;agent id&gt;, deleted before the final outcome with every process, simulator or emulator the agent started; keep only what a waiting request needs) and one line each to roles/rnd.md and roles/setup.md (the Setup Agent also waits for its subagents inside the turn; ending it killed four page writers on 27 Dec). Please plan the rest: docs for the rule, a test, and an engine-side safety net (remove a finished agent's /tmp/&lt;id&gt; folder and orch's own leftover orch-test-* temp folders, and a size limit on the build cache, which is 41 GB)."</blockquote>
+
+  <h2>Decided by the product owner (details inside C261)</h2>
+  <table>
+    <tr><th>Question</th><th>Decided</th></tr>
+    <tr><td>Which folder is the build cache?</td><td><code>~/.cache/orch-sccache</code> (the sccache folder agents get with <code>buildCache</code> on; 40 GB measured 29 Dec), plus any other folder under <code>~/.cache/orch-*</code> that orch's build-cache environment points a tool at (gradle). Nothing else: <code>~/.gradle</code> and every folder orch does not point at stay untouched.</td></tr>
+    <tr><td>The cap</td><td>A new orch-wide setting <code>buildCacheGB</code>, whole GB, 1 to 500, default 10. Trimmed oldest first down to 90% of it. Owner only, like every orch-wide key.</td></tr>
+    <tr><td>Grace times</td><td>Agent folder: every agent with that id ended at least 30 min ago and nothing in the folder changed for 30 min. <code>orch-test-*</code>: nothing in it changed for 6 h. Cache file: not changed for 10 min.</td></tr>
+    <tr><td>When the net runs</td><td>5 min after the engine starts, then every 30 min; never holds start; off the engine's event loop.</td></tr>
+    <tr><td>An id that no project knows</td><td>Kept. The net removes only folders of agents orch can see finished.</td></tr>
+    <tr><td>A switch to turn the net off</td><td>None: the owner's rule is standing. <code>buildCacheGB</code> is the only knob.</td></tr>
+    <tr><td>QAQC mode</td><td>Full (above the project default Normal): it deletes files, and C7 touches the owner check.</td></tr>
+    <tr><td>Later items</td><td>All ten carried (C1-C10); none dropped.</td></tr>
+    <tr><td>Tests that leave orch-test-* behind</td><td>Not fixed here (the net removes them); a later release may make each test clean up.</td></tr>
+  </table>
+
+  <h2>Expectations</h2>
+  <table>
+    <tr><th>Expectation</th><th>How to check</th><th>Budget</th></tr>
+    <tr><td>A finished agent's <code>/tmp/A&lt;n&gt;</code> is removed; a live, waiting or resumable one never is</td><td>test/cleanup.test.mjs seeds every state of <a href="safety-net.html">N3</a> on a scratch engine with its own temp root</td><td>Removed at the first sweep after the grace</td></tr>
+    <tr><td>Nothing outside the matched folder is ever removed; links are never followed</td><td>N6 cases: a link inside the folder to a file and a folder outside, a folder that is itself a link, a folder of another user</td><td>0 files outside changed</td></tr>
+    <tr><td>Old <code>orch-test-*</code> folders go, fresh ones stay</td><td>N8 cases: 7 h unchanged removed, 5 h unchanged kept, a file changed 1 min ago inside an old folder keeps it</td><td>-</td></tr>
+    <tr><td>The build cache stays under <code>buildCacheGB</code></td><td>B3 cases on a scratch cache folder with files of set times</td><td>At most the cap after a sweep; down to 90%</td></tr>
+    <tr><td>One engine.log line per removal with the size freed</td><td>Every line of the N10 table, word for word</td><td>-</td></tr>
+    <tr><td>The engine keeps answering during a sweep</td><td>A sweep over a 2 GB, 20,000-file folder while GET /api/state is timed</td><td>Gate: no answer over 2 s. Target: p95 under 100 ms</td></tr>
+    <tr><td>Every brief carries the rule</td><td>test/brief-cleanup.test.mjs (R2)</td><td>Every persona and session kind</td></tr>
+    <tr><td>The ten carried fixes hold</td><td>C1-C10 checks</td><td>-</td></tr>
+    <tr><td>The whole suite passes</td><td>npm test on a clean git archive of the build commit, at normal priority, as an owner test, 3 of 3</td><td>0 fail</td></tr>
+  </table>
+
+  <h2>Inner interfaces</h2>
+  <table>
+    <tr><th>Interface</th><th>Written by</th><th>Read by</th><th>Edges</th></tr>
+    <tr><td>The sweep (new file <code>lib/cleanup.mjs</code>)</td><td>the safety-net task</td><td><code>lib/engine.mjs</code> (starts it 5 min after start, every 30 min; the same task wires it in)</td><td>Counts only when the live engine runs it. Reads every scope's agents from the states the engine holds (home and every project), never by reading state.json from disk.</td></tr>
+    <tr><td><code>buildCacheGB</code> setting</td><td>the build-cache task (<code>lib/settings.mjs</code>, <code>lib/config.mjs</code>)</td><td>the sweep, <code>lib/runner.mjs</code> cacheEnv (SCCACHE_CACHE_SIZE), <code>web/settings.js</code></td><td>Integer 1-500; refusal text in B2.</td></tr>
+    <tr><td>Tests-only env vars</td><td>lib/cleanup.mjs, test/test-env.mjs (sets JO_CLEANUP_ROOT for every test file)</td><td>test/cleanup.test.mjs</td><td>Names, ranges and defaults in N11; every one listed in docs/config.html #env.</td></tr>
+    <tr><td>engine.log lines</td><td>lib/cleanup.mjs</td><td>the owner, QAQC</td><td>Exact texts in N10; nothing else is logged by the net.</td></tr>
+  </table>
+
+  <h2>Files the release changes</h2>
+  <p>Every file by full path; each has one owning task. New files: <code>lib/cleanup.mjs</code>, <code>test/cleanup.test.mjs</code>, <code>test/brief-cleanup.test.mjs</code>, <code>knowledge/releases/1.9.0/</code> (this document, owned by the product owner, committed with the build).</p>
+  <table>
+    <tr><th>Rows</th><th>Files</th></tr>
+    <tr><td>N1-N12, C6</td><td>lib/cleanup.mjs, lib/engine.mjs, test/cleanup.test.mjs, test/test-env.mjs</td></tr>
+    <tr><td>B1-B7</td><td>lib/settings.mjs, lib/config.mjs, lib/runner.mjs, lib/cleanup.mjs (the cache part, same task as N or a second task by agreement in tasking), lib/home.mjs (home /api/state buildCache), web/settings.js, bin/jo.mjs (header list and the B6 old-engine refusal), test/settings-routing.test.mjs, test/settings.test.mjs, test/home-settings.test.mjs, test/cleanup.test.mjs</td></tr>
+    <tr><td>R1-R4</td><td>roles/_common.md, roles/rnd.md, roles/setup.md (owner's live edits, shipped as they are), roles/main.md and roles/home.md if R2 finds them without the rule, test/brief-cleanup.test.mjs</td></tr>
+    <tr><td>C1-C10</td><td>see <a href="carried-and-ship.html">Carried and ship</a></td></tr>
+    <tr><td>V1</td><td>package.json, test/answer-rules.test.mjs</td></tr>
+    <tr><td>DOC</td><td>docs/concepts.html, docs/config.html, docs/architecture.html, docs/cli.html, docs/api.html, docs/projects.html, README.md (only if it lists orch-wide settings)</td></tr>
+  </table>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Folders of R&amp;D, Main agent and Setup sessions (not named <code>A&lt;n&gt;</code>): their own rule covers them; the net does not.</li>
+    <li>Processes, simulators and emulators an agent left running: the brief rule only; the net removes folders and files, never processes.</li>
+    <li>Any folder outside the system temp folders and the build cache (owner's home, repositories, ORCH_HOME, R&amp;D clones).</li>
+    <li>Making each test file remove its own <code>orch-test-*</code> folder.</li>
+    <li>A page view of what the net removed (engine.log only); no bell, no status line, no Lead room message.</li>
+    <li>Known flaky tests that pass alone (setup-from N4-N6, frame-limit F1, settings-routing:65/69, owner-test-confine S5 at high load, lead-message) are not 1.9.0 failures unless one fails alone 3 of 3.</li>
+  </ul>
+</main>
+</body>
+</html>

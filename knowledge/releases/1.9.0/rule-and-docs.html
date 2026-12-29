@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rule and docs · 1.9.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="safety-net.html">Safety net</a><a href="build-cache.html">Build cache</a><a href="rule-and-docs.html" class="on">Rule and docs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Rule and docs</h1>
+  <p class="sub">The owner's "Clean up what you made" rule ships, every brief carries it, and the docs say what the rule and the net do. Rows R1-R4.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: the rule and its docs" src="assets/rule-and-docs.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The rule's four lines, the brief test, and the docs pages that change.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>What</th><th>Check</th></tr>
+    <tr><td>R1</td><td>Ship the owner's live edits in roles/_common.md, roles/rnd.md, roles/setup.md word for word</td><td>git diff against the working tree at planning: no change to those lines</td></tr>
+    <tr><td>R2</td><td>Every brief carries the rule</td><td>test/brief-cleanup.test.mjs</td></tr>
+    <tr><td>R3</td><td>A brief that lacks it gets one line</td><td>R2 passes</td></tr>
+    <tr><td>R4</td><td>Docs: the rule and the net</td><td>Each DOC line below present</td></tr>
+  </table>
+
+  <h2>R1 The rule as it is live today</h2>
+  <pre>## Clean up what you made
+
+Agents' scratch folders once filled the owner's disk: 263 GB in /tmp in three days, 0.8 GB left, swap could not grow
+and engines crashed. {{OWNER}}'s standing rule: whatever you create, you remove.
+- Keep your scratch in one folder, `/tmp/{{AGENT}}` (repository copies, builds, logs, shots, video frames, test homes).
+- Before your final outcome, delete it, and every other temp folder, file, process, simulator or emulator you started.
+  Keep only what a request still waiting needs (a script you asked {{OWNER}} to run) and delete that when it is done.
+- Big runs clean as they go: remove a copy or a build as soon as its result is read, not at the end.
+- Never delete what you did not create, and nothing in the repository outside your job's paths.</pre>
+  <p>roles/rnd.md and roles/setup.md each carry one line: scratch in one /tmp folder of your own, deleted before the turn ends with anything else started ({{OWNER}}'s standing rule); the Setup Agent also waits for its subagents inside the turn. These edits are the owner's, already read live; the R1 task owns the three files so the build commit holds them, and changes none of these lines.</p>
+
+  <h2>R2 Every brief carries it</h2>
+  <p>New test/brief-cleanup.test.mjs builds each brief the engine gives, with the stand-ins and a scratch ORCH_HOME (never the real <code>claude</code>), and checks it:</p>
+  <table>
+    <tr><th>Brief</th><th>Must hold</th></tr>
+    <tr><td>Product owner, task manager, developer, QAQC jobs (every job kind of each)</td><td>"whatever you create, you remove" and <code>/tmp/&lt;that agent's id&gt;</code> filled in (no <code>{{AGENT}}</code> or <code>{{OWNER}}</code> left)</td></tr>
+    <tr><td>Main orch</td><td>"whatever you create, you remove"</td></tr>
+    <tr><td>R&amp;D session</td><td>"whatever you create, you remove" (roles/rnd.md, the owner's line)</td></tr>
+    <tr><td>Main agent session</td><td>"whatever you create, you remove" (the R3 line, if its role file lacks the rule)</td></tr>
+    <tr><td>Setup Agent session</td><td>"Clean up what you make", "deleted before you end a turn" and "(&lt;owner&gt;'s standing rule)" with {{OWNER}} filled in: roles/setup.md as the owner wrote it, no text added (decided M1231)</td></tr>
+  </table>
+  <ul>
+    <li>A brief built without the rule fails the case with the persona's name.</li>
+    <li>The test reads the briefs as the engine builds them (lib/prompts.mjs and the role files it uses), not the role files alone.</li>
+  </ul>
+
+  <h2>R3 A brief that lacks it</h2>
+  <p>If R2 finds a brief without the rule (roles/main.md or roles/home.md, which may not include roles/_common.md), the R task adds one line to that role file in the words of the roles/rnd.md line. Today roles/main.md and roles/home.md both lack it, so each gets that one line (M1231). roles/setup.md gets nothing: its owner line passes R2 as written. No other brief text changes.</p>
+
+  <h2>R4 Docs</h2>
+  <table>
+    <tr><th>File</th><th>Section</th><th>What it says</th></tr>
+    <tr><td>docs/concepts.html</td><td>New section "Cleaning up" (<code>#cleanup</code>), after the status section</td><td>The rule in 4 bullets (one scratch folder <code>/tmp/&lt;agent id&gt;</code>, delete before the outcome, clean as you go, never delete what you did not make). The net: N1-N9 in short (what goes, the state table, waiting requests, the grace times 30 min / 6 h / 10 min, every 30 min from 5 min after start), the build cache cap (B1-B5), "the net writes only engine.log", the K1-K7 lines word for word.</td></tr>
+    <tr><td>docs/config.html</td><td>Orch-wide settings table; <code>#env</code></td><td><code>buildCacheGB</code> row (values, default, the folders of B1, the trim rule); <code>#env</code> rows for JO_CLEANUP_ROOT, JO_CLEANUP_FIRST_MS, JO_CLEANUP_EVERY_MS, JO_CLEANUP_PAUSE_MS, JO_CLEANUP_CACHE_BYTES (tests only, ranges and defaults as N11 and B3)</td></tr>
+    <tr><td>docs/architecture.html</td><td>Files table; tests table</td><td>lib/cleanup.mjs ("the safety net: agents' and tests' leftover temp folders and the build cache cap"); test/cleanup.test.mjs, test/brief-cleanup.test.mjs</td></tr>
+    <tr><td>docs/cli.html</td><td><code>jo settings</code> row</td><td>20 keys</td></tr>
+    <tr><td>docs/api.html</td><td><code>orch.settings</code>; home <code>/api/state</code></td><td>20 keys; the top-level <code>buildCache</code> field (null or <code>{ bytes, at }</code>)</td></tr>
+    <tr><td>README.md</td><td>only where it lists orch-wide settings or what orch writes to disk</td><td>one line on the net</td></tr>
+  </table>
+  <p>Any engine.log line, env var or field the safety-net or cache task adds beyond these is documented by that task in the same docs lines (it owns them too, or tells the docs task by remark before the docs task is done).</p>
+</main>
+</body>
+</html>

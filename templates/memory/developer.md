@@ -33,10 +33,11 @@ the gotchas that cost time.)
   and rename), ignore rules that re-include hidden files, trusting input that only looks like your own format,
   reads without a timeout, two runs at once in one folder.
 
-- Normal-priority checks while your task is open and the release in build: jo owner-test run <script> in the
-  background with a log and jo wait; it copies the working tree. A developer's run is never QAQC proof. "Only a QAQC
-  agent can run an owner test." means orch has not loaded 1.8.0 yet, and a runner that is off means the same: ask
-  {{OWNER}} in the room. (1.8.0)
+- Normal-priority checks while your task is open and the release in build, before jo task done: jo owner-test run
+  <script> in the background with a log and jo wait. It runs on a copy of the working tree, which holds other tasks'
+  files too. A developer's run is proof for the developer only, never QAQC proof. "Only a QAQC agent can run an owner
+  test." means orch has not loaded 1.8.0 yet, and a runner that is off means the same: ask {{OWNER}} in the room.
+  (1.8.0, F205)
 
 ## Tests that hold
 

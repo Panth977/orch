@@ -58,8 +58,11 @@ test('S1: test/test-env.mjs removes every JO_ variable and gives ORCH_HOME a tem
   const sentinel = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-sentinel-'));
   const env = { ...process.env, JO_STATE_DIR: path.join(sentinel, 'state'), JO_MEMORY_DIR: path.join(sentinel, 'memory'), ORCH_HOME: path.join(sentinel, 'home'), JO_URL: 'http://127.0.0.1:9', JO_TOKEN: 'x', JO_PROJECT: 'proja', JO_AGENT: 'A1' };
   delete env.ORCH_TEST_HOME;
-  const out = JSON.parse(execFileSync(process.execPath, ['--import', path.join(HERE, 'test-env.mjs'), '-e', 'console.log(JSON.stringify({ jo: Object.keys(process.env).filter((k) => k.startsWith("JO_")), home: process.env.ORCH_HOME, exists: require("node:fs").existsSync(process.env.ORCH_HOME) }))'], { env, encoding: 'utf8' }));
-  assert.deepEqual(out.jo, []);
+  const out = JSON.parse(execFileSync(process.execPath, ['--import', path.join(HERE, 'test-env.mjs'), '-e', 'console.log(JSON.stringify({ jo: Object.keys(process.env).filter((k) => k.startsWith("JO_")), home: process.env.ORCH_HOME, exists: require("node:fs").existsSync(process.env.ORCH_HOME), root: process.env.JO_CLEANUP_ROOT, rootExists: require("node:fs").existsSync(process.env.JO_CLEANUP_ROOT) }))'], { env, encoding: 'utf8' }));
+  // Every JO_ variable goes; the one set again is the safety net's root, a fresh folder inside the run's home (1.9.0 N11).
+  assert.deepEqual(out.jo, ['JO_CLEANUP_ROOT']);
+  assert.ok(out.root.startsWith(out.home + path.sep), out.root);
+  assert.equal(out.rootExists, true);
   assert.ok(!out.home.startsWith(sentinel), out.home);
   assert.ok(out.home.startsWith(fs.realpathSync(os.tmpdir())) || out.home.startsWith(os.tmpdir()), out.home);
   assert.equal(out.exists, true, 'the folder exists while the run lasts');
@@ -68,7 +71,8 @@ test('S1: test/test-env.mjs removes every JO_ variable and gives ORCH_HOME a tem
   fs.rmSync(sentinel, { recursive: true, force: true });
   // This run itself (npm test loads it): no JO_ variable, and ORCH_HOME is not the owner's ~/.orch.
   if (process.env.ORCH_TEST_HOME) {
-    assert.deepEqual(Object.keys(process.env).filter((k) => k.startsWith('JO_')), []);
+    assert.deepEqual(Object.keys(process.env).filter((k) => k.startsWith('JO_')), ['JO_CLEANUP_ROOT']);
+    assert.ok(process.env.JO_CLEANUP_ROOT.startsWith(process.env.ORCH_HOME + path.sep));
     assert.notEqual(path.resolve(process.env.ORCH_HOME), path.join(os.homedir(), '.orch'));
   }
 });

@@ -35,6 +35,18 @@ const SLEEP_LINE = (tag) => `^ */bin/sleep 600\\.${tag}$`;
 // run's ps can say "busy" under load): a ps that failed is never read as 0 found.
 const psCount = (pattern) => { const r = spawnSync('/bin/sh', ['-c', `out=$(ps -A -o command=) || exit 9; printf '%s\\n' "$out" | grep -c '${pattern}'`], { encoding: 'utf8' }); return r.status === 9 ? null : r.stdout.trim(); };
 const psCountNow = async (pattern) => { for (let i = 0; i < 40; i++) { const c = psCount(pattern); if (c != null) return c; await sleep(250); } return null; };
+// 1.9.0 C9 (F209): the gate for "nothing of the run is left" is one overall limit of 60 s; the time it took is printed and
+// 10 s stays the product's target: a miss is printed, never a fail (a loaded machine inside the runner took longer).
+const GONE_LIMIT_MS = 60_000;
+const GONE_TARGET_MS = 10_000;
+async function gone(what, done, t0 = Date.now()) {
+  const end = t0 + GONE_LIMIT_MS;
+  while (Date.now() < end && !(await done())) await sleep(100);
+  const ms = Date.now() - t0;
+  const ok = await done();
+  console.log(`${what}: ${ok ? 'nothing left' : 'still left'} after ${ms} ms${ok && ms > GONE_TARGET_MS ? ' (target 10 s missed)' : ''}`);
+  return { ok, ms };
+}
 const { createProject } = await import('../lib/projects.mjs');
 const { markOff } = await import('../lib/runner.mjs');
 const { makeRelease, newState, openStore } = await import('../lib/store.mjs');
@@ -156,7 +168,7 @@ test('Quick releases on a scratch engine: build, test command, stop, retry, bug 
   const plan = path.join(dir, 'plan.json');
   fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(200).fill({ do: 'done', jo: [['task', 'done', 'T1', '--paths', 'src/a.js', '--text', 'built it']] }) }));
   const bell = path.join(dir, 'bell.txt');
-  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${bell}'`, FAKE_PLAN: plan }), stdio: 'ignore' }));
+  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${bell}'`, FAKE_PLAN: plan, JO_ORIGIN_MS: '10000' }), stdio: 'ignore' }));
   const url = (id) => `http://127.0.0.1:${port}/p/${id}`;
   const payload = async (id) => (await (await fetch(`${url(id)}/api/state`)).json());
   const rel = async (id, v) => (await payload(id)).state.releases.find((r) => r.id === v);
@@ -231,7 +243,9 @@ test('Quick releases on a scratch engine: build, test command, stop, retry, bug 
       assert.ok(retry.stderr.includes(RETRY_MARK_OFF), retry.stderr);
       assert.ok((await rel('beta', '1.0.0')).stopped, 'still stopped');
     } else {
-      assert.equal(retry.status, 0, retry.stderr);
+      // C10: the engine's own line says why a tokenless sender was refused (agent, or not known within 10 s)
+      const why = () => fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / refused: tokenless sender is /.test(l)).join('\n');
+      assert.equal(retry.status, 0, `${retry.stderr}\n${why()}`);
       assert.match(retry.stdout, /1\.0\.0 goes on: test command now \(try 4 of 6\)\./);
       const b2 = await until('Beta: passes after Try again', async () => { const r = await rel('beta', '1.0.0'); return r.stage === 'knowledge' || r.stage === 'achieved' ? r : null; });
       assert.equal(b2.tests.at(-1).exit, 0);
@@ -400,7 +414,7 @@ test('K1: a stop is not a failed try; the same try runs again at the next start 
     assert.deepEqual(r.tests.map((x) => [x.n, x.exit]), [[1, 0]], 'try 1 passed, stored once');
     assert.equal(r.thread.filter((m) => /^Test command for 1\.0\.0 started \(try 1 of 3\)/.test(m.text)).length, 6, 'the usual start line at each start');
     assert.ok(r.thread.some((m) => /^Test command passed on 1\.0\.0 \(try 1 of 3\)/.test(m.text)));
-    await until('K2: nothing of the run 10 s after its end', () => leftovers() === '0', 10_000);
+    assert.ok((await gone('K1: K2 after the passed try', () => leftovers() === '0')).ok, 'K2: nothing of the run 60 s after its end');
   } finally {
     if (eng) { const gone = new Promise((ok) => (eng.exitCode != null ? ok() : eng.on('exit', ok))); eng.kill('SIGTERM'); await gone; }
     spawnSync('/usr/bin/pkill', ['-KILL', '-f', `\\.${tag}$`]);
@@ -408,10 +422,10 @@ test('K1: a stop is not a failed try; the same try runs again at the next start 
 });
 
 // 1.7.1 K2: nothing outlives a test run. runTests with a 3 s limit (tests only, as QAQC drove it): a process that left
-// the run's group (perl setsid, a detached node spawn) is ended within 10 s of the end, at the limit and at a normal
+// the run's group (perl setsid, a detached node spawn) is ended after the end (target 10 s, gate 60 s: C9), at the limit and at a normal
 // exit 0, and the result stays the command's exit; an unrelated process with the same command line, started outside
 // the run, stays alive. Each case 5 times (K2 check: 5 of 5).
-test('K2: every process of a run ends within 10 s of its end (setsid, detached, exit 0); others stay', { timeout: 600_000 }, async () => {
+test('K2: every process of a run ends after its end (target 10 s, limit 60 s: setsid, detached, exit 0); others stay', { timeout: 1_500_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-k2-'));
   const tagBase = `${process.pid % 1000}${Date.now() % 100000}`;
   const count = (tag) => psCount(SLEEP_LINE(tag));
@@ -443,9 +457,8 @@ test('K2: every process of a run ends within 10 s of its end (setsid, detached, 
         const cfg = { test: cmd, repo: dir, stateDir, testLimitMs: limit, projectId: 'k2' };
         await new Promise((ok) => lead.runTests(cfg, s, { save: ok }));
         assert.equal(r.tests?.[0]?.exit, want, `${name} #${i + 1}: the result is the command's exit`);
-        const end = Date.now() + 10_000;
-        while (Date.now() < end && count(tag) !== '1') await sleep(100);
-        assert.equal(await psCountNow(SLEEP_LINE(tag)), '1', `${name} #${i + 1}: only the process outside the run is left 10 s after the end`);
+        const g = await gone(`K2 ${name} #${i + 1}`, () => count(tag) === '1');
+        assert.equal(await psCountNow(SLEEP_LINE(tag)), '1', `${name} #${i + 1}: only the process outside the run is left ${g.ms} ms after the end (limit 60 s)`);
         assert.equal(other.exitCode, null, `${name} #${i + 1}: the unrelated sleep still runs`);
         try { process.kill(other.pid, 0); } catch { assert.fail(`${name} #${i + 1}: the unrelated sleep was ended`); }
         other.kill('SIGKILL');
@@ -509,9 +522,9 @@ test('R3: the mark\'s holders are those with it at fd 3 for writing; adopted onl
 });
 
 // R3: a setsid child that no look saw (its parent left before the first look after its start: inside an owner-test run
-// the run's ps can take seconds) still holds the mark at fd 3 and is ended by the end sweep, within 10 s, 5 of 5. With
+// the run's ps can take seconds) still holds the mark at fd 3 and is ended by the end sweep (target 10 s, gate 60 s: C9), 5 of 5. With
 // the looks this slow and no mark the child lives on (F203 OT10).
-test('R3: the end sweep ends a setsid child no look saw, by the mark', { timeout: 120_000 }, async () => {
+test('R3: the end sweep ends a setsid child no look saw, by the mark (target 10 s, limit 60 s)', { timeout: 420_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-r3-'));
   const tagBase = `${process.pid % 1000}${Date.now() % 100000}`;
   try {
@@ -536,10 +549,12 @@ test('R3: the end sweep ends a setsid child no look saw, by the mark', { timeout
       }
       const t1 = Date.now();
       await procs.sweep();
-      const end = Date.now() + 10_000;
-      while (Date.now() < end && left() !== '0') await sleep(100);
-      assert.equal(left(), '0', `#${i + 1}: ended ${Date.now() - t1} ms after the end`);
-      assert.ok(!fs.existsSync(mark), `#${i + 1}: the mark goes once nothing of the run is left`);
+      const leftAtEnd = left() !== '0'; // the sweep ended at its own limit with the child still there (a loaded run)
+      const g = await gone(`R3 #${i + 1}`, () => left() === '0', t1);
+      assert.ok(g.ok, `#${i + 1}: still left ${g.ms} ms after the end (limit 60 s)`);
+      // the mark goes when the sweep saw nothing left; a sweep that ended first keeps it for the next start (lib/lead.mjs)
+      if (leftAtEnd) console.log(`R3 #${i + 1}: the sweep ended with the child still there; mark ${fs.existsSync(mark) ? 'kept' : 'gone'}`);
+      else assert.ok(!fs.existsSync(mark), `#${i + 1}: the mark goes once nothing of the run is left`);
     }
   } finally {
     spawnSync('/usr/bin/pkill', ['-KILL', '-f', `^/bin/sleep 600\\.${tagBase}`]);

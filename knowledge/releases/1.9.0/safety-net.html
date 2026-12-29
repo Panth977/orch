@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety net · 1.9.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="safety-net.html" class="on">Safety net</a><a href="build-cache.html">Build cache</a><a href="rule-and-docs.html">Rule and docs</a><a href="carried-and-ship.html">Carried and ship</a></nav>
+<main class="doc">
+  <h1>Safety net</h1>
+  <p class="sub">The engine removes what finished agents and tests left in the temp folders. Rows N1-N12.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: the safety net" src="assets/safety-net.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Which folders go, which always stay, when, and the log lines.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Rule</th><th>Check</th></tr>
+    <tr><td>N1</td><td>Where it looks: the system temp folders only</td><td>test/cleanup.test.mjs on JO_CLEANUP_ROOT</td></tr>
+    <tr><td>N2</td><td>What an agent folder is: <code>A&lt;n&gt;</code>, a real folder, the engine's user</td><td>Name and type cases</td></tr>
+    <tr><td>N3</td><td>When an agent folder may go: the agent state table</td><td>One case per row</td></tr>
+    <tr><td>N4</td><td>A waiting request keeps it</td><td>One case per request kind</td></tr>
+    <tr><td>N5</td><td>Grace: 30 min after the end, 30 min unchanged</td><td>Times seeded</td></tr>
+    <tr><td>N6</td><td>Removal never leaves the folder</td><td>Links, mounts, other users</td></tr>
+    <tr><td>N7</td><td>A same-id agent that starts during a removal loses nothing</td><td>Pause knob</td></tr>
+    <tr><td>N8</td><td><code>orch-test-*</code> folders unchanged for 6 h go</td><td>Times seeded</td></tr>
+    <tr><td>N9</td><td>When: 5 min after start, every 30 min, off the event loop</td><td>Timing knobs, /api/state timed</td></tr>
+    <tr><td>N10</td><td>One engine.log line per removal</td><td>Word for word</td></tr>
+    <tr><td>N11</td><td>Tests never touch the real temp folders or cache</td><td>Test home case</td></tr>
+    <tr><td>N12</td><td>Cannot tell = keep</td><td>Unreadable cases</td></tr>
+  </table>
+
+  <h2>Before and after</h2>
+  <figure class="mocks">
+  <div class="desk">
+    <p><b>/tmp at a sweep, 18:40</b></p>
+    <p>A541 · 3.2 GB · agent A541 done 18:04 (orch), unchanged 36 min · <b>removed</b></p>
+    <p>A559 · 1.1 GB · agent A559 resume (time limit) · <b>kept</b></p>
+    <p>A560 · 40 KB · A560 done in Alpha, running in Beta · <b>kept</b></p>
+    <p>A562 · 8 MB · done 17:10, open question Q41 names /tmp/A562/proof.sh · <b>kept</b></p>
+    <p>A570 · 600 MB · done 18:25 (15 min ago) · <b>kept until 18:55</b></p>
+    <p>A9999 · 2 MB · no project knows A9999 · <b>kept</b></p>
+    <p>orch-test-0J9Gwt · 12 MB · unchanged 2 days · <b>removed</b></p>
+    <p>orch-test-Qx81aa · 3 MB · changed 4 min ago · <b>kept</b></p>
+    <p>build-notes · not orch's · <b>never looked at</b></p>
+  </div>
+  <figcaption>One sweep of the placeholder projects orch, Alpha and Beta: what goes and what stays, and why.</figcaption>
+  </figure>
+
+  <h2>N1 Where it looks</h2>
+  <ul>
+    <li>Temp roots: <code>/tmp</code> (on macOS the same folder as <code>/private/tmp</code>, counted once) and the engine's system temp folder (<code>os.tmpdir()</code>, the <code>TMPDIR</code> folder). Only their direct children are matched; nothing deeper is ever a candidate.</li>
+    <li>Nothing else on disk is looked at by N rows. The build cache is B rows.</li>
+  </ul>
+
+  <h2>N2 What an agent folder is</h2>
+  <ul>
+    <li>Name exactly <code>A</code> followed by 1 to 9 digits (<code>A541</code>; not <code>A541-old</code>, <code>a541</code>, <code>A</code>).</li>
+    <li>A real folder (not a link to one), owned by the user the engine runs as.</li>
+    <li>Its id belongs to at least one agent in home or any project the engine holds. An id no scope knows (another tool's folder, a deleted project) is kept.</li>
+  </ul>
+
+  <h2>N3 The agent state table</h2>
+  <p>Agent ids repeat across projects: the rule is over every agent with that id, in every scope.</p>
+  <table>
+    <tr><th>Agents with the id (all scopes)</th><th>Folder</th></tr>
+    <tr><td>Any one running (live session)</td><td>Kept</td></tr>
+    <tr><td>Any one queued, or resume (time limit, usage limit, restart), on a running or a paused project</td><td>Kept</td></tr>
+    <tr><td>Any one waiting (in the room, on a question, on a remark)</td><td>Kept</td></tr>
+    <tr><td>Every one done, failed or stopped (stopped by a drop included)</td><td>May go (N4, N5)</td></tr>
+    <tr><td>Done in Alpha, running in Beta</td><td>Kept</td></tr>
+  </table>
+  <p>Any status that is not done, failed or stopped keeps the folder, including a status this table does not name.</p>
+
+  <h2>N4 A waiting request keeps it</h2>
+  <p>The folder is kept while any open item in any scope names a path inside it (<code>/tmp/A562/</code> or the <code>os.tmpdir()</code> form) in its text, its video or its file list:</p>
+  <table>
+    <tr><th>Item</th><th>Open while</th></tr>
+    <tr><td>Question (form or card)</td><td>not answered and not withdrawn</td></tr>
+    <tr><td>Room talk</td><td>not closed</td></tr>
+    <tr><td>Remark</td><td>not resolved</td></tr>
+    <tr><td>R&amp;D message RM&lt;n&gt;</td><td>waiting for the owner</td></tr>
+    <tr><td>Release operation</td><td>not done</td></tr>
+    <tr><td>Owner-test run</td><td>queued or running</td></tr>
+  </table>
+  <p>Files an agent gives the owner are copied into the project's <code>state/</code> when sent (1.3.0), so an old chip never points into a temp folder.</p>
+
+  <h2>N5 Grace</h2>
+  <ul>
+    <li>The latest end time over every agent with the id is at least 30 min ago.</li>
+    <li>Nothing in the folder (files, folders, links, at any depth, links not followed) changed in the last 30 min (newest modification time).</li>
+    <li>Both, at the sweep. An agent ended at 18:25 keeps its folder until the first sweep after 18:55.</li>
+  </ul>
+
+  <h2>N6 Removal never leaves the folder</h2>
+  <ul>
+    <li>A link inside the folder is removed as a link; what it points to is never read, changed or removed (a link to the owner's home, to a repository, to ORCH_HOME).</li>
+    <li>A folder that is itself a link is not a candidate (N2).</li>
+    <li>A mount point inside it (another file system): the whole folder is kept, line K3.</li>
+    <li>A file or folder owned by another user inside it, or one that cannot be removed: the rest is removed, those stay, line K2 with the size that was freed.</li>
+    <li>Check: N6 cases with a link to a file and to a folder outside the temp root, each outside item hashed before and after: 0 changed.</li>
+  </ul>
+
+  <h2>N7 A new agent with the same id</h2>
+  <ul>
+    <li>Right before a removal starts the agent table (N3) and the requests (N4) are read again; a change keeps the folder.</li>
+    <li>An agent with the same id that starts in any project while a removal runs finds no old files, and none of the files it writes are removed: it may find an empty <code>/tmp/A&lt;n&gt;</code> or none, never a half removed one. This holds in every interleaving, not only the usual timing.</li>
+    <li>A removal cut short by an engine stop is finished at the next sweep; what is left is never mixed into a folder an agent is using.</li>
+    <li>Check: the tests-only pause <code>JO_CLEANUP_PAUSE_MS</code> holds the sweep between its decision and the removal; the test starts an agent with the id in the pause and writes a file; after the sweep the file is there and no old file is. 20 runs, 20 pass.</li>
+  </ul>
+
+  <h2>N8 orch-test-* folders</h2>
+  <ul>
+    <li>Name starts with <code>orch-test-</code>, a direct child of a temp root (N1), a real folder owned by the engine's user.</li>
+    <li>Nothing in it changed for 6 h (newest modification time, any depth, links not followed). A test home that is in use (a file written 1 min ago) is kept.</li>
+    <li>Never the folder holding the engine's own ORCH_HOME.</li>
+    <li>Removed with the N6 rules.</li>
+  </ul>
+
+  <h2>N9 When</h2>
+  <ul>
+    <li>The first sweep runs 5 min after the engine starts (never holding start or the first tick), then every 30 min while the engine runs.</li>
+    <li>One sweep at a time; a sweep still running when the next is due makes that one skip.</li>
+    <li>The walk and the removal run off the engine's event loop. Gate: during a sweep over a 2 GB, 20,000-file folder, no GET /api/state takes over 2 s. Target: p95 under 100 ms (measured and reported).</li>
+    <li>An engine stop ends a sweep within 5 s; nothing is half written.</li>
+  </ul>
+
+  <h2>N10 engine.log lines (exact)</h2>
+  <table>
+    <tr><th>Id</th><th>When</th><th>Line</th></tr>
+    <tr><td>K1</td><td>An agent folder removed</td><td><code>cleanup: removed /tmp/A541, 3.2 GB freed (agent A541 ended 28 Dec 18:04)</code></td></tr>
+    <tr><td>K2</td><td>Removed only in part</td><td><code>cleanup: could not remove all of /tmp/A541: 2 items left (EACCES); 3.1 GB freed</code></td></tr>
+    <tr><td>K3</td><td>Holds another file system</td><td><code>cleanup: kept /tmp/A541: it holds another file system</code></td></tr>
+    <tr><td>K4</td><td>A test folder removed</td><td><code>cleanup: removed /tmp/orch-test-0J9Gwt, 12 MB freed (test folder unchanged for 6 h)</code></td></tr>
+    <tr><td>K5</td><td>Agent folders skipped (N12)</td><td><code>cleanup: agent folders skipped this sweep: project &lt;id&gt; could not be read</code></td></tr>
+    <tr><td>K6</td><td>Cache trimmed (B3)</td><td><code>cleanup: build cache over 10 GB (40.1 GB): removed 18234 files, 31.1 GB freed, now 9.0 GB</code></td></tr>
+    <tr><td>K7</td><td>Test home (N11)</td><td><code>cleanup: off (test home): set JO_CLEANUP_ROOT to sweep a test folder</code></td></tr>
+  </table>
+  <ul>
+    <li>The path is the folder as matched (the <code>os.tmpdir()</code> form for that root). Time: 24-hour, day and short month (<code>28 Dec 18:04</code>). Size: one decimal from 1 GB (<code>3.2 GB</code>), whole MB from 1 MB (<code>12 MB</code>), else whole KB (<code>48 KB</code>). Freed = the sizes of the regular files removed. The error in K2 is the first one met.</li>
+    <li>One line per folder removed, one K6 line per trim. A sweep that removes nothing writes nothing. No line ever names a file inside a folder, a message body or a token.</li>
+    <li>The net writes only to engine.log: no Lead room message, no status line, no bell, no unread.</li>
+  </ul>
+
+  <h2>N11 Tests never touch the real temp folders</h2>
+  <ul>
+    <li>Tests-only <code>JO_CLEANUP_ROOT</code> (a folder): when set, it replaces both temp roots, and the build cache folder is <code>&lt;JO_CLEANUP_ROOT&gt;/cache</code>.</li>
+    <li>test/test-env.mjs sets it to a fresh scratch folder for every test file.</li>
+    <li>An engine whose ORCH_HOME is inside a temp root and has no <code>JO_CLEANUP_ROOT</code> sweeps nothing and writes K7 once at its first sweep time. Check: such an engine with a done agent seeded writes K7 and removes nothing.</li>
+    <li>Tests-only timing: <code>JO_CLEANUP_FIRST_MS</code> (default 300000, 0 to 3600000) and <code>JO_CLEANUP_EVERY_MS</code> (default 1800000, 1000 to 86400000); <code>JO_CLEANUP_PAUSE_MS</code> (default 0, 0 to 60000); <code>JO_CLEANUP_CACHE_BYTES</code> (cap in bytes, overrides <code>buildCacheGB</code>, 1 to 10^12, unset by default; B3). A value out of range or not a number falls back to the default. The live engine never sets them.</li>
+  </ul>
+
+  <h2>N12 Cannot tell = keep</h2>
+  <ul>
+    <li>A project the engine cannot read at the sweep (failed to load, folder gone): no agent folder is removed in that sweep (K5); test folders and the cache go on.</li>
+    <li>A folder whose walk meets an error before it finishes (permission, vanished): kept, no line.</li>
+    <li>A time it cannot read (no end time on a done agent): the agent counts as ended at the time its record was last changed; none at all: kept.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Home Settings (web/settings.js): the seven sections, every field with its control and default, the Offline and
-// Address lines. The page part (saving, "Saved" for 2 s, the red rule) is checked in a browser; the engine's rules
+// Address lines, the Build cache limit field and its line (1.9.0 B6). The page part (saving, "Saved" for 2 s, the red rule) is checked in a browser; the engine's rules
 // are tested with lib/settings.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ test('every field of the table, with its label, control and default', () => {
     ['model', 'Model', 'text', 'opus'], ['rndModel', 'R&D model', 'text', ''], ['permissionMode', 'Permission mode', 'choice', 'bypassPermissions'],
     ['maxAgents', 'Agents at once', 'number', 8], ['maxDevs', 'Developers at once', 'number', 4], ['runTimeoutMin', 'Run limit, minutes', 'number', 120],
     ['defaultAnswerMin', 'Forms go on after, minutes', 'number', 20], ['remarkBatchMin', 'Remark batch, minutes', 'number', 30],
-    ['buildCache', 'Shared build caches', 'switch', true], ['rndClones', 'R&D clones', 'text', '<repo>-rnd'],
+    ['buildCache', 'Shared build caches', 'switch', true], ['buildCacheGB', 'Build cache limit', 'gb', 10], ['rndClones', 'R&D clones', 'text', '<repo>-rnd'],
     ['tsvgPlayer', 'TSVG player', 'path', ''], ['whisperBin', 'whisper', 'path', ''], ['whisperModel', 'whisper model', 'path', ''],
     ['ffmpegBin', 'ffmpeg', 'path', ''], ['bell', 'Ring when the owner is needed', 'switch', true], ['bellEveryMin', 'Ring again every, minutes', 'number', 60],
     ['commitAuthor', 'Commit author', 'text', 'orch <orch@noreply.invalid>'],
@@ -406,4 +406,184 @@ test('D2: every field of home Settings keeps the 2 px --accent ring; D1: 44 px t
   assert.match(ph, /\.oset \.osw \{ height: 44px; \}/);
   assert.match(ph, /\.oset \.seg > \* \{ min-width: 44px; min-height: 44px; \}/, 'Voice > Speed 1x is 44 wide');
   assert.match(css, /\.oset \.osw \{ position: relative; width: 44px;/);
+});
+
+// ── 1.9.0 B6: Build cache limit, right after Shared build caches in Agents, with its own Save and the line under it ──
+const CACHE = { none: 'Kept under this size, oldest files first. Not measured yet.', now: 'Kept under this size, oldest files first. Now 9.0 GB (measured 18:40).', offline: 'Needs orch to be running', old: 'Restart orch to set the build cache limit.', refused: 'buildCacheGB must be a whole number of GB from 1 to 500' };
+const GB9 = 9000000000; // 9.0 GB as the engine counts it (10^9 bytes a GB)
+const at1840 = new Date(2026, 11, 29, 18, 40, 12).toISOString();
+// Settings payloads: 1.9.0 has buildCacheGB in orch.settings (20 keys) and top-level buildCache; 1.8.1 has neither.
+const KEYS_181 = ['model', 'rndModel', 'permissionMode', 'maxAgents', 'maxDevs', 'runTimeoutMin', 'defaultAnswerMin', 'remarkBatchMin', 'buildCache', 'rndClones', 'tts', 'tsvgPlayer', 'whisperBin', 'whisperModel', 'ffmpegBin', 'bell', 'bellEveryMin', 'commitAuthor', 'ownerTests'];
+const settings181 = () => Object.fromEntries(KEYS_181.map((k) => [k, T.valueOf({}, k) === '' ? null : T.valueOf({}, k)]));
+const data190 = (buildCache, gb = 10) => ({ orch: { settings: { ...settings181(), buildCacheGB: gb } }, buildCache });
+
+test('B6: the field sits right after Shared build caches: a number in GB, its own Save, the six no-autofill attributes', () => {
+  const agents = T.SECTIONS.find((x) => x[0] === 'agents')[3].map((f) => f[0]);
+  assert.equal(agents[agents.indexOf('buildCache') + 1], 'buildCacheGB');
+  const html = S.view({});
+  const sec = html.slice(html.indexOf('id="settings-agents"'), html.indexOf('id="settings-voice"'));
+  assert.ok(sec.indexOf('data-oskey="buildCache"') < sec.indexOf('data-oskey="buildCacheGB"') && sec.indexOf('data-oskey="buildCacheGB"') < sec.indexOf('data-oskey="rndClones"'));
+  const row = sec.slice(sec.indexOf('<label for="os-buildCacheGB">'), sec.indexOf('data-oskey="rndClones"'));
+  assert.match(row, /^<label for="os-buildCacheGB">Build cache limit<\/label><div class="oin"><input type="number" inputmode="numeric" min="1" max="500" step="1" class="ocap" id="os-buildCacheGB" data-oskey="buildCacheGB" value="10" disabled name="search-os-buildCacheGB" /);
+  for (const a of ['autocomplete="off"', 'autocorrect="off"', 'autocapitalize="off"', 'data-1p-ignore', 'data-lpignore="true"', 'data-form-type="other"']) assert.ok(row.slice(0, row.indexOf('>', row.indexOf('<input'))).includes(a), a);
+  assert.match(row, /<span class="ounit">GB<\/span><button type="button" class="btn ocsave" data-ossave="buildCacheGB" disabled>Save<\/button>/);
+  assert.match(row, /<small data-oscache="buildCacheGB" role="status">Restart orch to set the build cache limit\.<\/small><small class="orule" data-osrefused="buildCacheGB" role="status"><\/small>/);
+  assert.equal(T.valueOf({}, 'buildCacheGB'), 10);
+});
+
+test('B6: the size reads as the engine log writes it: one decimal from 1 GB, whole MB from 1 MB, else whole KB', () => {
+  // Decimal units, the engine's own (1 GB = 10^9 bytes): a 10 GB cap trimmed to 9 000 000 000 bytes reads 9.0 GB.
+  assert.equal(T.cacheSize(9e9), '9.0 GB');
+  assert.equal(T.cacheSize(40.1e9), '40.1 GB');
+  assert.equal(T.cacheSize(1e9), '1.0 GB');
+  assert.equal(T.cacheSize(1e9 - 1), '1000 MB');
+  assert.equal(T.cacheSize(12e6), '12 MB');
+  assert.equal(T.cacheSize(1e6), '1 MB');
+  assert.equal(T.cacheSize(48e3), '48 KB');
+  assert.equal(T.cacheSize(0), '0 KB');
+});
+
+test('B6: the page size is the engine log size (lib/cleanup.mjs fmtSize) for the same bytes', async () => {
+  const { fmtSize } = await import('../lib/cleanup.mjs');
+  for (const b of [9e9, 40.1e9, 1e9, 1e9 - 1, 12e6, 1e6, 48e3, 999, 0, 1024 ** 3, 9 * 1024 ** 3]) assert.equal(T.cacheSize(b), fmtSize(b), String(b));
+});
+
+test('B6: one line per state, in the table\'s order', () => {
+  assert.equal(T.cacheLine({ data: data190(null) }), CACHE.none, 'before the first sweep');
+  assert.equal(T.cacheLine({ data: data190(undefined) }), CACHE.none, 'no buildCache field at all on a 1.9.0 payload');
+  assert.equal(T.cacheLine({ data: data190({ bytes: GB9, at: at1840 }) }), CACHE.now, 'after a sweep');
+  assert.equal(T.cacheLine({ data: data190({ bytes: GB9, at: 'not a time' }) }), CACHE.none, 'a sweep with no readable time');
+  assert.equal(T.cacheLine({ data: data190({ bytes: '9', at: at1840 }) }), CACHE.none, 'a size that is not a number');
+  assert.equal(T.cacheLine({ offline: true, data: data190({ bytes: GB9, at: at1840 }) }), CACHE.offline, 'offline');
+  assert.equal(T.cacheLine({ data: { orch: { settings: settings181() } } }), CACHE.old, 'a 1.8.1 engine');
+  assert.equal(T.cacheLine({ offline: true, data: { orch: { settings: settings181() } } }), CACHE.offline, 'offline wins over an old engine');
+  assert.equal(T.cacheLine({ data: { orch: {} } }), CACHE.old);
+  assert.equal(T.cacheOld(data190(null).orch), false);
+});
+
+// A small DOM for the whole settings page: view() parsed into elements with data-* attributes, enough for bind().
+function pageDom(html) {
+  const els = [];
+  const mk = (tag, attrs) => {
+    const el = {
+      tagName: tag.toUpperCase(), attrs, dataset: {}, hidden: 'hidden' in attrs, disabled: 'disabled' in attrs, value: attrs.value ?? '', textContent: '', className: attrs.class ?? '', isConnected: true,
+      classList: { set: new Set((attrs.class ?? '').split(/\s+/).filter(Boolean)), toggle(c, on) { if (on ?? !this.set.has(c)) this.set.add(c); else this.set.delete(c); }, contains(c) { return this.set.has(c); }, add(c) { this.set.add(c); } },
+      getAttribute: (n) => el.attrs[n] ?? null, setAttribute: (n, v) => { el.attrs[n] = String(v); },
+      matches: (q) => q.split(',').some((one) => { const m = /^(\w+)?\[data-(\w+)\]$/.exec(one.trim()); return !!m && (!m[1] || m[1].toUpperCase() === el.tagName) && m[2] in el.dataset; }),
+      closest: (q) => { const m = /^\[data-(\w+)\]$/.exec(q); return m && m[1] in el.dataset ? el : q === '.osw' && el.classList.contains('osw') ? el : null; },
+    };
+    for (const [k, v] of Object.entries(attrs)) if (k.startsWith('data-')) el.dataset[k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = v;
+    return el;
+  };
+  for (const m of html.matchAll(/<(input|button|small|section|a|div|p|span|select)\b([^>]*)>/g)) {
+    const attrs = {};
+    for (const a of m[2].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[a[1]] = a[2] ?? '';
+    els.push(mk(m[1], attrs));
+  }
+  const handlers = {};
+  const find = (q) => {
+    const m = /^\[data-([\w-]+)(?:="([^"]*)")?\]$/.exec(q);
+    if (!m) return null;
+    const k = m[1].replace(/-(\w)/g, (_, c) => c.toUpperCase());
+    return els.find((e) => k in e.dataset && (m[2] === undefined || e.dataset[k] === m[2])) ?? null;
+  };
+  const box = { ...mk('div', { class: 'page oset' }), querySelector: find, querySelectorAll: (q) => { const m = /^\[data-([\w-]+)\]$/.exec(q); return m ? els.filter((e) => m[1] in e.dataset) : []; }, addEventListener: (t, f) => { handlers[t] = f; } };
+  return { root: { querySelector: (q) => (q === '.oset' ? box : find(q)) }, box, find, fire: (t, target, extra = {}) => handlers[t]?.({ target, preventDefault() { this.prevented = true; }, ...extra }) };
+}
+function settingsPage(answer) {
+  const calls = [];
+  const ctx = vm.createContext({ URL, URLSearchParams, setTimeout, clearTimeout, requestAnimationFrame: () => 0 });
+  ctx.fetch = async (url, o) => { const b = JSON.parse(o.body); calls.push(b); const r = answer(b.args); return { ok: !r.error, json: async () => r }; };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8'), ctx);
+  const s = ctx.orchSettings;
+  const dom = pageDom(s.view({}));
+  const show = (c) => s.bind(dom.root, { put: () => {}, ...c });
+  return { s, dom, calls, show, input: dom.find('[data-oskey="buildCacheGB"]'), save: dom.find('[data-ossave="buildCacheGB"]'), line: dom.find('[data-oscache="buildCacheGB"]'), err: dom.find('[data-osrefused="buildCacheGB"]') };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test('B6: before the first sweep and after one, the page draws the line and the field is open', () => {
+  const p = settingsPage(() => ({}));
+  p.show({ data: data190(null) });
+  assert.equal(p.line.textContent, CACHE.none);
+  assert.equal(p.input.disabled, false);
+  assert.equal(p.save.disabled, false);
+  assert.equal(p.input.value, '10');
+  p.show({ data: data190({ bytes: GB9, at: at1840 }, 12) });
+  assert.equal(p.line.textContent, CACHE.now);
+  assert.equal(p.input.value, '12', 'the stored value');
+});
+
+test('B6: Save sends settings.set buildCacheGB; Enter and leaving the field send nothing', async () => {
+  const p = settingsPage((a) => ({ result: { value: Number(a.value) } }));
+  p.show({ data: data190(null) });
+  p.input.value = '20';
+  const enter = { key: 'Enter' };
+  p.dom.fire('keydown', p.input, enter);
+  p.dom.fire('focusout', p.input);
+  await tick();
+  assert.equal(p.calls.length, 0, 'Enter and blur send nothing');
+  p.dom.fire('click', p.save);
+  await tick(); await tick();
+  assert.deepEqual(plain(p.calls), [{ name: 'settings.set', args: { key: 'buildCacheGB', value: '20' } }]);
+  assert.equal(p.dom.find('[data-osst="buildCacheGB"]').textContent, 'Saved');
+  p.dom.fire('click', p.save);
+  await tick();
+  assert.equal(p.calls.length, 1, 'the same value again sends nothing');
+});
+
+test('B6: a refused value shows the B2 text in the field\'s error line; the old value stays', async () => {
+  for (const bad of ['0', '501', '2.5', '']) {
+    const p = settingsPage(() => ({ error: CACHE.refused }));
+    p.show({ data: data190({ bytes: GB9, at: at1840 }) });
+    p.input.value = bad;
+    p.dom.fire('click', p.save);
+    await tick(); await tick();
+    assert.equal(p.calls.length, 1, bad);
+    assert.equal(p.err.textContent, CACHE.refused, bad);
+    assert.equal(p.dom.find('[data-osst="buildCacheGB"]').textContent, '', 'under the field, not beside it');
+    assert.equal(p.input.value, '10', `${bad}: the old value is back in the field`);
+    assert.ok(p.input.classList.contains('bad'));
+    p.show({ data: data190({ bytes: GB9, at: at1840 }) });
+    assert.equal(p.err.textContent, CACHE.refused, 'a redraw keeps the refusal');
+    assert.equal(p.line.textContent, CACHE.now, 'the state line stays');
+  }
+});
+
+test('B6: offline the field and its Save are disabled, the line says Needs orch to be running', () => {
+  const p = settingsPage(() => ({}));
+  p.show({ data: data190({ bytes: GB9, at: at1840 }) });
+  p.show({ offline: true, data: data190({ bytes: GB9, at: at1840 }) });
+  assert.equal(p.line.textContent, CACHE.offline);
+  assert.equal(p.input.disabled, true);
+  assert.equal(p.save.disabled, true);
+  p.show({ data: data190({ bytes: GB9, at: at1840 }) });
+  assert.equal(p.input.disabled, false, 'back online');
+  assert.equal(p.line.textContent, CACHE.now);
+});
+
+test('B6: a 1.8.1 payload (no buildCacheGB, no buildCache) draws, the field is disabled with the old-engine text', async () => {
+  const p = settingsPage(() => ({ result: { value: 1 } }));
+  assert.doesNotThrow(() => p.show({ data: { orch: { settings: settings181() } } }));
+  assert.equal(p.line.textContent, CACHE.old);
+  assert.equal(p.input.disabled, true);
+  assert.equal(p.save.disabled, true);
+  assert.equal(p.input.value, '10');
+  assert.equal(p.dom.find('[data-oskey="maxAgents"]').disabled, false, 'the other fields stay open');
+  p.dom.fire('click', p.save);
+  await tick();
+  assert.equal(p.calls.length, 0, 'nothing is sent');
+});
+
+test('B6: 44 px tall with 16 px text under 820 px, the scale kept at 1440 px', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8');
+  const css = src.slice(src.indexOf('const CSS = `'), src.indexOf('`;', src.indexOf('const CSS = `')));
+  const ph = css.slice(css.indexOf('@media (max-width: 819.98px)'), css.indexOf('@media (max-width: 700px)'));
+  assert.match(ph, /\.oset \.ofl input\[type=text\], \.oset \.ofl input\[type=number\], \.oset \.ofl select \{ min-height: 44px; \}/);
+  assert.match(ph, /\.oset \.ofl input\.ocap \{ font-size: 16px; \}/);
+  assert.match(ph, /\.oset \.ofl \.ocsave \{ min-height: 44px; min-width: 44px; \}/);
+  // Desktop: the same box as the other number fields (14 px, 8em wide).
+  const desk = css.slice(0, css.indexOf('@media'));
+  assert.match(desk, /\.oset \.ofl input\[type=text\], \.oset \.ofl input\[type=number\], \.oset \.ofl select \{ font: inherit; font-size: 14px;/);
+  assert.match(desk, /\.oset \.ofl \.ounit \{ color: var\(--text2\); font-size: 14px; \}/);
 });

@@ -97,6 +97,16 @@ Agents once spent close to half their hours in `sleep` loops. Never `sleep N` to
 - Every command that can hang gets a limit: `timeout 600 <cmd>` (device tools, emulators, deploys, network calls,
   device tests). One device call with no limit once hung for over two hours.
 
+## Clean up what you made
+
+Agents' scratch folders once filled the owner's disk: 263 GB in /tmp in three days, 0.8 GB left, swap could not grow
+and engines crashed. {{OWNER}}'s standing rule: whatever you create, you remove.
+- Keep your scratch in one folder, `/tmp/{{AGENT}}` (repository copies, builds, logs, shots, video frames, test homes).
+- Before your final outcome, delete it, and every other temp folder, file, process, simulator or emulator you started.
+  Keep only what a request still waiting needs (a script you asked {{OWNER}} to run) and delete that when it is done.
+- Big runs clean as they go: remove a copy or a build as soon as its result is read, not at the end.
+- Never delete what you did not create, and nothing in the repository outside your job's paths.
+
 ## Talking to {{OWNER}}: the main room
 
 First look for the answer yourself (Product Knowledge, release document, `jo show`). Then pick one:

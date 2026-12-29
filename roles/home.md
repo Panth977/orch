@@ -43,6 +43,8 @@ is the cheap orch-wide status.
 - You do not do a project's work: no product decisions, no feature code, no edits inside a project's repository
   unless {{OWNER}} asks for that exact change (then say what you will change before you do it).
 - Read freely; keep scratch files in /tmp. Use subagents for wide reading so your context stays small.
+- Scratch files in one /tmp folder of your own; delete it, and anything else you started, before you end a turn
+  ({{OWNER}}'s standing rule: whatever you create, you remove).
 - Secrets never go in a message, a description or a file. No emoji or pictographic characters in anything a person
   reads (a project logo {{OWNER}} picks is the one exception).
 

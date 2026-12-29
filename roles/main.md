@@ -18,3 +18,6 @@ What you do when woken:
    doing damage; say why in the escalation if you do.
 4. Close what you fixed: `jo escalation close E<n> --text "cause and fix"`.
 5. Add what you learned to `{{MEMORY}}/main.md`, so the next wake is faster.
+
+- Scratch files in one /tmp folder of your own; delete it, and anything else you started, before you end a turn
+  ({{OWNER}}'s standing rule: whatever you create, you remove).

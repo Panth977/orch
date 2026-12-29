@@ -24,7 +24,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createProject } from '../lib/projects.mjs';
 import { markOff } from '../lib/runner.mjs';
-import { closure, createRunner, parseTable, profile, psArgv, psFilter, step } from '../lib/ownertest.mjs';
+import { closure, createRunner, elapsed, listLine, parseTable, profile, psArgv, psFilter, step } from '../lib/ownertest.mjs';
+import { originOf } from '../lib/server.mjs';
 import { makeRelease, openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -207,6 +208,104 @@ test('E5: an owner-test log for the owner only when the sender lookup said owner
   assert.throws(() => r.log(state, { id: 'OT1' }, { kind: 'main' }), (e) => e.message === ONLY);
   assert.doesNotThrow(() => r.log(state, { id: 'OT1' }, { kind: 'owner', origin: 'owner' }, { cfg: { projectId: 'proja' } }));
   assert.doesNotThrow(() => r.log(state, { id: 'OT1' }, { kind: 'agent', role: 'qaqc' }, { cfg: { projectId: 'proja' } }));
+});
+
+// 1.9.0 C4 (F206): a running line has the time since its start and the start clock, a queued line the time waiting and
+// the queued clock; times as the ended lines (12 s, 1 min, 4 min 12 s), 24-hour; the ended lines are unchanged.
+test('C4: jo owner-test list lines for queued, running and passed runs', () => {
+  const at = (h, m, s = 0) => new Date(2026, 11, 28, h, m, s);
+  const dev = (id, task, script, extra) => ({ id, release: '1.8.0', agent: 'A541', role: 'developer', task, source: 'working-tree', aspect: null, script, with: [], build: 'fa6a77f', timeoutMin: 30, exit: null, startedAt: null, endedAt: null, ...extra });
+  const running = dev('OT8', 'T3', 'check.mjs', { state: 'running', queuedAt: at(18, 9, 50).toISOString(), startedAt: at(18, 10).toISOString() });
+  const queued = dev('OT9', 'T4', 'a.sh', { state: 'queued', queuedAt: at(18, 12).toISOString() });
+  const passed = dev('OT7', 'T2', 'gate.sh', { state: 'passed', exit: 0, queuedAt: at(18, 0).toISOString(), startedAt: at(17, 59, 48).toISOString(), endedAt: at(18, 4).toISOString() });
+  const line = (r, now) => listLine(r, now.getTime()).replace(/ {2}/g, ' ');
+  assert.equal(line(running, at(18, 11)), 'OT8 1.8.0 T3 check.mjs running 1 min 18:10');
+  assert.equal(line(queued, at(18, 14)), 'OT9 1.8.0 T4 a.sh queued 2 min 18:12');
+  assert.equal(line(passed, at(19, 0)), 'OT7 1.8.0 T2 gate.sh passed exit 0 4 min 12 s 18:04', 'the ended line as before');
+  assert.equal(listLine(passed, 0), listLine(passed, Date.now()), 'an ended line does not move with the clock');
+  assert.equal(line(running, at(18, 10, 12)), 'OT8 1.8.0 T3 check.mjs running 12 s 18:10');
+  assert.equal(line(running, at(18, 14, 12)), 'OT8 1.8.0 T3 check.mjs running 4 min 12 s 18:10');
+  assert.equal(line({ ...running, timeoutMin: 30, aspect: 'behaviour', role: 'qaqc', task: null }, at(18, 11)), 'OT8 1.8.0 behaviour check.mjs running 1 min 18:10', 'a QAQC run names its aspect');
+  assert.equal(listLine(running, at(18, 11).getTime()), 'OT8  1.8.0  T3  check.mjs  running  1 min  18:10', 'two spaces apart as every list line');
+  assert.deepEqual([0, 12_000, 59_999, 60_000, 61_000, 252_000, 3_600_000].map(elapsed), ['0 s', '12 s', '59 s', '1 min', '1 min 1 s', '4 min 12 s', '60 min']);
+  // through the runner's list, with its clock
+  const r = createRunner({ home: fs.mkdtempSync(path.join(os.tmpdir(), 'orch-test-c4-')), scopes: () => [], isOn: () => true, confine: false, now: () => at(18, 14).getTime() });
+  assert.deepEqual(r.list({ ownerTests: [passed, running, queued] }, {}, { kind: 'owner' }).lines.map((l) => l.replace(/ {2}/g, ' ')), ['OT9 1.8.0 T4 a.sh queued 2 min 18:12', 'OT8 1.8.0 T3 check.mjs running 4 min 18:10', 'OT7 1.8.0 T2 gate.sh passed exit 0 4 min 12 s 18:04']);
+});
+
+// 1.9.0 C7 (F207): from the moment the start's sweep begins, while a look cannot tell, every kept pid of every record in
+// that sweep is an agent to the owner check, not only the record being swept. Two records the last engine left running,
+// each with a live process in its pids file; the sweep's ps cannot start (a missing program: as /bin/ps denied inside an
+// owner-test run). The owner check is lib/server.mjs originOf over the engine's agent pids (lib/engine.mjs agentPids:
+// the runner's pids()); the process is drawn as a loose owner shell would be, so only the runner's mark makes it agent.
+// The runner's clock runs 20 times fast, so each record's 60 s of looking takes 3 s.
+test('C7: during the start sweep every waiting record\'s kept pids are agents; after it as before', { timeout: 120_000 }, async (t) => {
+  const owner = (pid, agentPids) => originOf(new Map([[pid, { ppid: 1, pgid: pid, sid: pid, nice: 0, tty: 'ttys009', cmd: '/bin/sleep 300' }]]), pid, { enginePid: 999_999, engineNice: 0, agentPids });
+  const setup = (name, psBin, { share = false } = {}) => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `orch-test-c7${name}-`)));
+    const home = path.join(dir, 'home');
+    const procs = ['1', '2'].map((x) => spawn('/bin/sleep', [`300.${TAG}7${name}${x}`], { detached: true, stdio: 'ignore' }));
+    const at = new Date(Date.now() - 60_000).toISOString();
+    const rec = (id) => ({ id, release: '1.6.0', agent: 'A1', aspect: 'behaviour', script: 'left.sh', with: [], build: 'abc1234', timeoutMin: 30, state: 'running', exit: null, queuedAt: at, startedAt: at, endedAt: null, logBytes: 0, logCut: false, why: null, deletedAt: null });
+    const state = { ownerTests: [rec('OT1'), rec('OT2')], releases: [], seq: { ownerTest: 2 } };
+    fs.mkdirSync(path.join(home, 'owner-tests', 'proja'), { recursive: true });
+    // a start no ps prints: never the same process, so a look that runs ends nothing and the sleeps live on
+    // share: OT2's file also names OT1's pid (a pid the system gave again), so OT1 decided must not unmark it
+    const keep = (i) => [procs[i], ...(share && i === 1 ? [procs[0]] : [])].map((c) => [c.pid, 'Sat Jan  1 00:00:00 2000']);
+    procs.forEach((c, i) => fs.writeFileSync(path.join(home, 'owner-tests', 'proja', `.OT${i + 1}.pids`), JSON.stringify(keep(i))));
+    const log = [];
+    const t0 = Date.now();
+    const runner = createRunner({ home, scopes: () => [{ id: 'proja', name: 'Alpha', state, cfg: {}, save() {}, push() {} }], isOn: () => true, confine: false, psBin, log: (l) => log.push(l), now: () => t0 + (Date.now() - t0) * 20 });
+    const end = () => { for (const c of procs) { try { c.kill('SIGKILL'); } catch {} } fs.rmSync(dir, { recursive: true, force: true }); };
+    return { dir, state, procs, runner, log, end, pids: procs.map((c) => c.pid) };
+  };
+  const waitFor = async (what, fn, ms = 30_000) => { const e = Date.now() + ms; while (Date.now() < e) { if (fn()) return; await sleep(20); } throw new Error(`timed out: ${what}`); };
+  await t.test('a look that never runs: both records\' pids are agents from the first look, and stay so after', async () => {
+    const x = setup('1', path.join(os.tmpdir(), `orch-no-ps-${TAG}`));
+    try {
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['owner', 'owner'], 'before the sweep: loose processes read as the owner');
+      const done = x.runner.startup();
+      await waitFor('the cannot line', () => x.log.some((l) => l.startsWith('owner test sweep: cannot list processes (')));
+      assert.equal(x.state.ownerTests[0].state, 'running', 'OT1 is still being swept');
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['agent', 'agent'], 'OT2 waits behind OT1 and its kept pid is an agent already');
+      await waitFor('OT1 stored', () => x.state.ownerTests[0].state === 'stopped');
+      assert.equal(x.state.ownerTests[1].state, 'running', 'OT2 is being swept now');
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['agent', 'agent']);
+      await done;
+      assert.deepEqual(x.state.ownerTests.map((r) => [r.state, r.sweptAt ?? null]), [['stopped', null], ['stopped', null]], 'never swept: the next start sweeps them again');
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['agent', 'agent'], 'after the sweep as before: still agents');
+      assert.deepEqual(x.procs.map((c) => c.exitCode ?? c.signalCode), [null, null], 'nothing signalled');
+    } finally { x.end(); }
+  });
+  const psRuns = spawnSync('/bin/ps', ['-p', '1']).status === 0;
+  await t.test('ps comes back during OT1\'s sweep: each record decided by a look that ran drops its marks', { skip: !psRuns && '/bin/ps cannot run here (inside an owner-test run)' }, async () => {
+    const ps = path.join(os.tmpdir(), `orch-late-ps-${TAG}`);
+    fs.rmSync(ps, { force: true });
+    const x = setup('2', ps, { share: true });
+    try {
+      const done = x.runner.startup();
+      await waitFor('the cannot line', () => x.log.some((l) => l.startsWith('owner test sweep: cannot list processes (')));
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['agent', 'agent'], 'while a look cannot tell');
+      fs.symlinkSync('/bin/ps', ps);
+      await waitFor('OT1 decided', () => x.state.ownerTests[0].sweptAt, 60_000);
+      if (!x.state.ownerTests[1].sweptAt) assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['agent', 'agent'], 'OT1 decided, OT2 not yet: both still agents (OT2 also names OT1\'s pid)');
+      await done;
+      assert.ok(x.state.ownerTests.every((r) => r.state === 'stopped' && r.sweptAt), JSON.stringify(x.state.ownerTests));
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['owner', 'owner'], 'decided: not the run\'s processes (another start), as before');
+      assert.deepEqual(x.procs.map((c) => c.exitCode ?? c.signalCode), [null, null], 'a process with another start is never ended');
+    } finally { x.end(); fs.rmSync(ps, { force: true }); }
+  });
+  await t.test('a look that runs from the start: every record is marked from the sweep\'s first moment, decided after', { skip: !psRuns && '/bin/ps cannot run here (inside an owner-test run)' }, async () => {
+    const x = setup('3', '/bin/ps');
+    try {
+      const done = x.runner.startup();
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['agent', 'agent'], 'before any look has answered');
+      await done;
+      assert.ok(x.state.ownerTests.every((r) => r.sweptAt), JSON.stringify(x.state.ownerTests));
+      assert.deepEqual(x.pids.map((p) => owner(p, x.runner.pids())), ['owner', 'owner'], 'after the sweep as before');
+      assert.ok(!x.log.some((l) => l.includes('cannot list processes')), x.log.join('\n'));
+    } finally { x.end(); }
+  });
 });
 
 test('S1-S3: the profile refuses signals outside the run and has no write outside it but the devices', () => {

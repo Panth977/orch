@@ -183,6 +183,28 @@ const treeFacts = (repo) => ({ status: execFileSync('git', ['-C', repo, 'status'
 const walk = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => { const p = path.join(dir, e.name); const rel = path.relative(base, p); return e.isDirectory() ? [`${rel}/`, ...walk(p, base)] : e.isSymbolicLink() ? [`${rel} -> ${fs.readlinkSync(p)}`] : [rel]; }).sort();
 
 // ── unit: the gate, the lines, the copy ──────────────────────────────────────────────────────────────────────────
+// 1.9.0 C2 (F202): "nothing stored" for 16a is the run records (ids, states, the next id) and the run folders only. A
+// .OT<n>.pids file an earlier run's sweep removes between the two looks is not a stored run.
+function runFacts(state, dir) {
+  const folders = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^OT\d+$/.test(d.name)).map((d) => d.name).sort();
+  return JSON.stringify({ runs: (state.ownerTests ?? []).map((x) => [x.id, x.state]), next: state.seq?.ownerTest ?? null, folders });
+}
+test('C2: 16a\'s nothing-stored facts: a record stored or a run folder made differs; a pids file removed does not', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-test-c2-'));
+  try {
+    const state = { ownerTests: [{ id: 'OT1', state: 'passed' }], seq: { ownerTest: 1 } };
+    fs.mkdirSync(path.join(dir, 'OT1'));
+    fs.writeFileSync(path.join(dir, '.OT1.pids'), '[]');
+    const before = runFacts(state, dir);
+    fs.rmSync(path.join(dir, '.OT1.pids')); // an earlier run's sweep between the two looks
+    assert.equal(runFacts(state, dir), before, 'a pids file removed is not a stored run');
+    assert.notEqual(runFacts({ ownerTests: [...state.ownerTests, { id: 'OT2', state: 'queued' }], seq: { ownerTest: 2 } }, dir), before, 'a refusal that stored a record');
+    assert.notEqual(runFacts({ ...state, seq: { ownerTest: 2 } }, dir), before, 'a refusal that used an id');
+    fs.mkdirSync(path.join(dir, 'OT2'));
+    assert.notEqual(runFacts(state, dir), before, 'a refusal that made a run folder');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('D2: the developer rows in order (2, 3, 4, 5a, 5b, 6a, then 7); QAQC never gets 5a, a developer never 5 or 6', async () => {
   const now = new Date().toISOString();
   const rec = (id, agent, state, task) => ({ id, release: '1.8.0', agent, role: 'developer', task, source: 'working-tree', aspect: null, script: 'x.sh', with: [], build: 'abc1234', timeoutMin: 30, state, exit: null, queuedAt: now, startedAt: state === 'running' ? now : null, endedAt: null, logBytes: 0, logCut: false, why: null, deletedAt: null });
@@ -528,7 +550,7 @@ test('D1, D3, D5, D6, D7, D9, 16a: developer runs on a scratch engine at normal 
       fs.rmSync(big);
     });
     await t.test('16a: 50,001 small untracked files, one 1.1 GB file: refused, nothing stored', async () => {
-      const facts = async () => JSON.stringify({ ot: (await c.state()).ownerTests, folders: fs.readdirSync(path.join(home, 'owner-tests', 'proja')).sort() });
+      const facts = async () => runFacts(await c.state(), path.join(home, 'owner-tests', 'proja'));
       const ok = w('ok16.sh', 'echo ok\n');
       const many = path.join(repo, 'many');
       fs.mkdirSync(many);
