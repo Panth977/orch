@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.9.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="safety-net.html">Safety net</a><a href="build-cache.html">Build cache</a><a href="rule-and-docs.html">Rule and docs</a><a href="carried-and-ship.html">Carried and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.9.0</h1>
+  <p class="sub">1.9.0 "Agents clean up what they make" · patched: behaviour passed, security failed on 2 real findings · 3.2 h to the verdict, $60.99 · patch 1.9.1 opened</p>
+
+  <iframe class="video" title="Video: what happened in 1.9.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about five minutes: a safety net whose walls all held, and one owner-check door the new cache cap left open.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 1 added while building (blocker T5), 5 of 5 done on the first attempt, 0 reworked</td></tr>
+    <tr><td>Time</td><td>3.2 h opened to verdict: planning 0.4 h, tasking 0.1 h, build 1.9 h (about 45 min on gaps between tasks), QAQC 0.8 h</td></tr>
+    <tr><td>Cost</td><td>$60.99: developers $27.94, QAQC $19.72, product owner $7.11, task manager $6.22</td></tr>
+    <tr><td>QAQC (Full)</td><td>Behaviour pass (0 real; F213 to F215 docs, F216 cosmetic to later). Security fail (F211, F212, both security)</td></tr>
+    <tr><td>Thread</td><td>70 items: 7 developer decisions (all accepted), 0 rejected, 11 lessons, 6 later items (L1 to L6)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk (K37, the early live sweep)</td></tr>
+    <tr><td>Owner tests</td><td>OT29 to OT53: 23 by developers on their working trees (13 passed, 8 failed, 2 stopped by orch), 2 by QAQC on build 9325854 (both passed)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.9.0 made agents clean up what they make: the cleanup rule in every brief with a test that every brief carries it (test/brief-cleanup.test.mjs), an engine safety net (lib/cleanup.mjs) that removes finished agents' /tmp/A&lt;n&gt; folders and old orch-test-* folders, a build cache cap (buildCacheGB, 10 GB by default) and all ten 1.8.x later items. Behaviour passed. Security failed on two real findings, so patch 1.9.1 fixes them:</p>
+  <table>
+    <tr><th>Finding</th><th>What</th><th>Why it is real</th></tr>
+    <tr><td>F211 security</td><td>A tokenless call from an agent shell sets buildCacheGB; the next sweep deleted 944 MB of the cache</td><td>A key that deletes data was guarded like a harmless one: by token kind only, not by the owner check (lib/server.mjs ownerRule names only ownerTests)</td></tr>
+    <tr><td>F212 security</td><td>lib/runner.mjs:539, a comment from 1.4.0, names one of the owner's projects</td><td>Privacy: it passed five releases of scans before this one caught it</td></tr>
+  </table>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Planning 26 min with no question to the owner, tasking 4 min: 4 tasks by file owner, no dependencies.</li>
+    <li>Every safety net wall held: links out, mounts, locked files, other users' folders, look-alike names and a same-id agent starting mid-removal (20 of 20); every outside item hashed before and after, 0 changed.</li>
+    <li>Behaviour: 142 checks, 0 real failures; the whole suite at normal priority 3 of 3 (OT52).</li>
+    <li>Developers ran 23 owner tests of their own; one (OT42) found the C9 fault inside the runner before QAQC.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>An owner-check door left open</td><td>1 (F211)</td><td>The patch 1.9.1</td><td>The new destructive key was tested with every token kind (36 of 36 refused) but its acceptance did not name the tokenless agent shell</td></tr>
+    <tr><td>An old name in a comment</td><td>1 (F212)</td><td>Part of the patch</td><td>Written in 1.4.0; earlier scans did not match that project name</td></tr>
+    <tr><td>Gaps between tasks</td><td>3: size units (blocker T5), C9 gate cause in another task's file, an unowned test pinning a page line</td><td>About 45 min of the 1.9 build hours</td><td>A shared value and a gate's cause were left to two tasks</td></tr>
+    <tr><td>The live engine ran the working tree</td><td>1 restart by itself mid-build</td><td>Safety net ran early on the real disk: 7 agent folders (23 GB), 2733 test folders, cache 42.9 to 9.0 GB; nothing needed lost</td><td>launchd restarted the engine on the uncommitted tree</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>F211 tokenless door</td><td>QAQC: a new orch-wide key with a destructive effect is set tokenless from the agent's own shell too, and the consequence proved on a scratch engine</td></tr>
+    <tr><td>Size units</td><td>Task manager: fix the unit base of a size shown in two places at tasking. Product owner: every size row names its base and every place that shows it</td></tr>
+    <tr><td>C9 cause in another file</td><td>Task manager: a gate that checks what a lib/ file does goes with that file's owner, or the change is in its acceptance</td></tr>
+    <tr><td>Live engine on the tree</td><td>Developer: lib/ is live the moment it is saved; keep it safe and tell the owner and task manager at once</td></tr>
+    <tr><td>Still not fixed</td><td>F211 and F212 (1.9.1); the same tokenless class on older keys such as maxDevs; later L1 to L6; one restart due (O1)</td></tr>
+  </table>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: unchanged during the build; every developer decision matched a row. Tasking question M1231 settled that the Setup brief is checked on its own words, so the owner's line stays as written.</li>
+    <li>Product Knowledge: unchanged; it is updated when 1.9.1 achieves the chain.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <p>1.9.1 puts buildCacheGB behind the owner check and removes the name from lib/runner.mjs. Then the owner restarts orch once so the safety net runs on the build commit (O1).</p>
+</main>
+</body>
+</html>

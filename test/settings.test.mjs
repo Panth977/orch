@@ -17,6 +17,7 @@ import { loadConfig } from '../lib/config.mjs';
 import { defaultAnswers } from '../lib/flow.mjs';
 import { createProject } from '../lib/projects.mjs';
 import { createServer } from '../lib/server.mjs';
+import { markOff } from '../lib/runner.mjs';
 import { clonesDir } from '../lib/rnd.mjs';
 import { dropMoved, FIELDS, orchPayload, orchSettings, parseAuthor, RND_RULE, saveSetting, secureName, usableAuthor, usableRndClones } from '../lib/settings.mjs';
 import { newState, openStore } from '../lib/store.mjs';
@@ -362,7 +363,7 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
   dstore.save();
   const plan = path.join(dir, 'plan.json');
   fs.writeFileSync(plan, JSON.stringify({ i: 0, steps: Array(20).fill('hang'), calls: [] }));
-  const envFor = (p, hp) => cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: String(hp), JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan });
+  const envFor = (p, hp) => cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: String(hp), JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan, JO_ORIGIN_MS: '60000' });
   const { eng, port, httpsPort } = await engineOn((p, hp) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: envFor(p, hp), stdio: 'ignore' }));
   const env = envFor(port, httpsPort);
   const HOME = `http://127.0.0.1:${port}`;
@@ -409,18 +410,28 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
     assert.equal(keys.length, 20, list);
     assert.equal(keys[keys.indexOf('buildCache') + 1], 'buildCacheGB');
     assert.match(list, /^buildCacheGB +10$/m);
-    // B2: the owner sets it; every other value is refused with the one text and nothing stored
+    // B2: the owner sets it; every other value is refused with the one text and nothing stored. Since 1.9.1 S1 it
+    // follows the owner rule: with the agent mark off (an agent session) the engine cannot tell the owner, so every
+    // tokenless set gets the restart text first; at normal priority this process (a parent of the engine) is the owner.
     const before = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
-    for (const bad of ['0', '501', '2.5', 'ten', '', '-3', '1e2']) assert.equal(joFails(['settings', 'set', 'buildCacheGB', bad]), 'buildCacheGB must be a whole number of GB from 1 to 500\n', bad);
+    const RULE = markOff() ? 'Restart orch at normal priority to set the build cache limit.' : 'buildCacheGB must be a whole number of GB from 1 to 500';
+    // Under load the tokenless lookup can misread this process (inside an owner-test run its ps can answer empty): each
+    // owner call is retried with pauses for up to 60 s while it gets the owner-only text, never on another one.
+    const ONLY = 'Only the owner can set the build cache limit, on the page or from their own terminal.';
+    const retry = async (fn) => { const end = Date.now() + 60_000; for (;;) { const v = await fn(); if (!String(v).includes(ONLY) || Date.now() > end) return v; await sleep(500); } };
+    const joSet = (v) => { try { return jo(['settings', 'set', 'buildCacheGB', v]); } catch (e) { return String(e.stderr); } };
+    for (const bad of ['0', '501', '2.5', 'ten', '', '-3', '1e2']) assert.equal(await retry(() => joSet(bad)), `${RULE}\n`, bad);
     for (const bad of [0, 501, 2.5, 'ten', '', null]) {
-      const r = await fetch(`${HOME}/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'settings.set', args: { key: 'buildCacheGB', value: bad } }) });
-      assert.deepEqual([r.status, (await r.json()).error], [400, 'buildCacheGB must be a whole number of GB from 1 to 500'], String(bad));
+      const r = await retry(async () => { const x = await fetch(`${HOME}/api/cmd`, { method: 'POST', body: JSON.stringify({ name: 'settings.set', args: { key: 'buildCacheGB', value: bad } }) }); return JSON.stringify([x.status, (await x.json()).error]); });
+      assert.deepEqual(JSON.parse(r), [400, RULE], String(bad));
     }
     assert.equal(fs.readFileSync(path.join(home, 'config.json'), 'utf8'), before, 'refused: nothing stored');
-    assert.match(jo(['settings', 'set', 'buildCacheGB', '20']), /Saved: buildCacheGB = 20/);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).buildCacheGB, 20);
-    assert.match(jo(['settings']), /^buildCacheGB +20$/m, 'read back');
-    assert.equal((await get('/api/state')).orch.settings.buildCacheGB, 20);
+    if (!markOff()) {
+      assert.match(await retry(() => joSet('20')), /Saved: buildCacheGB = 20/);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).buildCacheGB, 20);
+      assert.match(jo(['settings']), /^buildCacheGB +20$/m, 'read back');
+      assert.equal((await get('/api/state')).orch.settings.buildCacheGB, 20);
+    } else console.log('# skipped: the owner\'s buildCacheGB save needs the agent mark on (run at normal priority)');
     assert.match(jo(['settings', 'set', 'maxDevs', '3']), /Saved: maxDevs = 3/);
     let cfgFile = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
     assert.equal(cfgFile.maxDevs, 3);

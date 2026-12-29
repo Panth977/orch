@@ -587,3 +587,50 @@ test('B6: 44 px tall with 16 px text under 820 px, the scale kept at 1440 px', (
   assert.match(desk, /\.oset \.ofl input\[type=text\], \.oset \.ofl input\[type=number\], \.oset \.ofl select \{ font: inherit; font-size: 14px;/);
   assert.match(desk, /\.oset \.ofl \.ounit \{ color: var\(--text2\); font-size: 14px; \}/);
 });
+
+// ── 1.9.1 S1: buildCacheGB follows the owner rule; with the agent mark off the engine refuses it, so the page says so ──
+const MARK_OFF_TEXT = 'Restart orch at normal priority to set the build cache limit.';
+const OWNER_ONLY_TEXT = 'Only the owner can set the build cache limit, on the page or from their own terminal.';
+
+test('S1 page: the line order is offline, an old engine, the agent mark off, then the sweep', () => {
+  assert.equal(T.CACHE_TEXT.markOff, MARK_OFF_TEXT);
+  assert.equal(T.cacheLine({ data: { ...data190({ bytes: GB9, at: at1840 }), markOff: true } }), MARK_OFF_TEXT);
+  assert.equal(T.cacheLine({ data: { ...data190(null), markOff: true } }), MARK_OFF_TEXT, 'before the first sweep too');
+  assert.equal(T.cacheLine({ offline: true, data: { ...data190(null), markOff: true } }), CACHE.offline, 'offline wins');
+  assert.equal(T.cacheLine({ data: { orch: { settings: settings181() }, markOff: true } }), CACHE.old, 'a payload with no buildCacheGB keeps the 1.9.0 line');
+  assert.equal(T.cacheLine({ data: { ...data190(null), markOff: false } }), CACHE.none, 'markOff false is the 1.9.0 page');
+  assert.equal(T.cacheRo({ ...data190(null), markOff: true }), true);
+  assert.equal(T.cacheRo(data190(null)), false);
+});
+
+test('S1 page: markOff true disables the field and its Save with the restart line; the value stays; nothing is sent', async () => {
+  const p = settingsPage(() => ({ result: { value: 1 } }));
+  p.show({ data: data190({ bytes: GB9, at: at1840 }, 12) });
+  assert.equal(p.input.disabled, false);
+  p.show({ data: { ...data190({ bytes: GB9, at: at1840 }, 12), markOff: true } });
+  assert.equal(p.line.textContent, MARK_OFF_TEXT);
+  assert.equal(p.input.disabled, true);
+  assert.equal(p.save.disabled, true);
+  assert.equal(p.input.value, '12', 'the stored value is kept');
+  assert.equal(p.dom.find('[data-oskey="maxAgents"]').disabled, false, 'the other fields stay open');
+  p.dom.fire('click', p.save);
+  await tick();
+  assert.equal(p.calls.length, 0, 'nothing is sent');
+  p.show({ data: data190({ bytes: GB9, at: at1840 }, 12) });
+  assert.equal(p.input.disabled, false, 'a payload without markOff opens it again');
+  assert.equal(p.line.textContent, CACHE.now);
+});
+
+test('S1 page: the owner-rule refusal shows its text in the field\'s error line and the old value stays', async () => {
+  for (const text of [OWNER_ONLY_TEXT, MARK_OFF_TEXT]) {
+    const p = settingsPage(() => ({ error: text, exact: true }));
+    p.show({ data: data190({ bytes: GB9, at: at1840 }) });
+    p.input.value = '1';
+    p.dom.fire('click', p.save);
+    await tick(); await tick();
+    assert.equal(p.calls.length, 1);
+    assert.equal(p.err.textContent, text);
+    assert.equal(p.input.value, '10', 'the old value is back');
+    assert.equal(p.dom.find('[data-osst="buildCacheGB"]').textContent, '', 'under the field, not beside it');
+  }
+});

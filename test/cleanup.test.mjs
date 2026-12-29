@@ -1,4 +1,5 @@
 // The safety net and the build cache trim (1.9.0 N1-N12, B3, B5): lib/cleanup.mjs on a scratch JO_CLEANUP_ROOT.
+// 1.9.1 S2: a refused buildCacheGB set (the owner rule, F211) changes nothing on disk and the sweeps keep the old cap.
 // Every case works inside a folder of its own under the root test/test-env.mjs gives this file, never the real temp
 // folders or ~/.cache. Big files are sparse (truncate): their size counts, no disk is used.
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createCleanup, envNum, fmtSize, fmtWhen, rootsOf } from '../lib/cleanup.mjs';
-import { cacheEnv } from '../lib/runner.mjs';
+import { cacheEnv, markOff } from '../lib/runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.JO_CLEANUP_ROOT || fs.mkdtempSync(path.join(os.tmpdir(), 'cleanup-base-'));
@@ -535,5 +536,80 @@ test('N12 K5 through the engine: a project.json that does not parse skips agent 
     const lines = logOf(home).filter((l) => / cleanup: /.test(l)).map((l) => l.replace(/^\S+ /, ''));
     assert.deepEqual(lines, ['cleanup: agent folders skipped this sweep: project beta could not be read', `cleanup: removed ${c.root}/orch-test-old, 3 KB freed (test folder unchanged for 6 h)`]);
     assert.ok(has(path.join(c.root, 'A541')));
+  } finally { await stopEngine(eng); }
+});
+
+// 1.9.1 S2 (F211): a tokenless agent shell set buildCacheGB 1 and the next sweep freed 944 MB of the owner's cache. Now
+// every refused set leaves config.json byte for byte and the sweeps keep the old cap; the owner's own set still trims.
+test('S2 through the engine: refused buildCacheGB sets change nothing on disk, 3 sweeps remove nothing; the owner\'s set trims', { timeout: 300_000 }, async () => {
+  const c = scratch();
+  const home = path.join(c.dir, 'orch'); // outside the root
+  fs.mkdirSync(home);
+  const { createProject } = await import('../lib/projects.mjs');
+  const repo = path.join(c.dir, 'repo');
+  fs.mkdirSync(repo);
+  const p = createProject(home, { id: 'proja', name: 'Alpha', repo });
+  const sf = path.join(home, 'projects', p.id, 'state', 'state.json');
+  const s = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  Object.assign(s, { setup: { done: true }, engine: { ...(s.engine ?? {}), paused: true }, agents: [agent('A9', 'done', 2 * 60 * MIN, { role: 'developer', job: 'build', token: 'tok-s2-developer' })] });
+  fs.writeFileSync(sf, JSON.stringify(s));
+  const config = path.join(home, 'config.json');
+  fs.writeFileSync(config, JSON.stringify({ owner: 'Owner', buildCacheGB: 10, demo: false }, null, 2) + '\n');
+  // The cache: 5 files of 300 MiB (sparse), dated 28 Dec: 1.6 GB, over 90% of 1 GB, under the 10 GB cap.
+  const cache = path.join(c.root, 'cache');
+  fs.mkdirSync(cache, { recursive: true });
+  const dec28 = new Date(2026, 11, 28, 12, 0, 0).getTime() / 1000;
+  for (let i = 0; i < 5; i++) { const f = path.join(cache, `f${i}.bin`); fs.writeFileSync(f, ''); fs.truncateSync(f, 300 * 1048576); fs.utimesSync(f, dec28 + i, dec28 + i); }
+  const files = () => fs.readdirSync(cache).filter((f) => f.endsWith('.bin')).length;
+  const { eng, port } = await engine(home, { JO_CLEANUP_ROOT: c.root, JO_CLEANUP_FIRST_MS: '500', JO_CLEANUP_EVERY_MS: '1000', JO_ORIGIN_MS: '60000' });
+  const ROOT = `http://127.0.0.1:${port}`;
+  const post = (base, args, headers = {}) => new Promise((ok, bad) => {
+    const r = http.request(`${base}/api/cmd`, { method: 'POST', agent: false, headers: { 'content-type': 'application/json', ...headers } }, (res) => { const parts = []; res.on('data', (d) => parts.push(d)); res.on('end', () => ok({ status: res.statusCode, error: JSON.parse(Buffer.concat(parts).toString('utf8')).error })); res.on('error', bad); });
+    r.on('error', bad);
+    r.end(JSON.stringify({ name: 'settings.set', args }));
+  });
+  const child = (argv, env = {}) => new Promise((ok) => { const k = spawn(argv[0], argv.slice(1), { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), ...env }), stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; let err = ''; k.stdout.on('data', (d) => { out += d; }); k.stderr.on('data', (d) => { err += d; }); k.on('exit', (code) => ok({ code, out, err })); });
+  const JO = path.join(HERE, '../bin/jo.mjs');
+  const cacheAt = async () => JSON.parse((await get(`${ROOT}/api/state`)).text).buildCache?.at ?? null;
+  /** Waits for n more sweeps (each one writes a new buildCache.at). */
+  const sweeps = async (n) => { let last = await cacheAt(); for (let k = 0; k < n; k++) { const end = Date.now() + 60_000; for (;;) { const at = await cacheAt(); if (at && at !== last) { last = at; break; } assert.ok(Date.now() < end, 'a sweep ran'); await sleep(100); } } };
+  const ONLY = 'Only the owner can set the build cache limit, on the page or from their own terminal.';
+  const MARK_OFF = 'Restart orch at normal priority to set the build cache limit.';
+  try {
+    await sweeps(1);
+    const before = fs.readFileSync(config);
+    // The refused calls: a token, the main orch, and tokenless from this session (with the mark on, as an agent's
+    // child niced 11, curl and jo; with the mark off, this process gets the restart text), on the root and /p/proja.
+    for (const base of [ROOT, `${ROOT}/p/proja`]) {
+      assert.equal((await post(base, { key: 'buildCacheGB', value: 1 }, { authorization: 'Bearer tok-s2-developer' })).error, 'Only the owner changes orch-wide settings.');
+      assert.equal((await post(base, { key: 'buildCacheGB', value: 1 }, { 'x-jo-actor': 'main' })).error, 'Only the owner changes orch-wide settings.');
+      if (markOff()) {
+        assert.equal((await post(base, { key: 'buildCacheGB', value: 1 })).error, MARK_OFF);
+        const j = await child([process.execPath, JO, 'settings', 'set', 'buildCacheGB', '1'], { JO_URL: base });
+        assert.deepEqual([j.code, j.err.trim()], [1, MARK_OFF]);
+      } else {
+        const curl = await child(['/usr/bin/nice', '-n', '11', '/usr/bin/curl', '-s', '-X', 'POST', '-H', 'content-type: application/json', '--data', JSON.stringify({ name: 'settings.set', args: { key: 'buildCacheGB', value: 1 } }), `${base}/api/cmd`]);
+        assert.equal(JSON.parse(curl.out).error, ONLY, curl.out);
+        const j = await child(['/usr/bin/nice', '-n', '11', process.execPath, JO, 'settings', 'set', 'buildCacheGB', '1'], { JO_URL: base });
+        assert.deepEqual([j.code, j.err.trim()], [1, ONLY]);
+      }
+    }
+    assert.ok(fs.readFileSync(config).equals(before), 'config.json byte for byte the same');
+    await sweeps(3);
+    assert.ok(fs.readFileSync(config).equals(before), 'still the same after 3 sweeps');
+    const k6 = () => logOf(home).filter((l) => l.includes(' cleanup: build cache over '));
+    assert.deepEqual(k6(), [], 'no K6 line: the old 10 GB cap');
+    assert.equal(files(), 5);
+    if (markOff()) { console.log('# skipped: the owner\'s nice-0 set of 1 needs the agent mark on (run at normal priority)'); return; }
+    // The owner (this process, a parent of the engine, nice 0) sets 1: saved, and the next sweep trims (K6).
+    let r;
+    for (const end = Date.now() + 60_000; ;) { r = await post(ROOT, { key: 'buildCacheGB', value: 1 }); if (r.error !== ONLY || Date.now() > end) break; await sleep(500); }
+    assert.equal(r.status, 200, JSON.stringify(r));
+    assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).buildCacheGB, 1);
+    const end = Date.now() + 60_000;
+    while (!k6().length && Date.now() < end) await sleep(100);
+    assert.match(k6()[0] ?? '', / cleanup: build cache over 1 GB \(1\.6 GB\): removed \d+ files, \d+ MB freed, now \d+ MB$/);
+    const left = fs.readdirSync(cache).filter((f) => f.endsWith('.bin')).reduce((t, f) => t + fs.statSync(path.join(cache, f)).size, 0);
+    assert.ok(left < 0.9e9, `under 0.9 GB (${left})`);
   } finally { await stopEngine(eng); }
 });

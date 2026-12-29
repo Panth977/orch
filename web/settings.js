@@ -194,6 +194,7 @@
     none: 'Not measured yet.',
     offline: 'Needs orch to be running',
     old: 'Restart orch to set the build cache limit.',
+    markOff: 'Restart orch at normal priority to set the build cache limit.',
   };
   /** A size as the engine's log lines write it (safety-net N10): one decimal from 1 GB, whole MB from 1 MB, else whole
    *  KB. Decimal units as lib/cleanup.mjs fmtSize counts them (1 GB = 10^9 bytes), so a 10 GB cap trimmed to 90% reads
@@ -206,10 +207,15 @@
   }
   /** An engine whose settings payload has no buildCacheGB (1.8.1 and older) cannot store the limit. */
   const cacheOld = (orch) => !orch?.settings || !Object.prototype.hasOwnProperty.call(orch.settings, 'buildCacheGB');
-  /** The line under the field, in the B6 table's order: offline, an old engine, no sweep yet, the last sweep. */
+  /** The field is read only on an old engine, and with the agent mark off (1.9.1 S1): the engine then refuses the
+   *  owner's own set, since it cannot tell the owner from an agent. */
+  const cacheRo = (data) => cacheOld(data?.orch) || !!data?.markOff;
+  /** The line under the field, in the B6 table's order: offline, an old engine, the agent mark off (1.9.1), no sweep
+   *  yet, the last sweep. */
   function cacheLine(ctx) {
     if (ctx?.offline) return CACHE_TEXT.offline;
     if (cacheOld(ctx?.data?.orch)) return CACHE_TEXT.old;
+    if (ctx?.data?.markOff) return CACHE_TEXT.markOff;
     const c = ctx?.data?.buildCache;
     const at = c && c.at != null ? hhmm(c.at) : '';
     if (!c || typeof c.bytes !== 'number' || !Number.isFinite(c.bytes) || !at) return `${CACHE_TEXT.head} ${CACHE_TEXT.none}`;
@@ -409,7 +415,7 @@
       setStatus(root, key, 'bad', r ? body.error ?? 'Not saved.' : 'Needs orch to be running. Not saved.');
       // A switch shows what is stored (the rule says why); a text field keeps what was typed, to be fixed.
       // The build cache limit goes back to the stored value too (B6: the old value stays).
-      if (isSwitch || SAVE_BUTTON.has(key)) syncField(root, key, known(c, key), c.offline || (key === 'buildCacheGB' && cacheOld(c.data?.orch)), true);
+      if (isSwitch || SAVE_BUTTON.has(key)) syncField(root, key, known(c, key), c.offline || (key === 'buildCacheGB' && cacheRo(c.data)), true);
     } else {
       // Saved: keep the value as the stored one until the payload brings it, so a re-render does not flip it back.
       st.shown[key] = body.result?.value !== undefined ? (body.result.value ?? '') : value;
@@ -631,8 +637,8 @@
         const key = f[0];
         const stored = current(ctx, key);
         // A value just saved shows until the payload has it.
-        if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], ro || (key === 'buildCacheGB' && cacheOld(orch)));
-        else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, ro || (key === 'buildCacheGB' && cacheOld(orch))); }
+        if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], ro || (key === 'buildCacheGB' && cacheRo(ctx.data)));
+        else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, ro || (key === 'buildCacheGB' && cacheRo(ctx.data))); }
         const rule = box.querySelector(`[data-osrule="${key}"]`);
         if (rule) { const t = storedRule(key, orch.settings?.[key]); if (rule.textContent !== t) rule.textContent = t; }
         if (key in (orch.found ?? {})) {
@@ -686,7 +692,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, CACHE_TEXT, cacheSize, cacheLine, cacheOld, drawCache, syncField, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, CACHE_TEXT, cacheSize, cacheLine, cacheOld, cacheRo, drawCache, syncField, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

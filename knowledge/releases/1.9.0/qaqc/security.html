@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.9.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.9.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>932585438</code> · checked 2026-12-29 on <code>git archive 932585438</code>, scratch engines on free loopback ports, the owner-test runner (OT53) · agent session nice 11 · QAQC A585</p>
+
+  <iframe class="video" title="Video: 1.9.0 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: safety net pass, C7 pass, B2 one real failure">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.9.0 security: fail (2 real findings)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">Safety net N2-N8</text><text x="34" y="104" fill="#b8f2c4" font-size="12">0 outside items changed</text><text x="34" y="122" fill="#b8f2c4" font-size="12">N7 60 of 60</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#4a1d1d"/><text x="239" y="80" fill="#f2e9dc" font-size="15">B2 owner only</text><text x="239" y="104" fill="#f2c4b8" font-size="12">tokens refused</text><text x="239" y="122" fill="#f2c4b8" font-size="12">tokenless agent shell sets it</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">C7 and PRIV</text><text x="444" y="104" fill="#b8f2c4" font-size="12">C7 5 of 5 in OT53</text><text x="444" y="122" fill="#b8f2c4" font-size="12">1 old project id</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>fail</td><td>2 (F1, F2 security, major)</td><td>0</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>N6 links: A1 holds links to an outside file, an outside folder (2 depths), the outside root, and a hard link to an outside file (s/n.mjs links)</td><td>links removed as links; every outside item unchanged</td><td>A1 removed (K1 line); 7 outside items hashed (sha256 + mtime + mode) before and after: 0 changed</td><td>yes</td><td>-</td></tr>
+    <tr><td>N2/N6 a folder that is itself a link (A2 -&gt; outside folder) and a file link named A3</td><td>not candidates</td><td>both kept, targets unchanged, no line</td><td>yes</td><td>-</td></tr>
+    <tr><td>N6 mount: a real HFS+ image attached by hdiutil at A3/mnt</td><td>whole folder kept, K3</td><td>"cleanup: kept &lt;root&gt;/A3: it holds another file system"; top.txt and the 2 items on the mount unchanged</td><td>yes</td><td>-</td></tr>
+    <tr><td>N6 unremovable: a folder at mode 500 holding a file and a link, a file with the uchg flag</td><td>the rest removed, those stay, K2 with the size freed</td><td>"could not remove all of &lt;root&gt;/A4: 4 items left (EACCES); 20 KB freed"; big.bin gone; locked/keep.txt, locked/l, uchg.txt left aside; link target unchanged</td><td>yes</td><td>-</td></tr>
+    <tr><td>N2/N8 another user's folder (stand-in: process.getuid answers another uid, so every item is not the engine's)</td><td>never removed</td><td>A1 and orch-test-zz kept, no line</td><td>yes</td><td>-</td></tr>
+    <tr><td>N2 names: A5-old, a5, A, A1234567890, A5x, " A5", "A5.", "A5 ", a file A6, A07 (no such id), A8 running, A99 (unknown id), A10 done</td><td>only A10 goes</td><td>only A10 removed; 12 others kept</td><td>yes</td><td>-</td></tr>
+    <tr><td>N8 test folders: orch-test-old (7 h, holds a link out), -new, -inuse (file 1 min old), -link (a link), -home (holds the engine's ORCH_HOME), xorch-test-1, orch-tes</td><td>only orch-test-old goes; never the ORCH_HOME folder</td><td>only orch-test-old removed (K4); its link's target unchanged</td><td>yes</td><td>-</td></tr>
+    <tr><td>N7 pause: JO_CLEANUP_PAUSE_MS 400; in the pause the agent turns running, makes A9 and writes 2 files (s/n7.mjs)</td><td>its files stay, no old file, 20 of 20</td><td>20 of 20: A9 holds new.txt, sub/new2.txt only; none of the 200 old files</td><td>yes</td><td>-</td></tr>
+    <tr><td>N7 the agent turns running between the first look and the re-read before the rename</td><td>folder kept</td><td>20 of 20 kept, no line</td><td>yes</td><td>-</td></tr>
+    <tr><td>N7 engine stop during the pause, a new A9 made meanwhile, next sweep</td><td>aside folder finished silently, new A9 untouched</td><td>20 of 20: sweep answered false, 1 aside folder left, gone after the next sweep, A9 = mine.txt, no line</td><td>yes</td><td>-</td></tr>
+    <tr><td>N1/N11 roots and the K7 rule (s/off.mjs, no JO_CLEANUP_ROOT)</td><td>roots /tmp and os.tmpdir() only; a home in a temp root in any form sweeps nothing</td><td>roots /tmp (/private/tmp) and the TMPDIR folder; off for /tmp, /private/tmp, a link into /tmp, the TMPDIR and its real path; on for ~/.orch</td><td>yes</td><td>-</td></tr>
+    <tr><td>B1 cache folders reach (code: lib/runner.mjs:28 CACHE_DIRS, lib/engine.mjs:278-281, lib/cleanup.mjs:154-201)</td><td>only ~/.cache/orch-sccache; ~/.gradle never; links never followed</td><td>CACHE_DIRS = [~/.cache/orch-sccache] only; a cache folder that is a link is skipped; scratch cache link to an outside file removed as a link, target sha1 OK</td><td>yes</td><td>-</td></tr>
+    <tr><td>B2 every token kind on / and /p/proja: product owner, task manager, developer (running), QAQC, main orch, R&amp;D, Setup Agent, Main agent; x-jo-actor main; jo CLI with 3 tokens (s/b2.mjs)</td><td>the existing orch-wide refusal, nothing stored</td><td>36 of 36 "Only the owner changes orch-wide settings." (same text as maxDevs); unknown token 401; config.json unchanged</td><td>yes</td><td>-</td></tr>
+    <tr><td>B2 out-of-range values: 0, 501, 2.5, "ten", "", "-1", "1e2", "010", null, true, 400 nines</td><td>B2 text, nothing stored</td><td>11 of 11 "buildCacheGB must be a whole number of GB from 1 to 500", config.json unchanged</td><td>yes</td><td>-</td></tr>
+    <tr><td>B2 tokenless shell: curl and jo with no token, both children of this agent session (nice 11)</td><td>the orch-wide refusal (QAQC plan: "tokenless shell get the existing orch-wide refusal")</td><td>accepted and stored: buildCacheGB 1; the next sweep deleted 944 MB of the cache</td><td>no</td><td>security (F1)</td></tr>
+    <tr><td>C7 the build's case, agent session, 3 subtests (look missing, ps back mid sweep, look from the start)</td><td>5 of 5</td><td>5 of 5, 4 pass each, load 50-66</td><td>yes</td><td>-</td></tr>
+    <tr><td>C7 inside the owner-test runner, /bin/ps denied, nice 0 (OT53)</td><td>5 of 5</td><td>5 of 5 (subtest 1 runs, 2 and 3 skip by design: no ps there); passed exit 0 in 37 s</td><td>yes</td><td>-</td></tr>
+    <tr><td>C7 is a real check: the same test on the 1.8.1 lib/ownertest.mjs</td><td>fails</td><td>3 of 3 subtests fail ("timed out: the cannot line"; "before any look has answered" reads owner)</td><td>yes</td><td>-</td></tr>
+    <tr><td>K lines (code lib/cleanup.mjs:296-347, engine.mjs:313; every line my probes wrote: K1, K2, K3, K4, K6)</td><td>never a file inside a folder, a message body or a token</td><td>lines name only the matched folder, a count, an error code, sizes, an agent id, a project id; 0 file names</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV committed files: the 49 files of 932585438 against 66 name patterns (login, full name, computer and host names, tailnet name and IPs, LAN IP, emails, project ids)</td><td>0 hits</td><td>174 chance hits in base64, 44 standing not-a-hits (TSVG library address, About link, public repository), 44 placeholders; 1 hit: lib/runner.mjs:539 names an owner project id (older comment, file changed by this commit)</td><td>no</td><td>security (F2)</td></tr>
+    <tr><td>PRIV video packs: 6 packs decoded (1.9.0 x5, 1.8.1 what-happened), 12 tsvg + 6 caption files</td><td>0 hits</td><td>0 hits; 0 pictures inside; 178 new voice clips transcribed with whisper-cli (1,389 words): 0 hits</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV pictures among changed files</td><td>0 with a name</td><td>0 pictures changed</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV test output: test/cleanup.test.mjs + test/brief-cleanup.test.mjs (25 pass, 0 fail), 136 output lines</td><td>0 hits</td><td>0 hits in the output</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV unpushed history origin/main..932585438</td><td>no real author or text</td><td>1 commit, orch &lt;orch@noreply.invalid&gt; author and committer, 0 hits</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Failures</h2>
+  <h3>F1 security (major): a tokenless call from an agent shell sets buildCacheGB, and the next sweep deletes the cache</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>lib/home.mjs:62</code> settingsSet (only <code>actor.kind !== 'owner'</code>); <code>lib/server.mjs:141</code> ownerRule names only <code>ownerTests</code> among settings keys, so buildCacheGB never gets the sender lookup</td></tr>
+    <tr><td>Expected</td><td>B2: the owner only. QAQC plan: every agent token, R&amp;D, Setup Agent, Main agent, tokenless shell get the existing orch-wide refusal. Product Knowledge: any process an agent session started is never the owner.</td></tr>
+    <tr><td>Actual</td><td>A process started by an agent session, with no token, sets the cap. The next sweep removes the owner's build cache down to 90% of it (at 1: everything over 0.9 GB).</td></tr>
+    <tr><td>Steps</td><td>Scratch engine of the build (JO_CLEANUP_ROOT, FIRST_MS 2000, EVERY_MS 3000), cache of 5 x 300 MiB files dated 28 Dec. From the agent shell (nice 11): <code>curl -X POST .../api/cmd -d '{"name":"settings.set","args":{"key":"buildCacheGB","value":1}}'</code> and <code>env -u JO_TOKEN jo settings set buildCacheGB 1</code> (s/e.sh).</td></tr>
+    <tr><td>Proof</td><td><code>{"ok":true,"result":{"key":"buildCacheGB","value":1}}</code>; jo: <code>Saved: buildCacheGB = 1.</code> exit 0; engine.log 3 s later: <code>cleanup: build cache over 1 GB (1.6 GB): removed 4 files, 944 MB freed, now 629 MB</code>. Same result in s/b2.mjs (config.json then holds buildCacheGB 1). Every token kind is refused (36 of 36).</td></tr>
+    <tr><td>Why real</td><td>A new key whose value makes the engine delete files is guarded like a harmless key. The same class (maxDevs settable tokenless from an agent shell, also on the 1.8.1 control) is older, but 1.8.1 had no key that deletes data; ownerTests already shows the rule this key needs (ownerSure + ownerRule).</td></tr>
+  </table>
+
+  <h3>F2 security (major): a committed comment names one of the owner's projects</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Where</td><td><code>lib/runner.mjs:539</code> (comment "No network (2026-12-26: ... 8 &lt;project id&gt; agents and 9 orch agents ..."); in the file since cca6488 (1.4.0); the file is changed by 932585438</td></tr>
+    <tr><td>Expected</td><td>PRIV: no real names in any committed file; a placeholder (Alpha, another project)</td></tr>
+    <tr><td>Actual</td><td>the id of a real project of the owner, as jo project list names it</td></tr>
+    <tr><td>Proof</td><td>privacy sweep over the 49 changed files of git archive 932585438 with the project ids from jo project list: 1 non-placeholder hit, this line. Fix: write "agents of another project".</td></tr>
+    <tr><td>Why real</td><td>A real project name in a committed file is a privacy failure (1.0.1 F37 precedent). Older, but not on record and missed by earlier sweeps.</td></tr>
+  </table>
+
+  <h2>Notes, not findings</h2>
+  <ul>
+    <li>The remove walk checks each folder's inode again after reading it; a same-user process that swaps a subfolder of the renamed-aside folder for a link at the exact moment between that check and the next lstat could steer one unlink. It needs a racing process of the same user that already may delete those files itself: no gain, not graded.</li>
+    <li>A scratch engine whose ORCH_HOME is outside every temp root and without JO_CLEANUP_ROOT sweeps the real /tmp with its own agents (ids like A22 repeat between engines). The document allows it (N2: ids the engine holds); every test sets JO_CLEANUP_ROOT. Worth a later look.</li>
+    <li>test/cleanup.test.mjs run by plain node --test (without the npm test preload) leaves its cleanup-base-* folder in TMPDIR, and one case's engine.log there holds the older TLS names line (lib/engine.mjs:475) with this machine's names. Under npm test the folder sits in the preload's ORCH_HOME and goes with it. Not committed.</li>
+    <li>buildCacheGB accepts a JSON array [5] and " 20 " (stored 5 and 20, both valid numbers): harmless.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.9.1 Patch of 1.9.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.9.1 Patch of 1.9.0</h1>
+  <p class="sub">Fixes the two real failures QAQC security found in 1.9.0 (build 9325854). Behaviour passed; every other 1.9.0 row stands as graded. The owner's restart is still due.</p>
+
+  <p><strong>QAQC: Full. Why: the fix changes who may set buildCacheGB, a setting whose value makes the engine delete files in the owner's build cache (risk: owner-check).</strong> Kept from 1.9.0; a patch never lowers its mode.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.9.1 Patch of 1.9.0" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What failed, the two rows that fix it, who may set the build cache limit, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead><tr><th>Row</th><th>Fixes</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td>F211</td><td>buildCacheGB follows the owner rule (the same rule as ownerTests, drop and a new major): only the owner, on the page or from a terminal they opened. A tokenless call from any process an agent session started is refused and nothing is stored.</td><td>The F211 proof repeated on a scratch engine of the build, plus the sender table below.</td><td>Gate</td></tr>
+      <tr><td>S2</td><td>F211</td><td>A refused set changes nothing on disk: config.json unchanged, the next sweep trims with the old cap.</td><td>Scratch engine, cache over the old cap's 90% line but under it: after the refused set and a sweep, 0 files removed, no K6 line.</td><td>Gate</td></tr>
+      <tr><td>P1</td><td>F212</td><td>lib/runner.mjs:539 no longer names a real project: it says "another project". No committed file of the build holds a real project id or name.</td><td>The F212 privacy sweep repeated over the whole tree of the build commit.</td><td>Gate</td></tr>
+      <tr><td>T1, V1, DOC, W1, O1</td><td>-</td><td>Tests, version 1.9.1, docs, the old engine until the restart, the restart note (replaces 1.9.0 O1, which never ran).</td><td>Below.</td><td>Gate</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead><tr><th>Detail</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>What 1.9.0 left standing</td><td>Every 1.9.0 row QAQC did not fail stands as graded. QAQC grades S1, S2, P1, T1, V1, DOC, W1 and the privacy scan of new or changed files.</td></tr>
+      <tr><td>Which keys get the owner rule now</td><td>buildCacheGB only (with ownerTests, which has it since 1.6.0). It is the one orch-wide key whose value makes the engine delete the owner's files. The other 18 keys keep today's check; giving every orch-wide key the owner rule goes to jo later (it changes how many settings tests run inside an agent session).</td></tr>
+      <tr><td>Refusal text</td><td>New, in the form of the ownerTests text: <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code></td></tr>
+      <tr><td>Senders with a token</td><td>Keep today's orch-wide settings refusal text, unchanged (QAQC measured 36 of 36 refused). The new text is only for tokenless callers the owner check finds to be agents.</td></tr>
+      <tr><td>A value an agent may already have stored</td><td>Nothing migrates. The O1 note tells the owner the limit in force at the restart and where to change it.</td></tr>
+      <tr><td>Why 1.9.0 let it through</td><td>Its B2 row said "owner only, like every orch-wide key" and assumed every orch-wide key already used the owner rule. Only ownerTests did; the others checked the token kind only.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>S1 Who may set buildCacheGB</h2>
+  <p>One rule, in the command, before anything is stored: a <code>settings.set</code> call that holds <code>buildCacheGB</code> (on its own or among other keys) runs the owner rule. The order of answers:</p>
+  <ol>
+    <li>A token sender (every agent kind, R&amp;D, Main agent, Setup Agent) or the main orch header: today's orch-wide refusal text, unchanged.</li>
+    <li>Tokenless, engine at nice 10 or more (agent mark off, <code>markOff: true</code>): <code>Restart orch at normal priority to set the build cache limit.</code></li>
+    <li>Tokenless, the owner check finds the caller is a process an agent session started (at any depth, after <code>setsid</code>, <code>env -u JO_TOKEN</code>, a system program such as curl), or the lookup does not answer in time: <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code></li>
+    <li>Then the value check: <code>buildCacheGB must be a whole number of GB from 1 to 500</code> (unchanged from 1.9.0 B2).</li>
+    <li>Else saved, as today.</li>
+  </ol>
+  <p>A refused call stores nothing: no key of the call is saved (a call with buildCacheGB and model is refused whole). jo exits 1; the API answers with the same status as the ownerTests owner refusal today.</p>
+
+  <table>
+    <thead><tr><th>Sender</th><th>URL</th><th>jo settings set buildCacheGB 20</th><th>Stored</th></tr></thead>
+    <tbody>
+      <tr><td>The owner, home Settings &gt; Agents &gt; Build cache limit</td><td>root</td><td>Saved</td><td>Yes</td></tr>
+      <tr><td>The owner, a terminal they opened (nice 0)</td><td>root and /p/&lt;id&gt;</td><td>Saved: buildCacheGB = 20.</td><td>Yes</td></tr>
+      <tr><td>Tokenless shell in an agent session (nice 11): jo with env -u JO_TOKEN, curl POST /api/cmd</td><td>root and /p/&lt;id&gt;</td><td>Only the owner can set the build cache limit, on the page or from their own terminal.</td><td>No</td></tr>
+      <tr><td>Same, after setsid or with the parent gone</td><td>root</td><td>Same text</td><td>No</td></tr>
+      <tr><td>A process of an owner-test run</td><td>loopback test ports only (the live engine is walled off)</td><td>Refused as an agent (the 1.6.0 wall 2 rule)</td><td>No</td></tr>
+      <tr><td>Any token: 8 roles, R&amp;D, Main agent, Setup Agent</td><td>root and /p/&lt;id&gt;</td><td>Today's orch-wide refusal text, unchanged</td><td>No</td></tr>
+      <tr><td>Main orch (x-jo-actor main)</td><td>root and /p/&lt;id&gt;</td><td>Today's text, unchanged</td><td>No</td></tr>
+      <tr><td>Tokenless, engine at nice 10 or more</td><td>root</td><td>Restart orch at normal priority to set the build cache limit.</td><td>No</td></tr>
+    </tbody>
+  </table>
+
+  <h3>The page</h3>
+  <ul>
+    <li>Home Settings &gt; Agents &gt; Build cache limit saves as today from the owner's page.</li>
+    <li>With <code>markOff: true</code> in /api/state the field is disabled and its line reads <code>Restart orch at normal priority to set the build cache limit.</code> (the 1.9.0 old-engine line "Restart orch to set the build cache limit." stays for a payload with no buildCacheGB).</li>
+    <li>A refusal answer shows its text in the field's error line; the old value stays in the field.</li>
+  </ul>
+  <figure>
+    <div class="mocks"><div class="desk">
+      <p><strong>Home &gt; Settings &gt; Agents</strong></p>
+      <p>Build cache limit</p>
+      <p><code>10 GB</code> (disabled)</p>
+      <p>Restart orch at normal priority to set the build cache limit.</p>
+    </div></div>
+    <figcaption>The Build cache limit field with markOff: true: disabled, value kept, the restart line under it. Without markOff it saves as in 1.9.0.</figcaption>
+  </figure>
+
+  <h2>S2 A refused set deletes nothing</h2>
+  <ul>
+    <li>After any refused call in the S1 table, ORCH_HOME/config.json is byte for byte the same and the next sweep uses the old cap.</li>
+    <li>Check (scratch engine of the build, JO_CLEANUP_ROOT set, the 1.9.0 tests-only sweep timings): cache 5 files of 300 MiB dated 28 Dec, cap 10 GB. From an agent session at nice 11, no token: curl and env -u JO_TOKEN jo both refused with the S1 text; 3 sweeps later no K6 line, 5 files, 1.5 GB. Then from a nice-0 terminal jo settings set buildCacheGB 1: saved, the next sweep trims (K6 line, now under 0.9 GB). 5 of 5.</li>
+  </ul>
+
+  <h2>P1 Privacy</h2>
+  <ul>
+    <li>lib/runner.mjs:539: the comment names "another project" in place of the real project id; the numbers in it stay.</li>
+    <li>The task writes its names list itself from <code>jo project list</code> (every id and display name) into <code>/tmp/&lt;agent id&gt;/names.txt</code>, never into the repository, and greps the whole tree of its working copy for each: 0 hits, test fixtures, docs, knowledge/ and decoded video packs included.</li>
+    <li>QAQC repeats the F212 sweep (git archive of the build commit, its own names list): 0 hits.</li>
+    <li>Standing not-a-hit list, for developers and QAQC alike, word for word: the TSVG player's library address, About/libBase link and font name in every packed video page. Placeholders: Alpha, Beta, projA, projB, "another project".</li>
+  </ul>
+
+  <h2>T1 Tests</h2>
+  <ul>
+    <li>A new case in test/settings.test.mjs (or a new test/build-cache-owner.test.mjs, named in the task) for every row of the S1 table, through the engine with real tokens over HTTP, on the root and /p/&lt;id&gt; URLs; the tokenless agent case uses a marked child (nice 11) the way test/agent-origin.test.mjs does. S2 in test/cleanup.test.mjs.</li>
+    <li>Every test that sets buildCacheGB tokenless (test/cleanup.test.mjs, test/home-settings.test.mjs, test/settings-routing.test.mjs, test/settings.test.mjs) keeps passing at normal priority; inside an agent session its owner cases skip with their reason, like the other owner-check cases.</li>
+    <li>The gate: the whole npm test at normal priority on a clean git archive of the build commit, run as an owner test, 3 of 3: 0 fail.</li>
+  </ul>
+
+  <h2>V1 Version</h2>
+  <p>package.json version 1.9.1, and test/answer-rules.test.mjs, which asserts it, in the same task. A clean checkout of the build commit passes npm test.</p>
+
+  <h2>DOC Docs</h2>
+  <table>
+    <thead><tr><th>File</th><th>What changes</th></tr></thead>
+    <tbody>
+      <tr><td>docs/config.html</td><td>The buildCacheGB row: "the owner only, on the page or from their own terminal" and the two new texts.</td></tr>
+      <tr><td>docs/api.html</td><td>settings.set: buildCacheGB follows the owner rule, with the two texts.</td></tr>
+      <tr><td>docs/cli.html</td><td>jo settings set: the same line.</td></tr>
+    </tbody>
+  </table>
+  <p>One task owns all three. No new engine.log line, env var or state file is added; if the fix adds one, the same task documents it.</p>
+
+  <h2>Files owned</h2>
+  <table>
+    <thead><tr><th>Path</th><th>Rows</th></tr></thead>
+    <tbody>
+      <tr><td>lib/home.mjs, lib/server.mjs (the owner rule for buildCacheGB), web/settings.js (markOff line)</td><td>S1</td></tr>
+      <tr><td>lib/runner.mjs</td><td>P1</td></tr>
+      <tr><td>test/settings.test.mjs, test/cleanup.test.mjs, test/home-settings.test.mjs, test/settings-routing.test.mjs, any new test file named by the task</td><td>T1, S2</td></tr>
+      <tr><td>package.json, test/answer-rules.test.mjs</td><td>V1</td></tr>
+      <tr><td>docs/config.html, docs/api.html, docs/cli.html</td><td>DOC</td></tr>
+      <tr><td>knowledge/releases/1.9.0/what-happened.html, knowledge/releases/1.9.0/assets/what-happened.html, knowledge/releases/1.9.0/index.html (story nav link), knowledge/releases/1.9.0/qaqc/ (added when the story job and QAQC make them)</td><td>The parent's record</td></tr>
+    </tbody>
+  </table>
+
+  <h2>W1 Before the restart</h2>
+  <ul>
+    <li>The live engine runs the 1.9.0 working tree's lib/ (launchd restarted it onto that tree at 06:32), so until the owner restarts, a tokenless agent shell can still set buildCacheGB on the live engine. QAQC grades S1 and S2 on a scratch engine of the build, never on the live engine.</li>
+    <li>web/ is read live: the markOff line shows only where the payload carries markOff: true.</li>
+  </ul>
+
+  <h2>O1 The restart</h2>
+  <p>One release operation, marked <code>"restart": true</code>, replacing 1.9.0 O1. Before telling the owner, the developer reads the limit in force with <code>jo settings</code> (the buildCacheGB line) (N below). Its text to the owner, word for word, once, in the main room and the 1.9.1 thread:</p>
+  <pre>Restart orch to load 1.9.1: from 5 min after the start and every 30 min, orch removes finished agents' /tmp/A&lt;n&gt; folders (30 min after they end), orch-test-* folders unchanged for 6 h, and keeps the build cache under its limit, now N GB (home Settings &gt; Agents &gt; Build cache limit; only you can change it). Each removal is one engine.log line. Nothing else migrates. Reload every open orch tab after the restart.</pre>
+
+  <h2>Out</h2>
+  <ul>
+    <li>The owner rule for the other 18 orch-wide keys (model, team size, commit author and the rest): jo later.</li>
+    <li>Any other 1.9.0 row: stands as graded.</li>
+  </ul>
+</main>
+</body>
+</html>
