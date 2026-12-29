@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixes - 1.10.0 Owner rule for every setting</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="every-setting.html">Every setting</a><a href="fixes.html" class="on">Fixes</a><a href="tests-and-ship.html">Tests and ship</a></nav>
+<main class="doc">
+  <h1>Fixes</h1>
+  <p class="sub">The other eight 1.9.x later items: a gone project folder, two cleanup log lines, two Settings looks, one test, three docs lines.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Fixes" src="assets/fixes.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Each fix: what happens today, what must happen, and the check.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Closes</th><th>Today</th><th>From 1.10.0</th><th>Grade</th></tr>
+    <tr><td>E1 to E4</td><td>1.9.0/L5, F215</td><td>A project folder gone at a tick: the tick's save throws and the engine stops.</td><td>The project is skipped, the engine runs on, one line out, one line back.</td><td>Gate</td></tr>
+    <tr><td>K1</td><td>1.9.0/L3, F213</td><td>K3 written for every mount folder at every sweep (every 30 min).</td><td>Once per folder per engine start.</td><td>Gate</td></tr>
+    <tr><td>K2</td><td>1.9.0/L4, F214</td><td>What a stopped sweep left aside is removed with no line.</td><td>New line K8.</td><td>Gate</td></tr>
+    <tr><td>P1</td><td>1.9.0/L1</td><td>Settings fields 14 px under 820 px (iOS zooms on focus).</td><td>16 px.</td><td>Target</td></tr>
+    <tr><td>P2</td><td>1.9.0/L6, F216</td><td>A disabled Save looks enabled.</td><td>Dimmed like the disabled field.</td><td>Gate</td></tr>
+    <tr><td>Q1</td><td>1.9.1/L3, F217</td><td>Q1 to Q9 fails 1 of 3 whole runs under load (sender lookup).</td><td>Passes every run.</td><td>Gate</td></tr>
+    <tr><td>D1 to D3</td><td>1.9.0/L2, L3, L4</td><td>Docs wrong or silent.</td><td>Named lines fixed.</td><td>Gate (docs)</td></tr>
+  </table>
+
+  <h2>E1 to E4 A project folder that is gone</h2>
+  <ul>
+    <li><strong>E1</strong> No failed write into a project's folder stops the engine: the tick's save of <code>state.json</code> (ENOENT: folder gone; EACCES; ENOSPC; EROFS), and the save after a command. Other projects and home keep ticking and answering.</li>
+    <li><strong>E2</strong> The failing project is skipped: its state stays in memory as it was, its ticks start no job, a command to it answers 500 with <code>Could not save project &lt;id&gt;: &lt;code&gt;.</code> and stores nothing new. Its page keeps answering /api/state from memory.</li>
+    <li><strong>E3</strong> engine.log: one line when saving first fails, <code>project &lt;id&gt;: cannot save its state (&lt;code&gt;); skipped until it can</code>, then nothing more while it keeps failing (no line per tick). When a save works again (the folder is back), the in-memory state is written at once and ticks resume: <code>project &lt;id&gt;: saving again</code>.</li>
+    <li><strong>E4</strong> The safety net: a sweep while a project cannot be read writes K5 (<code>cleanup: agent folders skipped this sweep: project &lt;id&gt; could not be read</code>, the text lib/cleanup.mjs and docs/concepts.html already have; decided M1342) and removes no agent folder (1.9.0 N12, now reachable).</li>
+  </ul>
+  <table>
+    <tr><th>Check (scratch engine of the build, 2 projects, JO_CLEANUP_ROOT and the tests-only sweep timings)</th><th>Expected</th></tr>
+    <tr><td>Move projA's folder away while the engine runs</td><td>Engine pid unchanged 10 min later; projB ticks (a fake-claude job starts); one E3 line</td></tr>
+    <tr><td>Next sweep</td><td>K5 line, 0 agent folders removed</td></tr>
+    <tr><td>Move the folder back</td><td>Within 2 ticks: <code>project projA: saving again</code>, state.json holds the in-memory state</td></tr>
+    <tr><td>Folder made read-only (EACCES), and a command to projA</td><td>Same as above; the command answers 500 with the text</td></tr>
+    <tr><td>Repeat</td><td>5 of 5</td></tr>
+  </table>
+
+  <h2>K1 K3 once per start</h2>
+  <p>K3 (<code>cleanup: kept &lt;path&gt;: it holds another file system</code>, 1.9.0 text unchanged, as lib/cleanup.mjs and docs/concepts.html have it; decided M1342) is written the first time a sweep meets that folder in an engine's life, and never again until the engine restarts. A folder that stops being a mount and later becomes one again in the same life is not written again. Check: scratch engine, a folder holding another file system (a disk image mounted under the cleanup root), 4 sweeps: 1 K3 line; restart: 1 more.</p>
+
+  <h2>K2 K8: what a stopped sweep left</h2>
+  <p>A sweep renames a folder aside to <code>/tmp/.orch-cleanup-A&lt;n&gt;-&lt;random&gt;</code> before deleting it. When an engine stopped in between, the next sweep removes that leftover and now writes one line:</p>
+<pre>K8  cleanup: removed what a stopped sweep left of /tmp/A541, 1.1 GB freed</pre>
+  <p>The path is the original folder (the agent id from the aside name); the size is measured as K1 does, decimal. If it is removed only in part, K2 is written for the aside path as today. Check: stop a scratch engine mid-removal (tests-only hold knob of 1.9.0 or SIGKILL), start it: exactly one K8 line per leftover, 0 leftovers after the sweep.</p>
+
+  <h2>P1 16 px fields (Target)</h2>
+  <p>Under 820 px (390 to 819.98 px) every visible <code>input</code>, <code>select</code> and <code>textarea</code> on home Settings (all seven sections) and project Settings has a computed font size of at least 16 px. From 820 px nothing changes. Measured with getBoundingClientRect-visible elements and getComputedStyle at 390, 600 and 819 px. A miss is reported and goes to jo later.</p>
+
+  <h2>P2 A disabled Save looks disabled</h2>
+  <p>Every disabled button on home and project Settings (<code>disabled</code> or <code>aria-disabled="true"</code>), Save of Build cache limit included, has the same computed opacity as a disabled input beside it (web/app.css rule of today) and <code>cursor: not-allowed</code>; an enabled one is unchanged. Check: 1440 and 390 px, each disabled Save in the mark-off state (S6) and offline.</p>
+  <figure>
+    <div class="mocks"><div class="desk">
+      <p>Build cache limit <code>10</code> GB (dimmed) &nbsp; <strong>Save</strong> (dimmed, not-allowed)</p>
+      <p>Restart orch at normal priority to set the build cache limit.</p>
+    </div></div>
+    <figcaption>Disabled field and Save read the same.</figcaption>
+  </figure>
+
+  <h2>Q1 The quick-release test holds</h2>
+  <p>test/quick-release.test.mjs Q1 to Q9 (the retry of a stopped release by the owner) passes in every whole run at normal priority, including under heavy load. Today its owner call is refused <code>tokenless sender is not known within 10 s</code> 1 run in 3. The engine's rule does not change: a sender not placed in time is never the owner, the live limit stays 1000 ms. The fix is in the test (its own sender-lookup limit, one overall limit per case with no elapsed-time assert, a retry only on that exact refusal line). Check: the file alone 20 of 20 at nice 0 with 8 CPU burners; then the whole suite gate 3 of 3.</p>
+
+  <h2>D1 to D3 Docs</h2>
+  <table>
+    <tr><th>Row</th><th>File</th><th>New text</th></tr>
+    <tr><td>D1 (L2)</td><td>docs/cli.html, the Quick run K2 line (today line 377)</td><td>Every process of the run is ended within 60 s of its end (the limit; 10 s is the target).</td></tr>
+    <tr><td>D2 (L3)</td><td>docs/concepts.html #cleanup, K3</td><td>K3 is written once per folder per engine start.</td></tr>
+    <tr><td>D3 (L4)</td><td>docs/concepts.html #cleanup, the line list</td><td>K8 with its text; "every removal writes exactly one line".</td></tr>
+  </table>
+</main>
+</body>
+</html>

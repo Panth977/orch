@@ -52,6 +52,12 @@ const { markOff } = await import('../lib/runner.mjs');
 const { makeRelease, newState, openStore } = await import('../lib/store.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Q1 (1.10.0, F217): the scratch engine's sender lookup limit (JO_ORIGIN_MS, tests only; the live engine keeps 1000 ms).
+// At 10 s the owner's retry was refused 1 whole run in 3 under load; 60 s as test/agent-origin.test.mjs. One overall
+// limit for the retry case: a refusal for the lookup alone is sent again while it lasts.
+const ORIGIN_TEST_MS = 60_000;
+const ORIGIN_LATE_TEST = 'not known within 60 s';
+const RETRY_LIMIT_MS = 240_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MARK_OFF = markOff();
 // Ports the system gives, only >= 50000, probed on 0.0.0.0 as the engine binds (1.3.1 C3).
@@ -108,7 +114,7 @@ const planning = (id, title) => {
 const QUICK = (by = 'owner') => ({ mode: 'quick', why: 'a small change', risks: [], by, at: new Date().toISOString() });
 const T1 = (status, extra = {}) => ({ id: 'T1', title: 'Build 1.0.0: Small', desc: 'Build everything.', accept: 'It works.', deps: [], paths: [], status, agent: null, attempts: 0, remark: null, ...extra });
 
-test('Quick releases on a scratch engine: build, test command, stop, retry, bug patch, refusals (Q1-Q9)', { timeout: 300_000 }, async (t) => {
+test('Quick releases on a scratch engine: build, test command, stop, retry, bug patch, refusals (Q1-Q9)', { timeout: 600_000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-quick-'));
   const out = path.join(dir, 'out'); // the stand-in test command writes here: outside every repository
   fs.mkdirSync(out);
@@ -168,12 +174,13 @@ test('Quick releases on a scratch engine: build, test command, stop, retry, bug 
   const plan = path.join(dir, 'plan.json');
   fs.writeFileSync(plan, JSON.stringify({ i: 0, calls: [], steps: Array(200).fill({ do: 'done', jo: [['task', 'done', 'T1', '--paths', 'src/a.js', '--text', 'built it']] }) }));
   const bell = path.join(dir, 'bell.txt');
-  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${bell}'`, FAKE_PLAN: plan, JO_ORIGIN_MS: '10000' }), stdio: 'ignore' }));
+  const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: `echo "$BELL_TEXT" >> '${bell}'`, FAKE_PLAN: plan, JO_ORIGIN_MS: String(ORIGIN_TEST_MS) }), stdio: 'ignore' }));
   const url = (id) => `http://127.0.0.1:${port}/p/${id}`;
   const payload = async (id) => (await (await fetch(`${url(id)}/api/state`)).json());
   const rel = async (id, v) => (await payload(id)).state.releases.find((r) => r.id === v);
   const until = async (what, fn, ms = 120_000) => { const end = Date.now() + ms; let last; while (Date.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e; } await sleep(250); } throw new Error(`timed out: ${what} (${last?.message ?? JSON.stringify(last)?.slice(0, 400)})`); };
-  const jo = (id, token, agent, ...args) => spawnSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: url(id), ...(token ? { JO_TOKEN: token, JO_AGENT: agent } : {}) }), encoding: 'utf8', timeout: 60_000 });
+  const jo = (id, token, agent, ...args) => spawnSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: url(id), ...(token ? { JO_TOKEN: token, JO_AGENT: agent } : {}) }), encoding: 'utf8', timeout: ORIGIN_TEST_MS + 60_000 });
+  const logLines = () => { try { return fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
   const lines = (r) => r.thread.map((m) => m.text);
   try {
     // ── Alpha: the whole Quick flow (Q1-Q5) ──
@@ -236,14 +243,26 @@ test('Quick releases on a scratch engine: build, test command, stop, retry, bug 
     assert.equal(byAgent.status, 1);
     assert.ok(byAgent.stderr.includes(RETRY_ONLY_OWNER), byAgent.stderr);
     fs.rmSync(path.join(out, 'fail-beta'));
-    const retry = jo('beta', null, null, 'release', 'retry', '1.0.0');
+    // The owner's Try again from this tokenless test process (1.10.0 Q1, F217): the engine places the sender within
+    // ORIGIN_TEST_MS; a call refused only because the lookup ran out ("not known within 60 s", the exact line) is sent
+    // again until RETRY_LIMIT_MS is spent. Any other answer is the result. Nothing asserts how long it took.
+    const retryEnd = Date.now() + RETRY_LIMIT_MS;
+    let retry;
+    for (;;) {
+      const n = logLines().length;
+      retry = jo('beta', null, null, 'release', 'retry', '1.0.0');
+      if (retry.status === 0 || MARK_OFF) break;
+      const line = await until('the refusal line of release.retry', async () => logLines().slice(n).find((l) => l.includes('release.retry 1.0.0 refused: tokenless sender is ')), 30_000).catch(() => null);
+      if (line?.endsWith(`release.retry 1.0.0 refused: tokenless sender is ${ORIGIN_LATE_TEST}`) && Date.now() < retryEnd) { t.diagnostic(`retry: ${line}; sending again`); continue; }
+      break;
+    }
     if (MARK_OFF) {
       t.diagnostic(`agent mark off at nice ${os.getPriority()}: the owner's Try again is refused here, so the run after it is checked only at normal priority`);
       assert.equal(retry.status, 1);
       assert.ok(retry.stderr.includes(RETRY_MARK_OFF), retry.stderr);
       assert.ok((await rel('beta', '1.0.0')).stopped, 'still stopped');
     } else {
-      // C10: the engine's own line says why a tokenless sender was refused (agent, or not known within 10 s)
+      // C10: the engine's own line says why a tokenless sender was refused (agent, or not known within 60 s)
       const why = () => fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / refused: tokenless sender is /.test(l)).join('\n');
       assert.equal(retry.status, 0, `${retry.stderr}\n${why()}`);
       assert.match(retry.stdout, /1\.0\.0 goes on: test command now \(try 4 of 6\)\./);

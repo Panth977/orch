@@ -79,6 +79,17 @@ every project's loop. The lifecycle is pure functions over a JSON state, so test
 </ol>
 <p>An error in one project's tick is stored in <code>state.engine.error</code> and the engine log; the other projects go on,
 and the doctor sees it. A command (<code>onCommand</code>) wakes the loop at once; ticks never overlap.</p>
+<p>A project whose <code>state.json</code> cannot be written (1.10.0 E1-E3: its folder gone, <code>ENOENT</code>;
+<code>EACCES</code>; <code>ENOSPC</code>; <code>EROFS</code>), at a tick or after a command, never stops the engine. Its
+store (<code>lib/store.mjs</code> <code>openStore</code> with <code>soft</code>) keeps the state in memory and marks
+<code>failing</code>; engine.log gets one line when saving first fails,
+<code>project &lt;id&gt;: cannot save its state (&lt;code&gt;); skipped until it can</code>, and nothing more while it keeps
+failing. Its ticks only try the save again and start nothing; a command to it answers
+<code>500 Could not save project &lt;id&gt;: &lt;code&gt;.</code> before it runs (one whose own save fails is undone in
+memory too), and its page keeps answering <code>/api/state</code> from memory. The first save that works writes the
+whole in-memory state at once, logs <code>project &lt;id&gt;: saving again</code> and that tick goes on. While it fails the
+project stays loaded (not "archived or gone") and counts as unreadable for the <a href="concepts.html#cleanup">safety
+net</a> (K5: no agent folder is removed). Other projects and home tick and answer as before.</p>
 
 <h3>The hub and the registry</h3>
 <p>At start the engine opens the home state, then <code>registry.refresh()</code> reads
@@ -271,6 +282,8 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>test/story-facts.test.mjs</code></td><td>C5: jo story facts lists each finding's kind and later id</td></tr>
 <tr><td><code>test/fake-plan.test.mjs</code></td><td>G3, H1, H2: the plan lock of the claude stand-in (one holder, each step once, dead holder): 16 stand-ins x 64 steps, the same with a pause inside the takeover, a live lock never removed, a holder killed with the lock</td></tr>
 <tr><td><code>test/cleanup.test.mjs</code></td><td>N1-N12, B3, B5: the safety net and the build cache trim on a scratch JO_CLEANUP_ROOT</td></tr>
+<tr><td><code>test/settings-owner.test.mjs</code></td><td>S1-S5, S7 (1.10.0): the owner rule for every orch-wide key through a scratch engine with real tokens over HTTP and jo, on the root and on <code>/p/&lt;id&gt;</code>: every token kind and the main orch get <code>Only the owner changes orch-wide settings.</code>; an engine at nice 10 the mark-off texts; a tokenless child at nice 11 (curl, jo with <code>JO_TOKEN</code> removed, after setsid) the owner text for all 18 shared keys and <code>tts.set</code>, S3 precedence, S5 lines; a lookup that hangs the owner text; the owner saves; <code>jo help</code> prints the S7 block.</td></tr>
+<tr><td><code>test/project-gone.test.mjs</code></td><td>E1-E4 (1.10.0): a scratch engine with two projects; one's folder moved away, then made read only: the same engine, one line out and one back, 500 to its commands with nothing stored, the other project starts a job, K5 at the next sweep and no agent folder removed until it can be read.</td></tr>
 <tr><td><code>test/brief-cleanup.test.mjs</code></td><td>R2: every brief the engine builds carries the cleanup rule</td></tr>
 <tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>

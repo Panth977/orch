@@ -15,6 +15,10 @@
 // size from home /api/state buildCache), and on an engine whose settings have no buildCacheGB it stays read only.
 // Settings > Offline asks the service worker (web/sw.js) what it holds: orch:usage, orch:save-all, orch:clear-media.
 // A payload without `orch` (an engine before 1.0.0) shows only what works without it: Voice and Offline.
+// The owner rule (1.10.0 S6): an engine that applies it to every key says so with settingsOwnerRule: true in home
+// /api/state. With it and the agent mark off (markOff) the engine cannot tell the owner from an agent, so every
+// orch-wide field is read only and each section with one says OWNER_TEXT.markOff under its head. Without the flag (an
+// engine before 1.10.0) the page draws as 1.9.1.
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // B1: no browser autofill pop-up on any box (the same attributes as web/app.js NOFILL; test/no-autofill.test.mjs)
@@ -65,6 +69,9 @@
   // Fields that save only with their own Save button: never on blur, and Enter sends nothing (1.9.0 B6).
   const SAVE_BUTTON = new Set(['buildCacheGB']);
   const NEEDS_ORCH = new Set(['agents', 'voice-notes', 'bell', 'address']);
+  // Sections whose fields save an orch-wide key and so carry the shared mark-off line (1.10.0 S6). The Owner-test
+  // runner keeps its own line (otState), and Offline and Address save nothing on the engine.
+  const MARK_LINE = new Set(['agents', 'voice', 'voice-notes', 'bell']);
   const SAVED_MS = 2000;
 
   // ── the look: injected once, so web/app.css needs nothing ──
@@ -108,6 +115,8 @@
 .oset .osw[aria-checked=true]::before { background: var(--accent-soft); border-color: var(--accent); }
 .oset .osw[aria-checked=true]::after { transform: translateX(18px); background: var(--accent); }
 .oset .ooff { color: var(--warn); font-size: 13px; }
+.oset .omark { margin: -6px 0 0; color: var(--warn); font-size: 13px; }
+.oset .omark:empty { display: none; }
 .oset .ouse b { font-size: 16px; }
 .oset .ouse .warn { color: var(--warn); }
 .oset .obtns { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -266,6 +275,26 @@
       <li>Run <code>jo doctor --fix</code>: it fetches the certificate (and renews it later). Install and offline then work on <code>https://&lt;name&gt;:${esc(orch?.httpsPort || 4791)}/</code>.</li>
     </ol>`;
   }
+  // ── The owner rule (1.10.0 S6): pure parts ──
+  // The engine's texts, word for word (lib/settings.mjs exports them; docs/projects.html quotes markOff).
+  const OWNER_TEXT = {
+    owner: 'Only the owner can change orch-wide settings, on the page or from their own terminal.',
+    markOff: 'Restart orch at normal priority to change orch-wide settings.',
+  };
+  /** The engine applies the owner rule to every key and runs too nice to mark its agents: every orch-wide field is
+   *  read only (the engine would refuse the owner's own set). An engine without the flag draws as 1.9.1. */
+  const ownerLocked = (data) => data?.settingsOwnerRule === true && !!data?.markOff;
+  /** A refusal of who sent it, not of the value: the field goes back to the stored value (S6 "A refusal answer").
+   *  A value refusal ("Between 1 and 16. Not saved.") keeps what was typed, to be fixed, as in 1.9.1. */
+  const whoRefusal = (text) => /^(Only the owner|Restart orch at normal priority)/.test(String(text ?? ''));
+  /** A field is read only offline, in the locked state, and Build cache limit also on an old engine or with the mark
+   *  off (cacheRo). One rule for bind() and for a save's answer, so an answer never opens a locked field. */
+  const fieldRo = (ctx, key) => !!ctx?.offline || ownerLocked(ctx?.data) || (key === 'buildCacheGB' && cacheRo(ctx?.data));
+  /** The line under a section head: the mark-off line in the locked state, else nothing (offline says it at the top). */
+  const markLine = (ctx, id) => (MARK_LINE.has(id) && !ctx?.offline && ownerLocked(ctx?.data) ? OWNER_TEXT.markOff : '');
+  /** The Voice section's read-aloud buttons (web/app.js ttsBody) save the orch-wide tts: read only when locked. */
+  const lockTts = (html) => String(html ?? '').replace(/<button ([^>]*data-tts(?:prov|voice|rate)=)/g, '<button disabled $1');
+
   // ── Owner-test runner (1.6.0 P1-P4): pure parts ──
   const OT_TEXT = {
     limits: '2 at a time · 30 min (up to 60) · log 5 MB · kept 7 days · loopback only',
@@ -343,7 +372,7 @@
       + `<p class="otlim">${OT_TEXT.limits}</p>${runs}`;
   }
 
-  const control = ([key, label, type, , hint], value, ro) => {
+  const control = ([key, label, type, , hint], value, ro, rule = false) => {
     const id = `os-${key}`;
     const dis = ro ? ' disabled' : '';
     let input;
@@ -352,16 +381,19 @@
     else if (type === 'gb') input = `<input type="number" inputmode="numeric" min="1" max="500" step="1" class="ocap" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis} name="search-${id}" ${NOFILL}><span class="ounit">GB</span><button type="button" class="btn ocsave" data-ossave="${key}"${dis}>Save</button>`;
     else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis} name="search-${id}" ${NOFILL}>`;
     else input = `<input type="text" id="${id}" data-oskey="${key}" value="${esc(value)}" spellcheck="false" name="search-${id}" ${NOFILL}${type === 'path' ? ' class="path"' : ''}${key === 'model' || key === 'rndModel' ? ` list="os-models" maxlength="80"${key === 'rndModel' ? ' placeholder="(same as Model)"' : ''}` : ''}${dis}>`;
-    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${type === 'gb' ? `<small data-oscache="${key}" role="status">${esc(CACHE_TEXT.old)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}${REFUSED_UNDER.has(key) ? `<small class="orule" data-osrefused="${key}" role="status"></small>` : ''}</div>`;
+    return `<div class="ofl"><label for="${id}">${esc(label)}</label><div class="oin">${input}<span class="ofound" data-osfound="${key}"></span><span class="ost" data-osst="${key}" aria-live="polite"></span></div>${hint ? `<small>${esc(hint)}</small>` : ''}${type === 'gb' ? `<small data-oscache="${key}" role="status">${esc(CACHE_TEXT.old)}</small>` : ''}${key === 'rndClones' ? '<small class="orule" data-osrule="rndClones" role="status"></small>' : ''}${REFUSED_UNDER.has(key) || rule ? `<small class="orule" data-osrefused="${key}" role="status"></small>` : ''}</div>`;
   };
 
-  /** The page's skeleton: constant, so a re-render never replaces it. bind() fills it. */
-  function view() {
+  /** The page's skeleton: constant, so a re-render never replaces it. bind() fills it. With the owner rule flag
+   *  (1.10.0 S6) it also holds the mark-off line of each section and an error line under every field; without it, the
+   *  1.9.1 skeleton byte for byte. */
+  function view(ctx) {
     style();
+    const rule = ctx?.data?.settingsOwnerRule === true;
     const nav = SECTIONS.map(([id, title]) => `<a href="#/settings/${id}" data-osnav="${id}">${title}</a>`).join('');
-    const sec = ([id, title, what, fields]) => `<section class="osec" id="settings-${id}" data-ossec="${id}"><h3>${title}</h3>${id === 'owner-tests' ? '<p class="otstate" data-otstate role="status"></p>' : ''}<p class="muted">${esc(what)}</p>`
+    const sec = ([id, title, what, fields]) => `<section class="osec" id="settings-${id}" data-ossec="${id}"><h3>${title}</h3>${rule && MARK_LINE.has(id) ? `<p class="omark" data-osmark="${id}" role="status"></p>` : ''}${id === 'owner-tests' ? '<p class="otstate" data-otstate role="status"></p>' : ''}<p class="muted">${esc(what)}</p>`
       + (id === 'voice' ? '<div data-osvoice></div>' : '')
-      + (fields.length ? `<div class="card" data-osfields="${id}">${fields.map((f) => control(f, f[3], true)).join('')}</div>` : '')
+      + (fields.length ? `<div class="card" data-osfields="${id}">${fields.map((f) => control(f, f[3], true, rule)).join('')}</div>` : '')
       + (id === 'voice' ? '<div data-osvoice2></div>' : '')
       + (id === 'offline' ? '<div class="card" data-osoffline></div>' : '')
       + (id === 'address' ? '<div data-osaddress></div>' : '')
@@ -414,16 +446,17 @@
     if (!r || !r.ok) {
       setStatus(root, key, 'bad', r ? body.error ?? 'Not saved.' : 'Needs orch to be running. Not saved.');
       // A switch shows what is stored (the rule says why); a text field keeps what was typed, to be fixed.
-      // The build cache limit goes back to the stored value too (B6: the old value stays).
-      if (isSwitch || SAVE_BUTTON.has(key)) syncField(root, key, known(c, key), c.offline || (key === 'buildCacheGB' && cacheRo(c.data)), true);
+      // The build cache limit goes back to the stored value too (B6: the old value stays), and so does every field
+      // the engine refused for who sent it (1.10.0 S6): there is nothing to fix in the value.
+      if (isSwitch || SAVE_BUTTON.has(key) || (r && whoRefusal(body.error))) syncField(root, key, known(c, key), fieldRo(c, key), true);
     } else {
       // Saved: keep the value as the stored one until the payload brings it, so a re-render does not flip it back.
       st.shown[key] = body.result?.value !== undefined ? (body.result.value ?? '') : value;
       // The engine stored something else than what was typed ('' sets the default again): the field shows it at once.
       // Not when the owner typed on after pressing Enter: what they type is never overwritten.
       const el = root.querySelector(`[data-oskey="${key}"]`);
-      if (!isSwitch && !same(st.shown[key], value) && el && same(el.value, value)) syncField(root, key, st.shown[key], c.offline, true);
-      for (const [k, v] of Object.entries(body.result?.also ?? {})) { st.shown[k] = v; syncField(root, k, v, c.offline, true); }
+      if (!isSwitch && !same(st.shown[key], value) && el && same(el.value, value)) syncField(root, key, st.shown[key], fieldRo(c, key), true);
+      for (const [k, v] of Object.entries(body.result?.also ?? {})) { st.shown[k] = v; syncField(root, k, v, fieldRo(c, k), true); }
       setStatus(root, key, 'ok', 'Saved');
     }
     if (key in st.next) {
@@ -444,7 +477,7 @@
     const typingHere = typeof document !== 'undefined' && document.activeElement === el && el.tagName === 'INPUT';
     if (el.disabled !== !!ro && !(ro && typingHere)) {
       // The engine went away with an edit not saved: it stays in the field, marked, to be saved when orch is back.
-      if (ro && !el.classList.contains('osw') && el.__osv !== undefined && el.value !== el.__osv && st.status[key]?.kind !== 'bad') setStatus(root, key, 'bad', 'Needs orch to be running. Not saved.');
+      if (ro && !el.classList.contains('osw') && el.__osv !== undefined && el.value !== el.__osv && st.status[key]?.kind !== 'bad') setStatus(root, key, 'bad', !root.__osCtx?.offline && ownerLocked(root.__osCtx?.data) ? `${OWNER_TEXT.markOff} Not saved.` : 'Needs orch to be running. Not saved.');
       el.disabled = !!ro;
     }
     const sv = root.querySelector(`[data-ossave="${key}"]`);
@@ -615,19 +648,20 @@
     }
     box.__osCtx = ctx;
     const orch = ctx.data?.orch;
-    const ro = !!ctx.offline;
     // Sections that need the 1.0.0 engine are hidden on an older one.
     for (const sec of box.querySelectorAll('[data-ossec]')) { const hide = !orch && NEEDS_ORCH.has(sec.dataset.ossec); if (sec.hidden !== hide) sec.hidden = hide; }
     box.querySelectorAll('[data-osnav]').forEach((a) => { const hide = !orch && NEEDS_ORCH.has(a.dataset.osnav); if (a.hidden !== hide) a.hidden = hide; });
     const off = box.querySelector('[data-osoff]');
-    if (off && off.hidden !== !ro) off.hidden = !ro;
+    if (off && off.hidden !== !ctx.offline) off.hidden = !ctx.offline;
+    for (const m of box.querySelectorAll('[data-osmark]')) { const t = markLine(ctx, m.dataset.osmark); if (m.textContent !== t) m.textContent = t; }
     // The Voice section is the page's own read-aloud controls (web/app.js), split around the TSVG player field.
     const voice = box.querySelector('[data-osvoice]');
     const voice2 = box.querySelector('[data-osvoice2]');
     if (voice && voice2 && typeof ctx.voiceSection === 'function') {
       const [top, rest] = splitVoice(ctx.voiceSection());
-      ctx.put(voice, top);
-      ctx.put(voice2, rest);
+      const lock = !ctx.offline && ownerLocked(ctx.data) ? lockTts : (h) => h;
+      ctx.put(voice, lock(top));
+      ctx.put(voice2, lock(rest));
     }
     // tsvgPlayer stays in the Voice section even on an old engine: hide its field there (it needs settings.set).
     const voiceFields = box.querySelector('[data-osfields="voice"]');
@@ -637,8 +671,8 @@
         const key = f[0];
         const stored = current(ctx, key);
         // A value just saved shows until the payload has it.
-        if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], ro || (key === 'buildCacheGB' && cacheRo(ctx.data)));
-        else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, ro || (key === 'buildCacheGB' && cacheRo(ctx.data))); }
+        if (key in st.shown && String(st.shown[key] ?? '') !== String(orch.settings?.[key] ?? '')) syncField(box, key, st.shown[key], fieldRo(ctx, key));
+        else { delete st.shown[key]; syncField(box, key, key === 'rndModel' ? (orch.settings?.rndModel ?? '') : stored, fieldRo(ctx, key)); }
         const rule = box.querySelector(`[data-osrule="${key}"]`);
         if (rule) { const t = storedRule(key, orch.settings?.[key]); if (rule.textContent !== t) rule.textContent = t; }
         if (key in (orch.found ?? {})) {
@@ -671,7 +705,7 @@
       box.addEventListener('focusout', (e) => {
         if (!e.target.matches?.('input[data-oskey]')) return;
         send(e.target);
-        if (box.__osCtx?.offline) e.target.disabled = true; // kept open while typed in offline (syncField), locked once left
+        if (box.__osCtx?.offline || ownerLocked(box.__osCtx?.data)) e.target.disabled = true; // kept open while typed in offline (syncField), locked once left
       });
       box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('input[data-oskey]')) { e.preventDefault(); send(e.target); } });
       box.addEventListener('input', (e) => { const k = e.target.dataset?.oskey; if (k && st.status[k]?.kind === 'bad') setStatus(box, k, null); });
@@ -692,7 +726,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, CACHE_TEXT, cacheSize, cacheLine, cacheOld, cacheRo, drawCache, syncField, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, CACHE_TEXT, cacheSize, cacheLine, cacheOld, cacheRo, drawCache, syncField, OWNER_TEXT, ownerLocked, whoRefusal, markLine, lockTts, fieldRo, MARK_LINE, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();

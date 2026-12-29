@@ -2,6 +2,7 @@
 // Address lines, the Build cache limit field and its line (1.9.0 B6). The page part (saving, "Saved" for 2 s, the red rule) is checked in a browser; the engine's rules
 // are tested with lib/settings.mjs.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -488,7 +489,7 @@ function pageDom(html) {
     return els.find((e) => k in e.dataset && (m[2] === undefined || e.dataset[k] === m[2])) ?? null;
   };
   const box = { ...mk('div', { class: 'page oset' }), querySelector: find, querySelectorAll: (q) => { const m = /^\[data-([\w-]+)\]$/.exec(q); return m ? els.filter((e) => m[1] in e.dataset) : []; }, addEventListener: (t, f) => { handlers[t] = f; } };
-  return { root: { querySelector: (q) => (q === '.oset' ? box : find(q)) }, box, find, fire: (t, target, extra = {}) => handlers[t]?.({ target, preventDefault() { this.prevented = true; }, ...extra }) };
+  return { root: { querySelector: (q) => (q === '.oset' ? box : find(q)) }, box, find, els, fire: (t, target, extra = {}) => handlers[t]?.({ target, preventDefault() { this.prevented = true; }, ...extra }) };
 }
 function settingsPage(answer) {
   const calls = [];
@@ -633,4 +634,189 @@ test('S1 page: the owner-rule refusal shows its text in the field\'s error line 
     assert.equal(p.input.value, '10', 'the old value is back');
     assert.equal(p.dom.find('[data-osst="buildCacheGB"]').textContent, '', 'under the field, not beside it');
   }
+});
+
+// ── 1.10.0 S6: the owner rule for every orch-wide key on the page (flag settingsOwnerRule in home /api/state) ──
+const OWNER_TEXT = 'Only the owner can change orch-wide settings, on the page or from their own terminal.';
+const RULE_MARK_OFF = 'Restart orch at normal priority to change orch-wide settings.';
+// A Voice section as web/app.js ttsBody draws it (provider cards, Try it, speed, a voice), cut by splitVoice.
+const TTS_HTML = '<div class="tts"><h2 class="tight">Read aloud</h2><p class="muted">x</p><div class="provs" role="radiogroup"><button role="radio" aria-checked="true" class="prov on" data-ttsprov="browser"><b>Browser voice</b></button><button role="radio" aria-checked="false" class="prov" data-ttsprov="kokoro"><b>Kokoro</b></button></div>'
+  + '<h3>Try it</h3><div class="card trysay"><div class="bt" data-say="tts-sample">Hi</div><div class="bm"><button class="say" data-sayid="tts-sample">Play</button></div></div>'
+  + '<div class="row gap8 ttsbar"><h3 class="grow">Voice</h3><span class="faint small">Speed</span><div class="seg small"><button class="on" data-ttsrate="1">1x</button></div></div>'
+  + '<div class="vgroup"><div class="vlist"><button class="vopt" data-ttsvoice="">The browser default</button></div></div></div>';
+// The whole page in the small DOM, from a given web/settings.js source; ctx.put is recorded per element.
+function rulePage(src, answer, viewCtx = {}) {
+  const calls = [];
+  const puts = new Map();
+  const ctx = vm.createContext({ URL, URLSearchParams, setTimeout, clearTimeout, requestAnimationFrame: () => 0 });
+  ctx.fetch = async (url, o) => { const b = JSON.parse(o.body); calls.push(b); const r = await answer(b.args); return { ok: !r.error, json: async () => r }; };
+  vm.runInContext(src, ctx);
+  const s = ctx.orchSettings;
+  const html = s.view(viewCtx);
+  const dom = pageDom(html);
+  let n = 0;
+  const show = (c) => s.bind(dom.root, { put: (el, h) => { el.__k ??= `put${n++}`; puts.set(el.__k, h); }, voiceSection: () => TTS_HTML, ...c });
+  // Everything a person sees or uses: per element its tag, data-*, disabled, value, text, hidden, classes, checked.
+  const state = () => JSON.stringify({ els: dom.els.map((e) => [e.tagName, e.dataset, e.disabled, e.value, e.textContent, e.hidden, [...e.classList.set].sort(), e.attrs['aria-checked'] ?? null]), puts: [...puts] });
+  return { s, T: s._t, html, dom, calls, show, state, puts, f: (k) => dom.find(`[data-oskey="${k}"]`) };
+}
+const SRC = fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8');
+const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
+const data191 = (extra = {}) => ({ ...data190({ bytes: GB9, at: at1840 }), ...extra, orch: { settings: { ...data190(null).orch.settings, model: 'sonnet', maxDevs: 3 } } });
+const ORCH_FIELDS = () => T.FIELDS.map((f) => f[0]);
+// What web/settings.js of 1.9.1 (build 70a530a) drew for the same payloads, measured on that file with this harness.
+const V191 = {
+  view: '5f39d81fe523de52cab02396572c60fe554b7482161e3af0b3bc5b910e2da40a',
+  markOff: '7dbe54b8fb0f21af5ad0efdd8d8764ba97027e7a12a4fcc5a72fc0ce22bf95d1',
+  markOn: '320bd4f8cb6beedea5e9e5024223143f3d916b3758cbc0028f5a7a0b30fb367d',
+};
+
+test('S6 state 1: without settingsOwnerRule the page is 1.9.1 byte for byte (skeleton, fields, lines, voice)', () => {
+  const run = (data) => { const p = rulePage(SRC, () => ({}), { data }); p.show({ data }); return p; };
+  const off = run(data191({ markOff: true }));
+  if (process.env.HS_PRINT) console.log(JSON.stringify({ view: sha(off.html), markOff: sha(off.state()), markOn: sha(run(data191()).state()) }));
+  assert.equal(sha(off.html), V191.view, 'the skeleton');
+  assert.equal(sha(off.state()), V191.markOff, 'markOff without the flag: only Build cache limit is read only, as 1.9.1');
+  assert.equal(sha(run(data191()).state()), V191.markOn);
+  assert.equal(off.f('model').disabled, false);
+  assert.equal(off.f('buildCacheGB').disabled, true);
+  assert.equal(off.dom.find('[data-osmark]'), null, 'no mark-off line');
+  assert.equal(sha(rulePage(SRC, () => ({}), { data: data191({ settingsOwnerRule: false, markOff: true }) }).html), V191.view, 'a flag that is not true is no flag');
+});
+
+test('S6 state 2: flag and mark on: every field open, no line, a field saves', async () => {
+  const data = data191({ settingsOwnerRule: true });
+  const p = rulePage(SRC, (a) => ({ result: { value: a.value } }), { data });
+  p.show({ data });
+  for (const k of ORCH_FIELDS()) assert.equal(p.f(k).disabled, false, k);
+  assert.equal(p.dom.find('[data-ossave="buildCacheGB"]').disabled, false);
+  const marks = p.dom.els.filter((e) => 'osmark' in e.dataset);
+  assert.deepEqual(marks.map((e) => e.dataset.osmark), ['agents', 'voice', 'voice-notes', 'bell'], 'one line place per section with orch-wide fields');
+  for (const m of marks) assert.equal(m.textContent, '', m.dataset.osmark);
+  assert.doesNotMatch([...p.puts.values()].join(''), /<button disabled/, 'the read-aloud buttons stay open');
+  p.f('model').value = 'haiku';
+  p.dom.fire('focusout', p.f('model'));
+  await tick(); await tick();
+  assert.deepEqual(plain(p.calls), [{ name: 'settings.set', args: { key: 'model', value: 'haiku' } }]);
+  assert.equal(p.dom.find('[data-osst="model"]').textContent, 'Saved');
+});
+
+test('S6 state 3: flag and markOff: every orch-wide field and Save read only with its value, the exact line under each head', async () => {
+  const data = data191({ settingsOwnerRule: true, markOff: true });
+  const p = rulePage(SRC, () => ({ result: {} }), { data });
+  p.show({ data });
+  for (const k of ORCH_FIELDS()) assert.equal(p.f(k).disabled, true, k);
+  assert.equal(p.dom.find('[data-ossave="buildCacheGB"]').disabled, true, 'Save');
+  assert.equal(p.dom.find('[data-otsw]'), null, 'the runner card draws with otHtml through put');
+  assert.match([...p.puts.values()].join(''), /data-otsw aria-checked="false" aria-label="Owner-test runner" disabled/, 'the Owner-test switch is read only');
+  assert.equal(p.f('model').value, 'sonnet', 'the stored value is kept');
+  assert.equal(p.f('maxDevs').value, '3');
+  assert.equal(p.f('commitAuthor').value, 'orch <orch@noreply.invalid>');
+  for (const id of ['agents', 'voice', 'voice-notes', 'bell']) assert.equal(p.dom.find(`[data-osmark="${id}"]`).textContent, RULE_MARK_OFF, id);
+  assert.equal(p.T.OWNER_TEXT.markOff, RULE_MARK_OFF);
+  assert.equal(p.T.OWNER_TEXT.owner, OWNER_TEXT);
+  assert.equal(p.dom.find('[data-oscache="buildCacheGB"]').textContent, MARK_OFF_TEXT, 'Build cache limit keeps its own line');
+  assert.equal(p.dom.find('[data-otstate]').textContent, 'Restart orch at normal priority to use the owner-test runner.', 'the Owner-test runner keeps its own line');
+  assert.equal(p.dom.find('[data-osoff]').hidden, true, 'not the offline line');
+  // The read-aloud choices save the orch-wide tts: read only too; Play (not a setting) stays.
+  const voice = [...p.puts.values()].join('');
+  assert.equal((voice.match(/<button disabled [^>]*data-tts(prov|rate|voice)=/g) ?? []).length, 4);
+  assert.doesNotMatch(voice, /<button disabled class="say"/);
+  // Nothing can be sent.
+  p.dom.fire('click', p.dom.find('[data-ossave="buildCacheGB"]'));
+  p.dom.fire('click', p.f('bell'));
+  p.dom.fire('focusout', p.f('model'));
+  await tick();
+  assert.equal(p.calls.length, 0);
+  // The mark comes back (the owner restarted at normal priority): all open, the lines go.
+  const on = data191({ settingsOwnerRule: true });
+  p.show({ data: on });
+  for (const k of ORCH_FIELDS()) assert.equal(p.f(k).disabled, false, k);
+  assert.equal(p.dom.find('[data-osmark="agents"]').textContent, '');
+});
+
+test('S6 state 4: a refusal for who sent it shows its text in the field\'s error line and puts the old value back', async () => {
+  for (const [k, typed, old] of [['model', 'haiku', 'sonnet'], ['maxDevs', '2', '3'], ['commitAuthor', 'A <a@b.invalid>', 'orch <orch@noreply.invalid>'], ['bellEveryMin', '30', '60']]) {
+    const data = data191({ settingsOwnerRule: true });
+    const p = rulePage(SRC, () => ({ error: OWNER_TEXT }), { data });
+    p.show({ data });
+    p.f(k).value = typed;
+    p.dom.fire('focusout', p.f(k));
+    await tick(); await tick();
+    assert.equal(p.calls.length, 1, k);
+    assert.equal(p.dom.find(`[data-osrefused="${k}"]`).textContent, OWNER_TEXT, `${k}: under the field`);
+    assert.equal(p.dom.find(`[data-osst="${k}"]`).textContent, '', `${k}: not beside it`);
+    assert.equal(p.f(k).value, old, `${k}: the old value is back`);
+    p.show({ data });
+    assert.equal(p.dom.find(`[data-osrefused="${k}"]`).textContent, OWNER_TEXT, `${k}: a redraw keeps it`);
+  }
+  // A switch too, and the mark-off refusal (an engine that turned the mark off after the page drew).
+  const data = data191({ settingsOwnerRule: true });
+  const p = rulePage(SRC, () => ({ error: RULE_MARK_OFF }), { data });
+  p.show({ data });
+  p.dom.fire('click', p.f('bell'));
+  await tick(); await tick();
+  assert.equal(p.dom.find('[data-osrefused="bell"]').textContent, RULE_MARK_OFF);
+  assert.equal(p.f('bell').attrs['aria-checked'], 'true', 'the switch shows the stored side');
+  // A value refusal keeps what was typed, to be fixed (1.9.1).
+  const q = rulePage(SRC, () => ({ error: 'Between 1 and 16. Not saved.' }), { data });
+  q.show({ data });
+  q.f('maxDevs').value = '99';
+  q.dom.fire('focusout', q.f('maxDevs'));
+  await tick(); await tick();
+  assert.equal(q.f('maxDevs').value, '99');
+  assert.equal(q.dom.find('[data-osrefused="maxDevs"]').textContent, 'Between 1 and 16. Not saved.');
+  assert.equal(T.whoRefusal('Only the owner changes orch-wide settings.'), true, 'the token text is about who too');
+  assert.equal(T.whoRefusal('Between 1 and 16. Not saved.'), false);
+});
+
+test('S6 state 4: an answer that lands after the lock never opens a locked field', async () => {
+  for (const answer of [{ error: RULE_MARK_OFF }, { result: { value: 'haiku', also: { rndModel: '' } } }]) {
+    const on = data191({ settingsOwnerRule: true });
+    let release;
+    const p = rulePage(SRC, () => new Promise((ok) => { release = () => ok(answer); }), { data: on });
+    p.show({ data: on });
+    p.f('model').value = 'haiku';
+    p.dom.fire('focusout', p.f('model'));
+    p.show({ data: data191({ settingsOwnerRule: true, markOff: true }) }); // the mark goes off while the save is out
+    release();
+    await tick(); await tick();
+    for (const k of ['model', 'rndModel']) assert.equal(p.f(k).disabled, true, `${JSON.stringify(answer)}: ${k} stays read only`);
+    if (answer.error) assert.equal(p.f('model').value, 'sonnet', 'the old value is back');
+  }
+});
+
+test('S6 state 5: offline is as today: read only, Needs orch to be running, no mark-off line', () => {
+  const data = data191({ settingsOwnerRule: true, markOff: true });
+  const p = rulePage(SRC, () => ({}), { data });
+  p.show({ data, offline: true });
+  for (const k of ORCH_FIELDS()) assert.equal(p.f(k).disabled, true, k);
+  assert.equal(p.dom.find('[data-osoff]').hidden, false);
+  assert.equal(p.dom.find('[data-oscache="buildCacheGB"]').textContent, CACHE.offline);
+  for (const id of ['agents', 'voice', 'voice-notes', 'bell']) assert.equal(p.dom.find(`[data-osmark="${id}"]`).textContent, '', id);
+  assert.doesNotMatch([...p.puts.values()].join(''), /<button disabled/, 'web/app.js disables the read-aloud buttons offline itself');
+  // The same with no flag (a 1.9.1 engine's saved payload).
+  const q = rulePage(SRC, () => ({}), { data: data191({ markOff: true }) });
+  q.show({ data: data191({ markOff: true }), offline: true });
+  for (const k of ORCH_FIELDS()) assert.equal(q.f(k).disabled, true, k);
+});
+
+// ── 1.10.0 P1, P2: web/app.css rules for home (.oset) and project (.pform) Settings; measured in a browser too ──
+test('P1: under 820 px every field of home and project Settings is 16 px; the desktop rules stay', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'web/app.css'), 'utf8');
+  const at = css.indexOf('/* P1 (1.10.0)');
+  assert.ok(at > 0);
+  const blk = css.slice(css.indexOf('@media (max-width: 819.98px) {', at), css.indexOf('\n}', at));
+  assert.match(blk, /body \.page\.oset \.ofl :is\(input, select, textarea\), body \.page\.oset :is\(input, select, textarea\),\s*body \.page\.pform \.fl :is\(input, select, textarea\), body \.page\.pform :is\(input, select, textarea\) \{ font-size: 16px; \}/);
+  // It must outrank web/settings.js's own 14 px and 12 px rules (.oset .ofl input.path is 0,3,1): body adds an element.
+  const css2 = SRC.slice(SRC.indexOf('const CSS = `'), SRC.indexOf('`;', SRC.indexOf('const CSS = `')));
+  assert.match(css2, /\.oset \.ofl input\.path \{ font-family: var\(--mono\); font-size: 12px;/, 'the desktop path size is unchanged');
+});
+
+test('P2: a disabled button on home and project Settings has the disabled input\'s opacity and not-allowed', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'web/app.css'), 'utf8');
+  assert.match(css, /input:disabled, textarea:disabled \{ opacity: \.55; \}/, 'the disabled input of today');
+  assert.match(css, /\.oset button:disabled, \.oset button\[aria-disabled="true"\],\s*\.pform button:disabled:not\(:has\(\.qlock\)\), \.pform button\[aria-disabled="true"\]:not\(:has\(\.qlock\)\) \{ opacity: \.55; cursor: not-allowed; \}/);
+  assert.match(css, /\.pform button\[aria-disabled="true"\]:has\(\.qlock\) \{ cursor: not-allowed; \}/, 'a mode card with its lock line keeps its colour fade');
+  assert.match(SRC, /\.oset \.ofl input:disabled, \.oset \.ofl select:disabled, \.oset \.osw:disabled \{ opacity: \.55; cursor: not-allowed; \}/);
 });

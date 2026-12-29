@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.9.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.9.1</h1>
+  <p class="sub">1.9.1 "Patch of 1.9.0" · achieved: both QAQC aspects passed, 0 real failures · 3.7 h open to achieved, $41.71 · achieves the 1.9.0 to 1.9.1 chain, tagged v1.9.1 and shipped</p>
+
+  <iframe class="video" title="Video: what happened in 1.9.1" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about four minutes: a clean owner-check fix, and a QAQC that waited on orch restarts and machine load.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, no dependencies</td></tr>
+    <tr><td>Time</td><td>3.7 h: planning 0.1 h, tasking under 0.1 h, build 0.8 h, QAQC 1.7 h (security 0.5 h; behaviour about 1.5 h on follow-up runs cut by restarts and load), deploy under 0.1 h, knowledge 1.0 h</td></tr>
+    <tr><td>Cost</td><td>$41.71: product owner $17.68 (knowledge job $14.25), QAQC $11.14, developers $10.22, task manager $2.65. Chain 1.9.0 to 1.9.1: $108.40</td></tr>
+    <tr><td>QAQC (Full)</td><td>Behaviour pass (0 real; F217 repeat of F210 to later L3). Security pass (0 real, 0 to later)</td></tr>
+    <tr><td>Thread</td><td>36 items: 1 developer decision (accepted), 0 rejected, 3 lessons, 3 later items (L1 to L3)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 1 talk (K38, restart due; the owner restarted at 10:53)</td></tr>
+    <tr><td>Owner tests</td><td>OT54 to OT65: 4 by the developer (2 failed on script setup, then 2 passed), 8 by QAQC (3 passed, 3 failed on probe bugs then fixed, 2 stopped by orch restarts, 1 timed out under load)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.9.1 closed both security failures of 1.9.0. F211: buildCacheGB now follows the owner rule (lib/home.mjs setsBuildCache, lib/server.mjs ownerRule); a tokenless process an agent started gets "Only the owner can set the build cache limit, on the page or from their own terminal.", token senders keep "Only the owner changes orch-wide settings.", and a call that mixes it with another key is refused whole. F212: the comment in lib/runner.mjs that named a real project is gone. Both aspects passed, so the 1.9.0 to 1.9.1 chain is achieved and v1.9.1 is on GitHub.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Planning and tasking in 10 minutes, build in 50 minutes, no question to the owner.</li>
+    <li>The real owner check, not a heuristic: security's sender table passed 236 of 236 (OT62), the nice-10 engine 20 of 20, run processes 14 of 14, and no agent trimmed the cache, 5 of 5.</li>
+    <li>Security finished in 30 minutes; the privacy sweep found 0 new hits.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count and cost</th><th>Why</th></tr>
+    <tr><td>QAQC waited on the machine</td><td>3 follow-up runs cut (OT63, OT65 stopped, OT64 timed out after 40 min): about 1.5 of 1.7 QAQC hours</td><td>orch restarted twice and the load reached 430 while behaviour re-ran the whole suite after its 2-of-3 pass</td></tr>
+    <tr><td>Docs list missed a place</td><td>1 file: bin/jo.mjs help header, to later L2</td><td>The DOC row named docs/config, api and cli, not the jo help header that states each key's owner text; T1 was running, so its paths could not change</td></tr>
+    <tr><td>Knowledge job costliest</td><td>$14.25, 34% of the release, more than QAQC</td><td>8 pages and their videos remade for the 1.9.x chain</td></tr>
+    <tr><td>First owner-test tries failed</td><td>5 of 12 runs failed on setup, not on the build</td><td>Test scripts pointed a jo child at the live port, and probe bugs; each was fixed and re-run</td></tr>
+  </table>
+
+  <h2>How each is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>Help header missed</td><td>Product owner: a row that changes who may set a key names the bin/jo.mjs help header. Task manager: grep the header for the key at tasking and give bin/jo.mjs to the task</td></tr>
+    <tr><td>Destructive key guarded by token kind (1.9.0 F211)</td><td>Product owner: such a setting gets its own owner row, its texts and a sender table, never "as every orch-wide key". Task manager: grep ownerRule for each new owner-only key</td></tr>
+    <tr><td>QAQC runs cut</td><td>QAQC: start the whole-suite gate first; when jo says "stopped: orch stopped", check jo owner-test list before re-running</td></tr>
+    <tr><td>Scripts hit the live port</td><td>Developer: a jo child in a test always gets the scratch engine's JO_PORT</td></tr>
+    <tr><td>Still not fixed</td><td>The other 18 orch-wide keys still accept a tokenless call (L1); the help header lacks the new texts (L2); the quick-release retry test still fails once under load (L3, F217, repeat of F210)</td></tr>
+  </table>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: unchanged; the one developer decision (M1309, what counts as a call about buildCacheGB and the refusal order) matched its row.</li>
+    <li>Product Knowledge: now at 1.9.1; 8 pages and their videos remade for the cleanup work and the owner-only build cache limit.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <p>Nothing is planned after 1.9.1; the product owner decides the next release. The open later items are the first candidates: the owner rule for every orch-wide key (L1), the jo help header (L2) and the flaky quick-release retry test (L3).</p>
+</main>
+</body>
+</html>

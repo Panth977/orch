@@ -20,6 +20,7 @@ import { apply } from '../lib/commands.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { syncGit } from '../lib/git.mjs';
 import { createProject } from '../lib/projects.mjs';
+import { markOff } from '../lib/runner.mjs';
 import { makeRelease, newState, openStore } from '../lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -141,7 +142,7 @@ test('S2b, S2c, S2e on a scratch engine: jo refuses a wrong value, the next comm
   st.save();
   fs.mkdirSync(path.join(repo, 'core'));
   fs.writeFileSync(path.join(repo, 'core', 'a.txt'), 'a\n');
-  const envFor = (p) => ({ ...process.env, ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '200', JO_BELL_CMD: '' });
+  const envFor = (p) => ({ ...process.env, ORCH_HOME: home, JO_PORT: String(p), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '200', JO_BELL_CMD: '', JO_ORIGIN_MS: '60000' });
   const { eng, port } = await engineOn((p) => spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env: envFor(p), stdio: 'ignore' }));
   const env = envFor(port);
   const ROOT = `http://127.0.0.1:${port}`;
@@ -158,16 +159,22 @@ test('S2b, S2c, S2e on a scratch engine: jo refuses a wrong value, the next comm
     await until('engine', async () => (await fetch(`${ROOT}/api/state`)).ok);
     const shown = () => cmd(ROOT, 'settings.show', {}).then((x) => x.body.result.commitAuthor);
     assert.equal(await shown(), 'orch <orch@noreply.invalid>', 'the default');
+    // 1.10.0 S1: commitAuthor follows the owner rule. At normal priority this process (a parent of the engine) is the
+    // owner, retried while the lookup misreads it under load; in an agent session (mark off) every tokenless set gets the
+    // restart text, and the owner's value goes into config.json by hand (the engine reads it again at its next tick).
+    const ONLY = 'Only the owner can change orch-wide settings, on the page or from their own terminal.';
+    const asOwner = async (...args) => { const end = Date.now() + 60_000; for (;;) { const j = jo(...args); if (!j.err.includes(ONLY) || Date.now() > end) return j; await sleep(500); } };
     // S2b through jo: each wrong value exit 1 with the rule text, the old value kept.
     for (const bad of ['orch', '<a@b>', 'orch <ab>', `${'n'.repeat(100)} <${'e'.repeat(94)}@b.c>`]) {
-      const j = jo('settings', 'set', 'commitAuthor', bad);
+      const j = await asOwner('settings', 'set', 'commitAuthor', bad);
       assert.equal(j.code, 1, bad);
-      assert.equal(j.err.trim(), 'error: Commit author must look like: Name <email>', bad);
+      assert.equal(j.err.trim(), markOff() ? 'Restart orch at normal priority to change orch-wide settings.' : 'error: Commit author must look like: Name <email>', bad);
     }
     assert.equal(await shown(), 'orch <orch@noreply.invalid>', 'the old value stays');
     // S2c: the owner sets it while the engine runs; the next commit uses it.
-    assert.equal(jo('settings', 'set', 'commitAuthor', 'Alpha Dev <dev@example.com>').code, 0);
-    assert.equal(await shown(), 'Alpha Dev <dev@example.com>');
+    if (!markOff()) assert.equal((await asOwner('settings', 'set', 'commitAuthor', 'Alpha Dev <dev@example.com>')).code, 0);
+    else fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, 'utf8')), commitAuthor: 'Alpha Dev <dev@example.com>' }, null, 2) + '\n');
+    await until('the new author is read', async () => (await shown()) === 'Alpha Dev <dev@example.com>');
     assert.match(jo('settings').out, /^commitAuthor +Alpha Dev <dev@example\.com>$/m, 'agents read it with jo settings');
     // S2e: an agent's real token is refused on the root and on /p/proja; config.json stays byte for byte.
     const before = fs.readFileSync(config);

@@ -19,6 +19,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { apply } from '../lib/commands.mjs';
+import { jobPrompt } from '../lib/prompts.mjs';
 import { decide, finish, isReal } from '../lib/flow.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { createProject } from '../lib/projects.mjs';
@@ -29,8 +30,8 @@ const JO = path.join(HERE, '../bin/jo.mjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── the document's texts ──
-const G1a = (n) => `failure ${n} needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat`;
-const G1b = (n, k) => `failure ${n}: kind "${k}" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat`;
+const G1a = (n) => `failure ${n} needs a kind: broken, data, security, cosmetic, tidiness, docs, target, repeat or earlier`;
+const G1b = (n, k) => `failure ${n}: kind "${k}" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat, earlier`;
 const G2a = (n) => `failure ${n} is a repeat: name what it repeats in repeats (F122 or 1.2.3/L2)`;
 const G2b = (n, v) => `failure ${n} repeats ${v}: this project has no such finding`;
 const G2c = (n, v) => `failure ${n} repeats ${v}, which this patch is fixing: a fix that does not work is real (broken, data or security)`;
@@ -200,6 +201,52 @@ test('G2c: a repeat of a failure the open patch is fixing is refused', () => {
   assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'pass', failures: [repeat({ repeats: 'F122' })] }, qa('A10')), (e) => e.message === G2c(1, 'F122'));
 });
 
+// A patch blocks only on what it is for (TSVG 2.1.1 to 2.1.4: each patch's QAQC found new edge cases its parent had
+// too, and each opened another patch). earlier: the parent fails the same way, in code the patch did not change.
+const earlier = (extra = {}) => ({ kind: 'earlier', title: 'Sheet linked twice prints its line twice', where: 'cli/make/common.mjs:389', proof: 'two lines; 1.4.0 prints the same two', expected: 'one line', actual: 'two lines', ...extra });
+const EA = (n, v) => `failure ${n} is earlier: only a patch's QAQC files what its parent already had; ${v} is not a patch`;
+const EB = (n, f) => `failure ${n} names ${f}, which this patch is fixing: a fix that does not work is real (broken, data or security)`;
+
+test('earlier: in a patch it goes to jo later and opens no patch; refused on a feature release, for a fixed failure, in bug confirm', () => {
+  const { s, r } = graded();
+  const before = JSON.stringify(s);
+  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'pass', failures: [earlier()] }, qa('A10')), (e) => e.message === EA(1, '1.5.0'));
+  assert.equal(JSON.stringify(s), before);
+  Object.assign(r, { kind: 'patch', parent: '1.4.0', failures: [{ id: 'F122', aspect: 'behaviour', sev: 'major', title: 'old', where: 'x', proof: 'y' }] });
+  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'pass', failures: [earlier({ repeats: 'F122' })] }, qa('A10')), (e) => e.message === EB(1, 'F122'));
+  assert.throws(() => apply(s, 'qaqc.verdict', { verdict: 'pass', failures: [earlier({ sev: 'major' })] }, qa('A10')), (e) => e.message === G3b(1, 'earlier'));
+  const run = apply(s, 'qaqc.verdict', { verdict: 'pass', summary: 'fixes hold', failures: [earlier()] }, qa('A10'));
+  assert.deepEqual(run.failures.map((f) => [f.kind, f.sev, f.real, f.later]), [['earlier', 'minor', false, 'L4']]);
+  assert.equal(r.later.at(-1).title, 'F161 earlier: Sheet linked twice prints its line twice (also in 1.4.0)');
+  assert.equal(threadTexts(r).at(-1), 'QAQC behaviour: pass. 1 finding went to jo later (L4): 1 earlier.');
+  apply(s, 'qaqc.verdict', { verdict: 'pass', failures: [] }, qa('A11'));
+  runsDone(r);
+  decide(s, cfg);
+  assert.notEqual(r.stage, 'patched');
+  assert.equal(s.releases.filter((x) => x.kind === 'patch').length, 1, 'no new patch');
+  // an owner's bug always opens a patch: never earlier
+  const { s: s2, r: r2 } = graded();
+  r2.stage = 'achieved';
+  s2.chat.push({ id: 'C7', at: new Date().toISOString(), from: 'owner', kind: 'bug', text: 'two lines', status: 'working', attachments: [] });
+  s2.agents.push({ id: 'A20', role: 'qaqc', job: 'bug', release: '1.5.0', chat: 'C7', status: 'running', resumes: 0, started_at: new Date().toISOString() });
+  assert.throws(() => apply(s2, 'bug.confirm', { failures: [earlier()] }, qa('A20')), (e) => e.message === EA(1, '1.5.0'));
+});
+
+test('earlier: a patch\'s QAQC prompt names its scope and the parent; a feature release\'s does not', () => {
+  const { s, r } = graded();
+  s.releases[0].git = { build: { sha: 'aaaaaaaaaaaa' } };
+  r.git = { build: { sha: 'bbbbbbbbbbbb' } };
+  const agent = s.agents.find((a) => a.id === 'A10');
+  const pc = loadConfig({ repo: '/tmp/repo', maxAgents: 20, maxDevs: 3 });
+  assert.ok(!jobPrompt(s, pc, agent).includes('is a patch of'));
+  Object.assign(r, { kind: 'patch', parent: '1.4.0', failures: [{ id: 'F122', aspect: 'behaviour', sev: 'major', title: 'old', where: 'x', proof: 'y' }] });
+  const text = jobPrompt(s, pc, agent);
+  assert.ok(text.includes('1.5.0 is a patch of 1.4.0: it blocks only on what it is for.'), text);
+  assert.ok(text.includes('`git diff aaaaaaaaa bbbbbbbbb`'));
+  assert.ok(text.includes('kind earlier (sev minor'));
+  assert.ok(text.includes('A security problem or a critical one (data lost, the main flow down) is never earlier.'));
+});
+
 test('G8: a cosmetic owner bug, confirmed, opens a patch; G1, G2 hold for bug confirm', () => {
   const { s, r } = graded();
   r.stage = 'achieved';
@@ -218,7 +265,7 @@ test('G8: a cosmetic owner bug, confirmed, opens a patch; G1, G2 hold for bug co
 test('G9: a stored failure with no kind (1.4.0 shape) reads real, and fails the lead the old way', () => {
   assert.equal(isReal({ id: 'F1', sev: 'minor', title: 'old' }), true);
   for (const k of ['broken', 'data', 'security']) assert.equal(isReal({ kind: k }), true, k);
-  for (const k of ['cosmetic', 'tidiness', 'docs', 'target', 'repeat']) assert.equal(isReal({ kind: k }), false, k);
+  for (const k of ['cosmetic', 'tidiness', 'docs', 'target', 'repeat', 'earlier']) assert.equal(isReal({ kind: k }), false, k);
   assert.equal(isReal({ kind: 'broken', real: false }), false, 'the stored field wins');
   const { s, r } = graded();
   r.qaqc[0] = { ...r.qaqc[0], status: 'done', verdict: 'pass', failures: [{ id: 'F150', aspect: 'behaviour', sev: 'minor', title: 'seeded before 1.5.0', where: 'a', proof: 'b' }] };

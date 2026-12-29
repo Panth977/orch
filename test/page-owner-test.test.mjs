@@ -232,6 +232,9 @@ test('P4: every state of the section, with its exact line', () => {
     ['offline', NEW(), true, 'Needs orch to be running', 'disabled'],
     ['agent mark off', NEW({ markOff: true }), false, 'Restart orch at normal priority to use the owner-test runner.', 'disabled'],
     ['ready', NEW(), false, '', 'enabled'],
+    // 1.10.0 S6: with the owner rule for every key the section keeps its own lines, never the shared one.
+    ['owner rule, agent mark off', NEW({ settingsOwnerRule: true, markOff: true }), false, 'Restart orch at normal priority to use the owner-test runner.', 'disabled'],
+    ['owner rule, mark on', NEW({ settingsOwnerRule: true }), false, '', 'enabled'],
   ];
   for (const [name, data, offline, line, sw] of cases) {
     const p = page(data, { offline });

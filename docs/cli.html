@@ -72,7 +72,7 @@ file's header comment.</p>
 <div class="tbl"><table>
 <tr><th>Command</th><th>What</th></tr>
 <tr><td><code>jo settings</code></td><td>Every orch-wide setting and its value: model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, buildCacheGB (the build cache limit in GB, 1 to 500, default 10), rndClones, tts (the read-aloud voice), tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests (the owner-test runner, on or off). 20 keys.</td></tr>
-<tr class="wrap"><td class="wrap"><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only (an agent gets <code>Only the owner changes orch-wide settings.</code>). The same rules as home Settings (<a href="config.html#orch-wide">Configuration</a>); a refused value prints the rule (<code>Between 1 and Agents at once (8). Not saved.</code>) and nothing changes. Applies to every project from its next job, no restart. <code>ownerTests</code> takes <code>on</code> or <code>off</code> (anything else: <code>ownerTests is on or off.</code>) and follows the owner rule of a release drop: the owner on the page or from a terminal they opened; any other sender gets <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>, and with the agent mark off <code>Restart orch at normal priority to turn the owner-test runner on or off.</code> <code>buildCacheGB</code> (1 to 500, else <code>buildCacheGB must be a whole number of GB from 1 to 500</code>) follows the same owner rule since 1.9.1: the owner only, on the page or from their own terminal; a tokenless process an agent session started (also with <code>env -u JO_TOKEN</code>, after <code>setsid</code>) gets <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code>, and with the agent mark off <code>Restart orch at normal priority to set the build cache limit.</code> (exit 1, nothing stored); a token sender and the main orch keep <code>Only the owner changes orch-wide settings.</code> The voice: <code>jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'</code>.</td></tr>
+<tr class="wrap"><td class="wrap"><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only, on the page or from their own terminal (every key, since 1.10.0). A token or the main orch: <code>Only the owner changes orch-wide settings.</code> An agent's shell (a tokenless process an agent session started, also with <code>env -u JO_TOKEN</code>, after <code>setsid</code>, through curl): <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code> Mark off (engine at nice 10 or more): <code>Restart orch at normal priority to change orch-wide settings.</code> <code>ownerTests</code> and <code>buildCacheGB</code> name their own texts: <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code> (mark off <code>Restart orch at normal priority to turn the owner-test runner on or off.</code>) and <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code> (mark off <code>Restart orch at normal priority to set the build cache limit.</code>). The owner check comes before the value rule; each refusal exits 1 and stores nothing. Then the same rules as home Settings (<a href="config.html#orch-wide">Configuration</a>): a refused value prints the rule (<code>Between 1 and Agents at once (8). Not saved.</code>; <code>ownerTests is on or off.</code>; <code>buildCacheGB must be a whole number of GB from 1 to 500</code>) and nothing changes. Applies to every project from its next job, no restart. Against an engine that has not loaded 1.9.x, <code>jo settings set buildCacheGB</code> exits 1 with <code>Restart orch to set buildCacheGB.</code> and sends nothing. The voice: <code>jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'</code>.</td></tr>
 </table></div>
 
 <h2 id="owner">The owner and the main orch</h2>
@@ -174,7 +174,7 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <h3 id="qaqc">QAQC</h3>
 <div class="tbl"><table>
 <tr><td class="wrap"><code>jo qaqc verdict --verdict pass|fail --summary s --doc &lt;path&gt; [--failures-file f.json] [--metrics-file m.json]</code></td><td>Your aspect's verdict (behaviour or security). A fail needs at least one real failure (broken, data or security); a pass has none. Every other finding is stored too, and the engine files each as a <code>jo later</code> item of the release.</td></tr>
-<tr><td><code>jo bug confirm --failures-file f.json</code></td><td>The owner's bug is real: it becomes a patch of the last achieved release whatever its kind (the kind and repeat checks apply; the severity and verdict checks do not).</td></tr>
+<tr><td><code>jo bug confirm --failures-file f.json</code></td><td>The owner's bug is real: it becomes a patch of the last achieved release whatever its kind (the kind and repeat checks apply, and <code>earlier</code> is refused; the severity and verdict checks do not).</td></tr>
 </table></div>
 <p>A failures file: <code>[{ kind, repeats?, sev?, title, detail?, where: "file:line | screen &gt; element", proof: "px off / number vs budget / command + output", expected?, actual?, shot?: "path/to/screenshot.png" }]</code>.
 <code>kind</code>, <code>where</code> and <code>proof</code> are required; <code>repeats</code> is required for a repeat (<code>F&lt;n&gt;</code> or <code>&lt;version&gt;/L&lt;n&gt;</code>, one value), else absent. Left out, <code>sev</code> is filled in: major for a real kind, minor for the others. The engine adds <code>real</code> (true or false) and, for a non-blocking finding, <code>later</code> (the later item id). A finding stored before 1.5.0 with no kind counts as real.</p>
@@ -186,7 +186,7 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
   { "kind": "repeat", "repeats": "1.4.0/L3", "title": "Toast covers the Drop sheet",
     "where": "web/app.css .toast", "proof": "...", "expected": "...", "actual": "..." }
 ]</pre>
-<p>The 8 kinds (lower case, exactly these words). When it is unclear whether a finding is real, it is real.</p>
+<p>The 9 kinds (lower case, exactly these words). When it is unclear whether a finding is real, it is real.</p>
 <div class="tbl"><table>
 <tr><th>kind</th><th>Blocks?</th><th>Means</th></tr>
 <tr><td><code>broken</code></td><td>Yes</td><td>Behaviour the user meets is broken: a screen, command, API or flow does not do what the release document or Product Knowledge says, a crash, a hang, a lost action.</td></tr>
@@ -197,15 +197,22 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 <tr><td><code>docs</code></td><td>No</td><td>docs/, README.md or a brief worded wrong, short or missing a line.</td></tr>
 <tr><td><code>target</code></td><td>No</td><td>A fine number the release document marks as a target missed (a gate missed is broken).</td></tr>
 <tr><td><code>repeat</code></td><td>No</td><td>Already on record in this project; <code>repeats</code> names it.</td></tr>
+<tr><td><code>earlier</code></td><td>No</td><td>A patch's QAQC only: the parent release fails the same way, in code the patch did not change (the proof says how the parent fails). Never for a security problem or a critical one.</td></tr>
 </table></div>
+<p id="patch-scope">A patch blocks only on what it is for: each failure it fixes (and the same fault on inputs of that kind),
+and regressions or new bugs in what it changed. A problem the parent has the same way elsewhere is <code>earlier</code>
+and goes to <code>jo later</code> for the next release, so a patch is not followed by a patch for something it never
+touched.</p>
 <p>Refused verdicts, checked in this order before anything is stored (exit 1, nothing changes; <code>N</code> is the finding's place in the file, from 1):</p>
 <div class="tbl"><table>
 <tr><th>Case</th><th>Text</th></tr>
-<tr><td>No kind</td><td><code>failure N needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</code></td></tr>
-<tr><td>Unknown kind (also "Broken", "ui")</td><td><code>failure N: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</code></td></tr>
+<tr><td>No kind</td><td><code>failure N needs a kind: broken, data, security, cosmetic, tidiness, docs, target, repeat or earlier</code></td></tr>
+<tr><td>Unknown kind (also "Broken", "ui")</td><td><code>failure N: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat, earlier</code></td></tr>
 <tr><td>A repeat without <code>repeats</code></td><td><code>failure N is a repeat: name what it repeats in repeats (F122 or 1.2.3/L2)</code></td></tr>
 <tr><td><code>repeats</code> names nothing on record</td><td><code>failure N repeats F999: this project has no such finding</code></td></tr>
 <tr><td><code>repeats</code> names a failure the open patch is fixing</td><td><code>failure N repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)</code></td></tr>
+<tr><td><code>earlier</code> on a release that is not a patch, or in <code>jo bug confirm</code></td><td><code>failure N is earlier: only a patch's QAQC files what its parent already had; 1.5.0 is not a patch</code></td></tr>
+<tr><td><code>earlier</code> whose <code>repeats</code> names a failure the open patch is fixing</td><td><code>failure N names F123, which this patch is fixing: a fix that does not work is real (broken, data or security)</code></td></tr>
 <tr><td>A real kind with sev minor</td><td><code>failure N is broken: its severity is critical or major</code> (the kind named)</td></tr>
 <tr><td>A non-blocking kind with sev critical or major</td><td><code>failure N is cosmetic: its severity is minor</code> (the kind named)</td></tr>
 <tr><td><code>--verdict fail</code> and no real finding</td><td><code>a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass</code></td></tr>
@@ -213,7 +220,7 @@ may not run (<code>&lt;role&gt; may not do this</code>).</p>
 </table></div>
 <p>Each non-blocking finding of an accepted verdict becomes one later item of the release, in file order, for example title
 <code>F161 cosmetic: Reason box 14 px on a phone</code>, why <code>behaviour QAQC of 1.5.0 at web/app.css .dlgfield textarea. Expected 16 px; actual 14 px.</code>
-(a repeat adds <code> (repeats 1.4.0/L3)</code> to the title). A verdict sent again for the same aspect files a finding
+(a repeat adds <code> (repeats 1.4.0/L3)</code> to the title, an earlier <code> (also in 1.5.0)</code>, its parent). A verdict sent again for the same aspect files a finding
 with the same title and where once. The thread says, for example,
 <code>QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs.</code> and the lead
 <code>QAQC says 1.5.0 works (4 findings went to jo later).</code>; a patch line counts only real failures
@@ -374,9 +381,9 @@ for it, no failure line, no remark, T1 stays done; <code>engine.log</code> says 
 (not after SIGKILL, which nothing can catch) and at the next start the same try runs again from the beginning, with its
 start line and a new <code>run-&lt;n&gt;.log</code>. Stops never count against the 3 tries. A try that had already ended on its own
 (its exit or its 30 min limit) keeps its result. Nothing of a run outlives it (K2): every process it started, also one
-that left its process group (setsid, a detached spawn) or whose parent ended, is ended within 10 s of any end (exit 0 or
+that left its process group (setsid, a detached spawn) or whose parent ended, is ended at any end (exit 0 or
 not, the limit, orch stopping; after a SIGKILL at the next start, before the try runs again); the result stays the
-command's exit. This holds also when the test runs inside an owner-test run, setsid children included (1.8.1).
+command's exit. Every process of the run is ended within 60 s of its end (the limit; 10 s is the target). This holds also when the test runs inside an owner-test run, setsid children included (1.8.1).
 Known limit: a process whose whole chain up to the run ended inside about 1 s (a double fork) and that keeps none of the
 run's open files (node closes them for the children it starts) is not seen.</p>
 <div class="tbl"><table>

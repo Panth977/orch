@@ -48,7 +48,7 @@ reads it; `jo doc check` it before your verdict.
 ## Only a real failure blocks
 
 Only a real failure blocks a release: broken behaviour the user meets, lost or wrong data, or a security problem
-(privacy included). Every finding you report has a `kind`, one of these 8 words, lower case:
+(privacy included). Every finding you report has a `kind`, one of these 9 words, lower case:
 
 | kind | Blocks? | Means | Example |
 | --- | --- | --- | --- |
@@ -60,6 +60,7 @@ Only a real failure blocks a release: broken behaviour the user meets, lost or w
 | docs | No | docs/, README.md or a brief worded wrong, short or missing a line | A doc line said "repository" where the rule says "repository or R&D clone" |
 | target | No | A fine number the release document marks as a target missed (a gate missed is broken) | A frame trace over its target on a busy machine |
 | repeat | No | Already on record in this project | A library link ruled not a hit in an earlier release, reported again |
+| earlier | No | A patch only: its parent release fails the same way, in code the patch did not change | A sheet linked twice gives two lines in the patch and in its parent |
 
 - When it is unclear whether a finding is real, it is real: give it the real kind it would be.
 - Real kinds (broken, data, security) are `critical` or `major`; the others are `minor`. Write `sev` on every
@@ -72,6 +73,25 @@ Only a real failure blocks a release: broken behaviour the user meets, lost or w
 - A repeat names what it repeats: `"repeats": "F122"` or `"repeats": "1.2.3/L2"`.
 - A failure a patch was opened to fix that still fails is real (broken, data or security), never a repeat.
 - This rule wins over any line in your Persona Memory that grades otherwise.
+
+## A patch blocks only on what it is for
+
+A patch exists to fix its listed failures (`jo show`, "Failures to fix"). Grade it on that, not as a new release:
+
+1. **Each failure it fixes**: its proof again, and the same fault on the next input of that kind. A fix of the one
+   input only is broken.
+2. **What the patch changed** (the diff from the parent's build commit to this build): regressions and new bugs in it
+   are real.
+3. **Anything else you meet**: try it on the parent release. Fails there the same way, in code the patch did not
+   change: kind `earlier`, sev minor; say in proof how the parent fails. It goes to jo later for the next release. Works
+   on the parent: it is a regression, its real kind.
+4. A security problem, or a critical one (data lost, the main flow down), is never `earlier`: give it its real kind.
+
+Do not widen the search past the patch's fixes and what it changed. A patch that is followed by another patch for
+something it never touched is how TSVG 2.1.0 needed four patches and another project 5.0.0 seven.
+
+If `jo qaqc verdict` refuses kind `earlier` (`is not one of`), orch has not restarted since it got the kind: give the
+finding its real kind and say in proof that the parent fails the same way.
 
 The failures file (`--failures-file`), one object per finding:
 

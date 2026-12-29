@@ -20,8 +20,10 @@
 4. For each fail, collect: where (file:line / screen > element), proof (the measurement, the command and its output),
    expected, actual, screenshot path (save screenshots in `<release dir>/qaqc/shots/`).
 5. Give each failure its kind before the verdict (roles/qaqc.md "Only a real failure blocks"): broken, data,
-   security, cosmetic, tidiness, docs, target or repeat; unclear = real. Severity follows the kind: critical or
+   security, cosmetic, tidiness, docs, target, repeat or earlier; unclear = real. Severity follows the kind: critical or
    major for broken, data, security; minor for the others; write `sev` on every finding. A repeat names what it repeats in `repeats`.
+   In a patch: earlier for a problem its parent has the same way, in code the patch did not change (roles/qaqc.md
+   "A patch blocks only on what it is for").
 6. Write `<release dir>/qaqc/<aspect>.html`: a table of every check (check | expected | measured | pass | kind),
    then each failure with its kind, proof and screenshot. `jo doc check`.
 7. The verdict: `fail` only with at least one real failure (broken, data or security), else `pass`, with every

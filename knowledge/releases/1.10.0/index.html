@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.10.0 Owner rule for every setting</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="every-setting.html">Every setting</a><a href="fixes.html">Fixes</a><a href="tests-and-ship.html">Tests and ship</a></nav>
+<main class="doc">
+  <h1>1.10.0 Owner rule for every setting</h1>
+  <p class="sub">Only the owner changes any orch-wide setting, and every 1.9.x later item is closed.</p>
+
+  <p><strong>QAQC: Full. Why: it changes who may set every orch-wide setting (model, commit author, the bell command and 15 more) through the owner check (risk: owner-check).</strong></p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.10.0 Owner rule for every setting" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What 1.10.0 delivers, the rows, how QAQC grades them, and what is out.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Closes</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr>
+    <tr><td>S1 to S6</td><td>1.9.1/L1</td><td>Every one of the 20 orch-wide keys follows the owner rule: only the owner, on the page or from a terminal they opened. A tokenless call from any process an agent session started is refused and nothing is stored.</td><td>The sender table on <a href="every-setting.html">Every setting</a>, on a scratch engine of the build, for every key.</td><td>Gate</td></tr>
+    <tr><td>S7</td><td>1.9.1/L2</td><td>The <code>jo help</code> header names the owner rule for every key and its texts.</td><td>Read <code>jo help</code> output: the four texts, word for word.</td><td>Gate</td></tr>
+    <tr><td>E1 to E4</td><td>1.9.0/L5 (F215)</td><td>A project whose folder is gone (or not writable) at a tick never stops the engine.</td><td>Scratch engine, remove a project folder while it runs: engine still up 10 min later, other projects tick, one log line.</td><td>Gate</td></tr>
+    <tr><td>K1, K2</td><td>1.9.0/L3 (F213), L4 (F214)</td><td>K3 is written once per folder per engine start, not every sweep; a removal finished after a stop writes its own line K8.</td><td>Scratch engine with a mount folder and a stopped sweep.</td><td>Gate</td></tr>
+    <tr><td>P1, P2</td><td>1.9.0/L1, L6 (F216)</td><td>Every text box in Settings is at least 16 px under 820 px; a disabled Save looks disabled.</td><td>Computed style of every visible field and button at 390 and 819 px.</td><td>P1 Target, P2 Gate</td></tr>
+    <tr><td>Q1</td><td>1.9.1/L3 (F217)</td><td>test/quick-release.test.mjs Q1 to Q9 passes in every whole run at normal priority under load.</td><td>20 whole-file runs with burners, then the whole suite 3 of 3.</td><td>Gate</td></tr>
+    <tr><td>D1 to D3</td><td>1.9.0/L2, L3, L4</td><td>docs say the Quick run end limit is 60 s (10 s the target), K3 once per start, and K8.</td><td>Read the named lines.</td><td>Gate (docs)</td></tr>
+    <tr><td>T1, V1, DOC, PRIV, W1, O1</td><td>-</td><td>Tests, version 1.10.0, docs, privacy, the old engine until the restart, the restart note.</td><td><a href="tests-and-ship.html">Tests and ship</a>.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Pages</h2>
+  <table>
+    <tr><th>Page</th><th>Rows</th></tr>
+    <tr><td><a href="every-setting.html">Every setting</a></td><td>S1 to S7: the owner rule over all 20 keys, texts, precedence, the page, jo help.</td></tr>
+    <tr><td><a href="fixes.html">Fixes</a></td><td>E1 to E4, K1, K2, P1, P2, Q1, D1 to D3.</td></tr>
+    <tr><td><a href="tests-and-ship.html">Tests and ship</a></td><td>T1, V1, DOC, PRIV, W1, O1, interfaces, files owned.</td></tr>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <p>The owner set the scope in the 1.9.1 later list (L1: "Owner rule for every orch-wide settings key"). The details below are the product owner's, inside that decision.</p>
+  <table>
+    <tr><th>Detail</th><th>Decision</th></tr>
+    <tr><td>Which keys</td><td>All 20 orch-wide keys. The 18 that had only a token check gain the owner rule; ownerTests and buildCacheGB keep theirs unchanged.</td></tr>
+    <tr><td>Texts</td><td>One shared text for the 18: <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code> and with the mark off <code>Restart orch at normal priority to change orch-wide settings.</code> ownerTests and buildCacheGB keep their own texts.</td></tr>
+    <tr><td>Token senders and the main orch</td><td>Unchanged: <code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td>Reading settings</td><td>Unchanged: every agent still reads with <code>jo settings</code>.</td></tr>
+    <tr><td>Values an agent shell may have set before</td><td>Nothing migrates. O1 asks the owner to look over home Settings once after the restart.</td></tr>
+    <tr><td>K3 (F213)</td><td>Behaviour change, not docs only: once per mount folder per engine start. On the live engine it was one line every 30 min for nothing.</td></tr>
+    <tr><td>Removal after a stop (F214)</td><td>A new line K8, so every removal has exactly one line.</td></tr>
+    <tr><td>Folder gone (F215)</td><td>The project is skipped, not dropped: its state stays in memory, one line when it fails, one when it saves again.</td></tr>
+    <tr><td>Log texts K3, K5</td><td>The 1.9.0 code texts stay word for word: <code>cleanup: kept &lt;path&gt;: it holds another file system</code> and <code>cleanup: agent folders skipped this sweep: project &lt;id&gt; could not be read</code> (decided M1342).</td></tr>
+    <tr><td>QAQC kind earlier (known case)</td><td>The main orch's uncommitted change adding the QAQC finding kind <code>earlier</code> (lib/commands.mjs, lib/flow.mjs, lib/prompts.mjs, bin/jo.mjs, docs/api.html, docs/cli.html, docs/concepts.html, docs/release-flow.html, roles/qaqc.md, skills/qaqc.md, templates/memory/qaqc.md, test/qaqc-grading.test.mjs) enters the 1.10.0 build unchanged, owned by T1, T2, T4. It is not a 1.10.0 row: QAQC grades it only as part of the whole suite passing, never as a 1.10.0 failure (decided M1342).</td></tr>
+    <tr><td>16 px (L1)</td><td>A Target (fine number), not a gate, per the 1.5.0 rule; the dimmed Save (L6) is a gate because a control that looks enabled and does nothing is broken to a user.</td></tr>
+  </table>
+
+  <h2>Out</h2>
+  <ul>
+    <li>Engine keys (host, port, tlsCert, tailscaleCert, owner, claudeBin, bellCmd, tickMs, ...): set by hand in config.json, unchanged.</li>
+    <li>Project keys (major, ship, commit, knowledge, qaqcMode, test): unchanged; major and qaqcMode already have the owner rule.</li>
+    <li>Who may read settings: unchanged.</li>
+    <li>Other tests that can fail once under heavy load (setup-from N4 to N6, frame-limit F1, settings-routing:65/69, owner-test-confine S5, lead-message): not a 1.10.0 failure unless one fails alone 3 of 3.</li>
+    <li>Any new feature. Anything found while building goes to <code>jo later</code>.</li>
+  </ul>
+</main>
+</body>
+</html>

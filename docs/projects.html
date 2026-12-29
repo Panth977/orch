@@ -78,6 +78,17 @@ Model, team size, voice, voice notes and the bell are set once for every project
 (<code>/#/settings</code>, see <a href="config.html">Configuration</a>); a project's old values of those keys are
 dropped at the engine's first 1.0.0 start, and <code>jo project create|update</code> refuses their flags. Changes take
 effect on the next tick. Unknown keys are refused.</p>
+<p id="home-settings-owner">Home Settings follow the owner rule for every orch-wide key (1.10.0): only the owner changes them,
+on the page or from their own terminal. An engine that applies the rule says so with <code>settingsOwnerRule: true</code>
+in home <code>/api/state</code>; an engine before 1.10.0 does not, and the page draws as 1.9.1. While the engine runs at
+nice 10 or more (the agent mark off, <code>markOff</code>) it cannot tell the owner from an agent, so every orch-wide
+field and its Save is read only with its value kept, and under the head of Agents, Voice, Voice notes and Bell the page
+says "Restart orch at normal priority to change orch-wide settings." (Owner-test runner and Build cache limit keep their
+own lines). A refused change puts the old value back in the field, with the engine's text in that field's error line,
+for example "Only the owner can change orch-wide settings, on the page or from their own terminal."; a value refusal
+("Between 1 and 16. Not saved.") keeps what was typed, to be fixed. Offline every field is read only with "Needs orch to
+be running", as before. On home and project Settings a disabled button is dimmed like a disabled field (opacity .55,
+cursor not-allowed), and under 820 px every text box and select is 16 px, so a phone does not zoom in on it.</p>
 <div class="tbl"><table>
 <tr><th>Key</th><th>Type</th><th>What</th></tr>
 <tr><td><code>major</code></td><td>number</td><td>N1 of the versions (1). Fixed while a release is open; the owner raises it once every release is achieved, patched or dropped (1.4.0): higher only, the next release is then N.0.0. On the page, project Settings &gt; Major says "Fixed while 1.0.1 is open (build). Drop it or let it finish to start a new major." while a release is open; once nothing is open it is editable and says "Higher than 1 starts a new major: the next release is 2.0.0.", and Save opens the confirm "Start major 2 for Alpha?" (The next release is 2.0.0. A major cannot go back down.). With no release it saves as before; on an engine before 1.4.0 it reads "Fixed once a release exists".</td></tr>

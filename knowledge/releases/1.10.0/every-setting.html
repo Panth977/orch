@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every setting - 1.10.0 Owner rule for every setting</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="every-setting.html" class="on">Every setting</a><a href="fixes.html">Fixes</a><a href="tests-and-ship.html">Tests and ship</a></nav>
+<main class="doc">
+  <h1>Every setting</h1>
+  <p class="sub">S1 to S7: the owner rule over all 20 orch-wide keys (closes 1.9.1/L1 and L2).</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Every setting" src="assets/every-setting.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Who may change which setting, the texts in their order, the page with the mark off, and jo help.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>What must be true</th><th>Check</th></tr>
+    <tr><td>S1</td><td>All 20 keys follow the owner rule.</td><td>Sender table below, every key, root and /p/&lt;id&gt;.</td></tr>
+    <tr><td>S2</td><td>The answers come in one fixed order.</td><td>One case per step, incl. a bad value from an agent shell.</td></tr>
+    <tr><td>S3</td><td>A mixed call is refused whole, with one text by precedence.</td><td>config.json byte for byte the same.</td></tr>
+    <tr><td>S4</td><td>Every way in is covered: jo, curl, the page, /p/&lt;id&gt;.</td><td>Same table through each way.</td></tr>
+    <tr><td>S5</td><td>engine.log names each refusal.</td><td>Exact line per sender.</td></tr>
+    <tr><td>S6</td><td>The page: every field disabled with the mark off; refusals shown; old engine as today.</td><td>1440 and 390 px.</td></tr>
+    <tr><td>S7</td><td>jo help names the rule and its texts.</td><td>jo help output.</td></tr>
+  </table>
+
+  <h2>S1 The keys</h2>
+  <table>
+    <tr><th>Keys</th><th>Before 1.10.0</th><th>From 1.10.0</th></tr>
+    <tr><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor (18)</td><td>Token check only: a tokenless agent shell could set them.</td><td>The owner rule, shared texts (below).</td></tr>
+    <tr><td>ownerTests</td><td>Owner rule since 1.6.0.</td><td>Unchanged, its own texts.</td></tr>
+    <tr><td>buildCacheGB</td><td>Owner rule since 1.9.1.</td><td>Unchanged, its own texts.</td></tr>
+  </table>
+  <p>The owner rule is the one already used for deciding an R&amp;D message, release.drop, a new major and buildCacheGB: the page itself (its own Origin) or a tokenless call from a terminal the owner opened. Any process an agent session started, at any depth (after <code>setsid</code>, <code>env -u JO_TOKEN</code>, a system program such as <code>curl</code> or <code>perl</code>, its parent gone), every process of an owner-test run, the Quick test command and git or ship commands the engine ran are agents. A sender not placed in time is never the owner.</p>
+  <p>A call is about a key when <code>args.key</code> is that key, or <code>args.settings</code> or any object value of the call holds it (the 1.9.1 buildCacheGB reading, now for every key). This covers every command that writes an orch-wide key into ORCH_HOME/config.json; if the build has a writer besides <code>settings.set</code>, that writer follows the same rule (QAQC lists every writer it finds and checks each).</p>
+
+  <h2>S2 The order of answers</h2>
+  <p>In the command, before anything is stored:</p>
+  <ol>
+    <li>A token sender (every agent kind, R&amp;D, Main agent, Setup Agent) or the main orch header (<code>x-jo-actor: main</code>): <code>Only the owner changes orch-wide settings.</code> (unchanged).</li>
+    <li>Tokenless, engine at nice 10 or more (<code>markOff: true</code>): the key's mark-off text.</li>
+    <li>Tokenless, the owner check finds an agent, or the lookup does not answer in time: the key's owner text.</li>
+    <li>The value rule of the key (unchanged texts, docs/config.html).</li>
+    <li>Saved, as today (<code>Saved: model = sonnet. From the next job on, in every project.</code>).</li>
+  </ol>
+  <table>
+    <tr><th>Key in the call</th><th>Owner text (step 3)</th><th>Mark-off text (step 2)</th></tr>
+    <tr><td>Any of the 18</td><td><code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code></td><td><code>Restart orch at normal priority to change orch-wide settings.</code></td></tr>
+    <tr><td>ownerTests</td><td><code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code></td><td><code>Restart orch at normal priority to turn the owner-test runner on or off.</code></td></tr>
+    <tr><td>buildCacheGB</td><td><code>Only the owner can set the build cache limit, on the page or from their own terminal.</code></td><td><code>Restart orch at normal priority to set the build cache limit.</code></td></tr>
+  </table>
+  <p>An agent shell sending a bad value (<code>maxDevs 0</code>) gets the owner text, never the value text: the owner check comes first. Mark off refuses the owner's terminal too (as for every owner-rule command today); the owner's page also gets the mark-off text then.</p>
+
+  <h2>S3 A mixed call</h2>
+  <ul>
+    <li>A call holding several keys is checked once. Refused = nothing stored, no key of it (ORCH_HOME/config.json byte for byte the same).</li>
+    <li>Text precedence when several keys are held: ownerTests first, then buildCacheGB, then the shared text.</li>
+    <li>jo exits 1; the API answers 400, the same status as the ownerTests refusal today.</li>
+  </ul>
+
+  <h2>S4 Senders by way in</h2>
+  <p>Every row for every one of the 20 keys, on the root URL and on /p/&lt;id&gt;; jo is <code>jo settings set &lt;key&gt; &lt;value&gt;</code>, the API is <code>POST /api/cmd settings.set</code>.</p>
+  <table>
+    <tr><th>Sender</th><th>Answer (for one of the 18)</th><th>Stored</th></tr>
+    <tr><td>The owner, home Settings</td><td>Saved</td><td>Yes</td></tr>
+    <tr><td>The owner, a terminal they opened (nice 0): jo and curl</td><td><code>Saved: model = sonnet. From the next job on, in every project.</code></td><td>Yes</td></tr>
+    <tr><td>Tokenless agent shell (nice 11): <code>env -u JO_TOKEN jo</code>, curl</td><td><code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code></td><td>No</td></tr>
+    <tr><td>Same after setsid, or with its parent gone</td><td>Same text</td><td>No</td></tr>
+    <tr><td>A process of an owner-test run (QAQC's or a developer's)</td><td>Refused as an agent (the live engine is walled off; checked on test ports)</td><td>No</td></tr>
+    <tr><td>Sender not placed in time (lookup hangs)</td><td>Owner text</td><td>No</td></tr>
+    <tr><td>Any token: 8 roles, R&amp;D, Main agent, Setup Agent</td><td><code>Only the owner changes orch-wide settings.</code></td><td>No</td></tr>
+    <tr><td>Main orch (<code>x-jo-actor: main</code>)</td><td><code>Only the owner changes orch-wide settings.</code></td><td>No</td></tr>
+    <tr><td>Tokenless, engine at nice 10 or more</td><td><code>Restart orch at normal priority to change orch-wide settings.</code></td><td>No</td></tr>
+  </table>
+  <p>Reading (<code>jo settings</code>, home /api/state) stays open to every agent as today.</p>
+
+  <h2>S5 engine.log</h2>
+  <p>One line per refused tokenless call, the existing owner-rule form: <code>settings.set &lt;keys&gt; refused: tokenless sender is agent</code> (also <code>is not known within 1 s</code>, <code>is unmarked (agent mark off)</code>), where &lt;keys&gt; is the held keys joined by commas in call order (<code>settings.set model, bell refused: tokenless sender is agent</code>). Token and main refusals write what they write today.</p>
+
+  <h2>S6 The page</h2>
+  <p>Home Settings (all seven sections: every field that saves an orch-wide key). The page reads a new top-level flag <code>settingsOwnerRule: true</code> in home /api/state (written by lib/home.mjs). Without it (the old engine before the restart) the page draws exactly as today.</p>
+  <table>
+    <tr><th>State</th><th>Every orch-wide field and its Save</th><th>Line under the section head</th></tr>
+    <tr><td><code>settingsOwnerRule</code> absent</td><td>As 1.9.1</td><td>As 1.9.1</td></tr>
+    <tr><td>Flag true, mark on</td><td>Enabled, saves</td><td>None</td></tr>
+    <tr><td>Flag true, <code>markOff: true</code></td><td>Disabled, value kept, Save disabled (looks disabled, P2)</td><td><code>Restart orch at normal priority to change orch-wide settings.</code> (the Owner-test runner and Build cache limit keep their own lines)</td></tr>
+    <tr><td>A refusal answer</td><td>Old value back in the field</td><td>The answer's text in that field's error line</td></tr>
+    <tr><td>Offline</td><td>As today: disabled, <code>Needs orch to be running</code></td><td>As today</td></tr>
+  </table>
+  <figure>
+    <div class="mocks">
+      <div class="desk">
+        <p><strong>Home &gt; Settings &gt; Agents</strong> (markOff: true)</p>
+        <p>Restart orch at normal priority to change orch-wide settings.</p>
+        <p>Model <code>opus</code> (disabled) &nbsp; Save (dimmed)</p>
+        <p>Team size <code>4</code> (disabled) &nbsp; Save (dimmed)</p>
+        <p>Build cache limit <code>10 GB</code> (disabled)</p>
+        <p>Restart orch at normal priority to set the build cache limit.</p>
+      </div>
+      <div class="phone">
+        <p><strong>Settings &gt; Commit author</strong></p>
+        <p><code>orch &lt;orch@noreply.invalid&gt;</code></p>
+        <p>Save</p>
+        <p>Only the owner can change orch-wide settings, on the page or from their own terminal.</p>
+      </div>
+    </div>
+    <figcaption>Left: home Settings at 1440 px with the mark off, every field disabled and dimmed. Right: 390 px, a refusal shown under the field, the old value back.</figcaption>
+  </figure>
+
+  <h2>S7 jo help</h2>
+  <p>The <code>bin/jo.mjs</code> header (the CLI reference <code>jo help</code> prints, today lines 155 to 158) says, in place of the 1.9.1 wording:</p>
+<pre>jo settings set &lt;key&gt; &lt;value&gt;   the owner only, on the page or from their own terminal (every key).
+  A token or the main orch: Only the owner changes orch-wide settings.
+  An agent's shell: Only the owner can change orch-wide settings, on the page or from their own terminal.
+  (ownerTests and buildCacheGB name their own texts.)
+  Mark off: Restart orch at normal priority to change orch-wide settings.</pre>
+  <p>Check: <code>jo help</code> prints the three texts word for word plus the ownerTests and buildCacheGB owner texts.</p>
+</main>
+</body>
+</html>

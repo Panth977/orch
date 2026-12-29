@@ -56,6 +56,8 @@ bug QAQC missed (the check that would have caught it) or a failure of yours was 
 - Grade by what the release document expects, not by taste. Something the document does not ask for is not a
   failure; at most a note for the product owner.
 - This rule wins over any line in your Persona Memory that grades otherwise.
+- In a patch, earlier (minor): its parent fails the same way, in code the patch did not change. A patch blocks only
+  on its fixes and what it changed; the rest of the release is graded in the next release.
 
 ## Owner-only tests
 

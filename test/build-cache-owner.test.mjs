@@ -114,9 +114,10 @@ test('setsBuildCache and ownerRule find buildCacheGB as the key or among other k
     assert.equal(setsBuildCache(a), true, JSON.stringify(a));
     assert.equal(ownerRule({ name: 'settings.set', args: a }), true, JSON.stringify(a));
   }
+  // Since 1.10.0 S1 every settings.set follows the owner rule (test/settings-owner.test.mjs); these hold no buildCacheGB.
   for (const a of [{ key: 'model', value: 'x' }, { key: 'buildCache', value: 'on' }, { key: 'buildCacheGBx', value: 1 }, {}, null, { key: 'model', value: ['buildCacheGB'] }]) {
     assert.equal(setsBuildCache(a), false, JSON.stringify(a));
-    assert.equal(ownerRule({ name: 'settings.set', args: a }), false, JSON.stringify(a));
+    assert.equal(ownerRule({ name: 'settings.set', args: a }), true, JSON.stringify(a));
   }
   assert.equal(ownerRule({ name: 'settings.set', args: { key: 'ownerTests', value: 'on' } }), true, 'ownerTests keeps its rule');
   assert.equal(ownerRule({ name: 'settings.show', args: { key: 'buildCacheGB' } }), false, 'only settings.set');
@@ -168,7 +169,9 @@ test('S1 a tokenless agent (nice 11), also after setsid: the owner-only text, jo
     }
     assert.ok(fs.readFileSync(s.config).equals(before), 'config.json byte for byte the same: neither buildCacheGB nor model');
     const log = fs.readFileSync(path.join(s.home, 'engine.log'), 'utf8');
-    assert.ok(log.split('\n').filter((l) => l.endsWith(' settings.set buildCacheGB refused: tokenless sender is agent')).length >= 16, log.slice(-2000));
+    // The held keys in call order (1.10.0 S5): buildCacheGB alone, or with model before or after it.
+    // A lookup that runs out under heavy load (60 s here) is a refusal too, with its own ending.
+    assert.ok(log.split('\n').filter((l) => / settings\.set (model, )?buildCacheGB(, model)? refused: tokenless sender is (agent|not known within 60 s)$/.test(l)).length >= 16, log.slice(-2000));
     // The owner: this process, a parent of the engine at nice 0. Retried while the lookup reads it as not the owner
     // (inside an owner-test run its ps can answer empty), never on another text.
     const asOwner = async (base, args) => { const end = Date.now() + 60_000; for (;;) { const r = await cmd(base, args); if (r.error !== ONLY || Date.now() > end) return r; await sleep(500); } };

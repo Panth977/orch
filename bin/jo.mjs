@@ -88,8 +88,10 @@
 //                              budget / command + output", expected, actual, shot: "path/to/screenshot.png" }]
 //                   (kind, where + proof required). kind: broken, data, security (real: they block, --verdict fail, sev
 //                   critical or major) or cosmetic, tidiness, docs, target, repeat (never block: sev minor, each becomes a
-//                   jo later item of the release; a repeat names what it repeats: "repeats": "F122" or "1.2.3/L2").
-//                   jo bug confirm takes kind too and opens a patch whatever the kind.
+//                   jo later item of the release; a repeat names what it repeats: "repeats": "F122" or "1.2.3/L2"),
+//                   earlier (a patch's QAQC only: the parent fails the same way, in code the patch did not change;
+//                   never block, sev minor, a jo later item). jo bug confirm takes kind too (not earlier) and opens
+//                   a patch whatever the kind.
 //                   jo owner-test run <script> [--with <file>]... [--timeout <min>]
 //                   jo owner-test run: QAQC in qaqc or a developer with its task in build. The owner's runner on (home
 //                   Settings > Owner-test runner): runs one .sh, .mjs or .js test script at normal priority, for QAQC on a clean git archive of the
@@ -146,16 +148,25 @@
 //                                            buildCacheGB, rndClones, tts (the read-aloud voice), tsvgPlayer,
 //                                            whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor,
 //                                            ownerTests (the owner and every agent; 20 keys)
-//   jo settings set <key> <value>            the owner only; a value outside the rule is refused and nothing changes
+//   jo settings set <key> <value>   the owner only, on the page or from their own terminal (every key).
+//     A token or the main orch: Only the owner changes orch-wide settings.
+//     An agent's shell: Only the owner can change orch-wide settings, on the page or from their own terminal.
+//     (ownerTests and buildCacheGB name their own texts.)
+//     Mark off: Restart orch at normal priority to change orch-wide settings.
+//                                            a value outside the rule is refused and nothing changes; a call holding
+//                                            several keys is refused whole (exit 1)
 //                                            (jo settings set maxDevs 3 | jo settings set tts '{"provider":"kokoro"}')
-//                                            ownerTests on|off: the owner only, from their own terminal or the page
-//                                            (like a drop), else "Only the owner can turn the owner-test runner on or
-//                                            off, on the page or from their own terminal."; another value: "ownerTests
-//                                            is on or off." (exit 1)
+//                                            ownerTests on|off; anyone but the owner, and mark off:
+//       Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.
+//       Restart orch at normal priority to turn the owner-test runner on or off.
+//                                            another value: "ownerTests is on or off." (exit 1)
 //                                            buildCacheGB: a whole number 1 to 500 (GB, default 10), else
 //                                            "buildCacheGB must be a whole number of GB from 1 to 500" (exit 1); an
-//                                            engine that has not loaded 1.9.x: exit 1, nothing sent, "Restart orch to
-//                                            set buildCacheGB."
+//                                            agent's shell, and mark off:
+//       Only the owner can set the build cache limit, on the page or from their own terminal.
+//       Restart orch at normal priority to set the build cache limit.
+//                                            an engine that has not loaded 1.9.x: exit 1, nothing sent, "Restart
+//                                            orch to set buildCacheGB."
 //   Any project command takes --project <id> (or JO_PROJECT), or runs inside the project's repository.
 //
 // The owner and the main orch:

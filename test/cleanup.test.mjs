@@ -207,9 +207,9 @@ test('N6: links go as links, a linked folder is no candidate, a mount keeps the 
   } finally {
     for (const f of fs.readdirSync(c.root)) if (f.startsWith('.orch-cleanup-A4')) fs.chmodSync(path.join(c.root, f, 'locked'), 0o755);
   }
-  // The next sweep finishes what was left aside, without a line.
+  // The next engine's sweep finishes what was left aside, with one K8 line (1.10.0 K2), and says K3 once in its life.
   const again = await sweep(c, [st(ags)], { mounts: [path.join(c.root, 'A3', 'mnt')] });
-  assert.deepEqual(again, [`cleanup: kept ${c.root}/A3: it holds another file system`]);
+  assert.deepEqual(again, [`cleanup: removed what a stopped sweep left of ${c.root}/A4, 2 KB freed`, `cleanup: kept ${c.root}/A3: it holds another file system`]);
   assert.deepEqual(fs.readdirSync(c.root).filter((f) => f.startsWith('.orch-cleanup-')), []);
 });
 
@@ -271,6 +271,85 @@ test('N10: K1 word for word, one line per folder, nothing when nothing goes', as
   const lines = await sweep(c, [s]);
   assert.deepEqual(lines, [`cleanup: removed ${c.root}/A541, 3.2 GB freed (agent A541 ended 28 Dec 18:04)`]);
   assert.deepEqual(await sweep(c, [s]), [], 'a sweep that removes nothing writes nothing');
+});
+
+// 1.10.0 K1 (F213): K3 came at every sweep (every 30 min). Now once per folder per engine life, also when the folder
+// stops being a mount and becomes one again; a new engine (a new createCleanup) says it once more.
+test('K1: K3 once per folder per engine start, 4 sweeps give 1 line, a restart 1 more', async () => {
+  const c = scratch();
+  folder(c.root, 'A3', { 'a.txt': 'x', 'mnt/b.txt': 'y' });
+  folder(c.root, 'orch-test-m', { 'a.txt': 'x', 'mnt/b.txt': 'y' }, 7 * 60 * MIN);
+  const mounts = [path.join(c.root, 'A3', 'mnt'), path.join(c.root, 'orch-test-m', 'mnt')];
+  const s = st([agent('A3', 'done')]);
+  const { cl, lines } = net0(c, [s], { mounts });
+  for (let i = 0; i < 4; i++) assert.equal(await cl.sweep(), true);
+  const k3 = [`cleanup: kept ${c.root}/A3: it holds another file system`, `cleanup: kept ${c.root}/orch-test-m: it holds another file system`];
+  assert.deepEqual(lines, k3);
+  // No longer a mount (nothing goes: it changed just now), then a mount again: no new line in the same life.
+  const saved = mounts.splice(0);
+  age(path.join(c.root, 'A3'), 0);
+  age(path.join(c.root, 'orch-test-m'), 0);
+  assert.equal(await cl.sweep(), true);
+  mounts.push(...saved);
+  assert.equal(await cl.sweep(), true);
+  assert.deepEqual(lines, k3);
+  assert.ok(has(path.join(c.root, 'A3', 'mnt', 'b.txt')) && has(path.join(c.root, 'orch-test-m', 'mnt', 'b.txt')));
+  // A restart: one more each.
+  const next = net0(c, [s], { mounts: saved });
+  for (let i = 0; i < 4; i++) assert.equal(await next.cl.sweep(), true);
+  assert.deepEqual(next.lines, k3);
+});
+
+// 1.10.0 K2 (F214): what a stopped sweep left aside went with no line. Now one K8 per leftover, named by the folder it
+// was, decimal size as K1; one removed only in part gets K2 for the aside path, once per engine life.
+test('K2: one K8 line per leftover, 0 left; a part removal is K2 for the aside path once', async () => {
+  const c = scratch();
+  folder(c.root, '.orch-cleanup-A541-0123456789ab', { 'a.bin': 1.1e9, 'b/c.txt': 'x'.repeat(4000) });
+  folder(c.root, '.orch-cleanup-orch-test-0J9Gwt-a1b2c3d4e5f6', { 'a.bin': 12e6 });
+  folder(c.root, '.orch-cleanup-A7-ffffffffffff', { 'a.txt': 'x'.repeat(5000), 'locked/b.txt': 'y'.repeat(2000) });
+  const locked = path.join(c.root, '.orch-cleanup-A7-ffffffffffff', 'locked');
+  fs.chmodSync(locked, 0o555);
+  const { cl, lines } = net0(c, [st()]);
+  try {
+    assert.equal(await cl.sweep(), true);
+    assert.deepEqual(lines.slice().sort(), [
+      `cleanup: could not remove all of ${c.root}/.orch-cleanup-A7-ffffffffffff: 2 items left (EACCES); 5 KB freed`,
+      `cleanup: removed what a stopped sweep left of ${c.root}/A541, 1.1 GB freed`,
+      `cleanup: removed what a stopped sweep left of ${c.root}/orch-test-0J9Gwt, 12 MB freed`,
+    ]);
+    assert.equal(await cl.sweep(), true);
+    assert.equal(lines.length, 3, 'the part left writes K2 once per engine life');
+  } finally { fs.chmodSync(locked, 0o755); }
+  assert.equal(await cl.sweep(), true);
+  assert.equal(lines[3], `cleanup: removed what a stopped sweep left of ${c.root}/A7, 2 KB freed`);
+  assert.equal(lines.length, 4);
+  assert.deepEqual(fs.readdirSync(c.root).filter((f) => f.startsWith('.orch-cleanup-')), []);
+  // In one engine life: an agent folder removed only in part says K2 once; the next sweep is quiet; once it can go, K8.
+  const d = scratch();
+  folder(d.root, 'A8', { 'a.txt': 'x'.repeat(5000), 'locked/b.txt': 'y'.repeat(2000) });
+  fs.chmodSync(path.join(d.root, 'A8', 'locked'), 0o555);
+  age(path.join(d.root, 'A8'), 60 * MIN);
+  const one = net0(d, [st([agent('A8', 'done')])]);
+  const lock = () => path.join(d.root, fs.readdirSync(d.root).find((f) => f.startsWith('.orch-cleanup-A8-')), 'locked');
+  try {
+    assert.equal(await one.cl.sweep(), true);
+    assert.equal(await one.cl.sweep(), true);
+    assert.deepEqual(one.lines, [`cleanup: could not remove all of ${d.root}/A8: 2 items left (EACCES); 5 KB freed`]);
+  } finally { fs.chmodSync(lock(), 0o755); }
+  assert.equal(await one.cl.sweep(), true);
+  assert.deepEqual(one.lines.slice(1), [`cleanup: removed what a stopped sweep left of ${d.root}/A8, 2 KB freed`]);
+});
+
+// 1.10.0 E4 (sweep side): a project id in unreadable() (T1 adds a project that cannot be saved or read) gives K5 in its
+// 1.9.0 text and removes no agent folder, of that project or any other.
+test('E4: unreadable() names a project: K5, 0 agent folders removed', async () => {
+  const c = scratch();
+  for (const id of ['A1', 'A2', 'A3']) folder(c.root, id, undefined, 2 * 60 * MIN);
+  const lines = await sweep(c, [st([agent('A1', 'done', 2 * 60 * MIN)]), st([agent('A2', 'failed', 2 * 60 * MIN), agent('A3', 'stopped', 2 * 60 * MIN)])], { unreadable: () => ['projb'] });
+  assert.deepEqual(lines, ['cleanup: agent folders skipped this sweep: project projb could not be read']);
+  for (const id of ['A1', 'A2', 'A3']) assert.ok(has(path.join(c.root, id)), id);
+  // Readable again: they go.
+  assert.equal((await sweep(c, [st([agent('A1', 'done', 2 * 60 * MIN)]), st([agent('A2', 'failed', 2 * 60 * MIN), agent('A3', 'stopped', 2 * 60 * MIN)])])).length, 3);
 });
 
 test('N12: cannot tell = keep', async () => {
@@ -404,11 +483,11 @@ test('N9: sweeps one at a time; a stop ends one under way', async () => {
   assert.equal(await first, false);
   assert.ok(Date.now() - t < 5000);
   assert.deepEqual(lines, []);
-  // The next engine's sweep finishes what was renamed aside, without a line.
+  // The next engine's sweep finishes what was renamed aside, with one K8 line naming the folder it was (1.10.0 K2).
   const next = net0(c, [s]);
   await next.cl.sweep();
   assert.deepEqual(fs.readdirSync(c.root).filter((f) => f.startsWith('.orch-cleanup-')), []);
-  assert.deepEqual(next.lines, []);
+  assert.deepEqual(next.lines, [`cleanup: removed what a stopped sweep left of ${c.root}/A1, 0 KB freed`]);
 });
 
 // ── the engine ─────────────────────────────────────────────────────────────
@@ -536,6 +615,42 @@ test('N12 K5 through the engine: a project.json that does not parse skips agent 
     const lines = logOf(home).filter((l) => / cleanup: /.test(l)).map((l) => l.replace(/^\S+ /, ''));
     assert.deepEqual(lines, ['cleanup: agent folders skipped this sweep: project beta could not be read', `cleanup: removed ${c.root}/orch-test-old, 3 KB freed (test folder unchanged for 6 h)`]);
     assert.ok(has(path.join(c.root, 'A541')));
+  } finally { await stopEngine(eng); }
+});
+
+// 1.10.0 K2 through the engine: SIGKILL a scratch engine while its sweep holds a folder renamed aside (the tests-only
+// JO_CLEANUP_PAUSE_MS hold of 1.9.0), start it again: one K8 line naming /…/A541, nothing left aside.
+test('K2 through the engine: a sweep stopped mid-removal, the next engine writes one K8 line, 0 left', { timeout: 180_000 }, async () => {
+  const c = scratch();
+  const home = path.join(c.dir, 'orch');
+  fs.mkdirSync(home);
+  const { createProject } = await import('../lib/projects.mjs');
+  const repo = path.join(c.dir, 'repo');
+  fs.mkdirSync(repo);
+  const p = createProject(home, { name: 'Alpha', repo });
+  const sf = path.join(home, 'projects', p.id, 'state', 'state.json');
+  const s = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  Object.assign(s, { setup: { done: true }, engine: { ...(s.engine ?? {}), paused: true }, agents: [agent('A541', 'done', 2 * 60 * MIN, { role: 'developer', job: 'build', token: 'z'.repeat(32) })] });
+  fs.writeFileSync(sf, JSON.stringify(s));
+  folder(c.root, 'A541', { 'a.bin': 1.1e9 }, 2 * 60 * MIN);
+  const asides = () => fs.readdirSync(c.root).filter((f) => f.startsWith('.orch-cleanup-'));
+  const cleanupLines = () => logOf(home).filter((l) => / cleanup: /.test(l)).map((l) => l.replace(/^\S+ /, ''));
+  let { eng } = await engine(home, { JO_CLEANUP_ROOT: c.root, JO_CLEANUP_FIRST_MS: '500', JO_CLEANUP_PAUSE_MS: '60000' });
+  try {
+    const end = Date.now() + 60_000;
+    while (Date.now() < end && !asides().length) await sleep(50);
+    assert.equal(asides().length, 1, 'renamed aside, held');
+    eng.kill('SIGKILL');
+    await new Promise((r) => (eng.exitCode != null || eng.signalCode ? r() : eng.on('exit', r)));
+    assert.deepEqual(cleanupLines(), [], 'the stopped sweep wrote no line');
+    assert.equal(asides().length, 1);
+    ({ eng } = await engine(home, { JO_CLEANUP_ROOT: c.root, JO_CLEANUP_FIRST_MS: '500', JO_CLEANUP_EVERY_MS: '1000' }));
+    const end2 = Date.now() + 60_000;
+    while (Date.now() < end2 && asides().length) await sleep(100);
+    await sleep(2500); // two more sweeps: nothing more to say
+    assert.deepEqual(asides(), []);
+    assert.equal(has(path.join(c.root, 'A541')), false);
+    assert.deepEqual(cleanupLines(), [`cleanup: removed what a stopped sweep left of ${c.root}/A541, 1.1 GB freed`]);
   } finally { await stopEngine(eng); }
 });
 

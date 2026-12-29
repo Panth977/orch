@@ -1376,3 +1376,16 @@ body.side-open .hb i:nth-child(3) { transform: translateY(-5.1px) rotate(-45deg)
   .stopban .btn { min-height: 44px; min-width: 44px; }
   a.qset { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* P2 (1.10.0): a disabled button on home Settings (.oset) and project Settings (.pform), choice cards included, reads
+   as disabled as the field beside it: the disabled input's opacity (.55, above) and not-allowed. A QAQC mode card
+   that says why it is locked (.qlock, "needs a test command") keeps the 1.7.0 colour fade, so that line stays readable. */
+.oset button:disabled, .oset button[aria-disabled="true"],
+.pform button:disabled:not(:has(.qlock)), .pform button[aria-disabled="true"]:not(:has(.qlock)) { opacity: .55; cursor: not-allowed; }
+.pform button[aria-disabled="true"]:has(.qlock) { cursor: not-allowed; }
+/* P1 (1.10.0): under 820 px every field on home and project Settings is 16 px, so iOS does not zoom on focus. body
+   adds the one element that beats web/settings.js's own .oset .ofl rules (14 px boxes, 12 px paths). */
+@media (max-width: 819.98px) {
+  body .page.oset .ofl :is(input, select, textarea), body .page.oset :is(input, select, textarea),
+  body .page.pform .fl :is(input, select, textarea), body .page.pform :is(input, select, textarea) { font-size: 16px; }
+}

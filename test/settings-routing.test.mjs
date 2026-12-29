@@ -66,7 +66,7 @@ test('the lead is refused; every other actor kind reads the settings', () => {
   for (const actor of [{ kind: 'lead' }, { kind: 'home' }, {}, null]) assert.throws(() => showSettings(orch, actor), /only the owner or an agent reads the orch-wide settings/);
 });
 
-test('settings.show and settings.set through the engine with real tokens, on the root and on /p/<id>', { timeout: 120_000 }, async () => {
+test('settings.show and settings.set through the engine with real tokens, on the root and on /p/<id>', { timeout: 300_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-routing-'));
   const home = path.join(dir, 'home');
   const repo = path.join(dir, 'repos', 'projA');

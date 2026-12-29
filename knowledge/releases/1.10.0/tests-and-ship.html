@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests and ship - 1.10.0 Owner rule for every setting</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="every-setting.html">Every setting</a><a href="fixes.html">Fixes</a><a href="tests-and-ship.html" class="on">Tests and ship</a></nav>
+<main class="doc">
+  <h1>Tests and ship</h1>
+  <p class="sub">T1, V1, DOC, PRIV, W1, O1, the interfaces and the files owned.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Tests and ship" src="assets/tests-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How the settings tests change, the gate, the docs, privacy, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>What must be true</th><th>Check</th></tr>
+    <tr><td>T1</td><td>A test for every row; settings tests work inside agent sessions; the gate passes.</td><td>Whole npm test at nice 0 on a clean git archive of the build, as an owner test, 3 of 3, 0 fail.</td></tr>
+    <tr><td>V1</td><td>Version 1.10.0.</td><td>package.json and test/answer-rules.test.mjs.</td></tr>
+    <tr><td>DOC</td><td>Every place that states the settings rule says the new one.</td><td>Table below, word for word.</td></tr>
+    <tr><td>PRIV</td><td>No real name in any changed file, old lines included.</td><td>Whole-tree sweep.</td></tr>
+    <tr><td>W1</td><td>The old engine until the restart.</td><td>Graded on scratch engines only.</td></tr>
+    <tr><td>O1</td><td>The restart note.</td><td>Text word for word.</td></tr>
+  </table>
+
+  <h2>T1 Tests</h2>
+  <ul>
+    <li><strong>New</strong>: <code>test/settings-owner.test.mjs</code>: every row of the S4 table for a sample of the 18 (model, maxDevs, commitAuthor, bell, tts) and a loop over all 18 for the tokenless agent case, through the engine with real tokens over HTTP, root and /p/&lt;id&gt;; S2 order (bad value from an agent shell), S3 mixed calls and precedence, S5 log lines, mark off, lookup hang. The tokenless agent case uses a marked child at nice 11 the way test/agent-origin.test.mjs does. <code>test/project-gone.test.mjs</code>: E1 to E4. K1 and K2 cases in <code>test/cleanup.test.mjs</code>. P1, P2 and S6 in <code>test/home-settings.test.mjs</code>.</li>
+    <li><strong>Reworked for agent sessions</strong>: every test file that sets an orch-wide key tokenless (today test/settings.test.mjs, test/settings-routing.test.mjs, test/home-settings.test.mjs, test/commit-author.test.mjs, test/cleanup.test.mjs, test/build-cache-owner.test.mjs, test/owner-test-confine.test.mjs, test/page-owner-test.test.mjs, test/projects.test.mjs; the task manager re-greps test/ for <code>settings.set</code> and <code>settings set</code> and owns every hit). A test whose subject is not who may set a key seeds the value in its scratch ORCH_HOME/config.json before its engine starts, so it runs everywhere. Only who-may cases call settings.set tokenless; inside an agent session (nice 11, mark off) they skip with their reason, like the other owner-check cases.</li>
+    <li><strong>Inside an agent session</strong> the whole suite has 0 fail (skips allowed, each with its reason).</li>
+    <li><strong>The gate</strong>: the whole npm test at normal priority on a clean git archive of the build commit, run as an owner test, 3 of 3, 0 fail. A failure blamed on load is re-run under the same conditions before it is called flaky; a file that fails alone 3 of 3 is real.</li>
+    <li>Mutation check: with 1.9.1's lib/home.mjs and lib/server.mjs in a build copy, test/settings-owner.test.mjs fails.</li>
+  </ul>
+
+  <h2>V1 Version</h2>
+  <p>package.json <code>"version": "1.10.0"</code> and test/answer-rules.test.mjs, which asserts it, in the same task. A clean checkout of the build commit passes npm test.</p>
+
+  <h2>DOC Docs</h2>
+  <p>Every line that says who may change orch-wide settings; one task owns them all. Any engine.log line, payload field, env var or state file the build adds beyond the interface table is documented by the task that adds it, in these files.</p>
+  <table>
+    <tr><th>File</th><th>What changes</th></tr>
+    <tr><td>docs/config.html</td><td>The orch-wide rules paragraph (today line 58) and every key row: the owner rule, the shared texts, the order, the precedence; ownerTests and buildCacheGB rows as today.</td></tr>
+    <tr><td>docs/api.html</td><td><code>settings.set</code> row (today line 161) and the owner-rule paragraph (lines 66 to 71): every key, the texts, 400; the <code>settingsOwnerRule</code> flag in home /api/state; the E2 500 answer.</td></tr>
+    <tr><td>docs/cli.html</td><td><code>jo settings set</code> row (today line 75); D1 (line 377).</td></tr>
+    <tr><td>bin/jo.mjs header</td><td>S7.</td></tr>
+    <tr><td>docs/concepts.html #cleanup</td><td>D2, D3.</td></tr>
+    <tr><td>docs/architecture.html</td><td>The tick: E1 to E3 and their two log lines; the test table rows for test/settings-owner.test.mjs and test/project-gone.test.mjs.</td></tr>
+    <tr><td>docs/projects.html</td><td>Home Settings: the mark-off line of S6.</td></tr>
+  </table>
+
+  <h2>Interfaces</h2>
+  <table>
+    <tr><th>What</th><th>Written by</th><th>Read by</th></tr>
+    <tr><td><code>settingsOwnerRule: true</code>, top level of home /api/state</td><td>lib/home.mjs</td><td>web/settings.js (absent = draw as 1.9.1)</td></tr>
+    <tr><td>Texts: the two shared texts (S2)</td><td>exported by the file that holds the ownerTests and buildCacheGB texts today</td><td>lib/home.mjs, lib/server.mjs, web/settings.js (copy), tests, docs</td></tr>
+    <tr><td>engine.log <code>settings.set &lt;keys&gt; refused: tokenless sender is ...</code></td><td>the owner rule</td><td>owner, QAQC</td></tr>
+    <tr><td>engine.log <code>project &lt;id&gt;: cannot save its state (&lt;code&gt;); skipped until it can</code> and <code>project &lt;id&gt;: saving again</code></td><td>lib/engine.mjs or lib/store.mjs</td><td>owner, QAQC</td></tr>
+    <tr><td>API 500 <code>Could not save project &lt;id&gt;: &lt;code&gt;.</code></td><td>the command path</td><td>jo, the page (shows it as a toast as for any error)</td></tr>
+    <tr><td>engine.log K8</td><td>lib/cleanup.mjs</td><td>owner, QAQC</td></tr>
+  </table>
+
+  <h2>PRIV Privacy</h2>
+  <ul>
+    <li>Every line of every changed or new file, old lines included, holds no real project id or name, login, real name, host, address, email or home path. Each task builds its names list from <code>jo project list</code> and the machine into <code>/tmp/&lt;agent id&gt;/names.txt</code> (never the repository) and greps its files; QAQC repeats it over the git archive of the build, decoded video packs and pictures of this release included.</li>
+    <li>Placeholders: Alpha, Beta, projA, projB, "another project", the owner "Owner".</li>
+    <li>Standing not-a-hit list, for developers and QAQC alike, word for word: the TSVG player's library address, About/libBase link and font name in every packed video page.</li>
+  </ul>
+
+  <h2>W1 Before the restart</h2>
+  <ul>
+    <li>The live engine runs 1.9.1 lib/ until the owner restarts: tokenless agent shells can still set the 18 keys there. QAQC grades S1 to S6, E1 to E4, K1, K2 on scratch engines of the build only.</li>
+    <li>web/ and bin/jo.mjs are read live: with the old engine (no <code>settingsOwnerRule</code>) the page draws as 1.9.1, and jo sends as today (the engine decides).</li>
+  </ul>
+
+  <h2>O1 The restart</h2>
+  <p>One release operation, <code>"restart": true</code>. Its text to the owner, word for word, once, in the main room and the 1.10.0 thread:</p>
+<pre>Restart orch to load 1.10.0: from then on only you change orch-wide settings (home Settings, or jo settings set from your own terminal); an agent's shell is refused. A project whose folder is gone no longer stops orch. Nothing migrates: look over home Settings once after the restart. Reload every open orch tab.</pre>
+
+  <h2>Files owned</h2>
+  <table>
+    <tr><th>Path</th><th>Rows</th></tr>
+    <tr><td>lib/home.mjs, lib/server.mjs</td><td>S1 to S6</td></tr>
+    <tr><td>web/settings.js, web/app.css</td><td>S6, P1, P2</td></tr>
+    <tr><td>bin/jo.mjs</td><td>S7</td></tr>
+    <tr><td>lib/engine.mjs, lib/store.mjs</td><td>E1 to E3</td></tr>
+    <tr><td>lib/cleanup.mjs</td><td>E4, K1, K2</td></tr>
+    <tr><td>test/settings-owner.test.mjs (new), test/project-gone.test.mjs (new), test/quick-release.test.mjs, and every test file named in T1</td><td>T1, Q1</td></tr>
+    <tr><td>package.json, test/answer-rules.test.mjs</td><td>V1</td></tr>
+    <tr><td>docs/config.html, docs/api.html, docs/cli.html, docs/concepts.html, docs/architecture.html, docs/projects.html</td><td>DOC, D1 to D3</td></tr>
+  </table>
+  <p>A test file that pins a text this release changes (grep test/ for the 1.9.1 wording of the settings rule and for the web/settings.js lines changed) goes to the task that changes the text.</p>
+</main>
+</body>
+</html>

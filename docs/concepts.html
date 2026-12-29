@@ -60,7 +60,7 @@ Knowledge index (<code>lib/prompts.mjs</code>). Agents talk to the engine only t
 <tr><td>Product owner</td><td>agent</td><td>Decides what the product is, from the owner's words and the Product Knowledge only; never reads the code. Writes the roadmap, each release document and the Product Knowledge after each release.</td></tr>
 <tr><td>Task manager</td><td>agent</td><td>Splits a release document into the biggest parallel tasks, plans the QAQC aspects of the release's mode (Normal: behaviour; Full: behaviour and security) and the release operations. Never decides product: a gap is a remark to the product owner.</td></tr>
 <tr><td>Developers</td><td>agents, up to <code>maxDevs</code> (4)</td><td>One unblocked task each. Post decisions, reject a task that cannot be built, run the release operations in the deploy stage, and turn real QAQC failures into lessons.</td></tr>
-<tr><td>QAQC</td><td>One QAQC agent per aspect of the release's mode: Normal behaviour, Full behaviour and security, Quick none (1.7.0)</td><td>Each checks one aspect and writes a QAQC document. Every finding needs a kind, <i>where</i> and <i>proof</i>; the 8 kinds are broken, data, security, cosmetic, tidiness, docs, target and repeat, and only a real failure blocks (broken, data, security). The others go to jo later. Also reproduces the owner's bugs.</td></tr>
+<tr><td>QAQC</td><td>One QAQC agent per aspect of the release's mode: Normal behaviour, Full behaviour and security, Quick none (1.7.0)</td><td>Each checks one aspect and writes a QAQC document. Every finding needs a kind, <i>where</i> and <i>proof</i>; the 9 kinds are broken, data, security, cosmetic, tidiness, docs, target, repeat and earlier (a patch only: its parent fails the same way), and only a real failure blocks (broken, data, security). A patch blocks only on its fixes and what it changed. The others go to jo later. Also reproduces the owner's bugs.</td></tr>
 <tr><td>Main orch</td><td>agent, woken by the doctor</td><td>Repairs the engine or a stuck job of one project (<code>roles/main.md</code>).</td></tr>
 <tr><td>R&amp;D</td><td>agent sessions, per project</td><td>The owner's own research agent, beside the team (<code>roles/rnd.md</code>).</td></tr>
 <tr><td>Main agent</td><td>agent sessions, at home</td><td>The owner's agent outside every project: sets up projects, answers across them (<code>roles/home.md</code>).</td></tr>
@@ -239,11 +239,12 @@ sweep within 5 s.</li>
 file system is kept whole; what belongs to another user or cannot be removed stays.</li>
 <li>Right before a removal the agents and open items of every scope are read again, and the folder is renamed aside
 in one step: an agent with the same id that starts then gets a fresh, empty folder and loses nothing. A removal cut
-short by a stop is finished at the next sweep.</li>
+short by a stop is finished at the next sweep, with one K8 line naming the folder it was (1.10.0).</li>
 <li>Cannot tell = keep: a project the engine cannot read skips every agent folder in that sweep; a folder whose walk
 meets an error is kept, with no line.</li>
 <li>The net writes only <code>engine.log</code>: no Lead room message, no status line, no bell, no unread. One line per
-folder removed, one per trim; a sweep that removes nothing writes nothing. Home <code>/api/state</code> carries
+folder removed, one per trim: every removal writes exactly one line (K1, K2, K4 or K8); a sweep that removes nothing
+writes nothing. K3 is written once per folder per engine start. Home <code>/api/state</code> carries
 <code>buildCache</code> (<code>null</code> before the first sweep, else <code>{ bytes, at }</code>) for home Settings.</li>
 <li>Tests: <code>JO_CLEANUP_ROOT</code> replaces both temp roots and holds the cache (<code>&lt;root&gt;/cache</code>);
 <code>test/test-env.mjs</code> sets it for every test file. An engine whose <code>ORCH_HOME</code> is in a temp root
@@ -253,11 +254,12 @@ without it sweeps nothing (<a href="config.html#env">the variables</a>).</li>
 <tr><th>Id</th><th>When</th><th>engine.log line</th></tr>
 <tr><td>K1</td><td>An agent folder removed</td><td><code>cleanup: removed /tmp/A541, 3.2 GB freed (agent A541 ended 28 Dec 18:04)</code></td></tr>
 <tr><td>K2</td><td>Removed only in part</td><td><code>cleanup: could not remove all of /tmp/A541: 2 items left (EACCES); 3.1 GB freed</code> (one left: <code>1 item left</code>)</td></tr>
-<tr><td>K3</td><td>Holds another file system</td><td><code>cleanup: kept /tmp/A541: it holds another file system</code></td></tr>
+<tr><td>K3</td><td>Holds another file system</td><td><code>cleanup: kept /tmp/A541: it holds another file system</code> (K3 is written once per folder per engine start, also when the folder stops holding one and holds one again)</td></tr>
 <tr><td>K4</td><td>A test folder removed</td><td><code>cleanup: removed /tmp/orch-test-0J9Gwt, 12 MB freed (test folder unchanged for 6 h)</code></td></tr>
 <tr><td>K5</td><td>Agent folders skipped</td><td><code>cleanup: agent folders skipped this sweep: project &lt;id&gt; could not be read</code></td></tr>
 <tr><td>K6</td><td>Cache trimmed</td><td><code>cleanup: build cache over 10 GB (40.1 GB): removed 18234 files, 31.1 GB freed, now 9.0 GB</code> (one: <code>removed 1 file</code>)</td></tr>
 <tr><td>K7</td><td>Test home</td><td><code>cleanup: off (test home): set JO_CLEANUP_ROOT to sweep a test folder</code></td></tr>
+<tr><td>K8</td><td>What a stopped sweep left, removed</td><td><code>cleanup: removed what a stopped sweep left of /tmp/A541, 1.1 GB freed</code> (the folder it was, from the aside name <code>.orch-cleanup-A541-&lt;random&gt;</code>; sizes as K1; removed only in part: K2 for the aside path, once per engine start)</td></tr>
 </table></div>
 <p>The path is the folder as matched (the system temp folder's own form for that root); the time is 24-hour with day
 and short month; sizes have one decimal from 1 GB, whole MB from 1 MB, else whole KB (1 GB = 10<sup>9</sup> bytes);

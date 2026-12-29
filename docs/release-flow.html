@@ -189,8 +189,10 @@ the status file (<a href="concepts.html#status">jo status</a>).</p>
   (<code>jo qaqc verdict --verdict pass|fail --summary ... --doc ... --failures-file f.json</code>). Each finding has a
   kind, <i>where</i> (file:line, or screen &gt; element) and <i>proof</i> (the number against the budget, the command
   and its output, a screenshot); one without is refused. Only broken, data and security block: the other kinds
-  (cosmetic, tidiness, docs, target, repeat) never block and the engine files each as a <code>jo later</code> item of
-  the release. When it is unclear whether a finding is real, it is real. A fail needs at least one real failure; a
+  (cosmetic, tidiness, docs, target, repeat, earlier) never block and the engine files each as a <code>jo later</code> item of
+  the release. A patch blocks only on what it is for: its fixes and what it changed; a problem its parent has the same
+  way, in code the patch did not change, is <code>earlier</code> and waits for the next release
+  (<a href="cli.html#patch-scope">a patch's scope</a>). When it is unclear whether a finding is real, it is real. A fail needs at least one real failure; a
   pass has none (<a href="cli.html#qaqc">the kinds and refusals</a>).
   <p>Owner-only checks (1.6.0): a check that needs normal priority (tokenless owner cases, the agent-mark tests, the
   whole-suite gate) QAQC runs itself with the owner-test runner when the owner has turned it on
