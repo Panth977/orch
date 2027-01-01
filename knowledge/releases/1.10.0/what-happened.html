@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.10.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="every-setting.html">Every setting</a><a href="fixes.html">Fixes</a><a href="tests-and-ship.html">Tests and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.10.0</h1>
+  <p class="sub">1.10.0 "Owner rule for every setting" · patched: security passed, behaviour failed on 1 real finding · 62.9 h wall time (about 8 h active work), $68.53 · patch 1.10.1 opened</p>
+
+  <iframe class="video" title="Video: what happened in 1.10.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The release in about six minutes: every orch-wide setting proven owner-only, heavy machine load stopping 37 of 51 owner tests, and one refresh race that opened patch 1.10.1.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>4 planned, 0 added while building, 4 of 4 done on the first attempt, 0 reworked, no dependencies</td></tr>
+    <tr><td>Time</td><td>62.9 h opened to verdict: planning 10.2 h (8 h stuck video bake + wake login hiccup), tasking 0.1 h, build 3.5 h, QAQC 49.2 h (security 0.4 h; behaviour ~47 h paused on the weekly usage limit, then 25 min after provider switch)</td></tr>
+    <tr><td>Cost</td><td>$68.53 across 17 runs: developers $29.90 (4), QAQC $20.54 (2), product owner $9.16 (plan $5.29, 3 remarks $3.87), task manager $8.93 (tasking $2.56, 5 remarks $6.37)</td></tr>
+    <tr><td>QAQC (Full)</td><td>Security pass (0 real, 0 to later: 975 of 975 owner-rule cases). Behaviour fail (1 real: F218 broken; 2 to later: F219 tidiness L4, F220 target L5)</td></tr>
+    <tr><td>Thread</td><td>99 items: 5 developer decisions (all accepted), 0 rejected, 13 lessons, 5 later items (L1 to L5)</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 2 talks (K39 disk full notice; K40 QAQC gate closed once OT97 passed, no terminal run needed)</td></tr>
+    <tr><td>Owner tests</td><td>OT66 to OT116 (51 total): 23 by developers (1 passed, 2 failed, 20 stopped by orch restarts); 28 by QAQC (5 passed, 6 failed on load flakes, 17 stopped)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.10.0 closed all nine 1.9.x later items: the owner rule across all 20 orch-wide settings keys (not only ownerTests and buildCacheGB), the jo help header naming the rule and its texts, keeping the engine up when a project folder is gone or unwritable, K3 once per mount folder per engine start, new cleanup line K8 for leftovers after a stopped sweep, 16 px Settings fields under 820 px, a dimmed disabled Save button, the quick-release Q1 to Q9 sender-lookup flake, and three docs lines. It also carried the main orch's QAQC kind "earlier" cleanly as a known case. Security passed with 0 real failures. Behaviour failed on one real bug, so patch 1.10.1 fixes it:</p>
+  <table>
+    <tr><th>Finding</th><th>What</th><th>Why it is real</th></tr>
+    <tr><td>F218 broken</td><td>registry.refresh drops a gone project when a home command runs before the next tick (lib/engine.mjs:213)</td><td>store.failing is set only after a tick or project command fails to save; a home command calling registry.refresh beforehand deletes the project from projects and scopes (5 of 5), /p/&lt;id&gt;/api/state returns HTML, and moving the folder back never reloads it</td></tr>
+  </table>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Tasking finished in 5 minutes: 4 parallel tasks by file owner with no dependencies, 0 tasks added mid-build, 0 reworked.</li>
+    <li>Security passed in 22 minutes on build a73f18f33: 975 of 975 owner-rule cases across all 20 keys and tts.set (OT96), while the 1.9.1 control leaked 126 agent sets; 14 of 14 run-process checks.</li>
+    <li>Privacy finished with 0 new hits across 1375 files, 16 video packs, 295 new voice clips and 10 pictures, after a developer caught and swapped 3 real project names inside the main-orch known-case hunks before commit (M1350).</li>
+    <li>24 of 27 behaviour checks passed: E1 held 10 minutes with pid unchanged where 1.9.1 crashed in 1 second, K1 mount K3 once per start, K2 leftover K8, P1 all 20 Settings fields at least 16 px under 820 px, P2 all 192 disabled buttons dimmed, W1 old engine byte-for-byte intact, and Q1 to Q9 passed 25 of 25 runs at normal priority.</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Untested refresh race on a gone folder</td><td>1 (F218)</td><td>Patch 1.10.1</td><td>registry.refresh checked store.failing before a tick had failed to save; build tests only checked after a tick</td></tr>
+    <tr><td>Doctor restarts under high load killed owner tests</td><td>37 of 51 runs stopped (20/23 dev, 17/28 QAQC)</td><td>Most of the 3.5 h build retrying, plus extra QAQC runs</td><td>At load 135 to 497, jo doctor --fix restarted the live engine on page timeout every few minutes, stopping every running owner test (exit 125)</td></tr>
+    <tr><td>Wall-clock waits dominated the release clock</td><td>2 long stalls (~55 of 62.9 h)</td><td>47 h in QAQC + 8 h in planning (no extra dollar cost)</td><td>Behaviour QAQC paused on the weekly usage limit after OT114 until the provider switch cleared it; planning had an 8 h stuck fixes.tsvg bake plus a wake-up login hiccup</td></tr>
+    <tr><td>Outside build turbulence</td><td>Live working-tree restart, home/pid ENOSPC, 5/7 whole-suite load flakes</td><td>Extra triage and 4 later items (L1, L2, L4, L5)</td><td>Launchd restarted onto the uncommitted tree mid-build; home store and engine.pid still throw on ENOSPC outside E1; unchanged owner-check tests flaked under load 68 to 201 (F219)</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>F218 refresh race</td><td>QAQC: probe a home command calling registry.refresh (project.order, project.update) before the next tick (JO_TICK_MS=6000) after moving a folder away. Product owner and task manager: name awaited-command and config.json exceptions in undo-on-failed-save rows</td></tr>
+    <tr><td>Doctor restarts killing owner tests</td><td>Product owner, task manager and developer: put the high-load fallback up front (no burners at load 50+, batches of 5, developer proof on a /tmp scratch copy at SESSION_NICE 6 while QAQC grades nice 0 on the build; never ask the owner to pause the doctor)</td></tr>
+    <tr><td>Known-case hunks and short-form log quotes</td><td>Product owner and task manager: grep code and docs for exact "text unchanged" lines before planning, and scan known-case hunks for real names (PRIV wins over "unchanged")</td></tr>
+    <tr><td>Wake-up login error</td><td>Main orch: run claude auth status and one claude -p check on wake before telling the owner to sign in</td></tr>
+    <tr><td>Page regressions and QAQC speed</td><td>Developer: pin sha256 of the old page for flag-gated changes and re-rsync web/ after CSS/JS edits. QAQC: pack all 975 owner-rule cases into one 4-minute owner-test probe with a parent control</td></tr>
+    <tr><td>Still not fixed</td><td>F218 (patch 1.10.1); doctor restarts stopping owner tests under load (L3); ENOSPC crashes on home store and engine.pid (L1, L2); load flakes in unchanged owner-check tests (L4, F219) and K2 10 s target under load (L5, F220); restart due O1</td></tr>
+  </table>
+
+  <h2>How the documents changed</h2>
+  <ul>
+    <li>Release document: updated once at tasking (M1342) to quote the exact 1.9.0 K3 and K5 code texts and record the main-orch "earlier" finding kind as a known case in Decided. Unchanged during build: all 5 developer decisions matched their rows.</li>
+    <li>Product Knowledge: unchanged at 1.9.1; it updates once 1.10.1 achieves the 1.10.x chain.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <p>Patch 1.10.1 (in planning) fixes F218 so registry.refresh keeps a gone project instead of dropping it before the next tick. Once 1.10.1 passes QAQC, the owner restarts orch once (O1) to load 1.10.x, and the open later items (L1 to L5) lead the next release.</p>
+</main>
+</body>
+</html>

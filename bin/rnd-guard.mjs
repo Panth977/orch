@@ -8,8 +8,8 @@ let input = '';
 for await (const c of process.stdin) input += c;
 let j = {};
 try { j = JSON.parse(input); } catch {}
-const i = j.tool_input ?? {};
-const f = i.file_path ?? i.notebook_path;
+const i = j.tool_input ?? j.toolCall?.args ?? {};
+const f = i.file_path ?? i.notebook_path ?? i.Path ?? i.TargetFile ?? i.AbsolutePath;
 if (!f) process.exit(0);
 const real = (p) => { let x = path.resolve(p); const tail = []; while (!fs.existsSync(x) && path.dirname(x) !== x) { tail.unshift(path.basename(x)); x = path.dirname(x); } return path.join(fs.realpathSync(x), ...tail); };
 const target = real(f);
@@ -18,7 +18,12 @@ const repo = process.env.RND_REPO;
 if (process.env.RND_MEMORY && target === real(process.env.RND_MEMORY)) process.exit(0);
 if (process.env.RND_CLONE && inside(process.env.RND_CLONE)) process.exit(0);
 if (repo && inside(repo)) {
-  process.stderr.write(`R&D edits only in its own clone: ${process.env.RND_CLONE} (git clone ${repo} there first). ${f} is the release team's repository; read it, do not change it.`);
+  const reason = `R&D edits only in its own clone: ${process.env.RND_CLONE} (git clone ${repo} there first). ${f} is the release team's repository; read it, do not change it.`;
+  if (j.hookEventName) {
+    process.stdout.write(JSON.stringify({ decision: 'deny', reason }));
+    process.exit(0);
+  }
+  process.stderr.write(reason);
   process.exit(2);
 }
 process.exit(0);

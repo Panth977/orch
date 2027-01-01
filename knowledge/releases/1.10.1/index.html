@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.10.1 Patch of 1.10.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.10.1 Patch of 1.10.0</h1>
+  <p class="sub">Fixes the one real failure QAQC behaviour found in 1.10.0 (build <code>a73f18f33</code>): <code>registry.refresh</code> drops a gone project when a home command runs before the next tick (F218). Security passed with 0 real failures; every other 1.10.0 row stands as graded. Also ships the 18 uncommitted provider files in the working tree unchanged as a known case (owner decision C287). The owner's restart is still due.</p>
+  <p class="note"><strong>QAQC: Full. Why: kept from 1.10.0 (which changes who may set every orch-wide setting through the owner check; risk: owner-check). A patch never lowers its mode.</strong></p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.10.1 Patch of 1.10.0" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What failed in 1.10.0 (F218), how R1 keeps a gone project loaded across refresh, the 18 known-case provider files (C287), the gate and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Row</th>
+        <th>Fixes / Basis</th>
+        <th>What must be true</th>
+        <th>How QAQC checks it</th>
+        <th>Grade</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>R1</code></td>
+        <td>F218</td>
+        <td>A loaded project whose folder is missing on disk is never dropped by <code>registry.refresh()</code>, whether a save has failed yet or not. Only <code>project.archive</code> (present in <code>archived/</code>) or <code>project.delete</code> unloads a loaded project. <code>/p/&lt;id&gt;/api/state</code> stays <code>200 application/json</code> from memory, and when the folder returns ticks resume and write the in-memory state.</td>
+        <td>Repeat the F218 proof 5 of 5 on a clean <code>git archive</code> scratch engine, plus all 6 rows of the R1 edge matrix below.</td>
+        <td>Gate</td>
+      </tr>
+      <tr>
+        <td><code>K1</code></td>
+        <td>Owner C287</td>
+        <td>The 18 uncommitted provider files in the working tree enter the 1.10.1 build commit unchanged (except <code>lib/engine.mjs</code>, which also carries R1, and any PRIV placeholder swap) so the build commit is whole.</td>
+        <td>Whole <code>npm test</code> passes on a clean <code>git archive</code> of the build commit (including <code>test/provider.test.mjs</code>) and 0 hits in PRIV. Not graded as a 1.10.1 feature row.</td>
+        <td>Gate (known case)</td>
+      </tr>
+      <tr>
+        <td><code>T1, V1, DOC, PRIV, W1, O1</code></td>
+        <td>-</td>
+        <td>Regression tests in <code>test/project-gone.test.mjs</code>, whole-suite gate, version <code>1.10.1</code>, docs check, whole-tree privacy sweep (all 18 K1 files and 1.10.0 parent records included), old-engine note, and restart note O1 (replaces 1.10.0 O1, which never ran).</td>
+        <td>Below.</td>
+        <td>Gate</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the owner (C287)</h2>
+  <p class="note">In main room talk K41 (settled M1439), asked how 1.10.1 should handle the 18 uncommitted provider files sitting in the working tree (including <code>lib/engine.mjs</code>, which 1.10.1 must edit for F218), the owner answered: <strong>"Ship all 18 in 1.10.1 as a known case"</strong>.</p>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Detail</th>
+        <th>Decision</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>What 1.10.0 left standing</td>
+        <td>Every 1.10.0 row QAQC did not fail stands as graded (Security passed with 0 real failures across 975 cases; Behaviour passed 24 of 27 checks). QAQC grades R1, K1 (suite pass and PRIV only), T1, V1, DOC, PRIV and W1.</td>
+      </tr>
+      <tr>
+        <td>Unload rule in <code>registry.refresh()</code></td>
+        <td>A loaded project leaves memory (<code>projects</code> and <code>scopes</code>) only when it is archived (<code>project.archive</code> / present in <code>archived/</code>) or explicitly deleted (<code>project.delete</code>). A missing folder on disk never drops a loaded project during <code>registry.refresh()</code>, whether or not <code>store.failing</code> is already set.</td>
+      </tr>
+      <tr>
+        <td>Log lines for a missing folder</td>
+        <td><code>registry.refresh()</code> writes no <code>project &lt;id&gt; archived or gone</code> line when keeping a missing-folder project loaded. The E3 lines from 1.10.0 stay word for word: <code>project &lt;id&gt;: cannot save its state (&lt;code&gt;); skipped until it can</code> once when a save first fails, and <code>project &lt;id&gt;: saving again</code> once when a save succeeds after a failure. If the folder leaves and returns before any save fails, neither E3 line is written and ticks continue normally.</td>
+      </tr>
+      <tr>
+        <td>E2 command edges (kept from 1.10.0 M1402)</td>
+        <td>Unchanged: a non-awaited project command whose save fails undoes its state change in memory and answers <code>500</code> <code>Could not save project &lt;id&gt;: &lt;code&gt;.</code>; an awaited developer <code>jo owner-test run</code> keeps its in-memory change; <code>settings.set</code> and <code>tts.set</code> on <code>/p/&lt;id&gt;</code> write <code>ORCH_HOME/config.json</code> and never return that <code>500</code>.</td>
+      </tr>
+      <tr>
+        <td>Existing tests deleting a folder directly</td>
+        <td>If any existing test deletes a project folder directly on disk and asserts that <code>registry.refresh()</code> drops it, that test is updated to match R1 (only <code>project.archive</code> or <code>project.delete</code> unloads a project).</td>
+      </tr>
+      <tr>
+        <td>The 18 uncommitted provider files (K1)</td>
+        <td>Owned unchanged by a 1.10.1 task (except <code>lib/engine.mjs</code> gets R1) so a clean <code>git archive</code> of the build commit builds and passes <code>npm test</code>. Under PRIV, any real project id/name, login, host, email, IP or home path in those files is swapped to a placeholder without changing behaviour (same rule as 1.10.0 M1367).</td>
+      </tr>
+      <tr>
+        <td>Developer proof under doctor restarts</td>
+        <td>Per 1.10.0 M1396/M1406, if high-load doctor restarts stop developer owner-test runs (exit 125, <code>orch stopped</code>), developers may prove T1 on a <code>/tmp/&lt;agent&gt;</code> copy of the working tree with a scratch engine at the lowest nice their session reaches. Stopped runs are not results; never ask the owner to pause the doctor; QAQC grades at nice 0 on the build commit.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>R1 registry.refresh never drops a gone project</h2>
+  <p class="exp"><b>R1</b> When <code>registry.refresh()</code> scans <code>ORCH_HOME/projects/</code>, a loaded project whose folder is absent is removed from <code>projects</code> and <code>scopes</code> (logging <code>project &lt;id&gt; archived or gone</code>) only if it is in <code>archived/</code> (<code>project.archive</code>) or was explicitly deleted (<code>project.delete</code>). In every other missing-folder case — including when <code>registry.refresh()</code> runs before the first tick or project command fails to save — the project stays loaded in memory, <code>project &lt;id&gt; archived or gone</code> is never logged, <code>/p/&lt;id&gt;/api/state</code> keeps answering <code>200 application/json</code> from memory, and home commands keep succeeding. Once the folder returns, the next save writes the in-memory state within 2 ticks, logs <code>project &lt;id&gt;: saving again</code> (if a save had failed), and advances <code>heartbeat_at</code> on disk.</p>
+
+  <figure>
+    <svg viewBox="0 0 860 270" width="100%" role="img" aria-label="Before and after R1: registry.refresh keeps a missing-folder project loaded" style="display:block;border:1px solid var(--line);border-radius:12px;background:#fff;">
+      <title>Before and after R1: registry.refresh unload rule</title>
+      <!-- Top row: 1.10.0 F218 failure -->
+      <rect x="16" y="16" width="828" height="110" rx="10" fill="#fff6f6" stroke="#f3c2c2"/>
+      <text x="32" y="40" font-size="13" font-weight="700" fill="#c92a2a" font-family="-apple-system,system-ui,sans-serif">1.10.0 (F218 failure)</text>
+      <rect x="32" y="54" width="175" height="56" rx="8" fill="#fff" stroke="#e5e7ee"/>
+      <text x="44" y="76" font-size="12" font-weight="600" fill="#1b1f2a" font-family="ui-monospace,Menlo,monospace">projects/proja</text>
+      <text x="44" y="96" font-size="11.5" fill="#545c70" font-family="-apple-system,system-ui,sans-serif">Moved away (tick 6 s)</text>
+      <line x1="207" y1="82" x2="233" y2="82" stroke="#8a91a3" stroke-width="1.8"/>
+      <polygon points="233,77 242,82 233,87" fill="#8a91a3"/>
+      <rect x="242" y="54" width="190" height="56" rx="8" fill="#fff" stroke="#e5e7ee"/>
+      <text x="254" y="76" font-size="12" font-weight="600" fill="#1b1f2a" font-family="ui-monospace,Menlo,monospace">project.order</text>
+      <text x="254" y="96" font-size="11.5" fill="#545c70" font-family="-apple-system,system-ui,sans-serif">Calls registry.refresh()</text>
+      <line x1="432" y1="82" x2="458" y2="82" stroke="#c92a2a" stroke-width="1.8"/>
+      <polygon points="458,77 467,82 458,87" fill="#c92a2a"/>
+      <rect x="467" y="54" width="180" height="56" rx="8" fill="#fff" stroke="#e59999"/>
+      <text x="479" y="76" font-size="12" font-weight="600" fill="#c92a2a" font-family="ui-monospace,Menlo,monospace">store.failing == null</text>
+      <text x="479" y="96" font-size="11.5" fill="#c92a2a" font-family="-apple-system,system-ui,sans-serif">Drops proja from memory</text>
+      <line x1="647" y1="82" x2="673" y2="82" stroke="#c92a2a" stroke-width="1.8"/>
+      <polygon points="673,77 682,82 673,87" fill="#c92a2a"/>
+      <rect x="682" y="54" width="146" height="56" rx="8" fill="#fff" stroke="#e59999"/>
+      <text x="694" y="76" font-size="12" font-weight="600" fill="#c92a2a" font-family="ui-monospace,Menlo,monospace">200 text/html</text>
+      <text x="694" y="96" font-size="11.5" fill="#c92a2a" font-family="-apple-system,system-ui,sans-serif">Never recovers (5/5)</text>
+
+      <!-- Bottom row: 1.10.1 R1 fix -->
+      <rect x="16" y="142" width="828" height="112" rx="10" fill="#f3fbf5" stroke="#b7e4c7"/>
+      <text x="32" y="166" font-size="13" font-weight="700" fill="#2b8a3e" font-family="-apple-system,system-ui,sans-serif">1.10.1 (R1 fix)</text>
+      <rect x="32" y="180" width="175" height="58" rx="8" fill="#fff" stroke="#e5e7ee"/>
+      <text x="44" y="202" font-size="12" font-weight="600" fill="#1b1f2a" font-family="ui-monospace,Menlo,monospace">projects/proja</text>
+      <text x="44" y="222" font-size="11.5" fill="#545c70" font-family="-apple-system,system-ui,sans-serif">Moved away (tick 6 s)</text>
+      <line x1="207" y1="209" x2="233" y2="209" stroke="#8a91a3" stroke-width="1.8"/>
+      <polygon points="233,204 242,209 233,214" fill="#8a91a3"/>
+      <rect x="242" y="180" width="190" height="58" rx="8" fill="#fff" stroke="#e5e7ee"/>
+      <text x="254" y="202" font-size="12" font-weight="600" fill="#1b1f2a" font-family="ui-monospace,Menlo,monospace">project.order</text>
+      <text x="254" y="222" font-size="11.5" fill="#545c70" font-family="-apple-system,system-ui,sans-serif">Calls registry.refresh()</text>
+      <line x1="432" y1="209" x2="458" y2="209" stroke="#2b8a3e" stroke-width="1.8"/>
+      <polygon points="458,204 467,209 458,214" fill="#2b8a3e"/>
+      <rect x="467" y="180" width="180" height="58" rx="8" fill="#fff" stroke="#8ce99a"/>
+      <text x="479" y="202" font-size="12" font-weight="600" fill="#2b8a3e" font-family="ui-monospace,Menlo,monospace">Not archive/delete</text>
+      <text x="479" y="222" font-size="11.5" fill="#2b8a3e" font-family="-apple-system,system-ui,sans-serif">Kept in memory (200 JSON)</text>
+      <line x1="647" y1="209" x2="673" y2="209" stroke="#2b8a3e" stroke-width="1.8"/>
+      <polygon points="673,204 682,209 673,214" fill="#2b8a3e"/>
+      <rect x="682" y="180" width="146" height="58" rx="8" fill="#fff" stroke="#8ce99a"/>
+      <text x="694" y="202" font-size="12" font-weight="600" fill="#2b8a3e" font-family="ui-monospace,Menlo,monospace">saving again</text>
+      <text x="694" y="222" font-size="11.5" fill="#2b8a3e" font-family="-apple-system,system-ui,sans-serif">Ticks resume on return</text>
+    </svg>
+    <figcaption class="caption">Before and after R1: a home command calling <code>registry.refresh()</code> before the next tick no longer drops a project whose folder is missing on disk.</figcaption>
+  </figure>
+
+  <h3>R1 edge matrix and checks</h3>
+  <p>Measured on a clean <code>git archive</code> of the 1.10.1 build commit on a scratch engine (own <code>ORCH_HOME</code>, <code>JO_CLEANUP_ROOT</code> and ports, <code>JO_TICK_MS=6000</code>, placeholder projects <code>proja</code> and <code>projb</code>):</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Case</th>
+        <th>Sequence</th>
+        <th><code>/p/&lt;id&gt;/api/state</code></th>
+        <th><code>engine.log</code></th>
+        <th>End state</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>R1a (F218 race, 5 of 5)</td>
+        <td>Move <code>projects/proja</code> away; immediately send <code>POST /api/cmd project.order</code> (<code>{"ids":["projb","proja"]}</code>) before the next tick; wait past 1 tick; move <code>proja</code> back; wait 2+ ticks (13+ s).</td>
+        <td><code>200 application/json</code> at every check (never <code>text/html</code>).</td>
+        <td>0 <code>project proja archived or gone</code> lines; 1 <code>project proja: cannot save its state (ENOENT); skipped until it can</code>; 1 <code>project proja: saving again</code> after return.</td>
+        <td><code>heartbeat_at</code> on disk updates after return; <code>projb</code> keeps ticking throughout. 5 of 5 rounds.</td>
+      </tr>
+      <tr>
+        <td>R1b (Other home commands before tick)</td>
+        <td>Move <code>projects/proja</code> away; before the next tick send <code>project.star</code> on <code>projb</code> and <code>project.create</code> for <code>projc</code>.</td>
+        <td><code>/p/proja/api/state</code> stays <code>200 application/json</code>; <code>/p/projc/api/state</code> answers <code>200 application/json</code>.</td>
+        <td>0 <code>project proja archived or gone</code> lines.</td>
+        <td><code>projc</code> loads and ticks; moving <code>proja</code> back resumes <code>proja</code>.</td>
+      </tr>
+      <tr>
+        <td>R1c (Returns before any save fails)</td>
+        <td>Move <code>projects/proja</code> away; send <code>project.order</code>; move <code>projects/proja</code> back before the next tick fires; wait 2 ticks.</td>
+        <td><code>200 application/json</code> throughout.</td>
+        <td>0 <code>archived or gone</code> lines; 0 E3 fail lines; 0 <code>saving again</code> lines (no save failed).</td>
+        <td>Next tick writes <code>heartbeat_at</code> on disk normally.</td>
+      </tr>
+      <tr>
+        <td>R1d (Project command after pre-tick refresh)</td>
+        <td>Move <code>projects/proja</code> away; send <code>project.order</code>; before next tick send a non-awaited state-writing command to <code>/p/proja/api/cmd</code> (for example <code>chat.send</code>).</td>
+        <td><code>200 application/json</code> with state unchanged (nothing new stored). Command answers <code>500</code> <code>Could not save project proja: ENOENT.</code>.</td>
+        <td>0 <code>archived or gone</code> lines; 1 E3 fail line.</td>
+        <td>Move folder back -> <code>project proja: saving again</code>, state intact.</td>
+      </tr>
+      <tr>
+        <td>R1e (<code>project.archive</code> regression)</td>
+        <td>Run <code>project.archive</code> on <code>projb</code> (folder present).</td>
+        <td><code>/p/projb/api/state</code> no longer answers project JSON (unloaded).</td>
+        <td>Archive/unload logged as before.</td>
+        <td><code>projb</code> stays unloaded across later ticks and refreshes.</td>
+      </tr>
+      <tr>
+        <td>R1f (<code>project.delete</code> regression)</td>
+        <td>Run <code>project.delete</code> on <code>projb</code> (folder present).</td>
+        <td><code>/p/projb/api/state</code> no longer answers project JSON (unloaded).</td>
+        <td><code>project projb archived or gone</code> as before.</td>
+        <td><code>projb</code> stays unloaded across later ticks and refreshes.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>K1 Known case: 18 uncommitted provider files (owner C287)</h2>
+  <p>The working tree holds 18 uncommitted files adding multi-provider support (including <code>lib/engine.mjs</code>, which R1 must edit). Per the owner's decision in C287, all 18 files enter the 1.10.1 build commit unchanged (except <code>lib/engine.mjs</code> gets R1, and any PRIV hit is swapped to a placeholder without changing behaviour) so that a clean <code>git archive</code> of the build commit is whole.</p>
+  <ul>
+    <li><strong>Modified (15)</strong>: <code>bin/jo.mjs</code>, <code>bin/rnd-guard.mjs</code>, <code>docs/config.html</code>, <code>lib/config.mjs</code>, <code>lib/doctor.mjs</code>, <code>lib/engine.mjs</code> (also carries R1), <code>lib/home.mjs</code>, <code>lib/rnd.mjs</code>, <code>lib/runner.mjs</code>, <code>lib/server.mjs</code>, <code>lib/settings.mjs</code>, <code>test/home-settings.test.mjs</code>, <code>test/settings-routing.test.mjs</code>, <code>test/settings.test.mjs</code>, <code>web/settings.js</code>.</li>
+    <li><strong>New (3)</strong>: <code>lib/provider.mjs</code>, <code>test/fake-agy.mjs</code>, <code>test/provider.test.mjs</code>.</li>
+    <li><strong>How QAQC grades K1</strong>: only through the whole <code>npm test</code> suite passing on a clean <code>git archive</code> of the 1.10.1 build commit (<code>test/provider.test.mjs</code> included) and the <code>PRIV</code> privacy sweep (0 real names/paths/hosts/emails). Provider behaviour itself is not a 1.10.1 feature row unless it breaks <code>npm test</code>, breaks R1 or 1.10.0's owner rule, or fails PRIV.</li>
+  </ul>
+
+  <h2>T1 Tests</h2>
+  <ul>
+    <li><strong>New cases in <code>test/project-gone.test.mjs</code></strong>: cover all 6 rows of the R1 edge matrix (R1a through R1f) on a scratch engine, including R1a with <code>JO_TICK_MS=6000</code> and <code>project.order</code> before the first tick, plus folder return and <code>heartbeat_at</code> recovery.</li>
+    <li><strong>Mutation check</strong>: with 1.10.0's <code>a73f18f33</code> <code>lib/engine.mjs</code> copied into a scratch copy of the 1.10.1 build, the new R1a test in <code>test/project-gone.test.mjs</code> fails.</li>
+    <li><strong>Inside an agent session</strong>: <code>npm test</code> has 0 fail (skips allowed, each with its reason).</li>
+    <li><strong>Developer proof fallback</strong> (per 1.10.0 M1396/M1406): if high-load doctor restarts stop developer owner-test runs (exit 125, <code>orch stopped</code>), a developer may prove T1 with 3 whole-suite runs on a <code>/tmp/&lt;agent&gt;</code> copy of the working tree with a scratch engine at the lowest nice their session reaches; stopped runs are not results; never ask the owner to pause the doctor.</li>
+    <li><strong>QAQC gate</strong>: the whole <code>npm test</code> at normal priority (nice 0) on a clean <code>git archive</code> of the 1.10.1 build commit, run as an owner test, 3 of 3, 0 fail (plus R1a 5 of 5). Known high-load flakes listed in Out (1.10.0 L4/F219 and L5/F220) are not 1.10.1 failures unless a file fails alone 3 of 3 under the same conditions.</li>
+  </ul>
+
+  <h2>V1 Version</h2>
+  <p><code>package.json</code> <code>"version": "1.10.1"</code> and <code>test/answer-rules.test.mjs</code> (which asserts it) in the same task. A clean <code>git archive</code> checkout of the 1.10.1 build commit passes <code>npm test</code>.</p>
+
+  <h2>DOC Docs</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>File</th>
+        <th>What changes</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>docs/architecture.html</code></td>
+        <td>Ensure the gone-project tick description states that a missing project folder stays loaded across <code>registry.refresh()</code> and only <code>project.archive</code> or <code>project.delete</code> unloads a project.</td>
+      </tr>
+      <tr>
+        <td><code>docs/config.html</code></td>
+        <td>Owned unchanged as part of K1 (the 18 provider files).</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>R1 adds no new <code>engine.log</code> line, payload field, env var or state file; if the fix adds any, the task that adds it documents it in <code>docs/architecture.html</code> or <code>docs/config.html</code>.</p>
+
+  <h2>PRIV Privacy</h2>
+  <ul>
+    <li>Every line of every changed or new file — old lines included, all 18 K1 provider files, the 1.10.0 parent record files (<code>what-happened.html</code>, <code>qaqc/</code>) and <code>knowledge/releases/1.10.1/</code> — holds no real project id or name, login, real name, host, address, email or home path.</li>
+    <li>Each task builds its names list from <code>jo project list</code> and the machine into <code>/tmp/&lt;agent id&gt;/names.txt</code> (never inside the repository) and greps its files; QAQC repeats the sweep over the clean <code>git archive</code> of the build commit, decoded video packs, voices and pictures included.</li>
+    <li>Placeholders: Alpha, Beta, projA, projB, projC, "another project", the owner "Owner".</li>
+    <li><strong>Standing not-a-hit list, for developers and QAQC alike, word for word</strong>: the TSVG player's library address, About/libBase link and font name in every packed video page.</li>
+  </ul>
+
+  <h2>W1 Before the restart</h2>
+  <p>The live engine runs <code>1.10.0</code> from the working tree until the owner restarts after 1.10.1 is built. QAQC grades R1, K1 and the whole suite on scratch engines of a clean <code>git archive</code> of the 1.10.1 build commit only, never on the live engine.</p>
+
+  <h2>O1 The restart</h2>
+  <p>One release operation, marked <code>"restart": true</code>, replacing 1.10.0 O1 (which never ran). Its text to the owner, word for word, once, in the main room (<code>jo room join</code>) and the 1.10.1 thread:</p>
+  <pre><code>Restart orch to load 1.10.1: from then on only you change orch-wide settings (home Settings, or jo settings set from your own terminal); an agent's shell is refused. A project whose folder is gone no longer stops orch or drops out on refresh. Nothing migrates: look over home Settings once after the restart. Reload every open orch tab.</code></pre>
+  <p>Check after the owner's restart: <code>jo status</code> shows <code>orch 1.10.1</code> and no O1 restart due; home <code>/api/state</code> carries <code>settingsOwnerRule: true</code>; a tokenless agent-shell (<code>env -u JO_TOKEN</code>) <code>jo settings set maxDevs 0</code> answers <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code> and <code>config.json</code> is unchanged. The owner restarts; no agent runs <code>jo up</code>, <code>jo down</code>, <code>launchctl</code> or kills a process.</p>
+
+  <h2>Files owned</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Exact paths</th>
+        <th>Rows</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>lib/engine.mjs</code>, <code>test/project-gone.test.mjs</code></td>
+        <td>R1, T1 (and K1 hunks in <code>lib/engine.mjs</code>)</td>
+      </tr>
+      <tr>
+        <td><code>package.json</code>, <code>test/answer-rules.test.mjs</code></td>
+        <td>V1</td>
+      </tr>
+      <tr>
+        <td><code>docs/architecture.html</code></td>
+        <td>DOC</td>
+      </tr>
+      <tr>
+        <td><code>bin/jo.mjs</code>, <code>bin/rnd-guard.mjs</code>, <code>docs/config.html</code>, <code>lib/config.mjs</code>, <code>lib/doctor.mjs</code>, <code>lib/home.mjs</code>, <code>lib/provider.mjs</code>, <code>lib/rnd.mjs</code>, <code>lib/runner.mjs</code>, <code>lib/server.mjs</code>, <code>lib/settings.mjs</code>, <code>test/fake-agy.mjs</code>, <code>test/home-settings.test.mjs</code>, <code>test/provider.test.mjs</code>, <code>test/settings-routing.test.mjs</code>, <code>test/settings.test.mjs</code>, <code>web/settings.js</code></td>
+        <td>K1 (unchanged except any PRIV placeholder swap)</td>
+      </tr>
+      <tr>
+        <td><code>knowledge/releases/1.10.1/index.html</code>, <code>knowledge/releases/1.10.1/assets/index.html</code>, <code>knowledge/releases/1.10.1/assets/doc.css</code></td>
+        <td>1.10.1 release document</td>
+      </tr>
+      <tr>
+        <td><code>knowledge/releases/1.10.0/what-happened.html</code>, <code>knowledge/releases/1.10.0/assets/what-happened.html</code>, <code>knowledge/releases/1.10.0/index.html</code>, <code>knowledge/releases/1.10.0/every-setting.html</code>, <code>knowledge/releases/1.10.0/fixes.html</code>, <code>knowledge/releases/1.10.0/tests-and-ship.html</code>, <code>knowledge/releases/1.10.0/qaqc/behaviour.html</code>, <code>knowledge/releases/1.10.0/qaqc/security.html</code>, <code>knowledge/releases/1.10.0/qaqc/assets/behaviour.html</code>, <code>knowledge/releases/1.10.0/qaqc/assets/security.html</code>, <code>knowledge/releases/1.10.0/qaqc/shots/behaviour-offline-home-390.png</code>, <code>knowledge/releases/1.10.0/qaqc/shots/behaviour-p2-markoff-buildcache-390.png</code>, <code>knowledge/releases/1.10.0/qaqc/shots/behaviour-s6-markoff-home-1440.png</code>, <code>knowledge/releases/1.10.0/qaqc/shots/behaviour-s6-refusal-commitAuthor-390.png</code></td>
+        <td>Parent 1.10.0 record (story + QAQC)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Out</h2>
+  <ul>
+    <li><strong>1.10.0/L1 and L2</strong>: engine dying on ENOSPC outside project saves (<code>engine.pid</code>, home <code>state.json</code>, <code>openStore</code> on first load) — deferred to a later release, not a 1.10.1 failure.</li>
+    <li><strong>1.10.0/L3</strong>: doctor restarts (<code>jo doctor --fix</code>) at high load (400 to 480) stopping owner-test runs — deferred to a later release, not a 1.10.1 failure.</li>
+    <li><strong>1.10.0/L4 (F219, tidiness)</strong>: whole-suite owner-test runs flaking in unchanged owner-check and retry-timing tests (<code>test/lead-message.test.mjs:145</code>, <code>test/owner-test-developer.test.mjs:438</code>, <code>test/owner-test.test.mjs:1045,1095</code>, <code>test/qaqc-mode.test.mjs:413</code>) under high load (68 to 201) — known, not a 1.10.1 failure unless a file fails alone 3 of 3.</li>
+    <li><strong>1.10.0/L5 (F220, target)</strong>: Quick-release K2 process-end 10 s target missed under load 80 to 105 (<code>test/quick-release.test.mjs:370</code>, 23 to 75 s in 2 of 18 runs) — known, not a 1.10.1 failure.</li>
+    <li><strong>Provider feature review and docs</strong>: the 18 uncommitted provider files enter unchanged per C287; dedicated feature docs and QAQC belong to a future release.</li>
+    <li><strong>Every other 1.10.0 row</strong> (<code>S1</code> to <code>S7</code>, <code>E1/E3/E4</code>, <code>K1/K2</code>, <code>P1/P2</code>, <code>Q1</code>, <code>D1</code> to <code>D3</code>): stands as graded in 1.10.0.</li>
+  </ul>
+</main>
+</body>
+</html>

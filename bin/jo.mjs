@@ -143,7 +143,7 @@
 //   jo project open <id>                     its page (on the secure name when there is one)
 //
 // Orch-wide settings (one value for every project; from each project's next job on, no restart):
-//   jo settings                              every orch-wide setting: model, rndModel, permissionMode, maxAgents,
+//   jo settings                              every orch-wide setting: provider, model, rndModel, permissionMode, maxAgents,
 //                                            maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache,
 //                                            buildCacheGB, rndClones, tts (the read-aloud voice), tsvgPlayer,
 //                                            whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor,
@@ -365,7 +365,8 @@ async function settings(sub) {
     }
     const r = await homeCmd('settings.set', { key: k, value });
     const show = (x) => (typeof x === 'object' && x !== null ? JSON.stringify(x) : String(x));
-    return console.log(`Saved: ${r.key} = ${show(r.value)}${r.also ? `; ${Object.entries(r.also).map(([a, b]) => `${a} = ${show(b)}`).join(', ')} too` : ''}. From the next job on, in every project.`);
+    const copied = r.copied && (r.copied.agents || r.copied.rnd) ? ` Copied transcripts for ${r.copied.agents} agent(s) and ${r.copied.rnd} thread(s).` : '';
+    return console.log(`Saved: ${r.key} = ${show(r.value)}${r.also ? `; ${Object.entries(r.also).map(([a, b]) => `${a} = ${show(b)}`).join(', ')} too` : ''}. From the next job on, in every project.${copied}`);
   }
   if (sub && sub !== 'list') die('jo settings | jo settings set <key> <value>');
   const all = await homeCmd('settings.show', {});

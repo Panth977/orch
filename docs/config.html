@@ -73,7 +73,8 @@ checked once and refused whole, no key of it stored; its text by precedence: <co
 <code>/api/state</code>) stays open to every agent.</p>
 <div class="tbl"><table>
 <tr><th>Key</th><th>Allowed</th><th>Default</th></tr>
-<tr><td><code>model</code></td><td>not empty, at most 80 characters</td><td><code>opus</code></td></tr>
+<tr><td><code>provider</code></td><td><code>claude</code> (Claude Code) or <code>agy</code> (Antigravity). Switching copies paused/resumable agents' and idle threads' transcripts (<code>claude &lt;-&gt; agy</code>) into <code>state/transcripts/</code> and clears the previous provider's rate limit so work continues seamlessly.</td><td><code>claude</code></td></tr>
+<tr><td><code>model</code></td><td>not empty, at most 80 characters (Claude aliases <code>opus</code>, <code>sonnet</code>, <code>haiku</code> map automatically on <code>agy</code>, and Gemini slugs map back on <code>claude</code>)</td><td><code>opus</code></td></tr>
 <tr><td><code>rndModel</code></td><td>at most 80 characters; empty = the same as <code>model</code></td><td>(<code>model</code>)</td></tr>
 <tr><td><code>permissionMode</code></td><td>one of <code>acceptEdits</code>, <code>auto</code>, <code>bypassPermissions</code>, <code>default</code>, <code>dontAsk</code>, <code>plan</code></td><td><code>bypassPermissions</code></td></tr>
 <tr><td><code>maxAgents</code></td><td>1 to 16 (lowering it under <code>maxDevs</code> lowers <code>maxDevs</code> with it)</td><td><code>8</code></td></tr>
@@ -124,6 +125,8 @@ read-aloud voice was each scope's own: home's becomes the orch-wide <code>tts</c
 <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>owner</code></td><td>your OS user name</td><td>The person the agents work for; fills <code>{{OWNER}}</code> in every brief.</td></tr>
 <tr><td><code>claudeBin</code></td><td><code>~/.local/bin/claude</code></td><td>The Claude Code CLI.</td></tr>
+<tr><td><code>agyBin</code></td><td><code>~/.local/bin/agy</code></td><td>The Antigravity CLI (<code>agy</code>).</td></tr>
+<tr><td><code>provider</code> <span class="pill">orch-wide</span></td><td><code>claude</code></td><td>Which coding agent CLI runs jobs: <code>claude</code> or <code>agy</code>.</td></tr>
 <tr><td><code>model</code> <span class="pill">orch-wide</span></td><td><code>opus</code></td><td>Model for every agent (<code>--model</code>).</td></tr>
 <tr><td><code>rndModel</code> <span class="pill">orch-wide</span></td><td>(<code>model</code>)</td><td>Model for R&amp;D and Main agent threads.</td></tr>
 <tr><td><code>permissionMode</code> <span class="pill">orch-wide</span></td><td><code>bypassPermissions</code></td><td>Claude Code permission mode for agents. They run commands and edit files without asking.</td></tr>
@@ -180,6 +183,8 @@ exist; otherwise a voice note goes as a file without text.</p>
 <tr><td><code>JO_PORT</code>, <code>JO_HTTPS_PORT</code></td><td>Override <code>port</code> and <code>httpsPort</code> (<code>JO_HTTPS_PORT=0</code> turns https off).</td></tr>
 <tr><td><code>JO_TICK_MS</code></td><td>Override <code>tickMs</code>.</td></tr>
 <tr><td><code>JO_CLAUDE_BIN</code></td><td>Override <code>claudeBin</code>.</td></tr>
+<tr><td><code>JO_AGY_BIN</code></td><td>Override <code>agyBin</code>.</td></tr>
+<tr><td><code>JO_PROVIDER</code></td><td>Override <code>provider</code> (<code>claude</code> or <code>agy</code>).</td></tr>
 <tr><td><code>JO_ORIGIN_MS</code></td><td>The limit of the tokenless sender lookup for an R&amp;D approve or reject, in ms (1000 to 600000), read when the engine starts. Default 1000 ms, for tests; the live engine keeps the default. A sender not placed within it is refused.</td></tr>
 <tr><td><code>JO_CLEANUP_ROOT</code></td><td>Tests only, read once when the engine starts (1.9.0 N11): a folder that replaces both temp roots of the <a href="concepts.html#cleanup">safety net</a> (<code>/tmp</code> and the system temp folder); the build cache folder is then <code>&lt;JO_CLEANUP_ROOT&gt;/cache</code>. <code>test/test-env.mjs</code> sets it to a fresh scratch folder for every test file. Without it, an engine whose <code>ORCH_HOME</code> is inside a temp root sweeps nothing and writes <code>cleanup: off (test home): set JO_CLEANUP_ROOT to sweep a test folder</code> once. The live engine never sets it.</td></tr>
 <tr><td><code>JO_CLEANUP_FIRST_MS</code></td><td>Tests only, read once when the engine starts: ms from the start to the first sweep, 0 to 3600000, default 300000 (5 min). A value out of range or not a number gives the default.</td></tr>

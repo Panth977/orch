@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.10.0 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.10.0 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>a73f18f33</code> · checked on a clean <code>git archive a73f18f33</code> · owner tests OT97 to OT116 at nice 0 · scratch engines with their own ORCH_HOME, JO_CLEANUP_ROOT and ports (never the live engine) · load 11 to 239</p>
+
+  <iframe class="video" title="Video: 1.10.0 QAQC behaviour" src="assets/behaviour.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Behaviour result: fail, 1 real failure, 2 findings to later">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.10.0 behaviour: fail (1 real failure, 2 to later)</text>
+    <rect x="20" y="52" width="140" height="80" rx="10" fill="#4a1f1f"/><text x="32" y="80" fill="#f2e9dc" font-size="15">E2 race (F1)</text><text x="32" y="106" fill="#f5b8b8" font-size="12">broken · 5 of 5</text>
+    <rect x="175" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="187" y="80" fill="#f2e9dc" font-size="15">K1, K2, S6-S7</text><text x="187" y="106" fill="#b8f2c4" font-size="12">P1, P2, DOC pass</text>
+    <rect x="330" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="342" y="80" fill="#f2e9dc" font-size="15">Q1 &amp; mutation</text><text x="342" y="106" fill="#b8f2c4" font-size="12">Q1-Q9 25 of 25</text>
+    <rect x="485" y="52" width="140" height="80" rx="10" fill="#3a331d"/><text x="497" y="80" fill="#f2e9dc" font-size="15">To later</text><text x="497" y="106" fill="#f2e2b8" font-size="12">1 tidiness, 1 target</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th><th>Checks</th></tr>
+    <tr><td>behaviour</td><td class="fail">fail</td><td>1 (F1 broken: gone project dropped on refresh race)</td><td>2 (F2 tidiness, F3 target)</td><td>27 checks: 24 pass, 1 real fail, 2 to later</td></tr>
+  </table>
+  <p>Behaviour fails on one real bug in <code>lib/engine.mjs:213</code> (<code>registry.refresh</code>): when a project folder is moved away and a home command that calls <code>registry.refresh()</code> (such as <code>project.order</code>) runs before the next tick marks <code>store.failing</code>, the engine deletes the project from <code>projects</code> and <code>scopes</code> (<code>project proja archived or gone</code>), <code>/p/proja/api/state</code> stops returning JSON, and moving the folder back never brings the project back on its own (reproduced 5 of 5). Every other behaviour row passes: E1 to E4 without that race (engine pid unchanged for 10 min, other project ticks and starts a job, 500 text, K5), K1 (K3 once per start), K2 (K8 per leftover), P1 (all 20 visible Settings fields at least 16 px under 820 px), P2 (every disabled button opacity 0.55 and not-allowed), S6 and W1 (all page states including 1.9.1 payload without <code>settingsOwnerRule</code>), S7 (<code>jo help</code> texts word for word), D1 to D3, DOC, V1, O1, agent-session <code>npm test</code> (797 tests, 0 fail), mutation check (4 of 6 fail on 1.9.1 code), and Q1 (<code>test/quick-release.test.mjs</code> Q1 to Q9 passed 25 of 25 runs at nice 0).</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>E2 race</td><td>Move projA folder away, send <code>project.order</code> before next tick (<code>JO_TICK_MS=6000</code>), move folder back, wait 2+ ticks (5 rounds)</td><td>projA skipped, never dropped; <code>/p/proja/api/state</code> answers JSON; returns on its own with <code>project proja: saving again</code></td><td>5 of 5: <code>project proja archived or gone</code>; <code>/p/proja/api/state</code> changed from <code>application/json</code> to <code>text/html</code>; after folder returned + 13 s, still <code>text/html</code>, 0 <code>saving again</code> lines, heartbeat unchanged</td><td class="fail">fail</td><td>broken</td></tr>
+    <tr><td>E1</td><td>Move projA folder away while running (normal tick first): pid unchanged 10 min, projB ticks</td><td>Same engine pid 10 min later; projB ticks and starts stand-in job</td><td>pid 41119 unchanged across 600,004 ms (20 samples every 30 s, exit null); projB heartbeat advanced and <code>chat.send</code> 200 started stand-in <code>A1</code> (product-owner/intake)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>E1 control</td><td>Same folder move on 1.9.1 archive (<code>70a530a</code>)</td><td>1.9.1 engine crashes</td><td>1.9.1 engine exited code 1 about 1 s after move (<code>writeFileUtf8</code> ENOENT)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>E1-E4 5x</td><td>5 rounds: move projA away (ENOENT), command to projA, cleanup sweep (K5), move back, then chmod 0500 (EACCES), command, chmod 0700</td><td>5 of 5: pid unchanged; 500 <code>Could not save project proja: ENOENT.</code> / <code>EACCES.</code>; nothing stored; 1 E3 fail line each; K5 keeps A99001; 2 <code>saving again</code> lines</td><td>5 of 5: pid unchanged, <code>chat.length</code> unchanged on both 500s, exact ENOENT and EACCES error texts, 1 E3 fail line per fault, 2-3 K5 lines, A99001 kept, 2 <code>saving again</code> lines</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>K1</td><td>Real <code>hdiutil</code> HFS+ dmg mounted at <code>croot/A99002/mnt</code>: 4+ sweeps, unmount and remount in same life, then restart</td><td>1 K3 line in life 1 (even after unmount+remount), 1 more after restart (total 2), folder kept</td><td>life 1 (4+ sweeps): 1 K3 line; after unmount+remount (2+ sweeps): still 1; life 2 after restart: 2 total; <code>A99002</code> kept</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>K2</td><td>SIGKILL during <code>JO_CLEANUP_PAUSE_MS=8000</code> after rename aside to <code>.orch-cleanup-A99003-*</code> + second leftover <code>A99004</code>; restart without pause</td><td>1 K8 line per leftover naming original path and decimal size; 0 leftovers after sweep</td><td><code>aside=.orch-cleanup-A99003-54424d1478fa</code>; 1 K8 line for A99003 (<code>cleanup: removed what a stopped sweep left of .../A99003, 205 KB freed</code>), 1 for A99004; 0 leftovers</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>P1 (Target)</td><td>Visible <code>input</code>, <code>select</code>, <code>textarea</code> on home Settings (all 7 sections) and project Settings at 390, 600, 819, 1440 px</td><td>At least 16 px at 390, 600, 819 px; unchanged at 1440 px</td><td>20 visible text/select fields (16 home, 5 project minus checkbox): min 16 px, 0 under 16 px at 390, 600 and 819 px; 1440 px unchanged (12 px, 14 px)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>P2</td><td>Disabled buttons on home Settings (mark-off and offline) and project Settings at 1440 and 390 px</td><td>Same opacity as disabled input (0.55) and <code>cursor: not-allowed</code>; enabled Save opacity 1</td><td>Home mark-off: 192 disabled buttons all 0.55 / <code>not-allowed</code> (0 bad); offline: Save 0.55 / <code>not-allowed</code>; project Settings: 4 disabled buttons all 0.55 / <code>not-allowed</code>; enabled Save 1.0</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S6 markOff</td><td>Build engine at nice 11 (<code>settingsOwnerRule: true</code>, <code>markOff: true</code>) at 1440 and 390 px</td><td>Every orch-wide field and Save disabled, value kept; shared mark-off line on 4 sections; ownerTests and buildCacheGB keep own lines</td><td>18 of 18 fields disabled, 4 section marks exact (<code>agents, voice, voice-notes, bell</code>), 188 of 189 voice controls disabled (only read-aloud sample play button enabled), build cache keeps own line</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S6 markOn</td><td>Instrumented copy (mark on, sender owner) at 1440 px</td><td>Fields enabled, no mark-off lines, owner saves</td><td><code>model.disabled=false</code>, 0 mark-off lines, enabled Save opacity 1, <code>commitAuthor</code> saved to <code>config.json</code></td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S6 refusal</td><td>Instrumented copy with <code>x-qa-sender: agent</code> at 390 px</td><td>Old value back in field; exact refusal text in field error line; <code>config.json</code> unchanged</td><td>Field reverted to <code>Owner &lt;owner@example.invalid&gt;</code>; error line exact (<code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code>); <code>config.json</code> unchanged</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S6 offline</td><td>Instrumented engine stopped at 390 px</td><td>Banner <code>Needs orch to be running</code>; fields and Save disabled and dimmed</td><td>Banner visible, inputs disabled (opacity 0.55), Save disabled (0.55, <code>not-allowed</code>)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>W1 / S6 old</td><td>1.9.1 lib (<code>70a530a</code>) with build <code>web/</code> swapped in (<code>settingsOwnerRule</code> absent)</td><td>Page draws as 1.9.1: only ownerTests and buildCacheGB disabled with mark off</td><td><code>settingsOwnerRule</code> absent, <code>markOff: true</code>: <code>model</code> and <code>commitAuthor</code> enabled, <code>buildCacheGB</code> disabled with its line, 0 shared section marks</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>S7</td><td><code>node bin/jo.mjs help</code> on build archive</td><td>Exact S7 block plus ownerTests and buildCacheGB owner and mark-off texts word for word</td><td>Lines 150-166 match all 5 texts word for word</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>D1</td><td><code>docs/cli.html</code> Quick run K2 line</td><td><code>Every process of the run is ended within 60 s of its end (the limit; 10 s is the target).</code></td><td>Exact text at <code>docs/cli.html:386</code></td><td class="pass">pass</td><td></td></tr>
+    <tr><td>D2</td><td><code>docs/concepts.html #cleanup</code> K3</td><td>K3 written once per folder per engine start</td><td>Exact text at <code>docs/concepts.html:248,256</code></td><td class="pass">pass</td><td></td></tr>
+    <tr><td>D3</td><td><code>docs/concepts.html #cleanup</code> K8 + line list</td><td>K8 with its text and "every removal writes exactly one line"</td><td>Exact text at <code>docs/concepts.html:247,261</code></td><td class="pass">pass</td><td></td></tr>
+    <tr><td>DOC</td><td><code>docs/config.html</code>, <code>api.html</code>, <code>cli.html</code>, <code>concepts.html</code>, <code>architecture.html</code>, <code>projects.html</code></td><td>Owner rule, shared texts, order, precedence, <code>settingsOwnerRule</code>, E1-E3 lines, E2 500, new test rows, S6 mark-off</td><td>All 6 files verified line by line against DOC table; no stale wording</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>V1</td><td><code>package.json</code> and <code>test/answer-rules.test.mjs</code></td><td>Version <code>1.10.0</code>, V1 test passes</td><td><code>"version": "1.10.0"</code>; V1 test passes in all runs</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>O1</td><td>Release operation O1 text in <code>jo show 1.10.0</code></td><td>Word for word with tests-and-ship.html</td><td>Exact match</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Q1 (Q1-Q9)</td><td><code>test/quick-release.test.mjs</code> Q1 to Q9 at nice 0 (OT98, OT101, OT105, OT111, OT114 + whole runs OT97, OT99, OT100, OT106, OT112, OT116 R1-R2)</td><td>Q1 to Q9 passes every run at nice 0 under load (M1387: 4x5 without burners at machine load)</td><td>Q1 to Q9 passed 25 of 25 runs (18/18 dedicated at load 31-128 + 7/7 whole runs at load 16-239), 0 Q1-Q9 failures</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Q1 (K2 target)</td><td><code>test/quick-release.test.mjs</code> K2 process-end timing under load 80-105 (OT101, OT105)</td><td>Target 10 s, limit 60 s</td><td>16 of 18 dedicated runs passed 11/11; 2 runs at load 80-105 missed the 10 s target (23-75 s, F3)</td><td class="pass">pass</td><td>target</td></tr>
+    <tr><td>T1 agent</td><td>Whole <code>npm test</code> on build archive inside agent session (nice 11)</td><td>0 fail, every skip has a reason</td><td>797 tests, 767 pass, 0 fail, 30 skip (0 skips without reason)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1 nice 0</td><td>Whole <code>npm test</code> at nice 0 on clean archive (OT97, OT99, OT100, OT106, OT112, OT116)</td><td>3 of 3, 0 fail; files failing under load re-run alone / side-by-side</td><td>OT97 passed 816 tests (792 pass, 0 fail, 24 skip); OT99, OT100, OT106, OT112, OT116 R1-R2 failed only in unchanged owner-check/timing files at load 68-201; alone/side-by-side passed (OT110 4/4 build and 1.9.1, OT115 3/3 owner-test and owner-test-developer); 1.9.1 failed 7 tests under load in OT113 (F2)</td><td class="pass">1 of 7 (load)</td><td>tidiness</td></tr>
+    <tr><td>T1 1.10.0 files</td><td>All test files added or changed by 1.10.0 (<code>settings-owner</code>, <code>project-gone</code>, <code>cleanup</code>, <code>home-settings</code>, <code>settings</code>, <code>settings-routing</code>, <code>commit-author</code>, <code>build-cache-owner</code>, <code>page-owner-test</code>, <code>answer-rules</code>)</td><td>0 fail across all nice-0 and agent runs</td><td>0 fail in every run (OT97, OT99, OT100, OT106, OT112, OT116 R1-R2, agent run)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1 mutation</td><td>1.9.1 <code>lib/home.mjs</code> and <code>lib/server.mjs</code> copied into build archive; run <code>test/settings-owner.test.mjs</code></td><td><code>test/settings-owner.test.mjs</code> fails</td><td>4 of 6 fail (tests 1, 2, 3, 5 fail; 4 skipped at nice 16; 6 S7 pass), exit 1</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Known case</td><td>Main-orch <code>earlier</code> kind change in <code>test/qaqc-grading.test.mjs</code></td><td>Does not break <code>npm test</code></td><td>Passes in agent run and nice-0 runs (OT97, OT100, OT106, OT112, OT116 R1-R2)</td><td class="pass">pass</td><td></td></tr>
+  </table>
+
+  <h2>Findings</h2>
+
+  <h3>F1 broken, major (blocks): registry.refresh drops a gone project when a home command runs before the next tick</h3>
+  <table>
+    <tr><th>Where</th><td><code>lib/engine.mjs:213</code> (<code>registry.refresh</code>)</td></tr>
+    <tr><th>Proof</th><td>On a clean <code>git archive a73f18f33</code> scratch engine (<code>JO_TICK_MS=6000</code>, two projects <code>proja</code> and <code>projb</code>), moving <code>projects/proja</code> away and immediately sending <code>POST /api/cmd project.order</code> (<code>{"ids":["projb","proja"]}</code>) before the next tick logged <code>project proja archived or gone</code> and changed <code>/p/proja/api/state</code> from <code>200 application/json</code> to <code>200 text/html</code> (SPA fallback). Moving the folder back and waiting 13 s (2+ ticks) left <code>/p/proja/api/state</code> at <code>200 text/html</code> with no <code>project proja: saving again</code> line and an unchanged <code>heartbeat_at</code> on disk. Reproduced 5 of 5 rounds. Cause: <code>lib/engine.mjs:213</code> checks <code>!seen.has(id) &amp;&amp; (!projects.get(id).store.failing || archived.has(id) || id === gone)</code>, but <code>store.failing</code> is only set after a tick or project command fails to save; any <code>registry.refresh()</code> beforehand sees <code>store.failing === null</code> and deletes the project from <code>projects</code> and <code>scopes</code>.</td></tr>
+    <tr><th>Expected</th><td>E2 and E3: a project whose folder is gone is skipped, never dropped; its state stays in memory, <code>/p/&lt;id&gt;/api/state</code> keeps answering JSON from memory, and when the folder returns <code>project &lt;id&gt;: saving again</code> is logged and ticks resume.</td></tr>
+    <tr><th>Actual</th><td><code>registry.refresh()</code> deletes the project from <code>projects</code> and <code>scopes</code>; its page stops answering JSON and moving the folder back never brings it back on its own.</td></tr>
+  </table>
+
+  <h3>F2 tidiness, minor (to jo later): whole-suite owner-test runs flake in unchanged owner-check tests under high load</h3>
+  <table>
+    <tr><th>Where</th><td><code>test/lead-message.test.mjs:145</code>, <code>test/owner-test-developer.test.mjs:438</code>, <code>test/owner-test.test.mjs:1045,1095</code>, <code>test/qaqc-mode.test.mjs:413</code> (OT99, OT100, OT106, OT112, OT116)</td></tr>
+    <tr><th>Proof</th><td>At nice 0, whole-suite <code>npm test</code> passed 0 fail in OT97 (816 tests, 792 pass, 0 fail, 24 skip), while OT99 (3 fail), OT100 (11 fail), OT106 (10 fail), OT112 (3 fail), and OT116 runs 1-2 (1 and 4 fail; run 3 stopped by engine restart at load 185-201) failed only in unchanged files on 1 s sender-lookup timeouts or 15 s retry timing under load 68-201. Re-run alone at nice 0: <code>lead-message</code> passed 4 of 4 side-by-side on build and 1.9.1 (OT110); <code>owner-test</code> (20/20) and <code>owner-test-developer</code> (10/10) passed 3 of 3 alone (OT115); 1.9.1 failed 7 tests under load in OT113.</td></tr>
+    <tr><th>Expected</th><td>Whole-suite <code>npm test</code> passes 3 of 3 with 0 fail at nice 0 (T1).</td></tr>
+    <tr><th>Actual</th><td>Unchanged owner-check and retry-timing tests flake under load 68-201 in whole runs while passing alone 3 of 3 and matching 1.9.1 side by side.</td></tr>
+  </table>
+
+  <h3>F3 target, minor (to jo later): quick-release K2 process-end target (10 s) missed under load 80-105</h3>
+  <table>
+    <tr><th>Where</th><td><code>test/quick-release.test.mjs:370</code> (K2 setsid limit, OT101 run 3 and OT105 run 1)</td></tr>
+    <tr><th>Proof</th><td>Under load 80-105 at nice 0, <code>test/quick-release.test.mjs</code> logged <code>K2 setsid, exit 0 #5: nothing left after 29491 ms (target 10 s missed)</code> (OT101 run 3) and <code>70667 ms</code>, <code>75606 ms</code>, <code>23202 ms</code> (OT105 run 1, also exceeding the 60 s limit on K1 at load 86). The same file passed 11/11 in 16 of 18 dedicated runs (OT98 5/5, OT101 2/3, OT105 1/2, OT111 2/2, OT114 6/6) and 6 of 7 whole runs; Q1 to Q9 itself passed 25 of 25 runs.</td></tr>
+    <tr><th>Expected</th><td>Quick-run processes end within the 10 s target (60 s limit; D1).</td></tr>
+    <tr><th>Actual</th><td>End sweep took 23-75 s under load 80-105 in 2 of 18 dedicated runs.</td></tr>
+  </table>
+
+  <h2>Screens</h2>
+  <p>Scratch engine, placeholder projects Alpha and Beta, owner "Owner", no real names.</p>
+  <table>
+    <tr><th>Case</th><th>Screenshot</th></tr>
+    <tr><td>S6 markOff (1440 px)</td><td><img src="shots/behaviour-s6-markoff-home-1440.png" alt="Home Settings markOff at 1440 px" width="480"></td></tr>
+    <tr><td>P2 dimmed disabled Save (390 px)</td><td><img src="shots/behaviour-p2-markoff-buildcache-390.png" alt="Build cache limit disabled Save at 390 px" width="260"></td></tr>
+    <tr><td>S6 refusal under field (390 px)</td><td><img src="shots/behaviour-s6-refusal-commitAuthor-390.png" alt="Refusal under Commit author at 390 px" width="220"></td></tr>
+    <tr><td>S6 offline home Settings (390 px)</td><td><img src="shots/behaviour-offline-home-390.png" alt="Offline home Settings at 390 px" width="220"></td></tr>
+  </table>
+</main>
+</body>
+</html>

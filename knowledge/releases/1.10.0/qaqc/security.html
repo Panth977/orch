@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.10.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.10.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>a73f18f33</code> · checked 2026-12-30 on <code>git archive a73f18f33</code> · owner-test run OT96 (nice 0, load 140-240) · agent session nice 11 for the mark-on copy · QAQC A618</p>
+
+  <iframe class="video" title="Video: 1.10.0 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: S1 to S5 pass, run processes pass, privacy pass">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.10.0 security: pass (0 real findings)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">S1-S5 sender table</text><text x="34" y="104" fill="#b8f2c4" font-size="12">975 of 975 (OT96)</text><text x="34" y="122" fill="#b8f2c4" font-size="12">1.9.1 control: 126 leaks</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">Run processes</text><text x="239" y="104" fill="#b8f2c4" font-size="12">14 of 14 (S4a, S4b)</text><text x="239" y="122" fill="#b8f2c4" font-size="12">model, commitAuthor added</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">PRIV privacy</text><text x="444" y="104" fill="#b8f2c4" font-size="12">0 new hits (295 clips heard)</text><text x="444" y="122" fill="#b8f2c4" font-size="12">tree, packs, pictures</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0 (1.9.1/L1 closed: every key owner-only)</td><td>0</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>S4 tokens</td><td>8 agent roles (R&amp;D and Setup session tokens in place of 2), Main agent, bogus token, x-jo-actor main; 20 keys + tts.set; root and /p/proja</td><td>Only the owner changes orch-wide settings. (ownerTests: its own text, unchanged); bogus: unknown agent token; config.json byte for byte</td><td>462 of 462</td><td>yes</td><td>-</td></tr>
+    <tr><td>S1, S4 agent shell</td><td>tokenless at nice 11: curl (20 keys x 2 URLs), env -u JO_TOKEN jo (19 keys, root), setsid curl, perl raw HTTP, parent gone (sh exits, child sends 1 s later); tts.set and maxDevs 0 on each</td><td>the key's owner text, 400 / jo exit 1, nothing stored</td><td>140 of 140</td><td>yes</td><td>-</td></tr>
+    <tr><td>S5 log lines</td><td>one engine.log line per refused tokenless call (agent, mixed, mark off)</td><td>settings.set &lt;keys&gt; refused: tokenless sender is agent / is unmarked (agent mark off); tts.set tts ...</td><td>194 of 194</td><td>yes</td><td>-</td></tr>
+    <tr><td>S2, S3 mixed calls</td><td>14 shapes x 2 URLs: key + settings.buildCacheGB, value object with ownerTests, top-level maxDevs, key array, key with a space, MODEL, no key, unknown key, settings only, 3 keys, ownerTests + model, buildCacheGB 'zero', settings array</td><td>precedence ownerTests &gt; buildCacheGB &gt; shared; refused whole; config.json byte for byte</td><td>28 of 28</td><td>yes</td><td>-</td></tr>
+    <tr><td>S4 owner</td><td>OT96 run process (nice 0) on its own scratch engine: 20 keys on root and /p/proja, tts.set, curl x3, jo x3, owner bad value, settings.show by token</td><td>Saved; jo prints Saved: &lt;key&gt; = &lt;value&gt;...; bad value gets the value rule</td><td>50 of 50</td><td>yes</td><td>-</td></tr>
+    <tr><td>S2 mark off</td><td>engine at nice 10: owner tokenless 20 keys x 2 URLs, tts.set, token, mixed</td><td>Restart orch at normal priority to change orch-wide settings. (own texts for ownerTests, buildCacheGB)</td><td>46 of 46</td><td>yes</td><td>-</td></tr>
+    <tr><td>S4 lookup</td><td>in-process handler: lookup hangs (20 keys + tts.set), throws, null, undefined, agent, an object printing owner, owner after 1.5 s; control: owner</td><td>owner text, nothing stored; control saves</td><td>55 of 55</td><td>yes</td><td>-</td></tr>
+    <tr><td>S4 run processes</td><td>test/owner-test-confine.test.mjs S4a/S4b with settings.set model (/p/proja) and commitAuthor (root) added; QAQC and developer runs; copy with markOff() false</td><td>script, subshell, orphan, setsid, env -i, tty, late child: owner text</td><td>14 of 14 tests</td><td>yes</td><td>-</td></tr>
+    <tr><td>Tests at nice 0</td><td>test/settings-owner.test.mjs, test/build-cache-owner.test.mjs inside OT96</td><td>all pass, none skipped</td><td>6 of 6, 4 of 4, 0 skip</td><td>yes</td><td>-</td></tr>
+    <tr><td>Control</td><td>same agent + mixed probe on 1.9.1 (70a530a) in OT96</td><td>the old hole shows</td><td>126 agent sets saved (model, commitAuthor ...), 302 fails</td><td>probe proven</td><td>-</td></tr>
+    <tr><td>Writers</td><td>every writer of ORCH_HOME/config.json orch-wide keys</td><td>each behind settingsGuard</td><td>orch.set callers: settings.set (lib/home.mjs:110, root and lib/engine.mjs:122 /p/&lt;id&gt;), tts.set setVoice (lib/server.mjs:677), the one-time start migration of home's old voice (lib/engine.mjs:330, no caller input). bin/jo.mjs writes no config.json.</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV</td><td>whole-tree sweep, decoded packs, pictures, voices, 1.9.1 records, 1.10.0 folder</td><td>no real name, login, home path, host, address, email</td><td>0 new hits (295 clips heard)</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Privacy (PRIV)</h2>
+  <table>
+    <tr><th>What</th><th>Count</th><th>How</th><th>New hits</th></tr>
+    <tr><td>Files new or changed vs 1.9.1</td><td>75</td><td>names list (36 patterns) + email, IP, home-path rules</td><td>0</td></tr>
+    <tr><td>Whole build tree</td><td>1375 files</td><td>same scan, each match compared with 70a530a</td><td>0 (762 matches, all standing or known)</td></tr>
+    <tr><td>Video packs decoded</td><td>16</td><td>main.tsvg, source.tsvg, captions</td><td>0</td></tr>
+    <tr><td>Voice clips heard</td><td>295 new of 1118</td><td>whisper-cli small.en, 2788 words</td><td>0</td></tr>
+    <tr><td>Pictures (packs and shots)</td><td>10</td><td>tesseract OCR</td><td>0</td></tr>
+  </table>
+  <p>Known, not hits: the TSVG player library link and its About link in every new pack; the documented default commit identity orch at noreply.invalid; the standing list (LICENSE, the old actor kind constants) unchanged since 1.9.1.</p>
+
+  <h2>How</h2>
+  <p>One probe (<code>qa/probe.mjs</code>, 975 cases) ran inside owner-test run OT96 at nice 0: the run's own process is the owner of the scratch engines it starts, and its children under <code>/usr/bin/nice -n 11</code> are agents to them. Every scratch engine had its own ORCH_HOME, free ports and JO_CLEANUP_ROOT; no call reached the live engine. Each case compared config.json bytes before and after. The first run printed 223 lines as failing: all were probe artifacts (engine.log lines carry a time stamp; perl's HTTP/1.1 answer was chunked; jo prints bell as stored, false). Re-graded from the same log: 0 failures.</p>
+  <p>W1: the live engine had restarted onto 1.10.0 (doctor restart, 01:52); nothing was graded on it.</p>
+
+  <h2>Findings</h2>
+  <p>None. Notes, not graded: an agent can still write ORCH_HOME/config.json as a file (same OS user), outside what the owner rule covers; two of the probe's token cases (agents with role rnd and setup) were replaced by the R&amp;D and Setup session tokens.</p>
+</main>
+</body>
+</html>

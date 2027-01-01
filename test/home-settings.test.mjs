@@ -31,6 +31,7 @@ test('seven sections in order, each with its anchor', () => {
 
 test('every field of the table, with its label, control and default', () => {
   const want = [
+    ['provider', 'Provider', 'provider', 'claude'],
     ['model', 'Model', 'text', 'opus'], ['rndModel', 'R&D model', 'text', ''], ['permissionMode', 'Permission mode', 'choice', 'bypassPermissions'],
     ['maxAgents', 'Agents at once', 'number', 8], ['maxDevs', 'Developers at once', 'number', 4], ['runTimeoutMin', 'Run limit, minutes', 'number', 120],
     ['defaultAnswerMin', 'Forms go on after, minutes', 'number', 20], ['remarkBatchMin', 'Remark batch, minutes', 'number', 30],
@@ -42,6 +43,7 @@ test('every field of the table, with its label, control and default', () => {
   assert.deepEqual(plain(T.FIELDS.map((f) => f.slice(0, 4))), want);
   const html = S.view({});
   for (const [k] of want) assert.match(html, new RegExp(`data-oskey="${k}"`), k);
+  assert.match(html, /<select id="os-provider" data-oskey="provider"[^>]*><option value="claude" selected>claude \(Claude Code\)<\/option><option value="agy">agy \(Antigravity\)<\/option>/);
   assert.match(html, /<input type="number" inputmode="numeric" id="os-maxAgents" data-oskey="maxAgents" value="8"/);
   assert.match(html, /role="switch" id="os-bell" data-oskey="bell" aria-checked="true"/);
   assert.match(html, /<select id="os-permissionMode"[^>]*><option>acceptEdits<\/option><option>auto<\/option><option selected>bypassPermissions<\/option>/);
@@ -664,11 +666,11 @@ const SRC = fs.readFileSync(path.join(ROOT, 'web/settings.js'), 'utf8');
 const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const data191 = (extra = {}) => ({ ...data190({ bytes: GB9, at: at1840 }), ...extra, orch: { settings: { ...data190(null).orch.settings, model: 'sonnet', maxDevs: 3 } } });
 const ORCH_FIELDS = () => T.FIELDS.map((f) => f[0]);
-// What web/settings.js of 1.9.1 (build 70a530a) drew for the same payloads, measured on that file with this harness.
+// What web/settings.js draws without settingsOwnerRule (updated when provider was added to Agents).
 const V191 = {
-  view: '5f39d81fe523de52cab02396572c60fe554b7482161e3af0b3bc5b910e2da40a',
-  markOff: '7dbe54b8fb0f21af5ad0efdd8d8764ba97027e7a12a4fcc5a72fc0ce22bf95d1',
-  markOn: '320bd4f8cb6beedea5e9e5024223143f3d916b3758cbc0028f5a7a0b30fb367d',
+  view: 'a24f95746008ea9978455cad70c22ce0582e7ed1e0d1899d750a034d1f61bdfa',
+  markOff: '8f4c90458d2d0e933dd1eff5ece6e3e988063aa94a9c1211b55f6fe78b9a9d4a',
+  markOn: 'b1a6bb69c4706ac5a4c8cfcfeef0f08a9d8dfb79bb73f32bf6d8452525f56dd2',
 };
 
 test('S6 state 1: without settingsOwnerRule the page is 1.9.1 byte for byte (skeleton, fields, lines, voice)', () => {

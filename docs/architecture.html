@@ -87,9 +87,12 @@ store (<code>lib/store.mjs</code> <code>openStore</code> with <code>soft</code>)
 failing. Its ticks only try the save again and start nothing; a command to it answers
 <code>500 Could not save project &lt;id&gt;: &lt;code&gt;.</code> before it runs (one whose own save fails is undone in
 memory too), and its page keeps answering <code>/api/state</code> from memory. The first save that works writes the
-whole in-memory state at once, logs <code>project &lt;id&gt;: saving again</code> and that tick goes on. While it fails the
-project stays loaded (not "archived or gone") and counts as unreadable for the <a href="concepts.html#cleanup">safety
-net</a> (K5: no agent folder is removed). Other projects and home tick and answer as before.</p>
+whole in-memory state at once, logs <code>project &lt;id&gt;: saving again</code> and that tick goes on. A loaded project
+whose folder is missing on disk stays loaded across <code>registry.refresh()</code> whether or not a save has failed yet
+(1.10.1 R1: not "archived or gone"), and counts as unreadable for the <a href="concepts.html#cleanup">safety net</a>
+(K5: no agent folder is removed); only <code>project.archive</code> or <code>project.delete</code> unloads a loaded
+project. If the folder returns before any save fails, neither error nor recovery line is logged and ticks go on as normal.
+Other projects and home tick and answer as before.</p>
 
 <h3>The hub and the registry</h3>
 <p>At start the engine opens the home state, then <code>registry.refresh()</code> reads
@@ -283,7 +286,7 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>test/fake-plan.test.mjs</code></td><td>G3, H1, H2: the plan lock of the claude stand-in (one holder, each step once, dead holder): 16 stand-ins x 64 steps, the same with a pause inside the takeover, a live lock never removed, a holder killed with the lock</td></tr>
 <tr><td><code>test/cleanup.test.mjs</code></td><td>N1-N12, B3, B5: the safety net and the build cache trim on a scratch JO_CLEANUP_ROOT</td></tr>
 <tr><td><code>test/settings-owner.test.mjs</code></td><td>S1-S5, S7 (1.10.0): the owner rule for every orch-wide key through a scratch engine with real tokens over HTTP and jo, on the root and on <code>/p/&lt;id&gt;</code>: every token kind and the main orch get <code>Only the owner changes orch-wide settings.</code>; an engine at nice 10 the mark-off texts; a tokenless child at nice 11 (curl, jo with <code>JO_TOKEN</code> removed, after setsid) the owner text for all 18 shared keys and <code>tts.set</code>, S3 precedence, S5 lines; a lookup that hangs the owner text; the owner saves; <code>jo help</code> prints the S7 block.</td></tr>
-<tr><td><code>test/project-gone.test.mjs</code></td><td>E1-E4 (1.10.0): a scratch engine with two projects; one's folder moved away, then made read only: the same engine, one line out and one back, 500 to its commands with nothing stored, the other project starts a job, K5 at the next sweep and no agent folder removed until it can be read.</td></tr>
+<tr><td><code>test/project-gone.test.mjs</code></td><td>E1-E4 (1.10.0) and R1a-R1f (1.10.1): a scratch engine with two projects; one's folder moved away, then made read only: the same engine, one line out and one back, 500 to its commands with nothing stored, the other project starts a job, K5 at the next sweep and no agent folder removed until it can be read; missing-folder projects stay loaded across <code>registry.refresh()</code> whether or not a save has failed yet, and only <code>project.archive</code> or <code>project.delete</code> unloads a project.</td></tr>
 <tr><td><code>test/brief-cleanup.test.mjs</code></td><td>R2: every brief the engine builds carries the cleanup rule</td></tr>
 <tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
 <tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>

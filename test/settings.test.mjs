@@ -227,8 +227,9 @@ test('old per-project values of moved settings are dropped once, one log line pe
 test('ownerTests (1.6.0 S6): on or off, default off, the rule text; only a sure owner sets it, each refusal with its text', async () => {
   const { settingsSet } = await import('../lib/home.mjs');
   const { ORCH_KEYS } = await import('../lib/settings.mjs');
-  assert.equal(ORCH_KEYS.length, 20); // 1.9.0 added buildCacheGB, right after buildCache
-  assert.equal(ORCH_KEYS[19], 'ownerTests');
+  assert.equal(ORCH_KEYS.length, 21); // provider + the 20 existing keys (buildCacheGB after buildCache, ownerTests last)
+  assert.equal(ORCH_KEYS[0], 'provider');
+  assert.equal(ORCH_KEYS.at(-1), 'ownerTests');
   assert.equal(ORCH_KEYS[ORCH_KEYS.indexOf('buildCache') + 1], 'buildCacheGB');
   assert.equal(loadConfig({ home: fs.mkdtempSync(path.join(tmp, 'ot-')) }).ownerTests, 'off');
   const home = fs.mkdtempSync(path.join(tmp, 'ot-set-'));
@@ -267,7 +268,7 @@ test('the secure name: none when unset, the name while its certificate is valid,
   assert.equal(secureName({ ...base, tailscaleCert: 'mac.example.ts.net', httpsPort: 0 }), null, 'https off');
   const pay = orchPayload({ ...loadConfig(), ...base, tailscaleCert: 'mac.example.ts.net' });
   assert.deepEqual(Object.keys(pay).sort(), ['found', 'httpPort', 'httpsPort', 'secure', 'settings']);
-  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'buildCacheGB', 'commitAuthor', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'ownerTests', 'permissionMode', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
+  assert.deepEqual(Object.keys(pay.settings).sort(), ['bell', 'bellEveryMin', 'buildCache', 'buildCacheGB', 'commitAuthor', 'defaultAnswerMin', 'ffmpegBin', 'maxAgents', 'maxDevs', 'model', 'ownerTests', 'permissionMode', 'provider', 'remarkBatchMin', 'rndClones', 'rndModel', 'runTimeoutMin', 'tsvgPlayer', 'tts', 'whisperBin', 'whisperModel']);
   assert.equal(pay.httpPort, 4790);
 });
 
@@ -416,10 +417,10 @@ test('scratch engine: settings orch-wide, old values dropped, next job uses a ch
     assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).tts.provider, 'voca');
     // SE6 / SE2 through jo
     const list = jo(['settings']);
-    for (const k of ['model', 'rndModel', 'permissionMode', 'maxAgents', 'maxDevs', 'runTimeoutMin', 'defaultAnswerMin', 'remarkBatchMin', 'buildCache', 'buildCacheGB', 'rndClones', 'tts', 'tsvgPlayer', 'whisperBin', 'whisperModel', 'ffmpegBin', 'bell', 'bellEveryMin', 'commitAuthor', 'ownerTests']) assert.match(list, new RegExp(`^${k} +\\S`, 'm'), k);
-    // B7: 20 keys, buildCacheGB right after buildCache, 10 by default
+    for (const k of ['provider', 'model', 'rndModel', 'permissionMode', 'maxAgents', 'maxDevs', 'runTimeoutMin', 'defaultAnswerMin', 'remarkBatchMin', 'buildCache', 'buildCacheGB', 'rndClones', 'tts', 'tsvgPlayer', 'whisperBin', 'whisperModel', 'ffmpegBin', 'bell', 'bellEveryMin', 'commitAuthor', 'ownerTests']) assert.match(list, new RegExp(`^${k} +\\S`, 'm'), k);
+    // B7: 21 keys (with provider), buildCacheGB right after buildCache, 10 by default
     const keys = list.trim().split('\n').map((l) => l.split(/ +/)[0]);
-    assert.equal(keys.length, 20, list);
+    assert.equal(keys.length, 21, list);
     assert.equal(keys[keys.indexOf('buildCache') + 1], 'buildCacheGB');
     assert.match(list, /^buildCacheGB +10$/m);
     // B2: the owner sets it; every other value is refused with the one text and nothing stored. Since 1.9.1 S1 it

@@ -116,7 +116,7 @@ test('settings.show and settings.set through the engine with real tokens, on the
     const owner = (await cmd(ROOT, 'settings.show', {})).body.result;
     assert.equal(owner.maxDevs, 3);
     assert.equal(owner.model, 'stand-in-0');
-    assert.equal(Object.keys(owner).length, 20); // 1.1.0 added commitAuthor, 1.6.0 ownerTests, 1.9.0 buildCacheGB
+    assert.equal(Object.keys(owner).length, 21); // 1.1.0 added commitAuthor, 1.6.0 ownerTests, 1.9.0 buildCacheGB, plus provider
     assert.equal(owner.buildCacheGB, 10, '10 by default');
     assert.equal(owner.ownerTests, 'off', 'off by default');
     const tokens = { 'Main agent': 'tok-main-agent', 'R&D': run.token, ...Object.fromEntries(personas.map((r, i) => [r, `tok-${r}-${i}`])) };

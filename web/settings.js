@@ -24,16 +24,19 @@
   // B1: no browser autofill pop-up on any box (the same attributes as web/app.js NOFILL; test/no-autofill.test.mjs)
   const NOFILL = 'autocomplete="off" autocorrect="off" autocapitalize="off" data-1p-ignore data-lpignore="true" data-form-type="other"';
 
-  // Claude Code's permission modes (`claude --permission-mode`); the engine checks the same list (lib/settings.mjs).
+  // Agent CLI providers (lib/provider.mjs) and permission modes (lib/settings.mjs).
+  const PROVIDERS = ['claude', 'agy'];
+  const PROVIDER_LABEL = { claude: 'claude (Claude Code)', agy: 'agy (Antigravity)' };
   const MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'default', 'dontAsk', 'plan'];
 
-  // [key, label, control, default, hint]. Controls: text, number, choice, switch, path, gb (a number in GB with Save). Defaults as the release
+  // [key, label, control, default, hint]. Controls: text, number, choice, provider, switch, path, gb (a number in GB with Save). Defaults as the release
   // document's "Every field" table; a path's default is the engine's own (shown from the payload).
   const SECTIONS = [
     ['agents', 'Agents', 'How every project\'s team runs. A change applies from each project\'s next job; a running job keeps its values.', [
-      ['model', 'Model', 'text', 'opus', 'Not empty, at most 80 characters.'],
+      ['provider', 'Provider', 'provider', 'claude', 'Which coding agent CLI runs jobs (claude or agy). Switching copies paused agents\' transcripts so they carry on.'],
+      ['model', 'Model', 'text', 'opus', 'Not empty, at most 80 characters. Claude aliases (opus, sonnet, haiku) map automatically on agy.'],
       ['rndModel', 'R&D model', 'text', '', 'Empty: the same as Model.'],
-      ['permissionMode', 'Permission mode', 'choice', 'bypassPermissions', 'How Claude Code asks before it acts.'],
+      ['permissionMode', 'Permission mode', 'choice', 'bypassPermissions', 'How the agent asks before it acts.'],
       ['maxAgents', 'Agents at once', 'number', 8, '1 to 16, per project.'],
       ['maxDevs', 'Developers at once', 'number', 4, '1 to Agents at once.'],
       ['runTimeoutMin', 'Run limit, minutes', 'number', 120, '10 to 600. Then the run is stopped and resumed.'],
@@ -377,6 +380,7 @@
     const dis = ro ? ' disabled' : '';
     let input;
     if (type === 'switch') input = `<button type="button" class="osw" role="switch" id="${id}" data-oskey="${key}" aria-checked="${!!value}" aria-label="${esc(label)}"${dis}></button>`;
+    else if (type === 'provider') input = `<select id="${id}" data-oskey="${key}"${dis}>${PROVIDERS.map((p) => `<option value="${p}"${p === value ? ' selected' : ''}>${esc(PROVIDER_LABEL[p] ?? p)}</option>`).join('')}</select>`;
     else if (type === 'choice') input = `<select id="${id}" data-oskey="${key}"${dis}>${MODES.map((m) => `<option${m === value ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
     else if (type === 'gb') input = `<input type="number" inputmode="numeric" min="1" max="500" step="1" class="ocap" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis} name="search-${id}" ${NOFILL}><span class="ounit">GB</span><button type="button" class="btn ocsave" data-ossave="${key}"${dis}>Save</button>`;
     else if (type === 'number') input = `<input type="number" inputmode="numeric" id="${id}" data-oskey="${key}" value="${esc(value)}"${dis} name="search-${id}" ${NOFILL}>`;
@@ -402,7 +406,7 @@
     return `<div class="page oset"><h2 class="tight"><b>Settings</b> <span class="muted">for every project</span></h2>
       <nav class="onav" aria-label="Sections">${nav}</nav>
       <p class="ooff" data-osoff hidden>Needs orch to be running: the fields are read only until the engine is back.</p>
-      <datalist id="os-models"><option value="opus"><option value="sonnet"><option value="haiku"><option value="fable"></datalist>
+      <datalist id="os-models"><option value="opus"><option value="sonnet"><option value="haiku"><option value="fable"><option value="gemini-4-neon-high"><option value="gemini-4-neon-xhigh"><option value="gemini-4-neon-medium"><option value="gemini-helium-high"><option value="gemini-4-carbon-high"><option value="gemini-pro-orchestrator-neon"><option value="claude-opus-5-5-high"><option value="claude-sonnet-5-5-high"></datalist>
       ${SECTIONS.map(sec).join('')}</div>`;
   }
 
@@ -726,7 +730,7 @@
     else drawOffline(box, ctx);
   }
 
-  const api = { view, bind, _t: { SECTIONS, FIELDS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, CACHE_TEXT, cacheSize, cacheLine, cacheOld, cacheRo, drawCache, syncField, OWNER_TEXT, ownerLocked, whoRefusal, markLine, lockTts, fieldRo, MARK_LINE, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
+  const api = { view, bind, _t: { SECTIONS, FIELDS, PROVIDERS, MODES, valueOf, parse, mb, hhmm, usageHtml, addressHtml, control, splitVoice, rndFits, storedRule, RND_RULE, progressOf, ask, act, save, st, OT_TEXT, OT_COLOUR, CACHE_TEXT, cacheSize, cacheLine, cacheOld, cacheRo, drawCache, syncField, OWNER_TEXT, ownerLocked, whoRefusal, markLine, lockTts, fieldRo, MARK_LINE, otOn, otState, otDur, otWords, otRunsHtml, otWho, otHtml, otValue, otSend, otPress, drawOt } };
   if (typeof window !== 'undefined') window.orchSettings = api;
   else globalThis.orchSettings = api;
 })();
