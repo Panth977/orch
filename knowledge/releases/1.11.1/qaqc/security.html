@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.11.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.11.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>329aa5718</code> (patch of <code>1.11.0</code> build <code>8744562a0</code>) · checked 2027-01-01 on clean <code>git archive 329aa5718</code> · owner-test run OT140 (nice 0) · QAQC A654</p>
+
+  <iframe class="video" title="Video: 1.11.1 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: lib/doctor.mjs hardening pass, 1.11.0 walls non-regression pass in OT140, PRIV sweep pass">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.11.1 security: pass (0 real failures, 0 other findings)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">lib/doctor.mjs</text><text x="34" y="104" fill="#b8f2c4" font-size="12">0600 atomic, PID bounds</text><text x="34" y="122" fill="#b8f2c4" font-size="12">37 adversarial + 0 shell</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">1.11.0 walls (OT140)</text><text x="239" y="104" fill="#b8f2c4" font-size="12">197/197 nice-0 tests pass</text><text x="239" y="122" fill="#b8f2c4" font-size="12">P1-P4 + 11 L2 files ok</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">PRIV sweep</text><text x="444" y="104" fill="#b8f2c4" font-size="12">0 real hits (763 files)</text><text x="444" y="122" fill="#b8f2c4" font-size="12">8 packs, 107 voice clips</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Area</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td><code>lib/doctor.mjs</code> diff &amp; <code>parseTimestamp</code></td><td>Code review of <code>git show 329aa5718 -- lib/doctor.mjs</code> plus direct adversarial probe (37 inputs: <code>null</code>, <code>undefined</code>, <code>0</code>, <code>-1</code>, <code>NaN</code>, <code>Infinity</code>, booleans, empty/whitespace, numeric strings <code>"0"</code>/<code>"+0"</code>/<code>"-0"</code>/<code>"2000"</code>/<code>"946665000000"</code>, epoch/pre-epoch ISO, objects with throwing <code>toString</code>/<code>valueOf</code>, null-prototype objects, Symbols, BigInt, functions, and 50 KB digit/space strings) across <code>last_output_at</code>, <code>run_started_at</code>, and 9 <code>woke_at</code> shapes</td><td>Linear-time regex with no ReDoS; non-strings, bare numbers, and invalid/non-positive dates return <code>0</code> with no throw and no year-2000 coercion; valid recent <code>woke_at</code> still suppresses silence</td><td>All 37 adversarial inputs + 9 <code>woke_at</code> shapes returned expected results in 6.4 ms (0 throws, 0 ReDoS, 0 false silent-agent alerts); valid recent <code>woke_at</code> suppressed stale alert as expected</td><td>yes</td><td>-</td></tr>
+    <tr><td><code>lib/doctor.mjs</code> security invariants</td><td>Direct probe + static audit of <code>lib/doctor.mjs</code> on clean <code>git archive 329aa5718</code>: <code>doctor-strikes.json</code> file mode and atomic rename, <code>isPidAlive()</code> PID validation across 12 invalid inputs, and shell/eval check</td><td><code>doctor-strikes.json</code> written atomically via temp file + rename at mode <code>0600</code> with 0 temp leftovers; <code>isPidAlive()</code> rejects non-integers and <code>&lt;= 0</code>; 0 shell execution (<code>exec</code>, <code>execSync</code>, <code>shell: true</code>, <code>eval</code>)</td><td><code>doctor-strikes.json</code> measured mode <code>0600</code>, 0 leftover <code>.doctor-strikes.*</code> temp files; 12 of 12 invalid PID inputs returned <code>false</code> (own PID <code>true</code>); 0 shell/eval patterns (<code>child_process</code> imports only <code>execFileSync</code> and <code>spawn</code>; fixed binaries <code>sleep</code>, <code>launchctl</code>, <code>tailscale</code>)</td><td>yes</td><td>-</td></tr>
+    <tr><td>1.11.0 security wall non-regression (diff + sanity)</td><td><code>git diff 8744562a0 329aa5718</code> across all 11 core security files (<code>lib/provider.mjs</code>, <code>lib/server.mjs</code>, <code>lib/home.mjs</code>, <code>lib/commands.mjs</code>, <code>lib/ownertest.mjs</code>, <code>lib/engine.mjs</code>, <code>lib/runner.mjs</code>, <code>lib/store.mjs</code>, <code>lib/status.mjs</code>, <code>lib/lead.mjs</code>, <code>bin/jo.mjs</code>) plus runtime P1/P2 sanity probe on clean archive <code>329aa5718</code></td><td>0 changes to any 1.11.0 security wall; <code>validConversationId('../secret')</code> and symlinked <code>agyBrainDir</code> entry return <code>null</code></td><td>All 11 core <code>lib/</code> and <code>bin/</code> files byte-identical to <code>1.11.0</code> (<code>8744562a0</code>); <code>validConversationId('../secret')</code> returned <code>null</code>, valid ID accepted, symlinked brain entry rejected with <code>null</code></td><td>yes</td><td>-</td></tr>
+    <tr><td>Nice-0 security &amp; doctor gate (OT140)</td><td><code>jo owner-test run</code> (OT140) on clean <code>git archive 329aa5718</code> at nice 0: <code>node --check</code> on changed <code>.mjs</code> files, 3x <code>test/doctor-load.test.mjs</code>, 3x <code>test/provider.test.mjs</code> (P1-P4), and 11 L2/security wall test files (<code>agent-origin</code>, <code>settings-owner</code>, <code>lead-message</code>, <code>qaqc-mode</code>, <code>owner-test-developer</code>, <code>build-cache-owner</code>, <code>release-drop</code>, <code>new-major</code>, <code>file-route</code>, <code>owner-files</code>, <code>answer-rules</code>)</td><td>All executed tests pass with 0 failures; <code>doctor-load</code> and <code>provider</code> pass 3 of 3 with 0 skips</td><td>OT140 exit 0 in 4 min 9 s (load 6.85 to 24.66): syntax check passed; <code>doctor-load</code> 3/3 (42/42 pass, 0 skip); <code>provider</code> 3/3 (42/42 pass, 0 skip); 11 L2/security wall suites 113/113 executed pass, 0 fail (4 expected runner/env skips); total 197/197 executed passed</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV sweep</td><td>Whole-tree privacy sweep on clean <code>git archive 329aa5718</code>: all 17 changed/added files (old lines included) plus all <code>knowledge/releases/1.11.0/</code> and <code>knowledge/releases/1.11.1/</code> files (22 targets), 763-file text diff vs <code>8744562a0</code>, 8 decoded <code>tsvg-pkg</code> video packs, all 107 voice clips in the 4 changed/new packs heard in full, and unpushed git log <code>origin/main..329aa5718</code></td><td>0 real project ids or names, logins, real names, hosts, addresses, emails, home paths, or secrets</td><td>0 real hits across all files, decoded packs, voice audio, and git history (see Privacy table below)</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Privacy (PRIV)</h2>
+  <table>
+    <tr><th>What</th><th>Count</th><th>How</th><th>New real hits</th></tr>
+    <tr><td>Changed/new and release target files</td><td>22 files (all 17 changed/added in <code>329aa5718</code>, including old lines, plus all <code>1.11.0</code> and <code>1.11.1</code> release records)</td><td>79 machine, user, network, and project patterns from <code>jo project list</code> (read-only) plus home-path, email, LAN/Tailscale IP, and Tailscale host regexes</td><td>0 (only standing not-a-hit items, Orch directory/role words, and literal <code>ORCH_HOME/home/state.json</code>)</td></tr>
+    <tr><td>Whole build tree diff vs <code>8744562a0</code></td><td>763 non-binary files (excluding vendored Excalidraw)</td><td>Byte-diff against parent <code>8744562a0</code> with per-file hit-count comparison on every added or modified file</td><td>0 real hits (only standing TSVG player links in the 4 new packed video HTML files)</td></tr>
+    <tr><td>Decoded video packs</td><td>8 packs (4 changed/new: <code>1.11.1/assets/index.html</code>, <code>1.11.0/assets/what-happened.html</code>, <code>1.11.0/qaqc/assets/behaviour.html</code>, <code>1.11.0/qaqc/assets/security.html</code>; plus 4 unchanged <code>1.11.0</code> packs; 24 extracted text files)</td><td>Base64 <code>#tsvg-pkg</code> unzipped and every extracted <code>main.tsvg</code>, <code>source.tsvg</code>, and <code>captions/en.vtt</code> scanned</td><td>0 real hits (only standing TSVG theme label and Orch role names)</td></tr>
+    <tr><td>Voice clips heard</td><td>107 voice clips (442.6 s across the 4 changed/new video packs: 32 + 38 + 20 + 17 clips; plus 4 built-in <code>bright.m4a</code> tracks)</td><td>Each pack's voice clips concatenated in order with <code>ffmpeg</code> and listened to in full</td><td>0</td></tr>
+    <tr><td>Embedded raster images</td><td>0 new raster images</td><td>Checked all 8 extracted video packs and changed file list</td><td>0</td></tr>
+    <tr><td>Unpushed git history</td><td>2 commits (<code>8744562a0</code>, <code>329aa5718</code>)</td><td><code>git log --format=fuller origin/main..329aa5718</code></td><td>0 (both authored and committed by <code>orch &lt;orch@noreply.invalid&gt;</code>)</td></tr>
+  </table>
+  <p>Standing not-a-hit list, word for word: the TSVG player's library address, About/libBase link and font name in every packed video page.</p>
+
+  <h2>How</h2>
+  <p>All runtime checks ran on a clean <code>git archive</code> of build commit <code>329aa5718</code>, with nothing touching the live engine or <code>~/.orch</code> (W1). Direct adversarial and invariant probes ran against <code>/tmp/A654/build</code> (6 of 6 probe groups passed). Normal-priority (nice 0) regression tests ran via <code>jo owner-test run</code> in <code>OT140</code> on the clean build commit (exit 0 in 4 min 9 s at load 6.85 to 24.66; 197 of 197 executed tests passed across 3x <code>doctor-load</code>, 3x <code>provider</code>, and 11 L2/security wall test files). The PRIV sweep scanned all 22 target files, a 763-file tree diff vs parent <code>8744562a0</code>, 8 decoded <code>tsvg-pkg</code> packs, all 107 voice clips (442.6 s) of the 4 changed/new packs, and unpushed git history.</p>
+
+  <h2>Findings</h2>
+  <p>None. Known out-of-scope items per the <code>1.11.1</code> release document (not graded): passing <code>opts.hooks</code> (<code>rnd-guard</code>) for <code>agy</code> sessions, OS file-permission isolation on <code>ORCH_HOME/config.json</code>, deferred <code>1.11.0/L1</code> (<code>F222</code> at <code>docs/architecture.html:196</code>), and uncommitted <code>test/runner.test.mjs</code> in the working tree (main-orch companion test per <code>1.11.0</code> M1488).</p>
+</main>
+</body>
+</html>

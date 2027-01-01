@@ -10,13 +10,13 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime · as of 1.10.1</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.11.1</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Today</th><th>Where</th></tr>
-    <tr><td>A job</td><td>One headless <code>claude -p</code> (or <code>agy</code> when <code>provider</code> is <code>agy</code>, shipped in 1.10.1 K1 per C287) run in the repository with stream-json input through a pipe, its own process group, a log file; resumed in the same session; started through <code>/usr/bin/nice -n 11</code></td><td><code>lib/runner.mjs</code> (<code>spawnSession</code>), <code>lib/provider.mjs</code></td></tr>
+    <tr><td>A job</td><td>One headless <code>claude -p</code> (or <code>agy</code> when <code>provider</code> is <code>agy</code>, shipped in 1.10.1 K1 per C287; <code>agy</code> transcript lookups locked inside the brain folder in 1.11.0 P1–P4 with allowlist, lexical/<code>realpathSync</code> containment and <code>lstatSync</code>/<code>O_NOFOLLOW</code> symlink rejection) run in the repository with stream-json input through a pipe, its own process group, a log file; resumed in the same session; started through <code>/usr/bin/nice -n 11</code></td><td><code>lib/runner.mjs</code> (<code>spawnSession</code>), <code>lib/provider.mjs</code></td></tr>
     <tr><td>Live input</td><td>The owner's message to a working agent (room agent, R&amp;D, Main agent or Setup thread, added to a running product owner request) is written into its running session within 2 s; Claude Code queues it, orch keeps no queue</td><td><code>lib/runner.mjs</code> (<code>writeInput</code>, <code>deliverLive</code>), <code>state/input/&lt;id&gt;.in</code></td></tr>
     <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 21 keys (<code>provider</code>, <code>commitAuthor</code>, <code>ownerTests</code> and <code>buildCacheGB</code> included) with <code>jo settings</code>; since 1.10.0 all 21 keys plus <code>tts.set</code> follow the owner rule (agent tokens and tokenless agent shells are refused)</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code>, <code>lib/home.mjs</code></td></tr>
     <tr><td>The owner as an actor</td><td>Kind <code>owner</code>: agents, <code>jo show</code> and the main room name the owner so; an agent token (R&amp;D included) is never the owner, and neither is a tokenless request from any process an agent session started or any process of an owner-test run</td><td><code>lib/commands.mjs</code>, <code>lib/home.mjs</code>, <code>originOf</code> in <code>lib/server.mjs</code></td></tr>
@@ -30,11 +30,11 @@
     <tr><td>Roadmap nudge</td><td>When a roadmap the product owner called done (<code>jo engine done</code>) gains planned releases, the lead starts one product owner "what is next" job, once per change of the roadmap; only an <code>engine.log</code> line, nothing for the owner</td><td><code>roadmapNudge</code> in <code>lib/flow.mjs</code>, <code>lib/lead.mjs</code>, <code>roles/product-owner.md</code>, <a href="#roadmap-nudge">below</a></td></tr>
     <tr><td>R&amp;D messages</td><td>An R&amp;D thread sends a message to any project's Lead room; the owner approves it on the page; delivered once, routed to the product owner like the owner's own item</td><td><code>lib/commands.mjs</code>, <code>leadPort</code> in <code>lib/engine.mjs</code>, <code>ROUTED_FROM</code> in <code>lib/flow.mjs</code></td></tr>
     <tr><td>Clean up what you made</td><td>Every brief (personas, main orch, R&amp;D, Main agent, Setup Agent) carries the owner's standing rule: whatever you create, you remove. Scratch goes in one folder <code>/tmp/&lt;agent id&gt;</code>, deleted with every other temp file, process, simulator or emulator the agent started before its final outcome. The engine's safety net catches what an agent leaves</td><td><code>roles/_common.md</code>, <code>rnd.md</code>, <code>setup.md</code>, <code>main.md</code>, <code>home.md</code>, <code>test/brief-cleanup.test.mjs</code>, <a href="#cleanup">below</a></td></tr>
-    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 71 test files (77 files total in <code>test/</code>): 832 tests at normal priority nice 0 (24 skipped), 813 tests in an agent session (782 pass, 0 fail, 31 skipped). The gate is the whole run at normal priority as an owner test (1.10.1: OT121–OT125, 0 real failures; 3 load-flaked Out files passed 3/3 alone in OT124)</td><td><code>test/test-env.mjs</code></td></tr>
+    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 73 test files (79 files total in <code>test/</code>): 856 tests at normal priority nice 0 (832 pass, 0 fail, 24 skipped in <code>OT139</code> 3/3 runs on <code>329aa57</code>), 837 tests in an agent session (806 pass, 0 fail, 31 skipped). The gate is the whole run at normal priority as an owner test (1.11.1: <code>OT139</code>/<code>OT140</code>, 0 real failures, 0 doctor kills; 1.11.0: <code>OT132</code>–<code>OT136</code>, 854 nice-0 / 835 agent-session)</td><td><code>test/test-env.mjs</code></td></tr>
     <tr><td>Something goes wrong</td><td>Stopped and resumed, or the main orch is woken</td><td><code>runTimeoutMin</code> 120, <code>maxResumes</code> 4</td></tr>
     <tr><td>Files for the owner</td><td>Every file goes as an attachment (<code>jo room say --file</code>, <code>jo ask --video</code>, <code>jo attach</code>); a message naming an unattached local path is refused</td><td><code>roles/_common.md</code>, <code>lib/commands.mjs</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>The main room</td><td>Agents join to talk to the owner; a message reaches a working agent live, a waiting one through <code>jo room wait</code>, an ended one by resume; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
-    <tr><td>The doctor</td><td>Every 2 minutes: restarts a dead engine, renews the certificate, wakes the main orch</td><td><code>lib/doctor.mjs</code></td></tr>
+    <tr><td>The doctor</td><td>Every 2 minutes: load-aware 6-order decision matrix (D1–D5): restarts a dead PID on run 1, runs 3 HTTP probes (10 s timeout, 5 s gap), never restarts an alive engine ticking within 180 s (0 strikes), uses 6 strikes during active owner tests vs 3 otherwise (<code>SIGTERM</code> + 3 s grace then <code>SIGKILL</code>), soft atomic <code>0600</code> <code>doctor-strikes.json</code>, renews the certificate, and wakes the main orch (1.11.1 R1 <code>parseTimestamp</code> stops null/absent timestamps from flagging running agents as silent)</td><td><code>lib/doctor.mjs</code></td></tr>
     <tr><td>R&amp;D clones</td><td><code>rndClones</code> is <code>&lt;repo&gt;</code> plus a name ending; clones land beside the repository, in <code>&lt;repo&gt;-rnd/&lt;thread&gt;</code> by default</td><td><code>lib/rnd.mjs</code>, <code>bin/rnd-guard.mjs</code></td></tr>
     <tr><td>Setup Agent</td><td>Runs only <code>setup.done</code> and todo; finds the project's own version (newest <code>vX.Y.Z</code> tag, else <code>package.json</code>/<code>jsr.json</code>/<code>deno.json</code>) and passes it as <code>--from</code>; proposes a test command and a QAQC mode, asks the owner, and passes <code>--qaqc-mode</code> and <code>--test</code></td><td><code>roles/setup.md</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>Memory and knowledge</td><td>Persona Memory per project with the answer rules; Product Knowledge in the repository</td><td><code>templates/memory/</code>, <code>knowledge/</code></td></tr>
@@ -50,9 +50,23 @@
   <code>--no-server</code>; Claude <code>model</code> aliases (<code>opus</code>, <code>sonnet</code>, <code>haiku</code>) map automatically on
   <code>agy</code> and Gemini slugs map back on <code>claude</code>. Switching <code>provider</code> copies paused/resumable agents' and idle
   threads' transcripts (<code>claude &lt;-&gt; agy</code>) into <code>state/transcripts/</code> and clears the previous provider's rate limit so
-  work continues seamlessly. Dedicated provider review and docs belong to a future release (note: <code>buildLaunch</code> does not yet pass
-  <code>opts.hooks</code> / <code>rnd-guard</code> for <code>agy</code> sessions, and <code>readConversationId</code> joins its value into
-  <code>agyBrainDir</code> when checking or copying native transcripts). A job's standard input is a pipe
+  work continues seamlessly. Since 1.11.0 (P1–P4), all <code>agy</code> transcript lookups are locked inside the brain folder:
+  <code>lib/provider.mjs</code> enforces <code>CONVERSATION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/</code> via <code>validConversationId</code>
+  across <code>readConversationId</code>, <code>normalizeResult</code>, <code>buildLaunch</code>, <code>agyBrainDir</code>,
+  <code>agyTranscriptFile</code>, <code>resolveAgyTranscriptFile</code>, <code>sessionExists</code> and <code>copyTranscript</code>
+  (rejecting <code>..</code>, <code>.</code>, slashes, NUL, whitespace, percent-encoded traversal, non-strings, shell metacharacters
+  and length &gt; 128 without joining or opening any file); internal <code>resolveAgyPath()</code> applies allowlist checks, lexical
+  containment (<code>path.resolve(brainRoot, id)</code> inside <code>path.resolve(brainRoot) + path.sep</code>), component-by-component
+  <code>lstatSync</code> symlink rejection (brain root, conversation dir, <code>.system_generated</code>, <code>logs</code>,
+  <code>transcript_full.jsonl</code>) and <code>realpathSync</code> containment inside <code>realpathSync(brainRoot) + path.sep</code>;
+  <code>parseAgyTranscript</code> checks <code>lstatSync</code> on native transcript path components and opens with <code>O_NOFOLLOW</code>
+  + <code>fstatSync</code> (rejecting standalone symlinks, directories and FIFOs without hanging); and callers in <code>lib/runner.mjs</code>
+  (<code>resumeAgent</code>, <code>poll</code>, <code>adopt</code>) and <code>lib/rnd.mjs</code> (<code>launch</code>,
+  <code>pollRnd</code>, <code>migrateScope</code>) validate and clear tampered IDs with 0 sentinel leaks (14/14 tests in
+  <code>test/provider.test.mjs</code>). Dedicated provider review and docs belong to a future release (note: <code>buildLaunch</code>
+  does not yet pass <code>opts.hooks</code> / <code>rnd-guard</code> for <code>agy</code> sessions). In <code>lib/runner.mjs</code>,
+  <code>launch()</code> also sets <code>last_output_at: startedAt</code> (entered 1.11.0 build <code>8744562</code>) so a resumed agent
+  does not expose a stale prior-run timestamp immediately after restart or unpause. A job's standard input is a pipe
   (below); the job itself is the first stream-json user line. The outcome is
   <code>{ status: done|waiting|failed, summary, question_id? }</code>; <code>flow.finish</code> reads it. A resume uses
   <code>--resume &lt;session&gt;</code>. Agents talk to the engine only through <code>jo</code>, with their own token. Every
@@ -64,15 +78,18 @@
   commit folders over them, so a test writes only into its own temp folders and never into the live inbox or state
   (<code>test/test-env.test.mjs</code>). Tests use stand-ins for the CLI (<code>test/fake-claude.mjs</code>, <code>test/fake-agy.mjs</code>,
   <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>) that read every stream-json line and end by <code>SIGKILL</code>
-  within 500 ms once their engine is gone, so none outlives a test. The suite has 71 <code>test/*.test.mjs</code> files (77 files total in
-  <code>test/</code>): on the 1.10.1 build <code>c285044</code>, agent-session <code>npm test</code> ran 813 tests (782 pass, 0 fail, 31 skipped),
-  and the whole suite at normal priority ran as owner tests <code>OT121</code> (3x at load 192–400) and <code>OT125</code> (1x at load 35–210):
-  832 tests (24 skipped); all 1.10.1 and K1 test files (<code>project-gone</code> 7/7, <code>provider</code> 10/10, <code>answer-rules</code> 15/15,
-  <code>home-settings</code> 37/37, <code>settings-routing</code> 2/2, <code>settings</code> 10/10) passed 5 of 5 runs, and the 3 unchanged Out
-  files that flaked under high load (<code>lead-message</code>, <code>owner-test</code>, <code>quick-release</code>; <code>1.10.0/L4</code>)
-  passed 3 of 3 alone in <code>OT124</code>. Security QAQC ran <code>OT122</code> (76/76 nice-0 tests, 0 skip) and <code>OT123</code> (66/66
-  probes: 56/56 <code>provider</code> owner-rule and <code>tts.provider</code> carve-out + 10/10 archive/delete unload). <code>quick-release</code>
-  passes inside the runner: it reads the run's own <code>ps</code> through <code>JO_TESTS_PS</code> (<a href="#run-walls">the walls</a>).
+  within 500 ms once their engine is gone, so none outlives a test. The suite has 73 <code>test/*.test.mjs</code> files (79 files total in
+  <code>test/</code>, 6 helpers): on the 1.11.1 build <code>329aa57</code>, agent-session <code>npm test</code> ran 837 tests (806 pass,
+  0 fail, 31 skipped), and the whole suite at normal priority ran as owner test <code>OT139</code> (3/3 runs at load 6.39–59.8): 856 tests
+  (832 pass, 0 fail, 24 skipped), plus 5/5 <code>doctor-load</code> (14/14). Security QAQC ran <code>OT140</code> (197/197 executed passed:
+  3/3 <code>doctor-load</code> 42/42, 3/3 <code>provider</code> 42/42, 11 L2/security wall suites 113/113). On the 1.11.0 build
+  <code>8744562</code>, <code>OT132</code> ran 3/3 whole <code>npm test</code> (854 nice-0 tests, 830 pass, 24 skipped; 835 agent-session),
+  <code>OT134</code> passed 10/10 <code>quick-release</code> (150/150 K2 cases &lt;= 554 ms) plus 5/5 each of <code>disk-resilience</code>,
+  <code>project-gone</code>, <code>doctor-load</code> and <code>provider</code>, <code>OT135</code> passed 5/5 each of all 4 L1-stabilized
+  owner-check/timing files (20/20 runs: <code>lead-message</code>, <code>owner-test-developer</code>, <code>owner-test</code>,
+  <code>qaqc-mode</code>), and <code>OT136</code> passed 5/5 <code>provider</code> (70/70), 158/158 L1/security tests and 4/4 L2 mutation
+  proofs. Across all 15 owner tests in the 1.11 chain (<code>OT126</code>–<code>OT140</code>), 0 runs were killed by doctor restarts.
+  <code>quick-release</code> passes inside the runner: it reads the run's own <code>ps</code> through <code>JO_TESTS_PS</code> (<a href="#run-walls">the walls</a>).
   Inside an agent session (nice 11 to 20, the mark off) the tokenless owner cases are
   skipped, so an agent session run is never the gate: that is what
   <code>jo owner-test</code> is for (<a href="#owner-tests">below</a>); since 1.8.0 a developer runs it too, on its working tree, before it
@@ -80,9 +97,10 @@
   600000, default 1000) sets the tokenless sender lookup limit for tests; the live engine keeps 1000 ms.</p>
   <p>The engine runs the <code>lib/</code> it loaded at its start; <code>roles/</code>, <code>skills/</code> and
   <code>templates/</code> are read live, per job, and <code>bin/jo.mjs</code> per call. The live engine currently runs 1.10.0
-  (pid 91243, started <code>2026-12-31T21:22:28Z</code>, before the 1.10.1 build commit <code>c285044</code> on
-  <code>2027-01-01T06:06:16Z</code>), so <code>1.10.1 O1</code> ("Restart due: load 1.10.1 (replaces 1.10.0 O1)") is still due: the owner
-  restarts orch to load 1.10.1. The team never restarts orch.
+  (pid 91243, started <code>2026-12-31T21:22:28.896Z</code>, before both the 1.10.1 build commit <code>c285044</code> and the 1.11.1 build
+  commit <code>329aa57</code>), so <code>1.11.1 O1</code> ("Restart due: load 1.11.1 (replaces 1.11.0 O1 and 1.10.1 O1)", posted by developer
+  <code>A656</code> in main room talk <code>K43</code> messages <code>C294</code>/<code>C295</code> and release thread <code>M1520</code>)
+  stands as due until the owner restarts orch to load 1.11.1 (and 1.10.0/1.10.1). The team never restarts orch.
   On an engine before 1.7.0 the briefs fall back: the product owner writes the mode on the document only, the task manager plans both
   aspects (no <code>QAQC:</code> line in <code>jo show</code>, or <code>the QAQC plan needs both aspects: behaviour and security</code>), and the
   Setup Agent sets up without the QAQC flags. A state from before 1.1.0 or 1.3.0 is still rewritten once at its first load (old actor
@@ -377,7 +395,6 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
     <tr><td>Blind start sweep (1.9.0)</td><td>Where <code>/bin/ps</code> cannot start (a test engine inside a run), every kept pid of every record in the start sweep is an agent from the sweep's first moment; a record decided by a look that answered drops its marks.</td></tr>
     <tr><td>Old unswept runs (1.8.1 R4)</td><td>Retention runs before the start sweep, so a run ended more than 7 days ago and never swept loses its folder first and is swept by kept pids and process tree only (no sandbox look).</td></tr>
     <tr><td>A detached node child (1.8.1 R3)</td><td>In a Quick test run, a node child whose parent ended is found through the process tree only (node closes the mark descriptor for its children).</td></tr>
-    <tr><td>Doctor restarts under load (<code>1.10.0/L3</code>)</td><td>At load 400–480, <code>jo doctor --fix</code> (every 120 s) restarted the live engine 8+ times on "The page does not answer", stopping running owner tests (<code>orch stopped</code>, exit 125; 37 of 51 runs in 1.10.0). Open later item.</td></tr>
   </table>
 
   <h2 id="roadmap-nudge">The roadmap nudge: the product owner is asked again</h2>
@@ -399,7 +416,7 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
 Roadmap note: &lt;the note&gt;
 Start the next release (jo release start), ask the owner, or call it done again (jo engine done).</code></pre>
   <p><code>roles/product-owner.md</code> says the lead may ask again when a done roadmap grows, once per change of the roadmap, never in a
-  loop. orch's own roadmap is n 11 with 11 releases made and 0 planned (1.10.0 was release 11 of 11).</p>
+  loop. orch's own roadmap is n 12 with 12 releases made and 0 planned (1.11.0 was release 12 of 12).</p>
   <h2>Settings at each job</h2>
   <p>Model, provider, team size and the other agent settings are orch-wide: one value for every project, set by the owner on
   home Settings or with <code>jo settings set</code>, stored in <code>ORCH_HOME/config.json</code>. The engine reads that file
@@ -543,14 +560,49 @@ Only the owner can set the build cache limit, on the page or from their own term
 
   <h2>The doctor and the main orch</h2>
   <p><code>lib/doctor.mjs</code>; launchd runs <code>jo doctor --fix</code> every 2 minutes after <code>jo install</code>
-  (labels <code>dev.orch.engine</code>, <code>dev.orch.doctor</code>). It restarts a dead or silent engine (not after
+  (labels <code>dev.orch.engine</code>, <code>dev.orch.doctor</code>). It restarts a dead or wedged engine (not after
   <code>jo down</code>), fetches and renews the Tailscale certificate of the secure name 30 days before it ends, and wakes a
   project's main orch (<code>roles/main.md</code>) for an engine error, an escalation, an agent silent for over an hour, an
   agent waiting over 30 minutes on something that is not a question to the owner, or a release nobody worked on for 30
   minutes. One main orch at a time per project. The main orch is started through the same nice as every other
   session (<code>lib/doctor.mjs</code>), and its tokenless approve, reject or orch-wide settings call (<code>x-jo-actor: main</code>) is
-  refused. Open later item <code>1.10.0/L3</code>: at system load 400–480, <code>jo doctor --fix</code> restarted the live engine 8+ times on
-  "The page does not answer", stopping running owner tests (37 of 51 runs in 1.10.0).</p>
+  refused.</p>
+  <p>Since 1.11.0 (D1–D5, closing <code>1.10.0/L3</code>), <code>jo doctor --fix</code> is load-aware and evaluates engine health
+  in a strict 6-order decision matrix so a slow-but-alive engine under high CPU load or active owner tests is not killed
+  (0 of 15 owner tests killed by doctor restarts across <code>OT126</code>–<code>OT140</code>, down from 37 of 51 in 1.10.0):</p>
+  <table>
+    <tr><th>Order</th><th>Condition</th><th>Action and log</th></tr>
+    <tr><td>1</td><td><code>ORCH_HOME/down</code> exists</td><td>Do nothing, report engine intentionally down, clear strikes to <code>0</code></td></tr>
+    <tr><td>2</td><td>No <code>engine.pid</code> or PID not alive (<code>isPidAlive()</code> validates positive integers only; <code>kill(pid, 0)</code> fails <code>ESRCH</code>)</td><td>Restart engine immediately on run 1; clear strikes to <code>0</code></td></tr>
+    <tr><td>3</td><td>PID alive + HTTP <code>GET /api/state</code> returns 200 within up to 3 attempts (timeout <code>JO_DOCTOR_PROBE_MS</code> default <code>10000 ms</code>, gap <code>JO_DOCTOR_RETRY_MS</code> default <code>5000 ms</code>)</td><td>Healthy, no restart, reset strikes to <code>0</code></td></tr>
+    <tr><td>4</td><td>PID alive + all 3 HTTP attempts fail + <code>home/state.json</code> <code>engine.heartbeat_at</code> &lt; <code>JO_DOCTOR_HEARTBEAT_MS</code> old (default <code>180000 ms</code> = 180 s)</td><td>Slow-but-ticking: <b>0 strikes, no restart</b>. Logs <code>doctor: engine pid &lt;pid&gt; is alive and ticking (heartbeat &lt;n&gt;s ago), page slow under load; not restarting</code></td></tr>
+    <tr><td>5</td><td>PID alive + all 3 HTTP attempts fail + heartbeat stale (&gt;= 180 s or unreadable) + active owner-test run detected from disk (<code>ORCH_HOME/status.json</code> if fresh and/or project states and <code>ORCH_HOME/owner-tests/</code> active markers, no HTTP needed)</td><td>Increment strike against <code>2 * strikesLimit</code> (default <code>6</code>). Below limit: no restart, logs <code>doctor: engine pid &lt;pid&gt; slow during active owner test &lt;OTn&gt; (strike &lt;k&gt; of &lt;limit&gt;); skipping restart</code>. At limit: restart and clear strikes</td></tr>
+    <tr><td>6</td><td>PID alive + all 3 HTTP attempts fail + heartbeat stale + no active owner-test run</td><td>Increment strike against <code>JO_DOCTOR_STRIKES</code> (default <code>3</code>). Below limit: no restart, logs <code>doctor: engine pid &lt;pid&gt; unresponsive (strike &lt;k&gt; of &lt;limit&gt;); waiting before restart</code>. At limit: restart and clear strikes</td></tr>
+  </table>
+  <p>When a wedged alive PID hits its strike limit, the doctor sends <code>SIGTERM</code> with a <b>3 s grace period</b> (polling
+  every <code>100 ms</code>) before escalating to <code>SIGKILL</code>, giving a slow engine a chance to save state and stop active
+  owner tests cleanly (zero shell execution: <code>execFileSync</code>/<code>spawn</code> with fixed binaries <code>sleep</code>,
+  <code>launchctl</code>, <code>tailscale</code>). Strikes persist in <code>ORCH_HOME/doctor-strikes.json</code>, written atomically
+  (temp file + rename) at mode <code>0600</code> with <code>{ pid, strikes, at, reason }</code>. Continuity applies only when the
+  stored <code>pid</code> matches and the last strike timestamp is within 15 minutes (otherwise strikes start at <code>1</code>).
+  Writing <code>doctor-strikes.json</code> is soft: on failure (e.g. <code>ENOSPC</code>), the doctor logs a warning and skips
+  restarting an alive PID rather than crashing or blindly restarting. Read-only <code>jo doctor</code> (without <code>--fix</code>)
+  never creates or modifies <code>doctor-strikes.json</code> and never restarts the engine.</p>
+  <table>
+    <tr><th>Tests-only env knob (<code>docs/config.html#env</code>)</th><th>Default</th><th>Valid range</th><th>Out-of-range fallback</th></tr>
+    <tr><td><code>JO_DOCTOR_PROBE_MS</code></td><td><code>10000</code> (10 s)</td><td><code>200</code> to <code>60000</code> ms</td><td><code>10000</code></td></tr>
+    <tr><td><code>JO_DOCTOR_RETRY_MS</code></td><td><code>5000</code> (5 s)</td><td><code>0</code> to <code>30000</code> ms</td><td><code>5000</code></td></tr>
+    <tr><td><code>JO_DOCTOR_HEARTBEAT_MS</code></td><td><code>180000</code> (180 s)</td><td><code>1000</code> to <code>1800000</code> ms</td><td><code>180000</code></td></tr>
+    <tr><td><code>JO_DOCTOR_STRIKES</code></td><td><code>3</code></td><td><code>1</code> to <code>10</code></td><td><code>3</code></td></tr>
+  </table>
+  <p><b>Null-timestamp fix (1.11.1 R1, fixing F221):</b> In <code>projectProblems()</code>, private helper <code>parseTimestamp(v)</code>
+  in <code>lib/doctor.mjs</code> rejects non-strings, empty or whitespace strings, bare numeric strings
+  (<code>/^[+-]?\d+(?:\.\d+)?$/</code>), and non-finite or <code>&lt;= 0</code> <code>Date.parse()</code> results (returning
+  <code>0</code>), applied across <code>a.last_output_at</code>, <code>a.run_started_at</code> and <code>state?.engine?.woke_at</code>.
+  This removes the V8 <code>Date.parse(0)</code> year-2000 trap that flagged running agents with <code>null</code> or absent
+  timestamps as ~14.2 million minutes silent, while preserving machine-sleep suppression and real &gt; 60 min
+  <code>silent-agent</code> alerts (verified in <code>test/doctor-load.test.mjs</code>, 14 tests; 37 adversarial inputs + 9
+  <code>woke_at</code> shapes in 6.4 ms in 1.11.1 security QAQC).</p>
 
   <h2>R&amp;D, Main agent and Setup Agent threads</h2>
   <p><code>lib/rnd.mjs</code>: each thread is one agent session (<code>claude</code> or <code>agy</code> per <code>provider</code>). R&amp;D

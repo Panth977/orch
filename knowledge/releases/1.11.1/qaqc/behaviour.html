@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.11.1 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.11.1 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>329aa5718</code> (patch of 1.11.0 <code>8744562a0</code>) &middot; checked on a clean <code>git archive 329aa5718</code> &middot; owner test OT139 at nice 0 &middot; scratch homes only (never the live engine) &middot; load 6.4 to 59.8</p>
+
+  <iframe class="video" title="Video: 1.11.1 QAQC behaviour" src="assets/behaviour.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Behaviour result: pass, 0 real failures, 0 other findings, 12 checks pass">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.11.1 behaviour: pass (0 real failures, 0 to later)</text>
+    <rect x="20" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="32" y="80" fill="#f2e9dc" font-size="15">R1 &amp; D1-D5</text><text x="32" y="106" fill="#b8f2c4" font-size="12">R1a-R1g + CLI ok</text>
+    <rect x="175" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="187" y="80" fill="#f2e9dc" font-size="15">Mutation</text><text x="187" y="106" fill="#b8f2c4" font-size="12">1.11.0 fails 2/14</text>
+    <rect x="330" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="342" y="80" fill="#f2e9dc" font-size="15">T1 OT139</text><text x="342" y="106" fill="#b8f2c4" font-size="12">5x DL + 3x suite</text>
+    <rect x="485" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="497" y="80" fill="#f2e9dc" font-size="15">V1 DOC W1 O1</text><text x="497" y="106" fill="#b8f2c4" font-size="12">All gates pass</text>
+  </svg>
+  <figcaption>1.11.1 behaviour results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th><th>Checks</th></tr>
+    <tr><td>behaviour</td><td class="pass">pass</td><td>0</td><td>0</td><td>12 checks: 12 pass, 0 fail</td></tr>
+  </table>
+  <p>Behaviour passes patch <code>1.11.1</code> (build <code>329aa5718</code>) with 0 real failures and 0 non-blocking findings. Failure <code>F221</code> in <code>lib/doctor.mjs</code> is fixed by private helper <code>parseTimestamp(v)</code>, which rejects non-strings, empty/whitespace strings, bare numeric strings (<code>/^[+-]?\d+(?:\.\d+)?$/</code>), and non-finite or non-positive timestamps before calling <code>Date.parse()</code>, and routes <code>a.last_output_at</code>, <code>a.run_started_at</code>, and <code>state?.engine?.woke_at</code> through it. All 7 R1 edge cases (R1a to R1g), CLI <code>jo doctor</code> and <code>jo doctor --fix</code> checks, mutation against 1.11.0 <code>8744562a0</code>, D1 to D5 non-regression, nice-0 owner-test gate <code>OT139</code> (5 of 5 <code>test/doctor-load.test.mjs</code> and 3 of 3 whole-suite <code>npm test</code>), agent-session <code>npm test</code>, V1, DOC, W1, O1, and commit completeness all pass.</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>R1a to R1g (unit)</td><td>Independent probe (<code>probe-r1.mjs</code>) on clean <code>git archive 329aa5718</code> testing all 7 edge rows plus 26 invalid/falsy/numeric/epoch values, <code>woke_at</code> suppression, and 60/61 min boundary</td><td>Null/absent/falsy/numeric/invalid timestamps give <code>activity = 0</code> (<code>[]</code>); recent gives <code>[]</code>; stale gives <code>silent-agent</code> with newer timestamp; non-running statuses give <code>[]</code></td><td>All 8 unit probe groups passed: R1a 4 shapes <code>[]</code> (1.11.0 parent returns <code>14202630 min.</code>); R1b 4 shapes <code>[]</code>; R1c both directions <code>95 min.</code>; R1d <code>[]</code>; R1e both orders <code>80 min.</code>; R1f 26 bad values <code>[]</code> plus <code>woke_at</code> intact; R1g 10 non-running agents <code>[]</code>; 60 min <code>[]</code>, 61 min flagged</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>R1a, R1c, R1e, R1f, R1g (CLI &amp; <code>--fix</code>)</td><td>Real CLI <code>node bin/jo.mjs doctor</code> and <code>node bin/jo.mjs doctor --fix</code> (with sentinel <code>JO_CLAUDE_BIN</code>) against healthy HTTP 200 scratch server on clean <code>git archive 329aa5718</code> vs parent <code>8744562a0</code></td><td>R1a/R1f/R1g exit 0 with <code>All good: the engine is up and nothing is open.</code>; <code>--fix</code> does not wake main orch or write <code>main.json</code>; R1c/R1e exit 1 with 95/80 min; parent fails R1a</td><td>Build R1a: <code>jo doctor</code> exit 0 (<code>All good</code>), <code>jo doctor --fix</code> exit 0 (0 sentinel invocations, no <code>main.json</code>); R1f exit 0; R1g exit 0; R1c exit 1 (95 min); R1e exit 1 (80 min). Parent <code>8744562a0</code> R1a: exit 1 (<code>- [proja] A1 (developer build) has written nothing for 14202579 min.</code>)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>R1 &amp; T1 mutation</td><td>Replace <code>lib/doctor.mjs</code> in scratch copy of <code>329aa5718</code> with 1.11.0 <code>8744562a0</code> <code>lib/doctor.mjs</code>; run <code>test/doctor-load.test.mjs</code></td><td>New R1a unit and CLI tests fail reporting ~14.2M min silent</td><td>Exit 1: 12 existing D1-D5 tests pass, both new R1 tests fail (unit: <code>14203770 min.</code>; CLI: exit 1, <code>14202580 min.</code>)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>D1 to D5 non-regression</td><td><code>test/doctor-load.test.mjs</code> on clean <code>git archive 329aa5718</code></td><td>All 14 tests pass (12 existing D1-D5 + 2 new R1), 0 fail, 0 skip</td><td>14 pass, 0 fail, 0 skip (12.0 s) in agent session; 5 of 5 runs (14/14, 0 fail, 0 skip) at nice 0 in <code>OT139</code></td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1 nice-0 <code>doctor-load</code> (OT139)</td><td>5 of 5 nice-0 runs of <code>test/doctor-load.test.mjs</code> via <code>jo owner-test run</code> on clean archive of <code>329aa5718</code></td><td>5 of 5 pass, 0 fail, 0 skip</td><td><code>OT139</code>: 5 of 5 pass (14 tests, 14 pass, 0 fail, 0 skip each; 12 s per run; load 6.39 to 8.19)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1 nice-0 whole suite (OT139)</td><td>3 of 3 nice-0 whole-suite <code>npm test</code> runs via <code>jo owner-test run</code> on clean archive of <code>329aa5718</code></td><td>3 of 3 pass, 0 fail, every skip carries a reason</td><td><code>OT139</code> passed exit 0 in 21 min 57 s: run 1 (244 s, load 21.0), run 2 (555 s, load 59.8), run 3 (454 s, load 53.9), each 856 tests, 832 pass, 0 fail, 24 skipped (0 skips without reason)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1 agent-session suite</td><td>Whole <code>npm test</code> on clean <code>git archive 329aa5718</code> in agent session (env stripped of <code>JO_*</code> and <code>ORCH_HOME</code>)</td><td>Exit 0, 0 failures, every skip carries a reason</td><td>Exit 0 in 4 min 56 s: 837 tests, 806 pass, 0 fail, 31 skipped (0 skips without reason)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>V1 version &amp; syntax</td><td>Check <code>package.json</code> version, <code>test/answer-rules.test.mjs</code>, and <code>node --check</code> on all changed <code>.mjs</code> files in clean archive</td><td>Version <code>1.11.1</code>; <code>answer-rules</code> passes; 0 syntax errors</td><td><code>package.json</code> <code>"version": "1.11.1"</code>; <code>test/answer-rules.test.mjs</code> 15/15 pass (0 fail, 0 skip); <code>node --check</code> OK on <code>lib/doctor.mjs</code>, <code>test/doctor-load.test.mjs</code>, <code>test/answer-rules.test.mjs</code></td><td class="pass">pass</td><td></td></tr>
+    <tr><td>DOC docs unchanged</td><td>Inspect <code>git diff 8744562a0..329aa5718</code> for <code>docs/</code> and new flags, routes, settings, env knobs, state files, log lines, or test files</td><td><code>docs/</code> diff empty; no undocumented surface added; <code>1.11.0/L1</code> (<code>F222</code>) stays deferred</td><td><code>git diff 8744562a0..329aa5718 -- docs/</code> is 0 bytes; only code/test files changed are <code>lib/doctor.mjs</code>, <code>package.json</code>, <code>test/answer-rules.test.mjs</code>, <code>test/doctor-load.test.mjs</code>; 0 new flags/routes/settings/env vars/files/log lines</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>W1 live doctor &amp; 1.10.x state</td><td>Check live tree <code>lib/doctor.mjs</code> syntax and equality with build, live engine untouched, and 1.10.x state-shape compatibility</td><td>Valid syntax, matches build, live engine untouched, 1.10.x state without <code>run_started_at</code>/<code>woke_at</code> passes</td><td><code>node --check lib/doctor.mjs</code> OK and byte-identical to <code>329aa5718</code>; live engine untouched (<code>orch 1.10.0</code>, pid 91243); 1.10.x state shape passed R1a CLI and D4/W1 tests</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>O1 release operation</td><td>Compare <code>1.11.1 O1</code> <code>restart</code> flag, <code>what</code> text, and <code>verify</code> check word for word against <code>knowledge/releases/1.11.1/index.html</code></td><td><code>restart: true</code>; exact word-for-word match</td><td><code>O1.restart === true</code>; 667-character owner text matches release doc <code>&lt;pre&gt;</code> byte for byte; <code>verify</code> matches release doc check line word for word</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Code review &amp; commit completeness</td><td>Review full diff of <code>329aa5718</code> against <code>CLAUDE.md</code>, <code>git status --short</code>, and <code>jo doc check</code> on committed 1.11.0 and 1.11.1 docs</td><td>Clean ESM, no new deps, all owned files committed, valid docs, only known out-of-scope edit in tree</td><td>All 17 owned files committed (4 code/test + 3 release 1.11.1 + 10 release 1.11.0); <code>jo doc check</code> passed on 1.11.1 (1 page, 1 video) and 1.11.0 (7 pages, 7 videos); only working-tree edit is known out-of-scope <code>M test/runner.test.mjs</code> (per M1488/M1504)</td><td class="pass">pass</td><td></td></tr>
+  </table>
+
+  <h2>Findings</h2>
+  <p>None. 0 real failures and 0 non-blocking findings. Known out-of-scope items confirmed untouched: deferred <code>1.11.0/L1</code> (<code>F222</code> at <code>docs/architecture.html:196</code>) and uncommitted <code>test/runner.test.mjs</code> in the working tree (main-orch companion test per 1.11.0 M1488).</p>
+</main>
+</body>
+</html>
