@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.11.1 Patch of 1.11.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+
+<main class="doc">
+  <h1>1.11.1 Patch of 1.11.0</h1>
+  <p class="sub">Fixes the one real failure QAQC behaviour found in 1.11.0 (build <code>8744562a0</code>): <code>projectProblems()</code> in <code>lib/doctor.mjs:219</code> flags running agents with <code>null</code> or absent timestamps as 27 years silent (F221). Security passed with 0 real failures and 0 other findings; every other 1.11.0 row stands as graded. The owner's restart is still due.</p>
+
+  <p class="exp"><b>QAQC: Full.</b> Why: kept from 1.11.0 (which hardens provider transcript path lookups against traversal and symlinks leaving <code>agyBrainDir</code> and stabilizes owner-check tests and engine resilience; risk: <code>owner-check</code>, <code>file-routes</code>). A patch never lowers its mode.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.11.1 Patch of 1.11.0" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What failed in 1.11.0 (F221), how R1 fixes timestamp parsing in <code>projectProblems()</code>, the edge matrix and tests, what stays out, and the O1 restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Row</th>
+        <th>Fixes / Basis</th>
+        <th>What must be true</th>
+        <th>How QAQC checks it</th>
+        <th>Grade</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>R1</b></td>
+        <td>F221 (broken, major)</td>
+        <td>In <code>lib/doctor.mjs</code>, <code>projectProblems()</code> parses <code>last_output_at</code> and <code>run_started_at</code> only when non-empty valid timestamp strings (never passing <code>0</code>, <code>null</code>, <code>undefined</code>, <code>""</code>, or <code>false</code> to <code>Date.parse()</code>). A running agent with both timestamps <code>null</code> or absent computes <code>activity = 0</code> (<code>quietFor = 0</code>), is not flagged as <code>silent-agent</code>, lets <code>jo doctor</code> exit <code>0</code>, and does not cause <code>jo doctor --fix</code> to wake the main orch. All 1.11.0 D1 to D5 behaviours stay intact.</td>
+        <td>Unit checks of all 7 R1 edge cases plus real CLI <code>node bin/jo.mjs doctor</code> on a clean <code>git archive</code> against a healthy HTTP 200 scratch server (exit <code>0</code>, <code>All good: the engine is up and nothing is open.</code>), plus mutation check against 1.11.0 <code>8744562a0</code>.</td>
+        <td>Gate</td>
+      </tr>
+      <tr>
+        <td><b>T1</b></td>
+        <td>F221 + suite</td>
+        <td>Regression tests for all 7 R1 cases (unit + CLI) in <code>test/doctor-load.test.mjs</code>; <code>0</code> failures in agent-session <code>npm test</code>; 5 of 5 nice-0 runs of <code>test/doctor-load.test.mjs</code> and 3 of 3 nice-0 whole-suite <code>npm test</code> runs via <code>jo owner-test run</code> on a clean <code>git archive</code>.</td>
+        <td>5 of 5 nice-0 <code>test/doctor-load.test.mjs</code>, mutation check, and 3 of 3 nice-0 whole-suite <code>npm test</code> on a clean <code>git archive</code>.</td>
+        <td>Gate</td>
+      </tr>
+      <tr>
+        <td><b>V1</b></td>
+        <td>Version</td>
+        <td><code>package.json</code> <code>"version": "1.11.1"</code> and <code>test/answer-rules.test.mjs</code> updated in the same task; clean <code>git archive</code> passes <code>npm test</code>.</td>
+        <td>Check <code>package.json</code>, <code>test/answer-rules.test.mjs</code>, <code>node --check</code> on changed <code>.mjs</code> files, and clean archive build.</td>
+        <td>Gate</td>
+      </tr>
+      <tr>
+        <td><b>DOC</b></td>
+        <td>Docs</td>
+        <td>No <code>docs/</code> change required (R1 restores documented 1.10.1/W1 behaviour with no new CLI flags, env knobs, state files, log lines, or test files). <code>1.11.0/L1</code> (<code>F222</code> at <code>docs/architecture.html:196</code>) stays deferred in Out.</td>
+        <td>Confirm no undocumented flag, env var, state file, or log line was introduced.</td>
+        <td>Gate</td>
+      </tr>
+      <tr>
+        <td><b>PRIV</b></td>
+        <td>Privacy</td>
+        <td><code>0</code> real project ids or names, logins, real names, hosts, addresses, emails, or home paths in every changed or new file (old lines included), <code>knowledge/releases/1.11.1/</code>, and parent <code>knowledge/releases/1.11.0/</code> QAQC and story records (decoded video packs and voice clips included).</td>
+        <td>Whole-tree privacy sweep on clean <code>git archive</code> of the 1.11.1 build commit, including decoded <code>tsvg-pkg</code> video packs and voice clips.</td>
+        <td>Gate (security)</td>
+      </tr>
+      <tr>
+        <td><b>W1</b></td>
+        <td>Live doctor</td>
+        <td>Live engine runs <code>1.10.0</code>/<code>1.10.1</code> until restart; <code>lib/doctor.mjs</code> is imported live every 120 s by launchd (<code>dev.orch.doctor</code>), so it stays syntactically valid at every save and compatible with <code>1.10.x</code> state files.</td>
+        <td><code>node --check lib/doctor.mjs</code>, clean archive scratch-only testing (live engine untouched), and R1a <code>1.10.x</code> state-shape check.</td>
+        <td>Gate</td>
+      </tr>
+      <tr>
+        <td><b>O1</b></td>
+        <td>Restart op</td>
+        <td>One release operation (<code>restart: true</code>), replacing <code>1.11.0 O1</code> (never ran) and any still-pending <code>1.10.1 O1</code>, telling the owner once in the main room and the <code>1.11.1</code> release thread to restart orch onto <code>1.11.1</code>.</td>
+        <td>Compare O1 text and check word for word against this document.</td>
+        <td>Deploy op</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Detail</th>
+        <th>Decision</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>What 1.11.0 left standing</td>
+        <td>Every 1.11.0 row QAQC did not fail stands as graded (Security passed 100% with 0 real failures and 0 other findings across P1 to P4, L2, and PRIV; Behaviour passed 19 of 21 checks including F1 to F4, D1 to D5, L1 to L3, Q1 to Q3, and V1). QAQC of 1.11.1 grades R1, T1, V1, DOC, PRIV, W1, and confirms no regression to D1 to D5 or security walls.</td>
+      </tr>
+      <tr>
+        <td>Timestamp parsing rule in <code>projectProblems()</code></td>
+        <td>Only non-empty string timestamps are passed to <code>Date.parse()</code>. Any <code>null</code>, <code>undefined</code>, empty string <code>""</code>, boolean, numeric <code>0</code>, or unparseable string evaluates to <code>0</code> and never coerces to year 2000 (<code>Date.parse(0) === 946665000000</code>). When both <code>last_output_at</code> and <code>run_started_at</code> evaluate to <code>0</code>, <code>activity</code> is <code>0</code>, <code>quietFor</code> is <code>0</code>, and no <code>silent-agent</code> problem is emitted.</td>
+      </tr>
+      <tr>
+        <td>Deferred finding <code>1.11.0/L1</code> (<code>F222</code>)</td>
+        <td><code>F222</code> (<code>docs/architecture.html:196</code> still mentioning <code>5 s</code> instead of <code>1.5 s</code> for Quick test SIGTERM-to-SIGKILL grace) is a non-blocking <code>docs</code> minor filed to <code>jo later</code>. It stays deferred to the next release and is explicitly Out of scope for patch 1.11.1.</td>
+      </tr>
+      <tr>
+        <td>Uncommitted <code>test/runner.test.mjs</code> in working tree</td>
+        <td>Per 1.11.0 M1488, <code>test/runner.test.mjs</code> holds a main-orch companion test for the 2-line <code>launch()</code> edit that entered 1.11.0 with <code>lib/runner.mjs</code>. Patch 1.11.1 does not touch <code>lib/runner.mjs</code> or <code>test/runner.test.mjs</code>; <code>test/runner.test.mjs</code> remains unowned and uncommitted in the working tree as a known out-of-scope edit, not a 1.11.1 failure.</td>
+      </tr>
+      <tr>
+        <td>Parent 1.11.0 records in build commit</td>
+        <td>The 1.11.0 QAQC reports (4 files under <code>knowledge/releases/1.11.0/qaqc/</code>) and the 1.11.0 story files (<code>index.html</code>, <code>what-happened.html</code>, <code>assets/what-happened.html</code>, written by story job A647) are owned by exact path in 1.11.1 so the build commit ships them and PRIV sweeps them.</td>
+      </tr>
+      <tr>
+        <td>Developer proof under high-load doctor restarts</td>
+        <td>Per 1.10.0 M1396/M1406, if high-load doctor restarts stop developer owner-test runs (<code>exit 125</code>, <code>orch stopped</code>), a developer may prove T1 on a <code>/tmp/&lt;agent&gt;</code> copy of the working tree with a scratch engine at the lowest nice their session reaches. Stopped runs are not results; never ask the owner to pause the doctor; QAQC grades at nice 0 on the build commit.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>R1 Fix <code>projectProblems()</code> null-timestamp bug (F221)</h2>
+  <p class="exp"><b>R1</b> In <code>lib/doctor.mjs</code>, when <code>projectProblems()</code> computes the last activity time of a running agent (<code>a.status === 'running'</code>) from <code>a.last_output_at</code> and <code>a.run_started_at</code>, each field is parsed with <code>Date.parse()</code> only if it is a non-empty string whose parsed millisecond value is a finite positive number; any <code>null</code>, <code>undefined</code>, empty string <code>""</code>, <code>0</code>, <code>false</code>, or invalid string contributes <code>0</code>. The activity timestamp is the maximum of the two parsed values. If <code>activity === 0</code>, the agent is not flagged as <code>silent-agent</code>. If <code>activity &gt; 0</code> and <code>(now - activity) / 60000 &gt; 60</code>, it is flagged as <code>silent-agent</code> with the existing text <code>&lt;id&gt; (&lt;role&gt; &lt;job&gt;) has written nothing for &lt;N&gt; min.</code>. No other doctor threshold, exit code, log line, or D1 to D5 behaviour changes.</p>
+
+  <figure aria-label="Before and after R1: projectProblems() handling of null agent timestamps">
+    <svg viewBox="0 0 840 240" width="100%" role="img" aria-label="Before and after R1: null timestamps no longer coerce through Date.parse(0) to year 2000">
+      <rect x="0" y="0" width="840" height="240" rx="12" fill="#10131c"/>
+      <text x="24" y="34" fill="#8a91a3" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="600">1.11.0 (build 8744562a0) — F221 BROKEN</text>
+      <rect x="24" y="48" width="215" height="58" rx="8" fill="#1b2030" stroke="#30384f"/>
+      <text x="38" y="72" fill="#dfe3ee" font-family="ui-monospace, Menlo, monospace" font-size="12">last_output_at: null</text>
+      <text x="38" y="92" fill="#8a91a3" font-family="ui-monospace, Menlo, monospace" font-size="12">run_started_at: absent</text>
+      <line x1="239" y1="77" x2="279" y2="77" stroke="#c92a2a" stroke-width="2"/>
+      <polygon points="279,72 289,77 279,82" fill="#c92a2a"/>
+      <rect x="290" y="48" width="235" height="58" rx="8" fill="#2a161b" stroke="#c92a2a"/>
+      <text x="304" y="72" fill="#ff9e9e" font-family="ui-monospace, Menlo, monospace" font-size="12">Date.parse(null ?? 0)</text>
+      <text x="304" y="92" fill="#ffb8b8" font-family="ui-monospace, Menlo, monospace" font-size="12">= 946665000000 (year 2000)</text>
+      <line x1="525" y1="77" x2="565" y2="77" stroke="#c92a2a" stroke-width="2"/>
+      <polygon points="565,72 575,77 565,82" fill="#c92a2a"/>
+      <rect x="576" y="48" width="240" height="58" rx="8" fill="#2a161b" stroke="#c92a2a"/>
+      <text x="590" y="72" fill="#ff9e9e" font-family="ui-monospace, Menlo, monospace" font-size="12">silent-agent: 14,202,483 min</text>
+      <text x="590" y="92" fill="#ffb8b8" font-family="ui-monospace, Menlo, monospace" font-size="12">jo doctor exit 1, wakes main</text>
+
+      <text x="24" y="142" fill="#8a91a3" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="600">1.11.1 (R1) — FIXED</text>
+      <rect x="24" y="156" width="215" height="58" rx="8" fill="#1b2030" stroke="#30384f"/>
+      <text x="38" y="180" fill="#dfe3ee" font-family="ui-monospace, Menlo, monospace" font-size="12">last_output_at: null</text>
+      <text x="38" y="200" fill="#8a91a3" font-family="ui-monospace, Menlo, monospace" font-size="12">run_started_at: absent</text>
+      <line x1="239" y1="185" x2="279" y2="185" stroke="#2b8a3e" stroke-width="2"/>
+      <polygon points="279,180 289,185 279,190" fill="#2b8a3e"/>
+      <rect x="290" y="156" width="235" height="58" rx="8" fill="#13261b" stroke="#2b8a3e"/>
+      <text x="304" y="180" fill="#8ce99a" font-family="ui-monospace, Menlo, monospace" font-size="12">parse valid string only</text>
+      <text x="304" y="200" fill="#b2f2bb" font-family="ui-monospace, Menlo, monospace" font-size="12">activity = 0, quietFor = 0</text>
+      <line x1="525" y1="185" x2="565" y2="185" stroke="#2b8a3e" stroke-width="2"/>
+      <polygon points="565,180 575,185 565,190" fill="#2b8a3e"/>
+      <rect x="576" y="156" width="240" height="58" rx="8" fill="#13261b" stroke="#2b8a3e"/>
+      <text x="590" y="180" fill="#8ce99a" font-family="ui-monospace, Menlo, monospace" font-size="12">projectProblems() = []</text>
+      <text x="590" y="200" fill="#b2f2bb" font-family="ui-monospace, Menlo, monospace" font-size="12">jo doctor exit 0 (All good)</text>
+    </svg>
+    <p class="caption">Before and after R1: null or absent timestamps evaluate to <code>activity = 0</code> instead of passing <code>0</code> into <code>Date.parse()</code>.</p>
+  </figure>
+
+  <h3>R1 edge matrix and checks</h3>
+  <p>Measured on a clean <code>git archive</code> of the 1.11.1 build commit (placeholder project <code>proja</code>, never the live engine or <code>~/.orch</code>):</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Case</th>
+        <th>Running agent timestamps (<code>status: 'running'</code>)</th>
+        <th>Expected <code>projectProblems()</code></th>
+        <th>Expected CLI / <code>--fix</code> check</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>R1a</b> (F221 exact repro + CLI)</td>
+        <td><code>last_output_at: null</code>, <code>run_started_at</code> absent (and also both <code>null</code>, and both absent — matching <code>lib/runner.mjs:354-355</code> and <code>1.10.x</code> states).</td>
+        <td><code>[]</code> (no <code>silent-agent</code> problem).</td>
+        <td>Real CLI <code>node bin/jo.mjs doctor</code> against a healthy HTTP 200 scratch server exits <code>0</code> with <code>All good: the engine is up and nothing is open.</code>; <code>jo doctor --fix</code> does not wake the main orch.</td>
+      </tr>
+      <tr>
+        <td><b>R1b</b> (one valid recent, one missing)</td>
+        <td><code>last_output_at</code> 10 min ago, <code>run_started_at: null</code> (and reversed: <code>last_output_at: null</code>, <code>run_started_at</code> 10 min ago).</td>
+        <td><code>[]</code> (uses the valid timestamp; <code>quietFor = 10 &lt;= 60</code>).</td>
+        <td>No silent-agent alert.</td>
+      </tr>
+      <tr>
+        <td><b>R1c</b> (one valid stale, one missing)</td>
+        <td><code>last_output_at</code> 95 min ago, <code>run_started_at: null</code> (and reversed: <code>last_output_at: null</code>, <code>run_started_at</code> 95 min ago).</td>
+        <td>1 <code>silent-agent</code> problem: <code>A1 (developer build) has written nothing for 95 min.</code> (within 1 min of elapsed time).</td>
+        <td><code>jo doctor</code> exits <code>1</code> reporting the 95 min silent agent.</td>
+      </tr>
+      <tr>
+        <td><b>R1d</b> (resumed agent: stale output, recent start)</td>
+        <td><code>last_output_at</code> 95 min ago, <code>run_started_at</code> 5 min ago.</td>
+        <td><code>[]</code> (uses the newer timestamp <code>run_started_at</code>; <code>quietFor = 5 &lt;= 60</code>).</td>
+        <td>No silent-agent alert.</td>
+      </tr>
+      <tr>
+        <td><b>R1e</b> (both valid and stale)</td>
+        <td><code>last_output_at</code> 120 min ago, <code>run_started_at</code> 80 min ago.</td>
+        <td>1 <code>silent-agent</code> problem reporting <code>80 min.</code> (the newer timestamp governs).</td>
+        <td><code>jo doctor</code> exits <code>1</code> reporting 80 min.</td>
+      </tr>
+      <tr>
+        <td><b>R1f</b> (falsy, empty, numeric, or invalid strings)</td>
+        <td>Both fields set to any combination of <code>""</code>, <code>0</code>, <code>false</code>, <code>"not-a-date"</code>, <code>null</code>, <code>undefined</code>.</td>
+        <td><code>[]</code> (<code>activity = 0</code>; never parses <code>0</code> or <code>"0"</code> as year 2000).</td>
+        <td>No silent-agent alert; <code>jo doctor</code> exits <code>0</code>.</td>
+      </tr>
+      <tr>
+        <td><b>R1g</b> (non-running statuses)</td>
+        <td><code>status</code> in <code>done</code>, <code>failed</code>, <code>stopped</code>, <code>queued</code>, <code>waiting</code> with <code>null</code> or 120-min-old timestamps.</td>
+        <td><code>[]</code> (unchanged: only <code>running</code> agents are checked for silence).</td>
+        <td>No silent-agent alert.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>T1 Tests</h2>
+  <ul>
+    <li><b>New regression cases in <code>test/doctor-load.test.mjs</code></b>: add unit tests for all 7 rows of the R1 edge matrix (R1a to R1g) plus an end-to-end CLI test running <code>node bin/jo.mjs doctor</code> against a healthy HTTP 200 scratch server whose project <code>proja</code> has a running agent with <code>last_output_at: null</code> and absent <code>run_started_at</code>, asserting exit code <code>0</code> and stdout containing <code>All good: the engine is up and nothing is open.</code>, and verifying <code>doctor(..., { fix: true })</code> does not wake the main orch. All existing 1.11.0 D1 to D5 tests in <code>test/doctor-load.test.mjs</code> remain and pass.</li>
+    <li><b>Mutation check</b>: copying 1.11.0 build <code>8744562a0</code>'s <code>lib/doctor.mjs</code> into a scratch copy of the 1.11.1 build causes the new R1a unit and CLI tests in <code>test/doctor-load.test.mjs</code> to fail (exit <code>1</code>, reporting ~14.2 million minutes silent).</li>
+    <li><b>Agent-session check</b>: <code>node --check</code> passes on every changed <code>.mjs</code> file, and whole <code>npm test</code> exits <code>0</code> (0 failures; every skip carries a reason).</li>
+    <li><b>Developer proof fallback</b>: per 1.10.0 M1396/M1406, if high-load doctor restarts stop a developer's <code>jo owner-test run</code> (<code>exit 125</code>, <code>orch stopped</code>), the developer may prove T1 on a <code>/tmp/&lt;agent&gt;</code> copy of the working tree with a scratch engine at the lowest nice their session reaches. Stopped runs are not results; never ask the owner to pause the doctor.</li>
+    <li><b>QAQC gate (nice 0 on clean <code>git archive</code> of the 1.11.1 build commit)</b>:
+      <ul>
+        <li><code>test/doctor-load.test.mjs</code> passes <b>5 of 5</b> runs at nice 0 (0 fail, 0 skip) via <code>jo owner-test run</code>.</li>
+        <li>Direct R1a CLI proof and mutation check against 1.11.0 <code>8744562a0</code> pass.</li>
+        <li>Whole <code>npm test</code> passes <b>3 of 3</b> runs at nice 0 via <code>jo owner-test run</code> (0 fail; every skip has a reason). Do not add extra CPU burners when 1-min load is already <code>&gt;= 50</code>; <code>exit 125</code> (<code>orch stopped</code>) is not a result.</li>
+        <li>Security QAQC confirms <code>lib/doctor.mjs</code> preserves 0600 atomic strike writes, positive integer PID checks, and no shell execution; confirms 1.11.0 P1 to P4 and L2 security assertions stay intact; and passes whole-tree PRIV.</li>
+      </ul>
+    </li>
+  </ul>
+
+  <h2>V1 Version</h2>
+  <p><code>package.json</code> sets <code>"version": "1.11.1"</code> and <code>test/answer-rules.test.mjs</code> asserts <code>1.11.1</code> in the same task. A clean <code>git archive</code> checkout of the 1.11.1 build commit passes <code>npm test</code>.</p>
+
+  <h2>DOC Docs</h2>
+  <p>No <code>docs/</code> file changes are required for 1.11.1: R1 is a bug fix in <code>lib/doctor.mjs</code> restoring documented 1.10.1 and W1 compatibility with no new CLI flags, API routes, settings, env knobs, state files, log lines, or new test files (<code>test/doctor-load.test.mjs</code> is already listed in <code>docs/architecture.html</code>). If a task adds any new log line, env var, or test file, that task documents it in <code>docs/architecture.html</code> or <code>docs/config.html</code>. Deferred finding <code>1.11.0/L1</code> (<code>F222</code> at <code>docs/architecture.html:196</code>) stays out of scope for 1.11.1.</p>
+
+  <h2>PRIV Privacy</h2>
+  <ul>
+    <li>Every line of every changed or new file — old lines included, plus <code>knowledge/releases/1.11.1/</code> and parent <code>knowledge/releases/1.11.0/</code> QAQC and story files, including all decoded <code>tsvg-pkg</code> video packs and voice clips — holds no real project id or name, login, real name, host, address, email, or home path.</li>
+    <li>Each task builds its names list from <code>jo project list</code> and the machine into <code>/tmp/&lt;agent id&gt;/names.txt</code> (never inside the repository) and greps its owned files; QAQC repeats the sweep over a clean <code>git archive</code> of the build commit, including decoded video packs and voice clips.</li>
+    <li>Placeholders: <code>Alpha</code>, <code>Beta</code>, <code>projA</code>, <code>projB</code>, <code>projC</code>, <code>projD</code>, <code>"another project"</code>, <code>"Owner"</code>.</li>
+    <li><b>Standing not-a-hit list, for developers and QAQC alike, word for word</b>: the TSVG player's library address, About/libBase link and font name in every packed video page.</li>
+  </ul>
+
+  <h2>W1 Before the restart</h2>
+  <ul>
+    <li>The live engine runs <code>1.10.0</code> (or <code>1.10.1</code> once restarted) until the owner restarts onto <code>1.11.1</code>. QAQC grades every row on clean <code>git archive</code> scratch engines only, never on the live engine.</li>
+    <li><b>Live doctor caution</b>: launchd (<code>dev.orch.doctor</code>) runs <code>node bin/jo.mjs doctor --fix</code> every 120 s from this working tree, importing <code>lib/doctor.mjs</code> fresh each time. Developers editing <code>lib/doctor.mjs</code> must keep it syntactically valid (<code>node --check</code>) at every save and backward-compatible with live <code>1.10.x</code> <code>home/state.json</code>, <code>status.json</code>, and project <code>state.json</code> shapes (including running agents with <code>last_output_at: null</code> and absent <code>run_started_at</code>).</li>
+  </ul>
+
+  <h2>O1 The restart</h2>
+  <p>One release operation, marked <code>"restart": true</code>, replacing <code>1.11.0 O1</code> (never ran) and any still-pending <code>1.10.1 O1</code>. Text to the owner, word for word, once, in the main room (<code>jo room join</code>) and once in the <code>1.11.1</code> release thread (<code>jo thread post</code>):</p>
+  <pre><code>Restart orch to load 1.11.1: the engine now stays up if the disk fills on home saves, engine.pid, status writes or a broken project load; the doctor no longer restarts a slow-but-alive engine during high load or active owner tests (and no longer flags running agents with null timestamps as silent); Quick-release cleanup finishes faster under load; and agy transcript lookups are locked inside the brain folder. If you have not restarted since 1.10.1 yet, this also loads 1.10.0/1.10.1 (owner rule on all orch-wide settings, gone-project resilience, and provider setting); look over home Settings once after the restart. Nothing migrates. Reload every open orch tab.</code></pre>
+  <p>Check after the owner's restart: <code>jo status</code> shows <code>orch 1.11.1</code> and no O1 restart due; <code>jo doctor</code> reports healthy (<code>All good: the engine is up and nothing is open.</code>) without restarting or flagging newly started running agents as silent; a tokenless agent-shell (<code>env -u JO_TOKEN</code>) <code>jo settings set maxDevs 0</code> answers <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code> and <code>config.json</code> is unchanged. The owner restarts; no agent runs <code>jo up</code>, <code>jo down</code>, <code>launchctl</code>, or kills a process.</p>
+
+  <h2>Files owned</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Exact paths</th>
+        <th>Rows</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>lib/doctor.mjs</code>, <code>test/doctor-load.test.mjs</code></td>
+        <td>R1, T1, W1</td>
+      </tr>
+      <tr>
+        <td><code>package.json</code>, <code>test/answer-rules.test.mjs</code></td>
+        <td>V1</td>
+      </tr>
+      <tr>
+        <td><code>knowledge/releases/1.11.1/index.html</code>, <code>knowledge/releases/1.11.1/assets/index.html</code>, <code>knowledge/releases/1.11.1/assets/doc.css</code></td>
+        <td>1.11.1 release document (product owner files; must be owned so the build commit includes them)</td>
+      </tr>
+      <tr>
+        <td><code>knowledge/releases/1.11.0/index.html</code>, <code>knowledge/releases/1.11.0/what-happened.html</code>, <code>knowledge/releases/1.11.0/assets/what-happened.html</code>, <code>knowledge/releases/1.11.0/qaqc/behaviour.html</code>, <code>knowledge/releases/1.11.0/qaqc/security.html</code>, <code>knowledge/releases/1.11.0/qaqc/assets/behaviour.html</code>, <code>knowledge/releases/1.11.0/qaqc/assets/security.html</code></td>
+        <td>Parent 1.11.0 record (QAQC reports + story page, its assets video, and parent index.html nav link being written by 1.11.0 story job A647 — add via <code>jo task update</code> if not yet on disk at tasking; owned unchanged except any PRIV fix so the build commit includes them)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Out</h2>
+  <ul>
+    <li><b>1.11.0/L1 (F222, docs, minor)</b>: <code>docs/architecture.html:196</code> still says <code>5 s</code> instead of <code>1.5 s</code> for Quick test command SIGTERM-to-SIGKILL grace — deferred to a later release; known, not a 1.11.1 failure.</li>
+    <li><b><code>test/runner.test.mjs</code></b>: uncommitted companion test in the working tree from the main-orch <code>launch()</code> fix (per 1.11.0 M1488) — unowned by 1.11.1 and stays uncommitted in the working tree; known out-of-scope edit, not a 1.11.1 failure.</li>
+    <li><b>Every other 1.11.0 row</b> (<code>F1</code> to <code>F4</code>, <code>D1</code> to <code>D5</code>, <code>L1</code> to <code>L3</code>, <code>Q1</code> to <code>Q3</code>, <code>P1</code> to <code>P4</code>, <code>DOC</code>): stands as graded in 1.11.0.</li>
+    <li><b>Known occasional high-load flakes in unchanged files</b> (<code>test/setup-from.test.mjs</code> N4 to N6, <code>test/frame-limit.test.mjs</code> F1, <code>test/settings-routing.test.mjs</code>, <code>test/owner-test-confine.test.mjs</code> S5): not 1.11.1 failures unless a file fails alone 3 of 3 under the same conditions.</li>
+    <li><b>Dedicated <code>agy</code> features and config permissions</b>: passing <code>opts.hooks</code> (<code>rnd-guard</code>) for <code>agy</code> sessions and OS file-permission isolation on <code>ORCH_HOME/config.json</code> stay out of scope until the owner asks.</li>
+  </ul>
+</main>
+</body>
+</html>

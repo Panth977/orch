@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.11.0 QAQC: Behaviour</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.11.0 QAQC: Behaviour</h1>
+  <p class="sub">Build commit <code>8744562a0</code> (parent <code>7decb1a</code>, v1.10.1) &middot; checked on a clean <code>git archive 8744562a0</code> &middot; owner tests OT132, OT134, OT135 at nice 0 &middot; scratch engines with own ORCH_HOME, JO_CLEANUP_ROOT and ports (never the live engine) &middot; load 5.5 to 31.8</p>
+
+  <iframe class="video" title="Video: 1.11.0 QAQC behaviour" src="assets/behaviour.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Behaviour result: fail, 1 real failure (broken), 1 finding to later (docs)">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.11.0 behaviour: fail (1 real failure, 1 docs to later)</text>
+    <rect x="20" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="32" y="80" fill="#f2e9dc" font-size="15">F1-F4 Disk</text><text x="32" y="106" fill="#b8f2c4" font-size="12">5/5 + probes pass</text>
+    <rect x="175" y="52" width="140" height="80" rx="10" fill="#4c1d1d"/><text x="187" y="80" fill="#f2e9dc" font-size="15">D1-D5 &amp; W1</text><text x="187" y="106" fill="#f7b4b4" font-size="12">1 broken: :219</text>
+    <rect x="330" y="52" width="140" height="80" rx="10" fill="#1d3a24"/><text x="342" y="80" fill="#f2e9dc" font-size="15">L1-L3 &amp; Q1-Q3</text><text x="342" y="106" fill="#b8f2c4" font-size="12">OT132/134/135 ok</text>
+    <rect x="485" y="52" width="140" height="80" rx="10" fill="#3a3019"/><text x="497" y="80" fill="#f2e9dc" font-size="15">V1, DOC, O1</text><text x="497" y="106" fill="#f3dfa2" font-size="12">1 docs minor</text>
+  </svg>
+  <figcaption>1.11.0 behaviour results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th><th>Checks</th></tr>
+    <tr><td>behaviour</td><td class="fail">fail</td><td>1 (broken, major)</td><td>1 (docs, minor)</td><td>21 checks: 19 pass, 2 fail (1 real, 1 non-blocking)</td></tr>
+  </table>
+  <p>Behaviour fails on 1 real regression introduced in <code>lib/doctor.mjs:219</code> (<code>broken</code>, <code>major</code>): <code>projectProblems()</code> calls <code>Date.parse(a.last_output_at ?? 0)</code> and <code>Date.parse(a.run_started_at ?? 0)</code>. Because Node.js parses <code>0</code> as <code>"0"</code> (year 2000, <code>946665000000</code>, truthy), any running agent with <code>null</code> or absent timestamps (as initialized in <code>lib/runner.mjs:354-355</code> or in 1.10.x state records) is reported silent for ~14.2 million minutes (exit 1 on <code>jo doctor</code>, wakes main orch on <code>jo doctor --fix</code>; parent <code>7decb1a</code> returns <code>[]</code> and exits 0). All other expectations pass: all three normal-priority owner-test gates passed exit 0 (OT132 3/3 whole <code>npm test</code> 854 tests 0 fail; OT134 10/10 <code>quick-release.test.mjs</code> with 150/150 K2 cases &lt;= 554 ms plus 5/5 each of <code>disk-resilience</code>, <code>project-gone</code>, <code>doctor-load</code>, <code>provider</code>; OT135 5/5 each of the 4 L1 files), agent-session <code>npm test</code> passed 835 tests 0 fail, all 4 mutations failed as expected, and direct F1-F4/D1-D5 probes passed. One non-blocking <code>docs</code> minor finding is filed at <code>docs/architecture.html:196</code> (still says <code>5 s</code> instead of <code>1.5 s</code> for Quick test SIGTERM-to-SIGKILL grace).</p>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Row</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>F1-F4 tests</td><td><code>test/disk-resilience.test.mjs</code> and <code>test/project-gone.test.mjs</code> on clean <code>git archive 8744562a0</code> at nice 0 (OT134)</td><td>5 of 5 runs each, 0 failures</td><td>OT134: <code>disk-resilience</code> 5/5 (5 pass, 0 fail, 0 skip each); <code>project-gone</code> 5/5 (7 pass, 0 fail, 0 skip each)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>F1-F4 probes</td><td>Direct scratch-engine probes (<code>probe-f.mjs</code>, <code>probe-nolog.mjs</code>): startup with <code>0500</code> home, 6 mutating home cmds 500, 6 corrupt/unreadable <code>openStore</code> shapes (empty, <code>null</code>, <code>[]</code>, bad v2, <code>EISDIR</code>, <code>0000</code>), startup with <code>0500</code> <code>ORCH_HOME</code> and no <code>engine.log</code></td><td>Engine stays alive with 0 uncaught stderr; 1 fail line per project/home; all 6 mutating home cmds return <code>500 Could not save home state: EACCES.</code>; clean recovery on <code>0700</code></td><td>Both probes passed: 0 uncaught stderr, 1 fail line each for home and all 6 broken projects (<code>SyntaxError</code>, <code>EISDIR</code>, <code>EACCES</code>), all 6 mutating cmds returned 500 without mutating <code>proja</code>, clean <code>home: saving again</code> and <code>engine.pid</code>/<code>engine.log</code> recovery</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>F1-F2 mutation</td><td>Revert <code>lib/home.mjs</code> and <code>lib/server.mjs</code> to parent <code>7decb1a</code> in scratch copy; run F2 undo test in <code>test/disk-resilience.test.mjs</code></td><td>Test fails</td><td>Exit 1 (0 pass, 1 fail on F2 undo)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>D1-D5 tests</td><td><code>test/doctor-load.test.mjs</code> on clean archive at nice 0 (OT134)</td><td>5 of 5 runs, 0 failures</td><td>OT134: 5/5 runs (12 pass, 0 fail, 0 skip each)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>D1-D5 mutation</td><td>Revert <code>lib/doctor.mjs</code> to parent <code>7decb1a</code> in scratch copy; run <code>test/doctor-load.test.mjs</code></td><td>Test fails</td><td>Exit 1 (0 pass, 1 fail)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>D1-D5 CLI</td><td>Real CLI <code>bin/jo.mjs doctor</code> (read-only) and <code>bin/jo.mjs doctor --fix</code> with <code>ORCH_HOME/down</code> on scratch <code>ORCH_HOME</code></td><td>Healthy read-only exits 0 and creates no <code>doctor-strikes.json</code>; <code>down</code> + <code>--fix</code> exits 0 and clears strikes to 0</td><td>Read-only exited 0 (<code>All good</code>), no strikes file created; <code>down</code> + <code>--fix</code> exited 0 (<code>intentionally down</code>) and reset strikes from 2 to 0</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>W1 &amp; code review (<code>lib/doctor.mjs:219</code>)</td><td>Live-doctor syntax (<code>node --check</code>) and 1.10.x state compatibility: running agent with <code>last_output_at: null</code> and absent/<code>null</code> <code>run_started_at</code> on build <code>8744562a0</code> vs parent <code>7decb1a</code></td><td>Valid syntax; running agent with <code>null</code>/absent timestamps gives <code>activity = 0</code> (no <code>silent-agent</code> problem), matching 1.10.1</td><td><code>node --check</code> passed, but <code>lib/doctor.mjs:219</code> passes <code>0</code> to <code>Date.parse()</code> (<code>946665000000</code>, year 2000). Unit: parent <code>[]</code> vs build <code>silent-agent</code> (14,203,770 min). CLI <code>jo doctor</code>: parent exit 0 (<code>All good</code>) vs build exit 1 (<code>14202483 min.</code>)</td><td class="fail">fail</td><td>broken</td></tr>
+    <tr><td>L1-L3 solo (OT135)</td><td>5 of 5 nice-0 runs per file for all 4 L1 files on clean archive</td><td>20 of 20 runs pass, 0 failures</td><td>OT135 exit 0 (18 min 27 s, load 20.2 to 31.7): <code>lead-message</code> 5/5 (1/1, 8 s), <code>owner-test-developer</code> 5/5 (10 pass, 1 skip, 20-24 s), <code>owner-test</code> 5/5 (20 pass, 7 skip, 182-184 s), <code>qaqc-mode</code> 5/5 (20/20, 6-7 s)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>L2 defaults &amp; mutation</td><td>Check <code>lib/server.mjs</code> <code>ORIGIN_MS</code>, <code>bin/jo.mjs</code> 15 s retry budget, and mutate 15 s budget to 5 s in scratch copy</td><td><code>ORIGIN_MS === 1000</code>; retry budget <code>15_000</code> ms; 5 s mutant fails <code>test/owner-test.test.mjs</code> G4</td><td><code>ORIGIN_MS</code> default 1000 ms confirmed; <code>bin/jo.mjs:553-567</code> keeps <code>15_000</code>/<code>15_100</code> ms; 5 s mutant failed G4 exit 1 (<code>503: the stopped line at 5100 ms (fromRun 5106 ms)</code>)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>L3 &amp; T1 whole nice-0 (OT132)</td><td>3 of 3 whole <code>npm test</code> runs at nice 0 on clean archive</td><td>3 of 3 pass, 0 fail, every skip with a reason</td><td>OT132 exit 0 (11 min 58 s, load 7.6 to 31.8): Run 1 234 s, Run 2 242 s, Run 3 238 s; each 854 tests, 830 pass, 0 fail, 24 skip (every skip with reason)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Q1-Q3 nice-0 (OT134)</td><td>10 of 10 runs of <code>test/quick-release.test.mjs</code> inside owner-test runner; report K2 elapsed ms vs 60 s gate and 10 s target</td><td>10 of 10 pass; all K2 cases &lt;= 60 s gate (target &lt;= 10 s)</td><td>OT134 exit 0 (load 15.4 to 30.4): 10/10 runs passed (157-169 s each); 150/150 K2 cases within 60 s gate and 150/150 met 10 s target; per-run maxes 439 to 554 ms (overall max 554 ms)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Q1 mutation</td><td>Revert <code>lib/lead.mjs</code> to parent <code>7decb1a</code> in scratch copy; run Q1 test in <code>test/quick-release.test.mjs</code></td><td>Q1 test fails</td><td>Exit 1 (0 pass, 1 fail on Q1 SIGTERM-then-SIGKILL test)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1 provider tests (OT134)</td><td><code>test/provider.test.mjs</code> 5 of 5 at nice 0 on clean archive</td><td>5 of 5 pass, 0 failures</td><td>OT134: 5/5 runs (14 pass, 0 fail, 0 skip each)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>T1 agent suite</td><td>Whole <code>npm test</code> on clean <code>git archive 8744562a0</code> in agent session</td><td>0 failures; every skip with a reason</td><td>Exit 0 (206.5 s): 835 tests, 804 pass, 0 fail, 31 skip (0 skips without reason)</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>V1 version &amp; archive</td><td><code>package.json</code> version, <code>test/answer-rules.test.mjs</code>, and clean archive syntax</td><td>Version <code>1.11.0</code>; V1 test passes; <code>node --check</code> 0 errors on all changed <code>.mjs</code> files</td><td><code>package.json</code> <code>"version": "1.11.0"</code>; <code>test/answer-rules.test.mjs</code> asserts <code>1.11.0</code> and passed; <code>node --check</code> 0 errors across all 20 checked <code>.mjs</code> files</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>DOC <code>architecture.html</code> (F1-F4, D1-D5, Tests)</td><td>Check The tick, The hub and the registry, <code>#state</code>, and Tests table</td><td>F1-F4 log/500 texts, <code>doctor-strikes.json</code>, 3 test rows + <code>fake-agy.mjs</code></td><td>All required sections and exact log/500 strings present and accurate</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>DOC <code>architecture.html</code> (Code map <code>lead.mjs</code>)</td><td>Check Quick test timeout grace wording at <code>docs/architecture.html:196</code></td><td>Matches <code>lib/lead.mjs:138</code> (<code>1.5 s</code> grace)</td><td><code>docs/architecture.html:196</code> still reads <code>30 min then TERM and KILL after 5 s</code> while <code>lib/lead.mjs</code> changed to <code>RUN_GRACE_MS = 1500</code> (<code>1.5 s</code>)</td><td class="fail">fail</td><td>docs</td></tr>
+    <tr><td>DOC <code>concepts.html</code>, <code>cli.html</code>, <code>config.html</code></td><td>Check doctor thresholds, <code>jo doctor [--fix]</code>, Quick 60 s/10 s line, and 4 <code>JO_DOCTOR_*</code> env vars</td><td>All defaults, ranges, and exact lines present</td><td>Verified in <code>docs/concepts.html:317-325</code>, <code>docs/cli.html:386,491</code>, <code>docs/config.html:198-201</code></td><td class="pass">pass</td><td></td></tr>
+    <tr><td>W1 live isolation</td><td>Verify live engine untouched and all tests isolated</td><td>Live engine runs 1.10.0; 0 tests touch live home or ports 4790/4791</td><td><code>jo status</code> confirmed live engine <code>1.10.0</code> pid 91243; all checks ran on clean <code>git archive 8744562a0</code> or owner-test sandboxes</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>O1 release op</td><td>Compare <code>jo show 1.11.0</code> O1 <code>what</code> and <code>check</code> with release doc</td><td>Word-for-word match; replaces 1.10.1 O1</td><td>Exact word-for-word match</td><td class="pass">pass</td><td></td></tr>
+    <tr><td>Commit completeness</td><td>Compare <code>git show --name-only 8744562a0</code> with Files owned and <code>git status --short</code></td><td>All owned files committed; no unintended untracked/modified release files</td><td>All 36 changed/added owned files committed; only working-tree diff is <code>M test/runner.test.mjs</code> (known out-of-scope main-orch edit per M1488)</td><td class="pass">pass</td><td></td></tr>
+  </table>
+
+  <h2>Findings</h2>
+
+  <h3>1. Real failure (blocks): projectProblems() flags running agents with null timestamps as 27 years silent</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Kind / Severity</td><td><code>broken</code> / <code>major</code> (blocks)</td></tr>
+    <tr><td>Where</td><td><code>lib/doctor.mjs:219</code></td></tr>
+    <tr><td>Expected</td><td>A running agent with <code>null</code> or absent <code>last_output_at</code> and <code>run_started_at</code> computes <code>activity = 0</code> (<code>quietFor = 0</code>) and is not flagged as <code>silent-agent</code> (matching 1.10.1 and W1 1.10.x state compatibility).</td></tr>
+    <tr><td>Actual</td><td><code>Date.parse(0)</code> evaluates to <code>946665000000</code> (year 2000), making <code>activity</code> truthy and reporting the running agent as silent for ~14.2 million minutes (exit 1 on <code>jo doctor</code>, wakes main orch on <code>jo doctor --fix</code>).</td></tr>
+    <tr><td>Proof</td><td>In <code>lib/doctor.mjs:219</code>, <code>const activity = Math.max(Date.parse(a.last_output_at ?? 0) || 0, Date.parse(a.run_started_at ?? 0) || 0);</code> passes <code>0</code> into <code>Date.parse()</code> when both fields are <code>null</code>/absent (as initialized in <code>lib/runner.mjs:354-355</code> or in 1.10.x states). Node.js parses <code>0</code> as <code>"0"</code> (<code>1999-12-31T18:30:00.000Z</code>, <code>946665000000</code>). Side-by-side on clean <code>git archive 8744562a0</code> vs parent <code>7decb1a</code> with <code>agents: [{ id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: null }]</code>: unit <code>projectProblems()</code> returns <code>[]</code> on parent vs <code>[{"kind":"silent-agent","text":"A1 (developer build) has written nothing for 14203770 min."}]</code> on build; CLI <code>node bin/jo.mjs doctor</code> against a healthy 200 scratch server exits 0 (<code>All good: the engine is up and nothing is open.</code>) on parent vs exit 1 (<code>- [proja] A1 (developer build) has written nothing for 14202483 min.</code>) on build.</td></tr>
+  </table>
+
+  <h3>2. Non-blocking (to jo later): docs/architecture.html still says Quick test command kills after 5 s instead of 1.5 s</h3>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Kind / Severity</td><td><code>docs</code> / <code>minor</code> (does not block)</td></tr>
+    <tr><td>Where</td><td><code>docs/architecture.html:196</code></td></tr>
+    <tr><td>Expected</td><td><code>docs/architecture.html</code> Code map <code>lead.mjs</code> row reflects the <code>1.5 s</code> SIGTERM-to-SIGKILL grace.</td></tr>
+    <tr><td>Actual</td><td><code>docs/architecture.html:196</code> still reads <code>30 min then TERM and KILL after 5 s</code>.</td></tr>
+    <tr><td>Proof</td><td><code>lib/lead.mjs:138,269,589</code> changed the Quick test command SIGTERM-to-SIGKILL grace from <code>5000</code> ms to <code>RUN_GRACE_MS = 1_500</code> (<code>1.5 s</code>), while <code>docs/architecture.html:196</code> was not updated.</td></tr>
+  </table>
+</main>
+</body>
+</html>

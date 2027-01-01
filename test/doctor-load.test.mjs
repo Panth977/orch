@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { loadConfig, ROOT } from '../lib/config.mjs';
 import { detectActiveOwnerTest, doctor, doctorKnobs, projectProblems } from '../lib/doctor.mjs';
 
 function mkHome(t) {
@@ -465,4 +466,196 @@ test('silent-agent check uses run_started_at so a freshly resumed agent is not f
   assert.equal(silent.length, 2, `expected only A638 and A639, got ${JSON.stringify(silent)}`);
   assert.match(silent[0].text, /^A638 .* 65 min\.$/);
   assert.match(silent[1].text, /^A639 .* 70 min\.$/);
+});
+
+function runJo(args, extraEnv) {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) {
+    if (k.startsWith('JO_') || k === 'ORCH_HOME') delete env[k];
+  }
+  Object.assign(env, extraEnv);
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'bin/jo.mjs'), ...args], {
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch {}
+      reject(new Error(`jo ${args.join(' ')} timed out`));
+    }, 15_000);
+    child.on('error', (err) => { clearTimeout(timer); reject(err); });
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+  });
+}
+
+function mkProjectState(agents, extraEngine = {}) {
+  return {
+    engine: { paused: false, stopped: null, started_at: '2027-01-01T00:00:00.000Z', ...extraEngine },
+    escalations: [],
+    questions: [],
+    releases: [],
+    agents,
+  };
+}
+
+test('R1a to R1g: projectProblems() null, absent, falsy, numeric, valid, stale, and non-running timestamp matrix', () => {
+  const nowMs = Date.parse('2027-01-02T12:00:00.000Z');
+  const iso = (minAgo) => new Date(nowMs - minAgo * 60_000).toISOString();
+
+  // R1a: running agents with null/absent last_output_at and run_started_at (F221 exact shape, runner.mjs, 1.10.x)
+  const r1a = projectProblems({}, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: null },
+    { id: 'A2', role: 'developer', job: 'build', status: 'running', last_output_at: null, run_started_at: null },
+    { id: 'A3', role: 'developer', job: 'build', status: 'running' },
+  ]), nowMs);
+  assert.deepEqual(r1a, []);
+
+  // R1b: one valid recent (10 min ago), one null/absent (both directions)
+  const r1b = projectProblems({}, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: iso(10), run_started_at: null },
+    { id: 'A2', role: 'developer', job: 'build', status: 'running', last_output_at: null, run_started_at: iso(10) },
+    { id: 'A3', role: 'developer', job: 'build', status: 'running', last_output_at: iso(10) },
+  ]), nowMs);
+  assert.deepEqual(r1b, []);
+
+  // R1c: one valid stale (95 min ago), one null (both directions)
+  const r1c = projectProblems({}, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: iso(95), run_started_at: null },
+    { id: 'A2', role: 'developer', job: 'build', status: 'running', last_output_at: null, run_started_at: iso(95) },
+  ]), nowMs);
+  assert.deepEqual(r1c, [
+    { kind: 'silent-agent', text: 'A1 (developer build) has written nothing for 95 min.' },
+    { kind: 'silent-agent', text: 'A2 (developer build) has written nothing for 95 min.' },
+  ]);
+
+  // R1d: resumed agent (stale last_output_at 95 min ago, recent run_started_at 5 min ago) + machine-sleep woke_at
+  const r1d = projectProblems({}, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: iso(95), run_started_at: iso(5) },
+  ]), nowMs);
+  assert.deepEqual(r1d, []);
+
+  // Machine-sleep suppression via state.engine.woke_at still holds, and invalid woke_at does not break stale detection
+  const wokeRecent = projectProblems({}, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: iso(95), run_started_at: null },
+  ], { woke_at: iso(10) }), nowMs);
+  assert.deepEqual(wokeRecent, []);
+
+  const wokeBad = projectProblems({}, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: iso(95), run_started_at: null },
+  ], { woke_at: '0' }), nowMs);
+  assert.deepEqual(wokeBad, [
+    { kind: 'silent-agent', text: 'A1 (developer build) has written nothing for 95 min.' },
+  ]);
+
+  // R1e: both valid and stale -> newer timestamp (80 min ago) governs
+  const r1e = projectProblems({}, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: iso(120), run_started_at: iso(80) },
+    { id: 'A2', role: 'developer', job: 'build', status: 'running', last_output_at: iso(80), run_started_at: iso(120) },
+  ]), nowMs);
+  assert.deepEqual(r1e, [
+    { kind: 'silent-agent', text: 'A1 (developer build) has written nothing for 80 min.' },
+    { kind: 'silent-agent', text: 'A2 (developer build) has written nothing for 80 min.' },
+  ]);
+
+  // R1f: falsy, empty, numeric (0, "0", "2000"), epoch/pre-epoch, or invalid strings never coerce to year 2000
+  const invalidVals = ['', '   ', 0, '0', ' 0 ', '2000', false, 'not-a-date', null, undefined, '1970-01-01T00:00:00.000Z', '1969-12-31T23:59:59.000Z'];
+  const r1fAgents = [];
+  let idx = 1;
+  for (const a of invalidVals) {
+    for (const b of invalidVals) {
+      r1fAgents.push({ id: `A${idx++}`, role: 'developer', job: 'build', status: 'running', last_output_at: a, run_started_at: b });
+    }
+  }
+  assert.deepEqual(projectProblems({}, mkProjectState(r1fAgents), nowMs), []);
+
+  // R1g: non-running statuses with null or 120-min-old timestamps emit no silent-agent problems
+  const nonRunning = ['done', 'failed', 'stopped', 'queued', 'waiting'];
+  const r1gAgents = [];
+  let gIdx = 1;
+  for (const status of nonRunning) {
+    r1gAgents.push({ id: `A${gIdx++}`, role: 'developer', job: 'build', status, last_output_at: null, run_started_at: null });
+    r1gAgents.push({ id: `A${gIdx++}`, role: 'developer', job: 'build', status, last_output_at: iso(120), run_started_at: iso(120) });
+  }
+  assert.deepEqual(projectProblems({}, mkProjectState(r1gAgents), nowMs), []);
+});
+
+test('R1a/R1c/R1f CLI & --fix: node bin/jo.mjs doctor exits 0 on null/numeric timestamps, exits 1 on real stale agent, and --fix does not wake main orch', async (t) => {
+  const home = mkHome(t);
+  const repo = path.join(home, 'repo-proja');
+  fs.mkdirSync(repo, { recursive: true });
+  const { port } = await startServer(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{}');
+  });
+
+  fs.writeFileSync(path.join(home, 'engine.pid'), `${process.pid}\n`);
+  writeJson(path.join(home, 'home', 'state.json'), { engine: { heartbeat_at: new Date().toISOString() } });
+  writeJson(path.join(home, 'projects', 'proja', 'project.json'), {
+    id: 'proja',
+    name: 'Alpha',
+    repo,
+    enabled: true,
+    archived: false,
+    settings: {},
+  });
+  const statePath = path.join(home, 'projects', 'proja', 'state', 'state.json');
+  const mainJsonPath = path.join(home, 'projects', 'proja', 'state', 'main.json');
+
+  // R1a exact repro: running agent with last_output_at: null and absent run_started_at
+  writeJson(statePath, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: null },
+  ]));
+
+  const resA = await runJo(['doctor'], {
+    ORCH_HOME: home,
+    JO_PORT: String(port),
+    JO_CLAUDE_BIN: '/usr/bin/true',
+  });
+  assert.equal(resA.code, 0, `expected exit 0, got ${resA.code}: stdout=${resA.stdout} stderr=${resA.stderr}`);
+  assert.ok(resA.stdout.includes('All good: the engine is up and nothing is open.'), `unexpected stdout: ${resA.stdout}`);
+
+  // doctor(..., { fix: true }) must report healthy and not wake main orch
+  const logs = [];
+  const restarts = [];
+  const fixCfg = loadConfig({ home, port, claudeBin: '/usr/bin/true', provider: 'claude' });
+  const fixProblems = await doctor(fixCfg, {
+    fix: true,
+    env: FAST_ENV,
+    restart: (info) => { restarts.push(info); },
+    say: (m) => logs.push(m),
+  });
+  assert.deepEqual(fixProblems, []);
+  assert.equal(restarts.length, 0);
+  assert.ok(logs.includes('All good: the engine is up and nothing is open.'), `unexpected logs: ${JSON.stringify(logs)}`);
+  assert.equal(logs.some((l) => l.includes('main orch woken')), false, `must not wake main orch: ${JSON.stringify(logs)}`);
+  assert.equal(fs.existsSync(mainJsonPath), false, 'main.json must not be created when no problem exists');
+
+  // R1f via CLI: numeric 0 and string "0" timestamps also exit 0
+  writeJson(statePath, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: '0', run_started_at: 0 },
+  ]));
+  const resF = await runJo(['doctor'], {
+    ORCH_HOME: home,
+    JO_PORT: String(port),
+    JO_CLAUDE_BIN: '/usr/bin/true',
+  });
+  assert.equal(resF.code, 0, `expected exit 0 for R1f, got ${resF.code}: stdout=${resF.stdout} stderr=${resF.stderr}`);
+  assert.ok(resF.stdout.includes('All good: the engine is up and nothing is open.'), `unexpected stdout: ${resF.stdout}`);
+
+  // R1c via CLI: genuinely stale running agent (95 min ago) exits 1 reporting silent-agent
+  const staleIso = new Date(Date.now() - 95 * 60_000).toISOString();
+  writeJson(statePath, mkProjectState([
+    { id: 'A1', role: 'developer', job: 'build', status: 'running', last_output_at: staleIso, run_started_at: null },
+  ]));
+  const resC = await runJo(['doctor'], {
+    ORCH_HOME: home,
+    JO_PORT: String(port),
+    JO_CLAUDE_BIN: '/usr/bin/true',
+  });
+  assert.equal(resC.code, 1, `expected exit 1 for R1c, got ${resC.code}: stdout=${resC.stdout} stderr=${resC.stderr}`);
+  assert.match(resC.stdout, /\[proja\] A1 \(developer build\) has written nothing for 9[56] min\./);
 });

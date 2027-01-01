@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.11.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="resilience.html">Resilience</a><a href="stability-and-security.html">Stability and security</a><a href="tests-and-ship.html">Tests and ship</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.11.0</h1>
+  <p class="sub">Stay up on a full disk and under load: patched (opened 1.11.1 for 1 real failure, F221, from a mid-build main-orch hotfix; every functional and security gate passed).</p>
+
+  <iframe class="video" title="Video: what happened in 1.11.0" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The 1.11.0 release story in one video (Kokoro voices baked).</p>
+
+  <h2>Numbers</h2>
+  <table>
+    <tr><th>Metric</th><th>Value</th></tr>
+    <tr><td>Outcome</td><td><span class="fail">Patched</span> (opened <code>1.11.1</code> for <code>F221</code>; local build commit <code>8744562a0</code>, 36 changed/added files, not tagged or pushed yet)</td></tr>
+    <tr><td>Wall time / active work</td><td>7.6 h wall (<code>07:59Z</code> to <code>15:35Z</code>): ~2.1 h active work + ~5.5 h waiting (3.8 h engine pause + ~1.7 h <code>agy</code> usage-limit cooldowns)</td></tr>
+    <tr><td>Stages (wall)</td><td>Queued 0.0 h, planning 0.2 h (10 m), tasking 0.1 h (8 m), build 6.2 h (~1.2 h active), QAQC 1.1 h (~37 m active)</td></tr>
+    <tr><td>Tasks</td><td>6 planned, 6 built on first try, 0 added mid-build, 0 reworked, 0 rejected, 0 dependencies (6 decision remarks, all accepted)</td></tr>
+    <tr><td>QAQC (Full)</td><td>Security <span class="pass">pass</span> (0 real, 0 later); Behaviour <span class="fail">fail</span> (1 real <code>F221</code> broken/major, 1 docs minor <code>F222</code> filed to <code>L1</code>)</td></tr>
+    <tr><td>Owner tests</td><td>11 runs (<code>OT126</code>–<code>OT136</code>): 0 killed by doctor restarts (vs 37 of 51 in <code>1.10.0</code>); all 4 QAQC functional/security gates passed</td></tr>
+    <tr><td>Reported cost</td><td>0 USD across 14 <code>agy</code> runs (Antigravity CLI does not report USD cost)</td></tr>
+    <tr><td>Owner interactions</td><td>0 forms, 0 questions, 0 talks (3.8 h manual engine pause during usage-limit cooldowns)</td></tr>
+  </table>
+
+  <h2>What went right</h2>
+  <ul>
+    <li><strong>Fast, clean 6-way parallel build</strong>: planning took 10 min (4 pages, 4 videos, 0 owner questions), tasking took 8 min (6 disjoint tasks, exact shared interfaces), 4 of 6 tasks finished in 37 min, and the final 2 wrapped up in 19 min of active work after the pause — 0 blockers, 0 rework, 0 document drift.</li>
+    <li><strong>Every functional gate passed at normal priority</strong>: <code>OT132</code> passed 3/3 whole <code>npm test</code> (854 tests, 0 fail); <code>OT134</code> passed 10/10 <code>test/quick-release.test.mjs</code> with 150/150 K2 cleanup cases at &lt;= 554 ms (vs 60 s gate and 10 s target) plus 5/5 each of <code>disk-resilience</code>, <code>project-gone</code>, <code>doctor-load</code>, and <code>provider</code>; <code>OT135</code> passed 20/20 solo L1 runs.</li>
+    <li><strong>Security passed with zero findings</strong>: <code>P1</code>–<code>P4</code> blocked 50/50 invalid conversation IDs and 14/14 symlink escapes; <code>L2</code> kept <code>ORIGIN_MS = 1000 ms</code> and <code>15 s</code> retry with 4/4 mutations caught; <code>PRIV</code> scanned 36 changed files, a 1,408-file tree diff, 5 decoded video packs, and 132 voice clips (432 s) with 0 hits.</li>
+    <li><strong>Zero doctor-restart kills</strong>: 0 of 11 owner-test runs were interrupted by live doctor restarts (down from 37 of 51 in <code>1.10.0</code>).</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost / impact</th><th>Why it happened</th></tr>
+    <tr><td>Mid-build main-orch hotfix in done task T2</td><td>1 real bug (<code>F221</code>)</td><td>Opened patch <code>1.11.1</code></td><td>Right after the 3.8 h pause ended (<code>14:07Z</code>), live <code>jo doctor --fix</code> ran in a 2 s launch window before <code>poll()</code> refreshed <code>last_output_at</code> and falsely woke main orch. Main orch edited both T4's <code>lib/runner.mjs</code> and T2's already-done <code>lib/doctor.mjs:219</code> with <code>Date.parse(a.last_output_at ?? 0)</code>. Node parses <code>0</code> as year 2000 (<code>946665000000</code>, truthy), flagging running agents with null/absent timestamps as ~27 years silent. T2 had already finished 5.5 h earlier, so null-timestamp compatibility was never re-tested before commit.</td></tr>
+    <tr><td>Provider usage-limit cooldowns + engine pause</td><td>7 cooldowns + 1 pause</td><td>5.5 of 7.6 h wall time (72%)</td><td>T3 and T5 hit 5 consecutive 15-min <code>agy</code> usage-limit cooldowns (1.2 h), followed by a 3.8 h manual engine pause (<code>10:17Z</code>–<code>14:07Z</code>), plus 2 more cooldowns during QAQC (~30 m). Active work was only ~2.1 h.</td></tr>
+    <tr><td>Small cross-task and timeout misses</td><td>2 minor items</td><td>0 blockers; 1 later item (<code>L1</code>) + 4 m rerun</td><td>T3 shortened Quick-release SIGTERM grace from 5 s to 1.5 s in <code>lib/lead.mjs</code>, leaving T6's <code>docs/architecture.html:196</code> saying 5 s (<code>F222</code> -&gt; <code>L1</code>). Security <code>OT133</code> timed out at 20 min on its final mutation step (resolved in 4-min <code>OT136</code>); T1's early <code>OT128</code> hit 3 fails in T5's in-flight files.</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona memory update</th></tr>
+    <tr><td><code>Date.parse(x ?? 0)</code> year-2000 trap (<code>F221</code>)</td><td><strong>Developer</strong>: never pass numeric <code>0</code> to <code>Date.parse()</code>; guard for non-empty strings first and test all-null/absent timestamps on every timestamp check.<br><strong>QAQC</strong>: always test <code>projectProblems()</code> and <code>jo doctor</code> with running agents whose <code>last_output_at</code> and <code>run_started_at</code> are both <code>null</code>/absent (1.10.x shape).</td></tr>
+    <tr><td>False silent-agent wake after pause</td><td><strong>Main orch</strong>: compare <code>run_started_at</code> vs <code>last_output_at</code> and check recent <code>Engine started</code> / <code>resumed</code> events before acting on silent-agent wakes (<code>lib/runner.mjs</code> now refreshes <code>last_output_at</code> on launch).</td></tr>
+    <tr><td>Cross-task doc/caller/interface edges &amp; mid-build edits</td><td><strong>Product owner</strong>: specify wedged-PID SIGTERM+grace edges, short-code <code>&lt;reason&gt;</code> privacy rules, every caller/scope file (<code>lib/home.mjs</code>, <code>lib/rnd.mjs</code>), Code map rows in DOC, and load-stabilization retry guards up front.<br><strong>Task manager</strong>: lock exact log/500/env/test rows in the shared block; run <code>git status</code> and post QAQC notes for mid-build main-orch edits before resolving the last remark.</td></tr>
+    <tr><td>Security mutation rigor</td><td><strong>QAQC</strong>: replace <code>fs.lstatSync</code> with <code>fs.statSync</code> for symlink mutation proofs, mutate the exact L2 guard per test file, and concatenate pack voice clips with <code>ffmpeg</code> for full audio review.</td></tr>
+    <tr><td>Still not fixed</td><td><code>F221</code> (<code>lib/doctor.mjs:219</code>, being patched now in <code>1.11.1</code>); <code>F222</code> (<code>L1</code> in <code>jo later</code>, <code>docs/architecture.html:196</code> 5 s vs 1.5 s); no automatic re-test gate when main orch edits an already-done task's file mid-build; carried out-of-scope items (<code>1.10.1</code> E13 reply-drop bug, <code>agy</code> <code>rnd-guard</code> hooks, and live engine still running <code>1.10.0</code> pid <code>91243</code> until restart <code>O1</code>).</td></tr>
+  </table>
+
+  <h2>QAQC in one picture</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>To later</th><th>Key proof (build <code>8744562a0</code>)</th></tr>
+    <tr><td>Security</td><td class="pass">pass</td><td>0</td><td>0</td><td><code>P1</code>–<code>P4</code> blocked 50/50 bad IDs + 14/14 symlinks; <code>L2</code> 158/158 nice-0 tests + 4/4 mutations (<code>OT133</code>, <code>OT136</code>); <code>PRIV</code> 0 hits across 36 changed files, 1,408-file tree diff, 5 video packs, 132 voice clips (432 s)</td></tr>
+    <tr><td>Behaviour</td><td class="fail">fail</td><td>1 (<code>F221</code>)</td><td>1 (<code>L1</code>)</td><td>19/21 checks pass: <code>OT132</code> 3/3 whole <code>npm test</code> (854 tests, 0 fail), <code>OT134</code> 10/10 Quick-release (150/150 K2 &lt;= 554 ms) + 20/20 F/D/P, <code>OT135</code> 20/20 L1 solo, 4/4 mutations; failed on <code>lib/doctor.mjs:219</code> <code>Date.parse(0)</code> (<code>F221</code>) + docs minor <code>F222</code> -&gt; <code>L1</code></td></tr>
+  </table>
+
+  <h2>How the documents changed and your part</h2>
+  <ul>
+    <li><strong>Release document</strong> (<code>knowledge/releases/1.11.0/</code>, 4 pages + 4 videos): written in 10 min with 0 owner questions; stayed completely frozen through build (0 edits; all 6 developer decisions accepted as built).</li>
+    <li><strong>Product Knowledge</strong> (<code>knowledge/</code>): unchanged during <code>1.11.0</code> (stays at <code>1.10.1</code>, commit <code>7decb1a</code>), because patched releases do not update Product Knowledge; it updates once <code>1.11.1</code> passes QAQC and achieves the chain.</li>
+    <li><strong>Your part</strong>: 0 forms, 0 questions, 0 talks — only pausing the engine for 3.8 h (<code>10:17Z</code>–<code>14:07Z</code>) during provider usage-limit cooldowns.</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <p>Patch <code>1.11.1</code> is already in planning to fix the single <code>Date.parse(0)</code> regression in <code>lib/doctor.mjs:219</code> (<code>F221</code>), carrying restart operation <code>O1</code> forward. Nothing is needed from you now; once <code>1.11.1</code> passes QAQC Full, updates Product Knowledge, and ships <code>v1.11.1</code>, one orch restart will load both <code>1.10.x</code> and <code>1.11.x</code>.</p>
+</main>
+</body>
+</html>

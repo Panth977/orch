@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.11.0 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.11.0 QAQC: Security</h1>
+  <p class="sub">Build commit <code>8744562a0</code> · checked 2027-01-01 on clean <code>git archive 8744562a0</code> · owner-test runs OT133 and OT136 (nice 0) · QAQC A644</p>
+
+  <iframe class="video" title="Video: 1.11.0 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: P1-P4 agy path walls pass, L2 owner-check preservation pass, PRIV sweep pass">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.11.0 security: pass (0 real findings, 0 other findings)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">P1-P4 agy paths</text><text x="34" y="104" fill="#b8f2c4" font-size="12">64/64 attacks blocked</text><text x="34" y="122" fill="#b8f2c4" font-size="12">5/5 provider + 2 mutations</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">L2 owner checks</text><text x="239" y="104" fill="#b8f2c4" font-size="12">158/158 nice-0 tests pass</text><text x="239" y="122" fill="#b8f2c4" font-size="12">4/4 mutations caught (OT136)</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">PRIV sweep</text><text x="444" y="104" fill="#b8f2c4" font-size="12">0 real hits (1408 files)</text><text x="444" y="122" fill="#b8f2c4" font-size="12">5 packs, 132 voice clips</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Area</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>P1 allowlist</td><td>Direct probe on clean <code>git archive 8744562a0</code>: <code>CONVERSATION_ID_RE</code>, 9 valid boundary IDs (1 char, UUID, 128 chars), and 50 invalid inputs (<code>../secret</code>, <code>../../etc/passwd</code>, <code>../brain_evil</code>, <code>.</code>, <code>..</code>, <code>/</code>, <code>\</code>, NUL, whitespace, unicode spaces, <code>%2e%2e</code>, <code>%2f</code>, empty, 129 and 512 chars, shell metacharacters, non-strings) across 9 entry points (<code>validConversationId</code>, <code>readConversationId</code>, <code>normalizeResult</code>, <code>buildLaunch</code>, <code>agyBrainDir</code>, <code>agyTranscriptFile</code>, <code>resolveAgyTranscriptFile</code>, <code>sessionExists</code>, <code>copyTranscript</code>)</td><td>Allowlist is <code>^[A-Za-z0-9_-]{1,128}$</code>; every valid ID accepted; every invalid input returns <code>null</code>/<code>false</code> with 0 reads of sentinel files outside <code>agyBrainDir</code></td><td>9 of 9 valid boundary IDs accepted; 50 of 50 invalid inputs rejected across all 9 entry points; multi-line log skips invalid line 1 and reads valid line 2; 0 sentinel reads, 0 uncaught errors</td><td>yes</td><td>-</td></tr>
+    <tr><td>P2 containment and symlinks</td><td>Direct probe of 14 symlink and non-regular cases inside scratch <code>agyBrainDir</code>: symlinked <code>brain</code> root, symlinked conversation dir (outside, inside another conversation, relative), symlinked <code>.system_generated</code> (outside, inside), symlinked <code>logs</code>, symlinked <code>transcript_full.jsonl</code> (outside, inside, broken), directory as file, file as dir, FIFO named pipe, and direct <code>parseAgyTranscript</code> on a standalone symlink (<code>O_NOFOLLOW</code>); plus legitimate conversation under macOS <code>/tmp</code></td><td>Every symlink and non-regular path rejected via <code>lstatSync</code>, <code>realpathSync</code> containment, and <code>O_NOFOLLOW</code> with 0 sentinel reads and no hang; valid conversation under <code>/tmp</code> succeeds</td><td>14 of 14 symlink, non-regular, and FIFO cases returned <code>null</code>/<code>false</code>/<code>[]</code> with 0 sentinel reads and 0 hangs; valid conversation under <code>/tmp</code> resolved and copied cleanly</td><td>yes</td><td>-</td></tr>
+    <tr><td>P3 caller and diff review</td><td>Code review and caller probes of every <code>agyBrainDir</code>, <code>readConversationId</code>, and transcript reference across <code>lib/provider.mjs</code>, <code>lib/runner.mjs</code>, <code>lib/rnd.mjs</code>, <code>lib/engine.mjs</code>, and <code>lib/server.mjs</code>, plus security audit of all 10 changed <code>lib/</code> files (<code>doctor.mjs</code>, <code>engine.mjs</code>, <code>home.mjs</code>, <code>lead.mjs</code>, <code>provider.mjs</code>, <code>rnd.mjs</code>, <code>runner.mjs</code>, <code>server.mjs</code>, <code>status.mjs</code>, <code>store.mjs</code>)</td><td>Every caller validates IDs and rejects escapes; no auth/owner-rule bypass, shell injection, unsafe file permissions, or error-path leaks introduced</td><td><code>lib/server.mjs</code> has 0 direct <code>agyBrainDir</code> callers and keeps auth + <code>ownerRule</code> strictly ahead of <code>HOME_NO_SAVE</code>; <code>runner.poll</code>, <code>adopt</code>, <code>resumeAgent</code>, <code>pollRnd</code>, and <code>migrateScope</code> clear tampered IDs and leak 0 sentinels; <code>doctor.mjs</code> writes <code>0600</code> atomically and checks positive integer PIDs; <code>status.mjs</code> keeps <code>O_EXCL|O_NOFOLLOW</code> <code>0600</code>; <code>store.mjs</code> keeps <code>COPYFILE_EXCL</code> backups and sanitized error codes; <code>lead.mjs</code> uses <code>execFile</code> without a shell; all 19 changed <code>.mjs</code> files pass <code>node --check</code></td><td>yes</td><td>-</td></tr>
+    <tr><td>P4 provider tests and mutations</td><td><code>test/provider.test.mjs</code> 5 of 5 runs at nice 0 in OT136 (and 5 of 5 in OT133), plus 2 mutation checks on scratch copies of <code>8744562a0</code>: (1) revert <code>lib/provider.mjs</code> to parent <code>7decb1a</code>; (2) keep allowlist but disable <code>lstatSync</code>/<code>realpathSync</code>/<code>O_NOFOLLOW</code> symlink guards</td><td>5 of 5 runs pass (0 fail, 0 skip); both mutations fail <code>test/provider.test.mjs</code></td><td>OT136: 5 of 5 runs passed (70 of 70 tests, 0 fail, 0 skip, 1 to 2 s each); Mutation 1 failed (<code># fail 1</code>); Mutation 2 failed <code>P2-P4: symlinks</code> (<code># fail 1</code>)</td><td>yes</td><td>-</td></tr>
+    <tr><td>L2 owner-check preservation</td><td>Static diff review + nice-0 runs in OT133 and OT136 of all 4 L1 files (<code>test/lead-message.test.mjs</code>, <code>test/owner-test-developer.test.mjs</code>, <code>test/owner-test.test.mjs</code>, <code>test/qaqc-mode.test.mjs</code>) plus <code>test/settings-owner.test.mjs</code> and <code>test/agent-origin.test.mjs</code>, live default checks, and 4 L2 mutation proofs in OT136</td><td><code>lib/server.mjs</code> default <code>ORIGIN_MS</code> stays 1000 ms; <code>bin/jo.mjs</code> retry budget stays 15 s; all nice-0 security tests pass; weakening each security or retry rule fails its test</td><td><code>ORIGIN_MS</code> verified 1000 ms (<code>not known within 1 s</code>); <code>bin/jo.mjs</code> byte-identical to <code>7decb1a</code> (15 s budget intact); 158 of 158 executed tests passed across OT133/OT136 (0 fail; only nested-sandbox cases skipped inside the runner); all 4 L2 mutations failed in OT136: <code>lead.approve</code> owner check (<code>rc=1</code>, 4 s), <code>originOf</code> in <code>qaqc-mode</code> (<code>rc=1</code>, 2 s), <code>ownerTest.log</code> auth in <code>owner-test-developer</code> (<code>rc=1</code>, 1 s), and 15 s retry budget in <code>owner-test</code> G4 (<code>rc=1</code>, 76 s)</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV sweep</td><td>Whole-tree sweep on clean <code>git archive 8744562a0</code>: all 36 changed/new files (old lines included), 1408-file tree diff vs <code>7decb1a</code>, 5 unzipped <code>tsvg-pkg</code> video packs (40 text files), 132 voice clips heard in full, and unpushed git history</td><td>0 real project ids/names, logins, real names, hosts, addresses, emails, home paths, or secrets</td><td>0 real hits (see Privacy table below)</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Privacy (PRIV)</h2>
+  <table>
+    <tr><th>What</th><th>Count</th><th>How</th><th>New real hits</th></tr>
+    <tr><td>Changed and new files vs 1.10.1</td><td>36 files (all 1.11.0 code, tests, docs, 1.11.0 release doc, and 1.10.1 story record)</td><td>36 machine and project patterns from <code>jo project list</code> plus home-path, email, LAN/Tailscale IP, and Tailscale host regexes</td><td>0 (only standing not-a-hit items, documented placeholders, RFC 6598 CIDR comment, and the 2 pre-1.3.0 migration constants in <code>lib/store.mjs</code>)</td></tr>
+    <tr><td>Whole build tree vs <code>7decb1a</code></td><td>1408 files</td><td>Per-file hit-count diff against parent <code>7decb1a</code> (excluding standing TSVG player links and vendored Excalidraw)</td><td>0 (<code>increasedHitFiles: []</code>)</td></tr>
+    <tr><td>Decoded video packs</td><td>5 new packs (<code>1.10.1/assets/what-happened.html</code> and 4 packs in <code>1.11.0/assets/</code>; 40 text files)</td><td>Base64 <code>#tsvg-pkg</code> unzipped and every extracted text/TSVG/JSON file scanned</td><td>0</td></tr>
+    <tr><td>Voice clips heard</td><td>132 voice clips (432.0 s across 5 packs; plus 5 built-in <code>bright.m4a</code> tracks)</td><td>Every pack's voice clips concatenated in order and listened to in full</td><td>0</td></tr>
+    <tr><td>Embedded raster images</td><td>0 new raster images</td><td>Checked extracted pack contents and changed file list</td><td>0</td></tr>
+    <tr><td>Unpushed git history</td><td>1 commit (<code>8744562a0</code>)</td><td><code>git log --format=fuller origin/main..8744562a0</code></td><td>0 (authored and committed by <code>orch &lt;orch@noreply.invalid&gt;</code>)</td></tr>
+  </table>
+  <p>Standing not-a-hit list, word for word: the TSVG player's library address, About/libBase link and font name in every packed video page. Also not hits: documented placeholder hostnames and <code>.invalid</code> test emails, the RFC 6598 CGNAT range comment in <code>lib/server.mjs</code>, and the two standing pre-1.3.0 migration constants in <code>lib/store.mjs</code>.</p>
+
+  <h2>How</h2>
+  <p>All runtime checks ran on a clean <code>git archive</code> of build commit <code>8744562a0</code>, with nothing touching the live engine (W1). Direct P1 to P4 probes and mutation checks ran locally against <code>/tmp/A644/build</code> (10 of 10 passed). Normal-priority (nice 0) tests and L2 mutation proofs ran via <code>jo owner-test run</code> on the clean build commit: OT133 ran all 6 security/L1 test files plus 5 runs of <code>test/provider.test.mjs</code> (158 of 158 executed tests passed, 0 failures; timed out during its final mutation step), and OT136 re-ran <code>test/provider.test.mjs</code> 5 of 5, <code>lead-message</code>, <code>qaqc-mode</code>, <code>owner-test-developer</code>, <code>settings-owner</code>, <code>agent-origin</code>, and all 4 L2 security/retry mutation checks cleanly (exit 0 in 3 min 49 s, load 19.5 to 22.6).</p>
+
+  <h2>Findings</h2>
+  <p>None. Out of scope per the 1.11.0 release document (not graded): passing <code>opts.hooks</code> (<code>rnd-guard</code>) for <code>agy</code> sessions, and OS file-permission isolation on <code>ORCH_HOME/config.json</code>.</p>
+</main>
+</body>
+</html>
