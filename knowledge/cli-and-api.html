@@ -10,23 +10,23 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html" class="on">CLI and API</a><a href="agents-at-runtime.html">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>CLI and API</h1>
-  <p class="sub">Orch · CLI and API · as of 1.9.1</p>
+  <p class="sub">Orch · CLI and API · as of 1.10.1</p>
   <iframe class="video" title="Video: CLI and API" src="assets/cli-and-api.html"></iframe>
 
 <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Now</th><th>Where</th></tr>
     <tr><td>One command</td><td><code>jo</code> for the owner and every agent; its header is <code>jo help</code>.</td><td><code>bin/jo.mjs</code>, <code>docs/cli.html</code></td></tr>
-    <tr><td>Orch-wide settings</td><td><code>jo settings</code> lists the 20 keys (the owner and every agent read them), <code>jo settings set &lt;key&gt; &lt;value&gt;</code> (the owner only), <code>commitAuthor</code>, <code>ownerTests</code> (<code>on</code> | <code>off</code>, default <code>off</code>) and <code>buildCacheGB</code> (20th, right after <code>buildCache</code>, whole GB 1 to 500, default 10) included. <code>ownerTests</code> and <code>buildCacheGB</code> follow the owner rule; the other 18 keys refuse every token and the main orch.</td><td>home commands <code>settings.show</code>, <code>settings.set</code> in <code>lib/home.mjs</code></td></tr>
+    <tr><td>Orch-wide settings</td><td><code>jo settings</code> lists the 21 keys in <code>ORCH_KEYS</code> (the owner and every agent read them; <code>provider</code> is the 21st, <code>claude</code> or <code>agy</code>, shipped in 1.10.1 K1), <code>jo settings set &lt;key&gt; &lt;value&gt;</code> (the owner only). Since 1.10.0 all 21 keys and <code>tts.set</code> follow the owner rule (owner on the page or tokenless from a terminal they opened at normal priority; <code>tts.provider</code> stays carved out under <code>tts</code>). <code>jo help</code> documents the rule and all refusal texts word for word (S7).</td><td>home commands <code>settings.show</code>, <code>settings.set</code> in <code>lib/home.mjs</code>; <code>lib/settings.mjs</code></td></tr>
     <tr><td>Addresses</td><td><code>jo url</code> prints the secure name first; <code>jo project open</code> opens it.</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Every change</td><td><code>POST /api/cmd { name, args, cid }</code>; a client id is applied once.</td><td><code>lib/server.mjs</code>, <code>lib/commands.mjs</code></td></tr>
     <tr><td>Who may do what</td><td>Checked in each command; a refusal says why. The owner is the actor kind <code>owner</code>.</td><td><code>allow(actor, ...)</code> in <code>lib/commands.mjs</code>, <code>lib/home.mjs</code></td></tr>
     <tr><td>R&amp;D messages</td><td><code>jo lead-message</code> from a project's R&amp;D thread only: 1 to 4000 characters, up to 5 files of 20 MB, at most 10 waiting per project. Nothing is delivered until the owner decides on the page (<code>lead.approve</code>, Edit then approve, <code>lead.reject</code>).</td><td><code>lead.message</code>, <code>lead.list</code>, <code>lead.approve</code>, <code>lead.reject</code> in <code>lib/commands.mjs</code>; <code>bin/jo.mjs</code></td></tr>
     <tr><td>Who decides an R&amp;D message</td><td>The owner only. A tokenless decision from any process an agent session started (at any depth) is refused 400 <code>Only the owner can decide an R&amp;D message, on the page.</code>; so is a sender not placed within 1 s, and the main orch.</td><td><code>originOf</code>, <code>ONLY_OWNER_DECIDES</code> in <code>lib/server.mjs</code></td></tr>
-    <tr><td>Agent mark off</td><td>An engine at nice 10 or more cannot tell an agent from the owner: every tokenless R&amp;D decision is refused, so are <code>jo owner-test run</code> (refusal 7) and setting <code>ownerTests</code> or <code>buildCacheGB</code>; <code>/api/state</code> carries <code>markOff: true</code>.</td><td><code>markOff()</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
+    <tr><td>Agent mark off</td><td>An engine at nice 10 or more cannot tell an agent from the owner: every tokenless R&amp;D decision is refused, so are <code>jo owner-test run</code> (refusal 7) and changing any of the 21 orch-wide settings (<code>settings.set</code>) or <code>tts.set</code>; <code>/api/state</code> carries <code>markOff: true</code>.</td><td><code>markOff()</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
     <tr><td>Files for the owner</td><td>Agents attach every file. A message naming an existing, unattached local path is refused: <code>Attach the file instead of naming its path: --file &lt;path&gt;</code>. <code>jo attach &lt;path&gt;...</code> posts files in an R&amp;D, Main agent or Setup thread (1 to 5, 20 MB each).</td><td><code>attach</code> in <code>lib/commands.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td>Sending to an agent</td><td><code>chat.send</code> takes <code>to</code> (one agent id: a room agent or a running product owner job) and <code>kind</code>; an unknown id: <code>No such agent: A99</code>. A message to a working agent goes into its session.</td><td><code>chat.send</code> in <code>lib/commands.mjs</code>, <code>lib/runner.mjs</code></td></tr>
-    <tr><td>New payload fields</td><td><code>openRequests</code>, <code>markOff</code>, <code>cids</code>, chat item <code>reactions</code>, <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code>; since 1.4.0 <code>releaseDrop: true</code> and a release's <code>dropped</code>.</td><td><code>lib/server.mjs</code></td></tr>
+    <tr><td>New payload fields</td><td><code>openRequests</code>, <code>markOff</code>, <code>cids</code>, chat item <code>reactions</code>, <code>to</code>, <code>toRole</code>, <code>added</code>, <code>addedTo</code>, <code>status: 'added'</code>, <code>rerouted</code>; since 1.4.0 <code>releaseDrop: true</code> and a release's <code>dropped</code>; since 1.10.0 home <code>settingsOwnerRule: true</code>; since 1.10.1 <code>orch.settings.provider</code>.</td><td><code>lib/server.mjs</code></td></tr>
     <tr><td>Sender lookup limit</td><td><code>JO_ORIGIN_MS</code> (environment, tests only): 1000 to 600000 ms, default 1000; the live engine keeps 1000.</td><td><code>originMs</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>Writes from a browser</td><td>A <code>POST</code> with <code>Origin</code> null or another host, or <code>Sec-Fetch-Site: cross-site</code>, answers 403 <code>Writes come only from the orch page itself.</code></td><td><code>lib/server.mjs</code></td></tr>
     <tr><td>Attachments in the payload</td><td>Stored as path strings; the payload adds <code>files: [{ name, url, bytes, kind }]</code> beside them, and <code>videoFile</code>.</td><td><code>lib/server.mjs</code></td></tr>
@@ -41,10 +41,10 @@
     <tr><td>A new major</td><td><code>jo project update &lt;id&gt; --major N</code> (home <code>project.update</code> with <code>settings.major</code>): once the project has a release, the owner only, higher only, every release achieved, patched or dropped; answer <code>{ "id": "proja", "major": 2, "next": "2.0.0" }</code>.</td><td><code>project.update</code> in <code>lib/home.mjs</code></td></tr>
     <tr><td><code>--flag=value</code></td><td>The same as <code>--flag value</code>, split at the first <code>=</code> only; a bare flag given a value is refused before sending (<code>--all takes no value</code>).</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>QAQC plan</td><td><code>jo qaqc plan --file aspects.json</code> (API <code>qaqc.plan</code>), the task manager: the aspects of the release's QAQC mode, each with a title and why: Full (and releases from before modes) exactly <code>behaviour</code> and <code>security</code>, Normal exactly <code>behaviour</code>, Quick no plan. Refusals per mode (below).</td><td><code>qaqc.plan</code> in <code>lib/commands.mjs</code></td></tr>
-    <tr><td>QAQC verdict</td><td><code>jo qaqc verdict</code> (API <code>qaqc.verdict</code>): every finding in the failures file has a <code>kind</code>, one of 8; only <code>broken</code>, <code>data</code>, <code>security</code> block. Nine refusals G1a to G4b, exit 1 / 400, nothing stored. Each non-blocking finding of an accepted verdict becomes one <code>jo later</code> item.</td><td><code>checkFinding</code>, <code>fileLater</code>, <code>qaqc.verdict</code> in <code>lib/commands.mjs</code>; <code>KINDS</code>, <code>isReal</code> in <code>lib/flow.mjs</code></td></tr>
-    <tr><td>Bug confirm</td><td><code>jo bug confirm --failures-file f.json</code> (API <code>bug.confirm</code>): the failures carry a kind; the owner's bug opens a patch whatever its kind, a lessons job only if real.</td><td><code>bug.confirm</code> in <code>lib/commands.mjs</code></td></tr>
+    <tr><td>QAQC verdict</td><td><code>jo qaqc verdict</code> (API <code>qaqc.verdict</code>): every finding in the failures file has a <code>kind</code>, one of 9 (including <code>earlier</code> in a patch's QAQC since 1.10.0); only <code>broken</code>, <code>data</code>, <code>security</code> block. Refusals G1a to G4b plus the 2 <code>earlier</code> refusals, exit 1 / 400, nothing stored. Each non-blocking finding of an accepted verdict becomes one <code>jo later</code> item (an <code>earlier</code> item adds <code> (also in &lt;parent&gt;)</code>).</td><td><code>checkFinding</code>, <code>fileLater</code>, <code>qaqc.verdict</code> in <code>lib/commands.mjs</code>; <code>KINDS</code>, <code>isReal</code> in <code>lib/flow.mjs</code></td></tr>
+    <tr><td>Bug confirm</td><td><code>jo bug confirm --failures-file f.json</code> (API <code>bug.confirm</code>): the failures carry a kind (<code>earlier</code> is refused here); the owner's bug opens a patch whatever its kind, a lessons job only if real.</td><td><code>bug.confirm</code> in <code>lib/commands.mjs</code></td></tr>
     <tr><td><code>jo show</code></td><td>Second line: the QAQC mode (<code>QAQC: Normal · project default</code>, <code>QAQC: Full · touches logins, tokens · set by the product owner</code>, <code>QAQC: Full · before modes</code>); a Quick release adds <code>Test command: passed (try 1 of 3, exit 0, 2 min 10 s)</code>. A QAQC line per aspect: <code>behaviour pass 3 to later (L4-L6)</code>.</td><td><code>bin/jo.mjs</code></td></tr>
-    <tr><td>Build cache limit</td><td><code>jo settings set buildCacheGB &lt;1-500&gt;</code> (API <code>settings.set</code>): the owner only, on the page or from a terminal they opened. Refusals in a fixed order, exit 1 / HTTP 400, nothing stored; a call that also sets another key is refused whole (<a href="#build-cache">below</a>). Read at each cleanup sweep, no restart.</td><td><code>settingsSet</code>, <code>setsBuildCache</code> in <code>lib/home.mjs</code>, <code>ownerRule</code> in <code>lib/server.mjs</code>, <code>lib/settings.mjs</code>, <code>bin/jo.mjs</code></td></tr>
+    <tr><td>Orch-wide settings owner rule</td><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code> (all 21 keys, including <code>provider</code>, <code>ownerTests</code>, <code>buildCacheGB</code>) and <code>tts.set</code>: the owner only, on the page or from a terminal they opened at normal priority (since 1.10.0). Refusals in a fixed order, exit 1 / HTTP 400, nothing stored; a mixed call is refused whole with precedence <code>ownerTests &gt; buildCacheGB &gt; shared</code> (<a href="#settings-owner">below</a>).</td><td><code>settingsGuard</code>, <code>heldKeys</code> in <code>lib/home.mjs</code>, <code>ownerRule</code> in <code>lib/server.mjs</code>, <code>lib/settings.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td>Owner tests</td><td><code>jo owner-test run &lt;script&gt; [--with &lt;file&gt;]... [--timeout &lt;min&gt;]</code>: a QAQC agent of a release in qaqc (on a copy of the build commit), or since 1.8.0 a developer whose own task is open on a release in build (on a copy of the working tree), runs one owner-only test script at normal priority in a confined run folder, waits, prints the last 200 log lines and one result line, and exits with the script's code (124 timed out, 125 stopped). <code>jo owner-test list</code>, <code>jo owner-test log &lt;OTn&gt; [--tail N]</code> (QAQC, the developer who ran it, the owner). Off until the owner turns <code>ownerTests</code> on. Refusals 1 to 16 in a fixed order, with 5a, 5b, 6a and 16a for developers (below).</td><td><code>ownerTest.run|show|list|log</code> in <code>lib/commands.mjs</code>, the runner in <code>lib/ownertest.mjs</code>, <code>bin/jo.mjs</code></td></tr>
     <tr><td><code>jo show</code> owner tests</td><td>One line when the release has runs: <code>Owner tests: OT7 passed (T2), OT8 running (T3)</code> (developer runs name the task; QAQC runs <code>OT3 passed, OT4 failed (exit 1), OT5 running</code>).</td><td><code>bin/jo.mjs</code></td></tr>
     <tr><td>Home payload for the runner</td><td><code>ownerTestRunner: true</code>, <code>ownerTestRuns</code> (last 5 over every project; since 1.8.0 each with <code>role</code>, <code>task</code>, <code>source</code>), <code>orch.settings.ownerTests</code>, <code>markOff</code>.</td><td><code>lib/server.mjs</code>, <code>lib/home.mjs</code></td></tr>
@@ -78,10 +78,13 @@
     <tr><td>1.8.1</td><td>No command or route change. The run's <code>ps</code> prints like <code>/bin/ps</code>; a new <code>engine.log</code> line <code>owner test sweep: cannot list processes (&lt;why&gt;); &lt;N&gt; run(s) still tracked</code>; the start no longer waits on the owner-test sweep.</td></tr>
     <tr><td>1.9.0</td><td>The <code>buildCacheGB</code> setting (20th key) with its value rule and saved text; jo's own <code>Restart orch to set buildCacheGB.</code> before an old engine; home <code>buildCache</code> in <code>/api/state</code>; C4: <code>jo owner-test list</code> running and queued lines show time and clock; C7: the start's sweep treats every kept pid as an agent from its first moment; docs: C1 (the sweep's time-out line in <code>docs/cli.html</code>). The safety net adds no command (engine.log lines only).</td></tr>
     <tr><td>1.9.1</td><td><code>buildCacheGB</code> follows the owner rule (F211: in 1.9.0 a tokenless agent shell could set it): two new refusal texts, a mixed call refused whole, HTTP 400, an engine.log refusal line in the <code>ownerOnly</code> format. No new command, route, env var or log kind.</td></tr>
+    <tr><td>1.10.0</td><td>Owner rule over all 20 orch-wide keys and <code>tts.set</code> (S1–S6: fixed check order, mixed-call precedence <code>ownerTests &gt; buildCacheGB &gt; shared</code>, S5 <code>engine.log</code> line, home <code>settingsOwnerRule: true</code>; closes <code>1.9.1/L1</code>); <code>jo help</code> header updated with the owner rule and all texts word for word (S7; closes <code>1.9.1/L2</code>); soft project stores answer <code>500 Could not save project &lt;id&gt;: &lt;code&gt;.</code> with pre-command JSON snapshot rollback when a project folder is gone or unwritable (E1–E4); 9th QAQC finding kind <code>earlier</code> (patch-scope rule, 2 refusal texts, <code> (also in &lt;parent&gt;)</code> suffix).</td></tr>
+    <tr><td>1.10.1</td><td>R1 fixes F218: <code>registry.refresh()</code> unloads a loaded project only on <code>project.archive</code> or <code>project.delete</code> (never on a missing folder), <code>homeHandle</code> skips <code>wake()</code> on <code>project.order</code> and read-only home commands, and <code>unreadableProjects()</code> flags missing <code>stateDir</code> for K5. K1 (owner decision C287) adds the 21st orch-wide key <code>provider</code> (<code>claude</code> or <code>agy</code>, env <code>JO_PROVIDER</code>, binary <code>agyBin</code> default <code>~/.local/bin/agy</code>, env <code>JO_AGY_BIN</code>, <code>tts.provider</code> carve-out under <code>tts</code>, same owner rule; 0 new HTTP routes).</td></tr>
   </table>
-  <p class="note">The live engine runs 1.9.1: the owner restarted it at 10:53 on 29 Dec, after the build commit
-  <code>70a530a</code> (09:18): every command on this page is live, the <code>buildCacheGB</code> owner rule included;
-  <code>jo status</code> still lists <code>O1 restart due: Restart orch to load 1.9.1 (replaces 1.9.0 O1)</code> because O1 was marked done after that start; the next start clears it. An engine before 1.8.0 <code>lib/</code>
+  <p class="note"><b>Restart due for 1.10.1:</b> the live engine currently runs <code>orch 1.10.0</code> (pid <code>91243</code>, started
+  <code>2026-12-31T21:22:28Z</code>, before the <code>1.10.1</code> build commit <code>c285044</code> on <code>2027-01-01</code>).
+  <code>1.10.1 O1</code> (<code>restart: true</code>, replaces <code>1.10.0 O1</code>, which never ran) is still due: the owner restarts
+  to load <code>1.10.1</code> (bringing R1 missing-folder retention on refresh and K1 <code>provider</code>). An engine before 1.8.0 <code>lib/</code>
   answers a developer's <code>jo owner-test run</code> with <code>Only a QAQC agent can run an owner test.</code>; one before 1.7.0
   <code>lib/</code> answers <code>jo release mode</code> and <code>jo release retry</code> with <code>unknown command release.mode</code> /
   <code>release.retry</code> (400, nothing stored), <code>jo status</code> prints the old output plus <code>Restart orch to get the status
@@ -102,7 +105,7 @@
     <tr><td>Setup Agent</td><td><code>setup done [--from &lt;x.y.z&gt;] [--major N] [--qaqc-mode &lt;m&gt;] [--test "&lt;cmd&gt;"] --summary</code> (<code>--major</code> may be left out with <code>--from</code>; the two QAQC flags only while its setup is open)</td></tr>
     <tr><td>A project's R&amp;D thread</td><td><code>lead-message --to &lt;project&gt;</code>, <code>lead-message --list</code>, <code>todo</code>, <code>attach</code></td></tr>
     <tr><td>The Main agent, the Setup Agent</td><td><code>attach</code> (in their own thread)</td></tr>
-    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set</code>, <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>release drop</code>, <code>release mode</code> (any mode, any release until tasking), <code>release retry</code>, <code>project update --qaqc-mode|--test</code>, <code>project update --major</code> (a new major), <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code>, <code>settings set ownerTests on|off</code> and <code>settings set buildCacheGB &lt;1-500&gt;</code> (on the page or from their own terminal), <code>owner-test list|log</code></td></tr>
+    <tr><td>Owner</td><td><code>project list|create|update|archive|unarchive|delete|import|open</code>, <code>settings</code>, <code>settings set &lt;key&gt; &lt;value&gt;</code> (all 21 keys, including <code>provider</code>, <code>ownerTests</code> and <code>buildCacheGB</code>) and <code>tts.set</code> (on the page or from their own terminal at normal priority), <code>chat</code>, <code>say</code>, <code>answer</code>, <code>withdraw</code>, <code>up|down|status|url</code>, <code>start|pause</code>, <code>logs</code>, <code>doctor [--fix]</code>, <code>install</code>, <code>escalation close</code>, <code>agent retry|spawn</code>, <code>release stage|git</code>, <code>release drop</code>, <code>release mode</code> (any mode, any release until tasking), <code>release retry</code>, <code>project update --qaqc-mode|--test</code>, <code>project update --major</code> (a new major), <code>setup done [--from &lt;x.y.z&gt;]</code> (from a terminal), <code>setup reopen</code>, <code>owner-test list|log</code></td></tr>
   </table>
 
   <h3>Setup with a version of its own</h3>
@@ -141,17 +144,19 @@
 
   <h3>Settings and addresses</h3>
   <pre><code>$ jo settings                      # every orch-wide setting and its value
+provider         claude
 model            opus
 maxDevs          4
 rndClones        &lt;repo&gt;-rnd
 commitAuthor     orch &lt;orch@noreply.invalid&gt;
 ownerTests       off
 buildCacheGB     10
-... (20 settings)
+... (21 settings)
 
-$ jo settings set maxDevs 3        # the owner only; the same rules as home Settings
+$ jo settings set maxDevs 3        # the owner only (owner rule on all 21 keys + tts.set)
 $ jo settings set maxDevs 0
 Between 1 and Agents at once (8). Not saved.
+$ jo settings set provider agy     # claude or agy; copies transcripts &amp; clears prior rate limit
 $ jo settings set tts '{"provider":"kokoro","voice":"af_heart","rate":1.2}'
 $ jo settings set commitAuthor orch
 Commit author must look like: Name &lt;email&gt;
@@ -179,49 +184,51 @@ http://127.0.0.1:4790/ ... (home, demo, the current project)
 $ jo project open proja           # https://&lt;secure name&gt;:4791/p/proja/, else the local http address</code></pre>
   <table>
     <tr><th>Command</th><th>What</th></tr>
-    <tr><td><code>jo settings</code></td><td>model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests, buildCacheGB (after buildCache in the stored order): 20 keys, the same list as the <code>jo help</code> header, <code>docs/cli.html</code>, <code>docs/config.html</code> and <code>orch.settings</code> in <code>docs/api.html</code>. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
-    <tr><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only. Saved into <code>ORCH_HOME/config.json</code>; applies to every project from its next job, no restart. A refused value prints the rule and nothing changes. <code>ownerTests</code> follows the owner rule (below): the owner on the page or from a terminal they opened; anyone else gets <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>, and with the agent mark off <code>Restart orch at normal priority to turn the owner-test runner on or off.</code> (engine.log <code>settings.set ownerTests refused: tokenless sender is &lt;agent|main|...&gt;</code>). The same on a project URL. Turning it off does not stop a running run. <code>buildCacheGB</code> follows the same owner rule with its own texts (<a href="#build-cache">below</a>). The <code>jo help</code> header does not yet name the <code>buildCacheGB</code> owner rule or its two texts (1.9.1/L2); <code>docs/cli.html</code>, <code>docs/api.html</code> and <code>docs/config.html</code> do.</td></tr>
+    <tr><td><code>jo settings</code></td><td>provider, model, rndModel, permissionMode, maxAgents, maxDevs, runTimeoutMin, defaultAnswerMin, remarkBatchMin, buildCache, buildCacheGB, rndClones, tts, tsvgPlayer, whisperBin, whisperModel, ffmpegBin, bell, bellEveryMin, commitAuthor, ownerTests: 21 keys in <code>ORCH_KEYS</code> (<code>provider</code> added in 1.10.1 K1), matching the <code>jo help</code> header, <code>docs/cli.html</code>, <code>docs/config.html</code> and <code>orch.settings</code> in <code>docs/api.html</code>. Works with any agent's token, on the root URL and on <code>/p/&lt;id&gt;</code>.</td></tr>
+    <tr><td><code>jo settings set &lt;key&gt; &lt;value&gt;</code></td><td>The owner only, by the owner rule on all 21 keys and <code>tts.set</code> (since 1.10.0, <a href="#settings-owner">below</a>): on home Settings or from a terminal the owner opened at normal priority, on both root <code>/api/cmd</code> and <code>/p/&lt;id&gt;/api/cmd</code>. Saved into <code>ORCH_HOME/config.json</code>; applies to every project from its next job, no restart. A refused value prints the rule and nothing changes. The <code>jo help</code> header (<code>bin/jo.mjs</code>, S7) documents the owner rule for every key and prints every refusal text word for word.</td></tr>
     <tr><td><code>jo project create|update</code></td><td>A project sets only <code>--major</code>, <code>--ship</code>, <code>--commit</code>, <code>--knowledge</code>, <code>--qaqc-mode</code>, <code>--test</code> (the 6 project keys, plus name, repo, logo, colour, description, brief). <code>--qaqc-mode</code> and <code>--test</code>: below. A flag of an orch-wide setting is refused with the line above. Once the project has a release, <code>--major</code> is the owner's new major (higher only, nothing open, below).</td></tr>
     <tr><td><code>jo url</code></td><td>The secure name first (<code>https://&lt;tailscaleCert&gt;:&lt;httpsPort&gt;/</code>, where install and offline work), then the home, demo and current project addresses.</td></tr>
     <tr><td><code>jo project open &lt;id&gt;</code></td><td>The project's page on the secure name when there is one, else the local http address.</td></tr>
   </table>
 
-  <h3 id="build-cache">Who may set buildCacheGB: the owner rule (1.9.1)</h3>
-  <p><code>buildCacheGB</code> is the cap on orch's shared build cache (<code>~/.cache/orch-sccache</code>): whole GB, <b>1 to 500</b>,
-  default <b>10</b>, in <code>ORCH_HOME/config.json</code>. The engine reads it at each cleanup sweep (no restart); agents with
-  <code>buildCache</code> on get <code>SCCACHE_CACHE_SIZE=&lt;n&gt;G</code> from their next job. Value rule: <code>/^[1-9]\d{0,2}$/</code>
-  and at most 500; 0, 501, 2.5, "ten", empty, -5, 020, 1e2, "20 GB" and null get the value text. Only <code>buildCacheGB</code> and
-  <code>ownerTests</code> follow the owner rule (the owner on the page or from a terminal they opened); the other 18 orch-wide keys keep
-  the token-kind check only, so a tokenless agent shell can still set them (1.9.1/L1).</p>
-  <p>A call is about <code>buildCacheGB</code> when <code>args.key</code> is <code>buildCacheGB</code>, or <code>args</code>,
-  <code>args.settings</code> or an object value holds an own <code>buildCacheGB</code> key (<code>setsBuildCache</code> in
-  <code>lib/home.mjs</code>, shared by <code>settingsSet</code> and the server's <code>ownerRule</code>). A mixed call
-  (<code>buildCacheGB</code> and <code>model</code>) is refused whole: no key of a refused call is stored. Refusals, first match wins:</p>
+  <h3 id="settings-owner"><span id="build-cache"></span>Who may change orch-wide settings: the owner rule (1.10.0)</h3>
+  <p>Since 1.10.0, every writer of orch-wide settings follows the <b>owner rule</b> (owner on the page via same-origin, or tokenless from
+  a terminal they opened at normal priority): <code>settings.set</code> across all <b>21 keys</b> in <code>ORCH_KEYS</code> (on root
+  <code>/api/cmd</code> and <code>/p/&lt;id&gt;/api/cmd</code>) and <code>tts.set</code> (<code>setVoice</code> in <code>lib/server.mjs</code>),
+  guarded by <code>settingsGuard</code> in <code>lib/home.mjs</code> and <code>ownerRule</code> in <code>lib/server.mjs</code>. Reading
+  (<code>jo settings</code>, home <code>/api/state</code>) remains open to every agent. Constants <code>SETTINGS_ONLY</code> and
+  <code>SETTINGS_MARK_OFF</code> are exported from <code>lib/settings.mjs</code> beside <code>OWNER_TESTS_ONLY</code>.</p>
+  <p><b>Key detection, carve-out and mixed calls (S3):</b> <code>heldKeys(args)</code> inspects <code>args.key</code>, own <code>args</code>
+  keys, <code>args.settings</code> and any object value in call order (unique). <code>lib/home.mjs</code> carves out <code>tts.provider</code>
+  so setting <code>tts</code> with <code>{ provider }</code> stays guarded under <code>tts</code> and never clobbers
+  <code>config.provider</code> (1.10.1 K1). A mixed call (for example <code>buildCacheGB</code> and <code>model</code>, or
+  <code>ownerTests</code> and <code>buildCacheGB</code>) is checked once and refused whole — no key is stored — with text precedence
+  <b><code>ownerTests</code> &gt; <code>buildCacheGB</code> &gt; shared</b>.</p>
+  <p><b>Fixed check order (S2)</b> before anything is stored (<code>jo</code> exit 1, API HTTP 400, <code>config.json</code> byte-for-byte unchanged):</p>
   <table>
-    <tr><th>#</th><th>Sender</th><th>Answer (jo exit 1, API HTTP 400, nothing stored)</th></tr>
-    <tr><td>1</td><td>A token sender (every agent kind, R&amp;D, Main agent, Setup Agent) or the main orch (<code>x-jo-actor: main</code>)</td><td><code>Only the owner changes orch-wide settings.</code></td></tr>
-    <tr><td>2</td><td>Tokenless, engine at nice 10 or more (<code>markOff: true</code>)</td><td><code>Restart orch at normal priority to set the build cache limit.</code> (<code>BUILD_CACHE_MARK_OFF</code>)</td></tr>
-    <tr><td>3</td><td>Tokenless from a process an agent session started (any depth, after <code>setsid</code>, <code>env -u JO_TOKEN</code>, curl, the parent gone), or the sender lookup does not answer in time</td><td><code>Only the owner can set the build cache limit, on the page or from their own terminal.</code> (<code>BUILD_CACHE_ONLY</code>)</td></tr>
-    <tr><td>4</td><td>The owner, value outside the rule</td><td><code>buildCacheGB must be a whole number of GB from 1 to 500</code></td></tr>
-    <tr><td>-</td><td>The owner, a valid value</td><td>Saved: <code>Saved: buildCacheGB = 20. From the next job on, in every project.</code></td></tr>
+    <tr><th>#</th><th>Condition / Sender</th><th>Answer</th></tr>
+    <tr><td>1</td><td><code>ownerTests</code> held</td><td>Keeps its 1.6.0 path: mark-off text first, then <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code> for every non-owner</td></tr>
+    <tr><td>2</td><td>Token sender (every agent role, R&amp;D, Main agent, Setup Agent) or main orch (<code>x-jo-actor: main</code>)</td><td><code>Only the owner changes orch-wide settings.</code></td></tr>
+    <tr><td>3</td><td>Tokenless, engine at nice 10 or more (<code>markOff: true</code>; refuses the owner's terminal and page too)</td><td><code>ownerTests</code>: <code>Restart orch at normal priority to turn the owner-test runner on or off.</code><br><code>buildCacheGB</code>: <code>Restart orch at normal priority to set the build cache limit.</code><br>Any of the other 19 (shared, <code>SETTINGS_MARK_OFF</code>): <code>Restart orch at normal priority to change orch-wide settings.</code></td></tr>
+    <tr><td>4</td><td>Tokenless from an agent process (any depth: <code>setsid</code>, <code>env -u JO_TOKEN</code>, <code>curl</code>/<code>perl</code>, parent gone, owner-test run, Quick test command, engine git/ship) or sender lookup does not answer in time</td><td><code>ownerTests</code>: <code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code><br><code>buildCacheGB</code>: <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code><br>Any of the other 19 (shared, <code>SETTINGS_ONLY</code>): <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code></td></tr>
+    <tr><td>5</td><td>The owner, value outside the key's rule</td><td>The key's value refusal text (so an agent sending <code>maxDevs 0</code> gets the owner text, never the value text)</td></tr>
   </table>
-  <p>The owner check comes before the value check: an agent shell sending 0 gets the owner-only text. A refused tokenless set writes
-  one engine.log line in the existing <code>ownerOnly</code> format, <code>settings.set buildCacheGB refused: tokenless sender is &lt;origin&gt;</code>
-  (<code>... is agent</code>, <code>... is not known within 1 s</code>). A refused set leaves <code>config.json</code> byte for byte the same and
-  the next sweep uses the old cap. The texts are exported from <code>lib/home.mjs</code>.</p>
-  <table>
-    <tr><th>Sender (root and <code>/p/&lt;id&gt;</code>)</th><th>Answer</th></tr>
-    <tr><td>The owner's page</td><td>Saved</td></tr>
-    <tr><td>The owner's terminal, nice 0</td><td><code>Saved: buildCacheGB = 20. From the next job on, in every project.</code></td></tr>
-    <tr><td>A tokenless agent shell, nice 11 (<code>env -u JO_TOKEN jo</code>, curl)</td><td>The owner-only text; not stored</td></tr>
-    <tr><td>The same after <code>setsid</code> or with its parent gone</td><td>The owner-only text; not stored</td></tr>
-    <tr><td>An owner-test run's process (test ports only)</td><td>Refused as an agent</td></tr>
-    <tr><td>Any token, the main orch</td><td><code>Only the owner changes orch-wide settings.</code></td></tr>
-    <tr><td>Tokenless on an engine at nice 10 or more</td><td>The mark-off text</td></tr>
-  </table>
-  <p><b>Old engine.</b> Before it sends, <code>jo settings set buildCacheGB ...</code> asks <code>settings.show</code>; an engine whose
-  settings hold no <code>buildCacheGB</code> (older than 1.9.0) gets nothing sent and <code>Restart orch to set buildCacheGB.</code>, exit 1.
-  If <code>settings.show</code> does not answer, jo sends anyway.</p>
+  <p><b>Logging (S5):</b> a refused tokenless write logs one line to <code>engine.log</code>:
+  <code>settings.set &lt;keys&gt; refused: tokenless sender is agent</code> (or <code>is not known within 1 s</code>,
+  <code>is unmarked (agent mark off)</code>), with keys comma-joined in call order (<code>tts.set tts refused: ...</code>).</p>
+  <p><b><code>jo help</code> header (S7):</b> <code>bin/jo.mjs</code> documents the owner rule for every orch-wide key and prints all texts
+  word for word: <code>Only the owner changes orch-wide settings.</code>,
+  <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code>,
+  <code>Restart orch at normal priority to change orch-wide settings.</code>, plus the <code>ownerTests</code> and <code>buildCacheGB</code>
+  owner and mark-off texts.</p>
+  <p><b>Notable keys:</b> <code>buildCacheGB</code> caps <code>~/.cache/orch-sccache</code> in whole GB (<b>1 to 500</b>, default <b>10</b>,
+  <code>/^[1-9]\d{0,2}$/</code>; bad value: <code>buildCacheGB must be a whole number of GB from 1 to 500</code>; saved:
+  <code>Saved: buildCacheGB = 20. From the next job on, in every project.</code>; pre-1.9.0 engine: jo sends nothing and exits 1 with
+  <code>Restart orch to set buildCacheGB.</code>). <code>provider</code> (21st key, 1.10.1 K1) is <code>claude</code> (Claude Code, default)
+  or <code>agy</code> (Antigravity; env <code>JO_PROVIDER</code>, binary <code>agyBin</code> default <code>~/.local/bin/agy</code>, env
+  <code>JO_AGY_BIN</code>); switching copies paused/resumable agents' and idle threads' transcripts (<code>claude &lt;-&gt; agy</code>) into
+  <code>state/transcripts/</code> and clears the previous provider's rate limit, and Claude aliases (<code>opus</code>, <code>sonnet</code>,
+  <code>haiku</code>) map automatically on <code>agy</code> while Gemini slugs map back on <code>claude</code>.</p>
 
   <h3>Value flags and bare flags</h3>
   <p><code>bin/jo.mjs</code> knows which flags take a value (<code>--ship</code>, <code>--major</code>, <code>--commit</code>,
@@ -456,9 +463,9 @@ $ jo release retry 1.8.0          # the owner, after a stop
   status; the old project detail moved to <code>jo status --detail</code>. Anyone may read it: the owner, the main orch, the Main
   agent, every project agent, R&amp;D and Setup sessions. Tests: <code>test/status-file.test.mjs</code>.</p>
   <pre><code>$ jo status
-orch 1.9.1 running · pid 4242 · up 2 h 10 min
+orch 1.10.1 running · pid 4242 · up 2 h 10 min
 Needs you: 1
-orch 1.9.1 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
+orch 1.10.1 · written 18:04:12 on 27 Dec 2026 · jo status --json for fields
 
 Alpha · running 1.8.0 build · 3 agents · Normal
   Last: 1.7.2 shipped 17:20
@@ -467,7 +474,7 @@ Alpha · running 1.8.0 build · 3 agents · Normal
 Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
   <table>
     <tr><th>Case</th><th>Prints</th><th>Exit</th></tr>
-    <tr><td>orch running</td><td><code>orch 1.9.1 running · pid 4242 · up 2 h 10 min</code>, then the status text</td><td>0</td></tr>
+    <tr><td>orch running</td><td><code>orch 1.10.1 running · pid 4242 · up 2 h 10 min</code>, then the status text</td><td>0</td></tr>
     <tr><td>Not running (no answer in 2 s), file there</td><td><code>orch is not running · status written 18:04 on 27 Dec (2 h 5 min ago)</code>, then <code>status.md</code></td><td>0</td></tr>
     <tr><td>Not running, no file</td><td><code>orch is not running and has written no status yet.</code></td><td>1</td></tr>
     <tr><td>An engine before 1.7.0 <code>lib/</code></td><td>The old output, then <code>Restart orch to get the status file.</code> (also for <code>--json</code>)</td><td>0</td></tr>
@@ -527,15 +534,18 @@ Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
     <tr><td><code>docs</code></td><td>No</td><td><code>docs/</code>, <code>README.md</code> or a brief worded wrong, short or missing a line</td></tr>
     <tr><td><code>target</code></td><td>No</td><td>A fine number marked target missed (a missed gate is <code>broken</code>)</td></tr>
     <tr><td><code>repeat</code></td><td>No</td><td>Already on record in this project; <code>repeats</code> names it</td></tr>
+    <tr><td><code>earlier</code></td><td>No</td><td>Already broken the same way in the parent release, in code this patch did not change (1.10.0, 9th kind; <code>sev: minor</code>). Valid only in a patch's QAQC, never for security or critical findings (patch-scope rule: a patch blocks only on what it is for — its fixes and what it changed)</td></tr>
   </table>
   <p>Refused in this order before anything is stored: exit 1 / 400 (<code>N</code> is the finding's place in the file, from 1).</p>
   <table>
     <tr><th>#</th><th>Case</th><th>Text</th></tr>
-    <tr><td>G1a</td><td>No kind</td><td><code>failure N needs a kind: broken, data, security, cosmetic, tidiness, docs, target or repeat</code></td></tr>
-    <tr><td>G1b</td><td>Unknown kind (also <code>Broken</code>)</td><td><code>failure N: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat</code></td></tr>
+    <tr><td>G1a</td><td>No kind</td><td><code>failure N needs a kind: broken, data, security, cosmetic, tidiness, docs, target, repeat or earlier</code></td></tr>
+    <tr><td>G1b</td><td>Unknown kind (also <code>Broken</code>)</td><td><code>failure N: kind "ui" is not one of broken, data, security, cosmetic, tidiness, docs, target, repeat, earlier</code></td></tr>
     <tr><td>G2a</td><td>A repeat without <code>repeats</code></td><td><code>failure N is a repeat: name what it repeats in repeats (F122 or 1.2.3/L2)</code></td></tr>
     <tr><td>G2b</td><td><code>repeats</code> names nothing in this project</td><td><code>failure N repeats F999: this project has no such finding</code></td></tr>
     <tr><td>G2c</td><td><code>repeats</code> names a failure this patch is fixing</td><td><code>failure N repeats F123, which this patch is fixing: a fix that does not work is real (broken, data or security)</code></td></tr>
+    <tr><td>Earlier (non-patch / bug confirm)</td><td><code>earlier</code> on a non-patch release or in <code>jo bug confirm</code></td><td><code>failure N is earlier: only a patch's QAQC files what its parent already had; 1.5.0 is not a patch</code></td></tr>
+    <tr><td>Earlier (patch target)</td><td><code>earlier</code> naming a failure this patch is fixing</td><td><code>failure N names F123, which this patch is fixing: a fix that does not work is real (broken, data or security)</code></td></tr>
     <tr><td>G3a</td><td>A real kind with sev minor</td><td><code>failure N is broken: its severity is critical or major</code></td></tr>
     <tr><td>G3b</td><td>A non-blocking kind with sev critical or major</td><td><code>failure N is cosmetic: its severity is minor</code></td></tr>
     <tr><td>G4a</td><td><code>--verdict fail</code> with no real finding</td><td><code>a fail needs at least one real failure (broken, data or security); the others go to jo later: send --verdict pass</code></td></tr>
@@ -548,7 +558,7 @@ Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
   aspect, title and where on the same release is the same item; the first F id is kept).</p>
   <table>
     <tr><th>What</th><th>Text</th></tr>
-    <tr><td>Title</td><td><code>F161 cosmetic: Reason box 14 px on a phone</code>; a repeat adds <code> (repeats 1.4.0/L3)</code></td></tr>
+    <tr><td>Title</td><td><code>F161 cosmetic: Reason box 14 px on a phone</code>; a repeat adds <code> (repeats 1.4.0/L3)</code>; an <code>earlier</code> finding adds <code> (also in &lt;parent&gt;)</code></td></tr>
     <tr><td>Why</td><td><code>behaviour QAQC of 1.5.0 at web/app.css .dlgfield textarea. Expected 16 px; actual 14 px.</code></td></tr>
     <tr><td>Thread</td><td><code>QAQC behaviour: pass. 3 findings went to jo later (L4 to L6): 2 cosmetic, 1 docs.</code> (one: <code>1 finding went to jo later (L4): 1 cosmetic.</code>; ranges <code>(L4)</code>, <code>(L4 to L6)</code>, <code>(L2, L5)</code>)</td></tr>
     <tr><td>Lead, all pass</td><td><code>QAQC says 1.5.0 works (4 findings went to jo later).</code>, then the deploy or knowledge text; no patch, no lessons job</td></tr>
@@ -558,8 +568,9 @@ Idle: Beta (1.1.1 shipped 20 Dec)</code></pre>
 
   <h3>jo bug confirm</h3>
   <p><code>jo bug confirm --failures-file f.json</code> (QAQC, API <code>bug.confirm</code>): the owner's bug is real and becomes a
-  patch of the last achieved release whatever its kind. The kind and repeat checks (G1a to G2c) apply; the severity and verdict
-  checks do not. A lessons job starts only for a real kind (a cosmetic owner bug: a patch, no lessons).</p>
+  patch of the last achieved release whatever its kind. The kind and repeat checks (G1a to G2c) apply and <code>earlier</code> is refused
+  (only a patch's QAQC files what its parent already had); the severity and verdict checks do not apply. A lessons job starts only for a
+  real kind (a cosmetic owner bug: a patch, no lessons).</p>
 
   <h2 id="owner-test">Owner tests: jo owner-test</h2>
   <p>A QAQC agent of a release in qaqc, and since 1.8.0 a developer whose own task is open on a release in build, runs its owner-only
@@ -897,8 +908,8 @@ $ echo $?
   <code>/demo/</code>); full list in <code>docs/api.html</code>.</p>
   <table>
     <tr><th>Route</th><th>What</th></tr>
-    <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE). Every scope but the demo carries <code>orch: { settings, found, secure, httpPort, httpsPort }</code>: the orch-wide settings, whether the four tool paths exist, the secure name (<code>{ url, until }</code> or <code>null</code>), the ports. Home adds <code>projects[]</code> with the counts below, and <code>ownerTestRunner</code> and <code>ownerTestRuns</code> (below); a project's <code>state.leadMessages</code> lists its R&amp;D messages.</td></tr>
-    <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid? }</code>: every change. Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a cid already applied, or 400 <code>{ error }</code>; a refusal whose text names a time (<code>RM3 is already sent (18:06).</code>) also carries <code>at</code> (ISO), so the page shows it in browser time. A refused command that carried a video leaves no <code>q-*.html</code> in <code>state/media/</code>. A cross-site POST answers 403 (below).</td></tr>
+    <tr><td><code>GET /api/state</code>, <code>/api/stream</code></td><td>The page payload; live updates (SSE). Every scope but the demo carries <code>orch: { settings, found, secure, httpPort, httpsPort }</code>: the orch-wide settings, whether the four tool paths exist, the secure name (<code>{ url, until }</code> or <code>null</code>), the ports. Home adds <code>projects[]</code> with the counts below, <code>settingsOwnerRule: true</code> (1.10.0), and <code>ownerTestRunner</code> and <code>ownerTestRuns</code> (below); a project's <code>state.leadMessages</code> lists its R&amp;D messages. Since 1.10.0 E2 and 1.10.1 R1, a loaded project whose folder is gone or unwritable stays in memory (<code>registry.refresh()</code> unloads only on <code>project.archive</code> or <code>project.delete</code>), so <code>/p/&lt;id&gt;/api/state</code> keeps answering <code>200 application/json</code> from memory.</td></tr>
+    <tr><td><code>POST /api/cmd</code></td><td><code>{ name, args, cid? }</code>: every change. Answers <code>{ ok: true, result }</code>, <code>{ ..., duplicate: true }</code> for a cid already applied, or 400 <code>{ error }</code>; a refusal whose text names a time (<code>RM3 is already sent (18:06).</code>) also carries <code>at</code> (ISO), so the page shows it in browser time. A refused command that carried a video leaves no <code>q-*.html</code> in <code>state/media/</code>. A cross-site POST answers 403 (below). On a project whose folder is gone or unwritable (1.10.0 E2), <code>/p/&lt;id&gt;/api/cmd</code> retries saving first and, if still failing or if saving fails after the command, restores the pre-command JSON snapshot so nothing new is stored in memory and answers <code>500 Could not save project &lt;id&gt;: &lt;code&gt;.</code> (except awaited <code>ownerTest.run</code>, which keeps its in-memory change, and <code>settings.set</code> / <code>tts.set</code>, which write <code>ORCH_HOME/config.json</code> rather than the project folder).</td></tr>
     <tr><td><code>/api/log/&lt;agent&gt;</code></td><td>An agent's run log, readable.</td></tr>
     <tr><td><code>GET /api/status</code>, <code>/api/status?json=1</code></td><td>The orch-wide status text or fields (1.7.0), root URL only, every root sender; 404 <code>no such endpoint</code> on <code>/p/&lt;id&gt;/</code> (above).</td></tr>
     <tr><td><code>GET /p/&lt;id&gt;/api/test-log/&lt;v&gt;/&lt;n&gt;</code></td><td>A Quick release's test log, try n (1.7.0), project scope, read like <code>/api/log</code>: <code>text/plain</code>, only for a try stored in <code>releases[].tests</code> (404 else, 400 for a bad path), streamed (the file closes when the reader goes away).</td></tr>
@@ -934,7 +945,9 @@ $ echo $?
   <table>
     <tr><th>Field</th><th>Value</th></tr>
     <tr><td><code>openRequests</code></td><td><code>[{ agent, persona: 'product-owner', chat, title }]</code>: the product owner jobs (intake or feature from an owner item, with a live session) a message can be added to; <code>title</code> is the item's first line, up to 80 characters</td></tr>
-    <tr><td><code>markOff</code></td><td><code>true</code> when the engine runs at nice 10 or more (above); since 1.9.1 also disables home Settings &gt; Build cache limit</td></tr>
+    <tr><td><code>markOff</code></td><td><code>true</code> when the engine runs at nice 10 or more (above); since 1.10.0 disables every orch-wide field, Voice control (188 of 189; sample play stays enabled) and Save button in home Settings</td></tr>
+    <tr><td><code>settingsOwnerRule</code> (home, top level)</td><td><code>true</code> on a 1.10.0 or later <code>lib/</code> (all 21 orch-wide keys and <code>tts.set</code> follow the owner rule); absent on an older engine, where <code>web/settings.js</code> renders identically to 1.9.1</td></tr>
+    <tr><td><code>orch.settings.provider</code> (home)</td><td><code>'claude'</code> (default) or <code>'agy'</code> (21st orch-wide key, 1.10.1 K1)</td></tr>
     <tr><td><code>buildCache</code> (home, top level)</td><td><code>null</code> before the first sweep since the start (always on a test home), else <code>{ bytes, at }</code>: the cache size after the trim, written at each sweep's end (1.9.0)</td></tr>
     <tr><td><code>orch.settings.buildCacheGB</code> (home)</td><td>Whole GB 1 to 500, default 10 (1.9.0); absent on an older engine, where the page field reads <code>Restart orch to set the build cache limit.</code></td></tr>
     <tr><td><code>releaseDrop</code></td><td><code>true</code> (top level, beside <code>setupOpen</code>) on a 1.4.0 <code>lib/</code>; absent on an older engine, where the page draws no Drop control and keeps Major fixed once a release exists</td></tr>
@@ -1018,9 +1031,7 @@ $ echo $?
   <table>
     <tr><th>Command</th><th>Who may</th><th>Anyone else gets</th></tr>
     <tr><td><code>settings.show</code></td><td>The owner, the main orch, the Main agent, every project agent and every R&amp;D session, on the root <code>/api/cmd</code> and on <code>/p/&lt;id&gt;/api/cmd</code> (a project agent's call is answered by its project with the same check, wrapped in <code>lib/engine.mjs</code>)</td><td>The lead: <code>only the owner or an agent reads the orch-wide settings</code></td></tr>
-    <tr><td><code>settings.set</code> (the other 18 keys, <code>commitAuthor</code> included)</td><td>The owner only, by token kind: a call with no token passes (1.9.1/L1)</td><td>Every agent, R&amp;D session, main orch and Main agent, on both URLs: <code>Only the owner changes orch-wide settings.</code></td></tr>
-    <tr><td><code>settings.set buildCacheGB</code> (1 to 500; a mixed call refused whole)</td><td>The owner only, on the page or from their own terminal (the owner rule), on both URLs</td><td>Token or main orch: <code>Only the owner changes orch-wide settings.</code>; agent mark off: <code>Restart orch at normal priority to set the build cache limit.</code>; tokenless from an agent's process or not placed in time: <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code>; bad value: <code>buildCacheGB must be a whole number of GB from 1 to 500</code> (HTTP 400)</td></tr>
-    <tr><td><code>settings.set ownerTests</code> (<code>on</code> | <code>off</code>)</td><td>The owner only, on the page or from their own terminal (the owner rule), on both URLs</td><td><code>Only the owner can turn the owner-test runner on or off, on the page or from their own terminal.</code>; agent mark off: <code>Restart orch at normal priority to turn the owner-test runner on or off.</code>; bad value: <code>ownerTests is on or off.</code></td></tr>
+    <tr><td><code>settings.set</code> (all 21 orch-wide keys, including <code>provider</code>, <code>ownerTests</code>, <code>buildCacheGB</code>, <code>commitAuthor</code>; mixed calls refused whole) and <code>tts.set</code></td><td>The owner only, on the page or from their own terminal at normal priority (the 1.10.0 owner rule), on both root <code>/api/cmd</code> and <code>/p/&lt;id&gt;/api/cmd</code> (<code>tts.provider</code> stays carved out under <code>tts</code>)</td><td>Fixed check order (HTTP 400, <code>config.json</code> unchanged; precedence <code>ownerTests &gt; buildCacheGB &gt; shared</code>): (1) <code>ownerTests</code> keeps its 1.6.0 path; (2) token or main orch: <code>Only the owner changes orch-wide settings.</code>; (3) tokenless with agent mark off: <code>Restart orch at normal priority to change orch-wide settings.</code> (or the <code>ownerTests</code> / <code>buildCacheGB</code> mark-off text); (4) tokenless agent process or lookup timeout: <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code> (or the <code>ownerTests</code> / <code>buildCacheGB</code> owner text); (5) key value rule. Logs <code>settings.set &lt;keys&gt; refused: tokenless sender is ...</code> (<code>tts.set tts refused: ...</code>)</td></tr>
     <tr><td><code>ownerTest.run</code> (<code>script</code>, <code>with: [paths]</code>, <code>timeoutMin</code>) &rarr; <code>{ id, state }</code> (queued or running; jo then polls <code>ownerTest.show</code>)</td><td>A QAQC agent of a release in qaqc; a developer whose own task is open on a release in build (1.8.0); on <code>/p/&lt;id&gt;/api/cmd</code> (a token on the root URL routes to its project)</td><td>One of the refusals above, in order (1 to 16 with 5a, 5b, 6a, 16a); anyone else: <code>Only a QAQC agent or a developer with a task in build can run an owner test.</code></td></tr>
     <tr><td><code>ownerTest.show</code> (<code>id</code>) &rarr; the record plus <code>text</code> (the result line), <code>running</code> <code>[{ id, project, projectName }]</code>, <code>exitCode</code></td><td>Every agent of the project, the main orch, the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code>; <code>No owner-test run OT9.</code></td></tr>
     <tr><td><code>ownerTest.list</code> &rarr; <code>{ runs, lines }</code>, newest first, up to 20</td><td>Every agent of the project, the main orch, the owner</td><td><code>Only the agents of this project and the owner see its owner-test runs.</code></td></tr>
@@ -1029,13 +1040,13 @@ $ echo $?
     <tr><td><code>project.update</code> / <code>project.create</code> <code>qaqcMode</code></td><td>The owner only, on the page or from their own terminal</td><td><code>Only the owner can set a project's QAQC mode, on the page or from their own terminal.</code>; a tokenless sender with the mark off, on the root URL and on <code>/p/&lt;id&gt;</code>: <code>Restart orch at normal priority to change a QAQC mode.</code>; a project agent's <code>project.create</code>: <code>unknown command project.create</code> (table above)</td></tr>
     <tr><td><code>project.update</code> major, once the project has a release</td><td>The owner only, on the page or from their own terminal, on the home <code>/api/cmd</code></td><td><code>Only the owner can set a new major, on the page or from their own terminal.</code> (also on <code>/p/&lt;id&gt;/api/cmd</code>); then refusals 2 to 4 above</td></tr>
     <tr><td><code>release.drop</code> (<code>version</code>, <code>why</code>, <code>cid</code>)</td><td>The owner only, on the page or from their own terminal, on <code>/p/&lt;id&gt;/api/cmd</code></td><td><code>Only the owner can drop a release, on the page or from their own terminal.</code>; the owner at home: <code>release.drop is a project command: /p/&lt;id&gt;/api/cmd</code></td></tr>
-    <tr><td><code>tts.set</code>, <code>chat.send</code>, <code>question.answer</code></td><td>The owner only (<code>tts.set</code> sets the orch-wide voice from any scope)</td><td>Refused; <code>chat.send</code> with an unknown <code>to</code>: <code>No such agent: A99</code></td></tr>
+    <tr><td><code>chat.send</code>, <code>question.answer</code></td><td>The owner only</td><td>Refused; <code>chat.send</code> with an unknown <code>to</code>: <code>No such agent: A99</code></td></tr>
     <tr><td><code>attach</code></td><td>An R&amp;D, Main agent or Setup session (its session token); the Main agent on the root <code>/api/cmd</code></td><td><code>jo attach is for R&amp;D, Main agent and Setup threads. Use jo room say --file.</code></td></tr>
     <tr><td><code>project.delete</code>, <code>project.import</code></td><td>Owner, main; an import whose folder <code>config.json</code> holds a <code>qaqcMode</code> the owner only</td><td>Refused; with a mode in the folder config: the owner text (R&amp;D and Setup Agent keys included)</td></tr>
     <tr><td><code>release.start</code> (<code>title</code>, <code>goal</code>)</td><td>The product owner</td><td><code>&lt;role&gt; may not do this</code>; while setup is open: <code>Setup isn't done yet. Finish it in the Setup thread, then start a release.</code> (400, nothing changes)</td></tr>
     <tr><td><code>qaqc.plan</code> (<code>aspects</code>)</td><td>The task manager</td><td><code>&lt;role&gt; may not do this</code>; a wrong plan gets the text of its mode above</td></tr>
-    <tr><td><code>qaqc.verdict</code> (<code>verdict, summary, doc, failures, metrics</code>)</td><td>QAQC</td><td><code>&lt;role&gt; may not do this</code>; a wrong failures file or verdict gets one of G1a to G4b</td></tr>
-    <tr><td><code>bug.confirm</code> (<code>failures</code>)</td><td>QAQC</td><td><code>&lt;role&gt; may not do this</code>; G1a to G2c</td></tr>
+    <tr><td><code>qaqc.verdict</code> (<code>verdict, summary, doc, failures, metrics</code>)</td><td>QAQC</td><td><code>&lt;role&gt; may not do this</code>; a wrong failures file or verdict gets one of G1a to G4b or the 2 <code>earlier</code> refusals</td></tr>
+    <tr><td><code>bug.confirm</code> (<code>failures</code>)</td><td>QAQC</td><td><code>&lt;role&gt; may not do this</code>; G1a to G2c (and <code>earlier</code> refused)</td></tr>
     <tr><td><code>setup.done</code> (<code>major</code>, <code>from</code>, <code>qaqcMode</code>, <code>test</code>, <code>summary</code>)</td><td>The Setup Agent, the owner; <code>qaqcMode</code> only the project's own Setup Agent while setup is open</td><td>Refused; a bad <code>from</code> gets one of the four texts above (400); <code>qaqcMode</code> from anyone else: the owner text</td></tr>
     <tr><td><code>release.mode</code> (<code>version</code>, <code>mode</code>, <code>why</code>, <code>risks</code>)</td><td>The release's product owner or the owner, until tasking</td><td><code>Only the product owner of 1.8.0 or the owner sets a release's QAQC mode.</code>; then refusals 2 to 11 above</td></tr>
     <tr><td><code>release.retry</code> (<code>version</code>)</td><td>The owner only, on the page or from their own terminal</td><td><code>Only the owner can retry a stopped release, on the page or from their own terminal.</code></td></tr>

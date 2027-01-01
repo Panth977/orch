@@ -10,15 +10,15 @@
 <nav class="pages"><a href="index.html">Overview</a><a href="engine-and-projects.html">Engine and projects</a><a href="release-team-and-flow.html">Release team and flow</a><a href="the-page.html">The page</a><a href="cli-and-api.html">CLI and API</a><a href="agents-at-runtime.html" class="on">Agents at runtime</a><a href="voice-and-offline.html">Voice and offline</a><a href="build-test-and-ship.html">Build test and ship</a><a href="known-gaps.html">Known gaps</a></nav>
 <main class="doc">
   <h1>Agents at runtime</h1>
-  <p class="sub">Orch · Agents at runtime · as of 1.9.1</p>
+  <p class="sub">Orch · Agents at runtime · as of 1.10.1</p>
   <iframe class="video" title="Video: Agents at runtime" src="assets/agents-at-runtime.html"></iframe>
 
   <h2>Summary</h2>
   <table>
     <tr><th>What</th><th>Today</th><th>Where</th></tr>
-    <tr><td>A job</td><td>One headless <code>claude -p</code> run in the repository with stream-json input through a pipe, its own process group, a log file; resumed in the same session; started through <code>/usr/bin/nice -n 11</code></td><td><code>lib/runner.mjs</code> (<code>spawnSession</code>)</td></tr>
+    <tr><td>A job</td><td>One headless <code>claude -p</code> (or <code>agy</code> when <code>provider</code> is <code>agy</code>, shipped in 1.10.1 K1 per C287) run in the repository with stream-json input through a pipe, its own process group, a log file; resumed in the same session; started through <code>/usr/bin/nice -n 11</code></td><td><code>lib/runner.mjs</code> (<code>spawnSession</code>), <code>lib/provider.mjs</code></td></tr>
     <tr><td>Live input</td><td>The owner's message to a working agent (room agent, R&amp;D, Main agent or Setup thread, added to a running product owner request) is written into its running session within 2 s; Claude Code queues it, orch keeps no queue</td><td><code>lib/runner.mjs</code> (<code>writeInput</code>, <code>deliverLive</code>), <code>state/input/&lt;id&gt;.in</code></td></tr>
-    <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 20 keys (<code>commitAuthor</code>, <code>ownerTests</code> and <code>buildCacheGB</code> included) with <code>jo settings</code>, only the owner changes one</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code></td></tr>
+    <tr><td>Settings of a job</td><td>Orch-wide, from <code>ORCH_HOME/config.json</code>, read again when it changes: each new job uses the current values; every agent reads all 21 keys (<code>provider</code>, <code>commitAuthor</code>, <code>ownerTests</code> and <code>buildCacheGB</code> included) with <code>jo settings</code>; since 1.10.0 all 21 keys plus <code>tts.set</code> follow the owner rule (agent tokens and tokenless agent shells are refused)</td><td><code>lib/settings.mjs</code>, <code>lib/config.mjs</code>, <code>lib/home.mjs</code></td></tr>
     <tr><td>The owner as an actor</td><td>Kind <code>owner</code>: agents, <code>jo show</code> and the main room name the owner so; an agent token (R&amp;D included) is never the owner, and neither is a tokenless request from any process an agent session started or any process of an owner-test run</td><td><code>lib/commands.mjs</code>, <code>lib/home.mjs</code>, <code>originOf</code> in <code>lib/server.mjs</code></td></tr>
     <tr><td>The agent mark</td><td>Every session the engine starts (jobs, R&amp;D and Setup, Main agent, main orch) runs at nice 11 above the engine, and so do the git and ship commands the engine runs; the kernel passes it to every child, so <code>originOf</code> reads it. An engine at nice 10 or more turns the mark off and refuses every tokenless decision</td><td><code>SESSION_NICE</code> in <code>lib/runner.mjs</code>, <code>lib/server.mjs</code></td></tr>
     <tr><td>QAQC agents by mode</td><td>A release's QAQC mode decides which QAQC agents start: Quick none (the lead runs the project's test command), Normal one (behaviour), Full two (behaviour and security). The qaqc stage starts one agent per planned aspect; in Normal the behaviour agent files a security problem it meets as kind security</td><td><code>modeOf</code>, <code>aspectsOf</code> in <code>lib/flow.mjs</code>, <code>roles/qaqc.md</code>, <a href="#modes">below</a></td></tr>
@@ -30,7 +30,7 @@
     <tr><td>Roadmap nudge</td><td>When a roadmap the product owner called done (<code>jo engine done</code>) gains planned releases, the lead starts one product owner "what is next" job, once per change of the roadmap; only an <code>engine.log</code> line, nothing for the owner</td><td><code>roadmapNudge</code> in <code>lib/flow.mjs</code>, <code>lib/lead.mjs</code>, <code>roles/product-owner.md</code>, <a href="#roadmap-nudge">below</a></td></tr>
     <tr><td>R&amp;D messages</td><td>An R&amp;D thread sends a message to any project's Lead room; the owner approves it on the page; delivered once, routed to the product owner like the owner's own item</td><td><code>lib/commands.mjs</code>, <code>leadPort</code> in <code>lib/engine.mjs</code>, <code>ROUTED_FROM</code> in <code>lib/flow.mjs</code></td></tr>
     <tr><td>Clean up what you made</td><td>Every brief (personas, main orch, R&amp;D, Main agent, Setup Agent) carries the owner's standing rule: whatever you create, you remove. Scratch goes in one folder <code>/tmp/&lt;agent id&gt;</code>, deleted with every other temp file, process, simulator or emulator the agent started before its final outcome. The engine's safety net catches what an agent leaves</td><td><code>roles/_common.md</code>, <code>rnd.md</code>, <code>setup.md</code>, <code>main.md</code>, <code>home.md</code>, <code>test/brief-cleanup.test.mjs</code>, <a href="#cleanup">below</a></td></tr>
-    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 795 tests in 68 test files; the gate is the whole run at normal priority as an owner test (1.9.1: OT58, 771 pass, 0 fail, 24 skipped, 2 of 3 runs inside the runner)</td><td><code>test/test-env.mjs</code></td></tr>
+    <tr><td>An agent's <code>npm test</code></td><td>Cannot reach live data: every <code>JO_*</code> variable and <code>ORCH_HOME</code> are cleared before each test file. 71 test files (77 files total in <code>test/</code>): 832 tests at normal priority nice 0 (24 skipped), 813 tests in an agent session (782 pass, 0 fail, 31 skipped). The gate is the whole run at normal priority as an owner test (1.10.1: OT121–OT125, 0 real failures; 3 load-flaked Out files passed 3/3 alone in OT124)</td><td><code>test/test-env.mjs</code></td></tr>
     <tr><td>Something goes wrong</td><td>Stopped and resumed, or the main orch is woken</td><td><code>runTimeoutMin</code> 120, <code>maxResumes</code> 4</td></tr>
     <tr><td>Files for the owner</td><td>Every file goes as an attachment (<code>jo room say --file</code>, <code>jo ask --video</code>, <code>jo attach</code>); a message naming an unattached local path is refused</td><td><code>roles/_common.md</code>, <code>lib/commands.mjs</code>, <code>lib/rnd.mjs</code></td></tr>
     <tr><td>The main room</td><td>Agents join to talk to the owner; a message reaches a working agent live, a waiting one through <code>jo room wait</code>, an ended one by resume; the bell rings</td><td><code>lib/room.mjs</code>, <code>lib/bell.mjs</code></td></tr>
@@ -41,35 +41,48 @@
   </table>
 
   <h2>How an agent runs</h2>
-  <p><code>lib/runner.mjs</code> starts each job as <code>claude -p --input-format stream-json --output-format stream-json --json-schema
+  <p><code>lib/runner.mjs</code> starts each job through <code>lib/provider.mjs</code> (shipped in 1.10.1 K1 per owner decision C287),
+  by default as <code>claude -p --input-format stream-json --output-format stream-json --json-schema
   &lt;outcome&gt; --append-system-prompt-file &lt;brief&gt; --session-id &lt;uuid&gt;</code> in the repository, detached, in
-  its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. Its standard input is a pipe
+  its own process group, writing to <code>state/runs/&lt;agent&gt;-&lt;run&gt;.jsonl</code>. Setting orch-wide <code>provider</code> to
+  <code>agy</code> (default <code>claude</code>; env override <code>JO_PROVIDER</code>) launches the Antigravity CLI (<code>agyBin</code>,
+  an engine setting defaulting to <code>~/.local/bin/agy</code>, override <code>JO_AGY_BIN</code>) via argv arrays and
+  <code>--no-server</code>; Claude <code>model</code> aliases (<code>opus</code>, <code>sonnet</code>, <code>haiku</code>) map automatically on
+  <code>agy</code> and Gemini slugs map back on <code>claude</code>. Switching <code>provider</code> copies paused/resumable agents' and idle
+  threads' transcripts (<code>claude &lt;-&gt; agy</code>) into <code>state/transcripts/</code> and clears the previous provider's rate limit so
+  work continues seamlessly. Dedicated provider review and docs belong to a future release (note: <code>buildLaunch</code> does not yet pass
+  <code>opts.hooks</code> / <code>rnd-guard</code> for <code>agy</code> sessions, and <code>readConversationId</code> joins its value into
+  <code>agyBrainDir</code> when checking or copying native transcripts). A job's standard input is a pipe
   (below); the job itself is the first stream-json user line. The outcome is
   <code>{ status: done|waiting|failed, summary, question_id? }</code>; <code>flow.finish</code> reads it. A resume uses
   <code>--resume &lt;session&gt;</code>. Agents talk to the engine only through <code>jo</code>, with their own token. Every
-  session is spawned through <code>/usr/bin/nice -n 11</code> (<code>spawnSession</code>); nice runs <code>claude</code> in
+  session is spawned through <code>/usr/bin/nice -n 11</code> (<code>spawnSession</code>); nice runs the CLI in
   the same pid, so stopping, the alive check and the group kill work as before.</p>
   <p>A job's environment carries the agent's <code>JO_*</code> variables and <code>ORCH_HOME</code>. When an agent runs
   <code>npm test</code>, <code>test/test-env.mjs</code> (preloaded by <code>scripts.test</code> in <code>package.json</code>) clears
   every one of them before each test file, and <code>loadConfig</code> keeps a test's own home, state, memory, repository and
   commit folders over them, so a test writes only into its own temp folders and never into the live inbox or state
-  (<code>test/test-env.test.mjs</code>). Tests use stand-ins for <code>claude</code> (<code>test/fake-claude.mjs</code>,
+  (<code>test/test-env.test.mjs</code>). Tests use stand-ins for the CLI (<code>test/fake-claude.mjs</code>, <code>test/fake-agy.mjs</code>,
   <code>test/brain.mjs</code>, <code>test/rnd-brain.mjs</code>) that read every stream-json line and end by <code>SIGKILL</code>
-  within 500 ms once their engine is gone, so none outlives a test. On the 1.9.1 build <code>70a530a</code> the whole <code>npm test</code> at normal
-  priority ran as owner test OT58 (QAQC behaviour, an archive of the build): 795 tests, 771 pass, 0 fail, 24 skipped (each with its
-  reason), 2 of 3 runs; the other run had one <code>quick-release</code> Q1-Q9 retry refused by the sender lookup under load (a repeat of
-  F210, 1.9.1/L3). The developer's own whole runs (OT56, OT57) gave 795 tests, 0 fail, 3 of 3. <code>quick-release</code> passes inside the
-  runner: it reads the run's own <code>ps</code> through <code>JO_TESTS_PS</code> (<a href="#run-walls">the walls</a>).
+  within 500 ms once their engine is gone, so none outlives a test. The suite has 71 <code>test/*.test.mjs</code> files (77 files total in
+  <code>test/</code>): on the 1.10.1 build <code>c285044</code>, agent-session <code>npm test</code> ran 813 tests (782 pass, 0 fail, 31 skipped),
+  and the whole suite at normal priority ran as owner tests <code>OT121</code> (3x at load 192–400) and <code>OT125</code> (1x at load 35–210):
+  832 tests (24 skipped); all 1.10.1 and K1 test files (<code>project-gone</code> 7/7, <code>provider</code> 10/10, <code>answer-rules</code> 15/15,
+  <code>home-settings</code> 37/37, <code>settings-routing</code> 2/2, <code>settings</code> 10/10) passed 5 of 5 runs, and the 3 unchanged Out
+  files that flaked under high load (<code>lead-message</code>, <code>owner-test</code>, <code>quick-release</code>; <code>1.10.0/L4</code>)
+  passed 3 of 3 alone in <code>OT124</code>. Security QAQC ran <code>OT122</code> (76/76 nice-0 tests, 0 skip) and <code>OT123</code> (66/66
+  probes: 56/56 <code>provider</code> owner-rule and <code>tts.provider</code> carve-out + 10/10 archive/delete unload). <code>quick-release</code>
+  passes inside the runner: it reads the run's own <code>ps</code> through <code>JO_TESTS_PS</code> (<a href="#run-walls">the walls</a>).
   Inside an agent session (nice 11 to 20, the mark off) the tokenless owner cases are
   skipped, so an agent session run is never the gate: that is what
   <code>jo owner-test</code> is for (<a href="#owner-tests">below</a>); since 1.8.0 a developer runs it too, on its working tree, before it
   finishes. <code>JO_ORIGIN_MS</code> (environment variable, 1000 to
   600000, default 1000) sets the tokenless sender lookup limit for tests; the live engine keeps 1000 ms.</p>
   <p>The engine runs the <code>lib/</code> it loaded at its start; <code>roles/</code>, <code>skills/</code> and
-  <code>templates/</code> are read live, per job, and <code>bin/jo.mjs</code> per call. The live engine runs 1.9.1: the owner restarted it at
-  10:53 on 29 Dec, after the build commit <code>70a530a</code> (09:18), so the cleanup safety net and the <code>buildCacheGB</code> owner rule are
-  live. <code>jo status</code> still lists <code>O1 restart due: Restart orch to load 1.9.1 (replaces 1.9.0 O1)</code>, because O1 was marked done
-  after that start; the next start clears it. The team never restarts orch.
+  <code>templates/</code> are read live, per job, and <code>bin/jo.mjs</code> per call. The live engine currently runs 1.10.0
+  (pid 91243, started <code>2026-12-31T21:22:28Z</code>, before the 1.10.1 build commit <code>c285044</code> on
+  <code>2027-01-01T06:06:16Z</code>), so <code>1.10.1 O1</code> ("Restart due: load 1.10.1 (replaces 1.10.0 O1)") is still due: the owner
+  restarts orch to load 1.10.1. The team never restarts orch.
   On an engine before 1.7.0 the briefs fall back: the product owner writes the mode on the document only, the task manager plans both
   aspects (no <code>QAQC:</code> line in <code>jo show</code>, or <code>the QAQC plan needs both aspects: behaviour and security</code>), and the
   Setup Agent sets up without the QAQC flags. A state from before 1.1.0 or 1.3.0 is still rewritten once at its first load (old actor
@@ -120,7 +133,7 @@
     <tr><td>Product owner</td><td><code>roles/product-owner.md</code>, <code>skills/product-owner.md</code>, <code>templates/memory/product-owner.md</code></td><td>Pick the mode by risk and run <code>jo release mode</code> with <code>--why</code> and every risk word that applies (a missed risk is a real security failure); write <code>QAQC: &lt;Mode&gt;. Why: ...</code> on <code>index.html</code>; below the project default, ask the owner; a Quick document is short and names the test command; a release that needs an operation (restart, migration, server change) is not Quick</td></tr>
     <tr><td>Task manager</td><td><code>roles/task-manager.md</code>, <code>skills/task-manager.md</code>, the tasking prompt in <code>lib/prompts.mjs</code></td><td>Read the mode in <code>jo show</code>'s second line and plan exactly its aspects; mark an operation that restarts orch <code>"restart": true</code> in <code>jo ops plan</code></td></tr>
     <tr><td>Developer</td><td><code>roles/developer.md</code>, <code>skills/developer.md</code>, the task prompt</td><td>Run the project's test command (in the prompt) before finishing; the section "A Quick release (T1)": build the whole document, finish with <code>--paths</code>, a failed test's remark carries the log lines; the section "Owner tests: checks at normal priority" and the recipe "Owner test": a check at normal priority goes through <code>jo owner-test run</code> on the working tree while the task is open, proof for the developer only (the build prompt in <code>lib/prompts.mjs</code> says the same in one line)</td></tr>
-    <tr><td>QAQC</td><td><code>roles/qaqc.md</code>, <code>skills/qaqc.md</code>, the QAQC prompt</td><td>In Normal only the behaviour agent runs; it reports security problems as kind security; a developer's owner-test run is never QAQC proof (<code>skills/qaqc.md</code> step 6, <code>templates/memory/qaqc.md</code>): QAQC grades with its own runs on the build commit and may read a developer's log as a lead</td></tr>
+    <tr><td>QAQC</td><td><code>roles/qaqc.md</code>, <code>skills/qaqc.md</code>, <code>templates/memory/qaqc.md</code>, the QAQC prompt</td><td>In Normal only the behaviour agent runs; it reports security problems as kind security; a developer's owner-test run is never QAQC proof (<code>skills/qaqc.md</code> step 6, <code>templates/memory/qaqc.md</code>): QAQC grades with its own runs on the build commit and may read a developer's log as a lead. Since 1.10.0, carries the 9th finding kind <code>earlier</code> and the patch-scope rule ("A patch blocks only on what it is for: its fixes and what it changed"): in a patch's QAQC, a non-security, non-critical bug that fails the same way in the parent release in untouched code is filed as <code>earlier</code> (<code>sev: minor</code>, goes to <code>jo later</code> with <code>(also in &lt;parent&gt;)</code>; refused on non-patch releases and in <code>jo bug confirm</code>)</td></tr>
     <tr><td>Setup Agent</td><td><code>roles/setup.md</code>, <code>templates/memory/setup.md</code></td><td>Step 8 "Test command and QAQC mode" (<a href="#setup-qaqc">below</a>)</td></tr>
     <tr><td>Everyone</td><td><code>roles/_common.md</code>, <code>main.md</code>, <code>rnd.md</code>, <code>home.md</code>, <code>skills/main.md</code>, <code>templates/memory/main.md</code></td><td><code>jo status</code> is the orch-wide status, <code>jo status --detail</code> the old project detail; the lead posts release lines in the release thread and the status; since 1.9.0 "Clean up what you made" (<a href="#cleanup">below</a>)</td></tr>
   </table>
@@ -165,7 +178,8 @@
 
   <h2>How agents are told apart from the owner</h2>
   <p>The owner may send tokenless requests from this machine; so could any process an agent starts. For the owner-only
-  commands (deciding an R&amp;D message, <code>release.drop</code>, a new major, turning <code>ownerTests</code> on or off) the
+  commands (deciding an R&amp;D message, <code>release.drop</code>, a new major, all 21 orch-wide settings in <code>settings.set</code> and
+  <code>tts.set</code>, turning <code>ownerTests</code> on or off, setting <code>qaqcMode</code>) the
   engine must tell them apart, so every session it starts carries a mark the kernel keeps: its CPU nice
   value. <code>originOf</code> in <code>lib/server.mjs</code> looks the sender up (<code>ps</code> with <code>nice=</code>) and
   reads it as an agent when its nice is at least <code>min(engine nice + 11, 19)</code>, or when an older mark holds.</p>
@@ -193,7 +207,7 @@
   <table>
     <tr><th>Also marked or guarded</th><th>How</th></tr>
     <tr><td>Git and ship the engine runs</td><td><code>execMarked</code> in <code>lib/runner.mjs</code> runs git (<code>lib/git.mjs</code>: add, commit, tag, push, status) and the ship <code>sh -c</code> under <code>/usr/bin/nice -n 11</code>, output through temp files. Their hooks, <code>core.fsmonitor</code> and <code>package.json</code> scripts carry the mark: a tokenless approve or reject from them gets <code>400 Only the owner can decide an R&amp;D message, on the page.</code>, and the commit still happens.</td></tr>
-    <tr><td>An engine at nice 10 or more</td><td>No step is left above it (nice tops at 20), so the mark is off: <code>engine.log</code> says once at start <code>agent mark off: engine runs at nice N; restart orch at normal priority</code>, every tokenless R&amp;D decision is refused, <code>/api/state</code> carries <code>markOff: true</code> and the page shows "Restart orch at normal priority to decide R&amp;D messages."</td></tr>
+    <tr><td>An engine at nice 10 or more</td><td>No step is left above it (nice tops at 20), so the mark is off: <code>engine.log</code> says once at start <code>agent mark off: engine runs at nice N; restart orch at normal priority</code>, every tokenless owner-only decision and every orch-wide setting change (all 21 keys + <code>tts.set</code>) is refused, <code>/api/state</code> carries <code>markOff: true</code> (and home carries <code>settingsOwnerRule: true</code>), and the page disables orch-wide settings with <code>Restart orch at normal priority to change orch-wide settings.</code> (and its own lines for R&amp;D decisions, <code>ownerTests</code> and <code>buildCacheGB</code>).</td></tr>
     <tr><td>Live input</td><td>Sessions with a pipe keep nice 11; a pipe line carries no token and no actor.</td></tr>
   </table>
   <figure>
@@ -325,7 +339,7 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
     <tr><td>Terminals</td><td>Every <code>/dev/tty*</code>, <code>/dev/pty*</code>, <code>/dev/console</code> outside the run is denied (<code>Operation not permitted</code>); a pty the run opens itself works, so <code>/usr/bin/script</code> works; <code>/dev/tty</code> (its own terminal) is allowed.</td></tr>
     <tr><td>Environment</td><td>Exactly: <code>PATH</code> (<code>&lt;run&gt;/.bin</code>, <code>/usr/bin:/bin:/usr/sbin:/sbin</code>, the engine's node folder), <code>HOME</code>, <code>TMPDIR</code>, <code>ORCH_HOME</code>, <code>JO_STATE_DIR</code> (all inside the run), <code>JO_PORT</code>, <code>JO_HTTPS_PORT</code> (two free loopback ports, never the live engine's, never 4790/4791, never another run's), <code>OT_ID</code>, <code>OT_BUILD</code>, <code>OT_SOURCE</code> (<code>build</code> or <code>working-tree</code>), <code>OT_INPUT</code>, <code>OT_PS</code>, <code>LANG</code> <code>en_US.UTF-8</code>. No <code>JO_TOKEN</code>, <code>JO_URL</code> or other <code>JO_*</code>, no <code>ANTHROPIC_*</code>, <code>CLAUDE_*</code>, <code>SSH_AUTH_SOCK</code>. No token in the run folder either.</td></tr>
     <tr><td>Priority</td><td>The engine's own (nice 0 at a normal start), never nice 11. An engine at nice 10 or more refuses every run.</td></tr>
-    <tr><td>The owner setting</td><td>A run process cannot turn <code>ownerTests</code> on or off (it cannot reach the engine, and would be an agent if it could).</td></tr>
+    <tr><td>Orch-wide settings</td><td>A run process cannot change any of the 21 orch-wide settings (<code>ownerTests</code>, <code>buildCacheGB</code>, <code>provider</code>, and the other 18 keys) or <code>tts.set</code>: it cannot reach the engine, and is tracked as an agent if it could (verified in 1.10.0 S4a/S4b, 14 of 14 confinement tests).</td></tr>
   </table>
   <p>Inside a run <code>git</code> prints one xcrun cache warning, then works. <code>test/owner-files.test.mjs</code> uses
   <code>os.tmpdir()</code>, and its <code>/tmp</code> cases skip with <code>/tmp is not writable here</code>. <code>test/quick-release.test.mjs</code>
@@ -363,6 +377,7 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
     <tr><td>Blind start sweep (1.9.0)</td><td>Where <code>/bin/ps</code> cannot start (a test engine inside a run), every kept pid of every record in the start sweep is an agent from the sweep's first moment; a record decided by a look that answered drops its marks.</td></tr>
     <tr><td>Old unswept runs (1.8.1 R4)</td><td>Retention runs before the start sweep, so a run ended more than 7 days ago and never swept loses its folder first and is swept by kept pids and process tree only (no sandbox look).</td></tr>
     <tr><td>A detached node child (1.8.1 R3)</td><td>In a Quick test run, a node child whose parent ended is found through the process tree only (node closes the mark descriptor for its children).</td></tr>
+    <tr><td>Doctor restarts under load (<code>1.10.0/L3</code>)</td><td>At load 400–480, <code>jo doctor --fix</code> (every 120 s) restarted the live engine 8+ times on "The page does not answer", stopping running owner tests (<code>orch stopped</code>, exit 125; 37 of 51 runs in 1.10.0). Open later item.</td></tr>
   </table>
 
   <h2 id="roadmap-nudge">The roadmap nudge: the product owner is asked again</h2>
@@ -384,56 +399,66 @@ jo wait --log /tmp/&lt;agent&gt;/ot.log --until '^exit'</code></pre>
 Roadmap note: &lt;the note&gt;
 Start the next release (jo release start), ask the owner, or call it done again (jo engine done).</code></pre>
   <p><code>roles/product-owner.md</code> says the lead may ask again when a done roadmap grows, once per change of the roadmap, never in a
-  loop. orch's own roadmap is n 10 with 9 releases made: 1.9.0 is the one planned.</p>
+  loop. orch's own roadmap is n 11 with 11 releases made and 0 planned (1.10.0 was release 11 of 11).</p>
   <h2>Settings at each job</h2>
-  <p>Model, team size and the other agent settings are orch-wide: one value for every project, set by the owner on
+  <p>Model, provider, team size and the other agent settings are orch-wide: one value for every project, set by the owner on
   home Settings or with <code>jo settings set</code>, stored in <code>ORCH_HOME/config.json</code>. The engine reads that file
   again when it changes, so a change applies from each project's next job, without a restart; a job already running
   keeps the values it started with. A project keeps six keys: <code>major</code>, <code>ship</code>, <code>commit</code>,
   <code>knowledge</code>, <code>qaqcMode</code> (only the owner sets it) and <code>test</code> (the test command, shown in developer prompts as
-  <code>The project's test command: &lt;cmd&gt;</code>). There are 20 orch-wide keys (1.9.0 added <code>buildCacheGB</code>); the agent ones are below.</p>
+  <code>The project's test command: &lt;cmd&gt;</code>). There are 21 orch-wide keys (1.10.1 K1 added <code>provider</code>; <code>agyBin</code>
+  is an engine setting, not in <code>ORCH_KEYS</code>); the agent ones are below.</p>
   <table>
     <tr><th>Setting</th><th>Default</th><th>Used for</th></tr>
-    <tr><td><code>model</code> / <code>rndModel</code></td><td>opus / same as model</td><td>every job / R&amp;D threads</td></tr>
+    <tr><td><code>provider</code></td><td>claude</td><td>agent CLI provider: <code>claude</code> (Claude Code) or <code>agy</code> (Antigravity, shipped in 1.10.1 K1 per C287; env override <code>JO_PROVIDER</code>). Switching copies paused/resumable agents' and idle threads' transcripts (<code>claude &lt;-&gt; agy</code>) into <code>state/transcripts/</code> and clears the previous provider's rate limit. Engine setting <code>agyBin</code> defaults to <code>~/.local/bin/agy</code> (override <code>JO_AGY_BIN</code>)</td></tr>
+    <tr><td><code>model</code> / <code>rndModel</code></td><td>opus / same as model</td><td>every job / R&amp;D threads; Claude aliases (<code>opus</code>, <code>sonnet</code>, <code>haiku</code>) map automatically on <code>agy</code>, and Gemini slugs map back on <code>claude</code></td></tr>
     <tr><td><code>permissionMode</code></td><td>bypassPermissions</td><td>every job</td></tr>
     <tr><td><code>maxAgents</code> / <code>maxDevs</code></td><td>8 / 4</td><td>agents at once in a project / developers among them</td></tr>
     <tr><td><code>runTimeoutMin</code></td><td>120</td><td>one run, an R&amp;D run, a main orch wake</td></tr>
     <tr><td><code>defaultAnswerMin</code></td><td>20</td><td>a form goes on with its recommended answers</td></tr>
     <tr><td><code>remarkBatchMin</code></td><td>30</td><td>remarks wait while building</td></tr>
     <tr><td><code>buildCache</code></td><td>on</td><td>shared build caches</td></tr>
-    <tr><td><code>buildCacheGB</code></td><td>10</td><td>the build cache limit in GB (1 to 500): sccache's size and the engine's trim (<a href="#build-caches">below</a>); only the owner sets it, on the page or from their own terminal</td></tr>
+    <tr><td><code>buildCacheGB</code></td><td>10</td><td>the build cache limit in GB (1 to 500): sccache's size and the engine's trim (<a href="#build-caches">below</a>); owner rule with its own refusal text</td></tr>
     <tr><td><code>rndClones</code></td><td><code>&lt;repo&gt;-rnd</code></td><td>where R&amp;D threads clone</td></tr>
     <tr><td><code>commitAuthor</code></td><td>orch &lt;orch@noreply.invalid&gt;</td><td>author and committer of every commit the lead makes (a repository with its own git email keeps it)</td></tr>
-    <tr><td><code>ownerTests</code></td><td>off</td><td>whether QAQC and developers may run <code>jo owner-test</code> (<a href="#owner-tests">above</a>); off refuses developers too; only the owner turns it on, on the page or from their own terminal</td></tr>
+    <tr><td><code>ownerTests</code></td><td>off</td><td>whether QAQC and developers may run <code>jo owner-test</code> (<a href="#owner-tests">above</a>); off refuses developers too; owner rule with its own refusal text</td></tr>
   </table>
   <p>Every agent reads them with <code>jo settings</code> (command <code>settings.show</code>, read only, holds no secret): the
   Main agent, every project agent (product owner, task manager, developer, QAQC, main orch) and an R&amp;D session, each with its
-  own token, whether the request goes to the root <code>/api/cmd</code> or to <code>/p/&lt;id&gt;/api/cmd</code>. Changing them
-  stays the owner's: every agent token, R&amp;D included, gets "Only the owner changes orch-wide settings." for
-  <code>commitAuthor</code> and every other key (tested through the engine's routing with
-  real tokens in <code>test/settings-routing.test.mjs</code>). A tokenless call from an agent's shell (<code>env -u JO_TOKEN jo</code>,
-  <code>curl</code>, after <code>setsid</code>) is refused for <code>ownerTests</code> and, since 1.9.1, <code>buildCacheGB</code>:
-  <code>Only the owner can set the build cache limit, on the page or from their own terminal.</code>, nothing stored
-  (<code>test/build-cache-owner.test.mjs</code>). The other 18 keys still accept it (1.9.1/L1, <a href="known-gaps.html">Known gaps</a>).</p>
+  own token, whether the request goes to the root <code>/api/cmd</code> or to <code>/p/&lt;id&gt;/api/cmd</code>. Since 1.10.0,
+  <b>all 21 orch-wide keys plus <code>tts.set</code></b> follow the owner rule (<code>settingsGuard</code> in <code>lib/home.mjs</code> and
+  <code>ownerRule</code> in <code>lib/server.mjs</code>, verified across 975/975 probes in 1.10.0 and 56/56 <code>provider</code> +
+  <code>tts.provider</code> carve-out probes in 1.10.1 OT123; <code>tts.provider</code> stays guarded under <code>tts</code> and never clobbers
+  <code>config.provider</code>). Checks run in fixed order before any value validation (HTTP 400 / exit 1, <code>config.json</code> unchanged):
+  (1) <code>ownerTests</code> keeps its 1.6.0 path; (2) any agent token (R&amp;D, Main agent, Setup Agent included) or main orch
+  (<code>x-jo-actor: main</code>) gets <code>Only the owner changes orch-wide settings.</code>; (3) tokenless with engine at nice 10+
+  (<code>markOff: true</code>) gets <code>Restart orch at normal priority to change orch-wide settings.</code> (or the specific line for
+  <code>ownerTests</code> / <code>buildCacheGB</code>); (4) tokenless from any agent process (<code>env -u JO_TOKEN</code>, <code>curl</code>,
+  <code>setsid</code>, orphan, owner-test run, Quick test command, engine git/ship) or lookup timeout gets
+  <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code> (or the specific line for
+  <code>ownerTests</code> / <code>buildCacheGB</code>) and logs <code>settings.set &lt;keys&gt; refused: tokenless sender is agent</code> (or
+  <code>tts.set tts refused: ...</code>). Mixed calls are checked once and refused whole with precedence <code>ownerTests</code> &gt;
+  <code>buildCacheGB</code> &gt; shared (<code>test/settings-owner.test.mjs</code>, <code>test/settings-routing.test.mjs</code>).</p>
   <figure>
     <pre>$ jo settings            # a developer's token
+provider         claude
 model            opus
 maxDevs          4
 rndClones        &lt;repo&gt;-rnd
 commitAuthor     orch &lt;orch@noreply.invalid&gt;
 ownerTests       off
 buildCacheGB     10
-... (all 20 orch-wide settings)
+... (all 21 orch-wide settings)
 
 $ jo settings set maxDevs 3
 Only the owner changes orch-wide settings.
 
-$ jo settings set commitAuthor "Alpha &lt;orch@noreply.invalid&gt;"
-Only the owner changes orch-wide settings.
+$ env -u JO_TOKEN jo settings set maxDevs 0
+Only the owner can change orch-wide settings, on the page or from their own terminal.
 
 $ env -u JO_TOKEN jo settings set buildCacheGB 1
 Only the owner can set the build cache limit, on the page or from their own terminal.</pre>
-    <figcaption class="caption">What an agent sees: it reads all 20 orch-wide settings, and may not change one, with its token or without. On an engine not yet restarted onto 1.9.x the list has 19 (no <code>buildCacheGB</code>).</figcaption>
+    <figcaption class="caption">What an agent sees: it reads all 21 orch-wide settings, and may not change any of them (nor <code>tts.set</code>), with its token or from a tokenless shell. Note that value checks come after the owner check: <code>maxDevs 0</code> returns the owner refusal, never the value text.</figcaption>
   </figure>
 
   <h2>When something goes wrong</h2>
@@ -523,11 +548,16 @@ Only the owner can set the build cache limit, on the page or from their own term
   project's main orch (<code>roles/main.md</code>) for an engine error, an escalation, an agent silent for over an hour, an
   agent waiting over 30 minutes on something that is not a question to the owner, or a release nobody worked on for 30
   minutes. One main orch at a time per project. The main orch is started through the same nice as every other
-  session (<code>lib/doctor.mjs</code>), and its tokenless approve or reject (<code>x-jo-actor: main</code>) is refused.</p>
+  session (<code>lib/doctor.mjs</code>), and its tokenless approve, reject or orch-wide settings call (<code>x-jo-actor: main</code>) is
+  refused. Open later item <code>1.10.0/L3</code>: at system load 400–480, <code>jo doctor --fix</code> restarted the live engine 8+ times on
+  "The page does not answer", stopping running owner tests (37 of 51 runs in 1.10.0).</p>
 
   <h2>R&amp;D, Main agent and Setup Agent threads</h2>
-  <p><code>lib/rnd.mjs</code>: each thread is one Claude Code session. R&amp;D reads the repository and edits only its clone,
-  one folder per thread under the <code>rndClones</code> folder; <code>bin/rnd-guard.mjs</code> (PreToolUse hook) refuses edits in
+  <p><code>lib/rnd.mjs</code>: each thread is one agent session (<code>claude</code> or <code>agy</code> per <code>provider</code>). R&amp;D
+  reads the repository and edits only its clone,
+  one folder per thread under the <code>rndClones</code> folder; <code>bin/rnd-guard.mjs</code> (PreToolUse hook, exit-2 stderr guard for
+  Claude; note <code>lib/provider.mjs</code> <code>buildLaunch</code> does not yet pass <code>opts.hooks</code> for <code>agy</code> sessions,
+  tracked for a future provider release) refuses edits in
   the repository. The Main agent works in <code>homeCwd</code> and may run project.list|show|create|update|archive|order. The
   Setup Agent works in the repository itself and may run only <code>setup.done</code> (with <code>--from</code> too) and todo.
   It finds the project's own version (<code>roles/setup.md</code>): the newest <code>vX.Y.Z</code> tag by number, else the

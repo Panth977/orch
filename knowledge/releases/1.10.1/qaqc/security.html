@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.10.1 QAQC: Security</title>
+<link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+<main class="doc">
+  <h1>1.10.1 QAQC: Security</h1>
+  <p class="sub">Build commit <code>c28504461</code> (patch of <code>a73f18f33</code>) · checked 2027-01-01 on clean <code>git archive c28504461</code> · owner-test runs OT122 and OT123 (nice 0) · QAQC A627</p>
+
+  <iframe class="video" title="Video: 1.10.1 QAQC security" src="assets/security.html" loading="lazy" allowfullscreen></iframe>
+
+  <figure>
+  <svg viewBox="0 0 640 150" role="img" aria-label="Security result: K1 owner rule pass, R1 unload pass, PRIV sweep pass">
+    <rect x="0" y="0" width="640" height="150" fill="#16130f"/>
+    <text x="20" y="34" fill="#f2e9dc" font-size="18">1.10.1 security: pass (0 real findings, 0 other findings)</text>
+    <rect x="20" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="34" y="80" fill="#f2e9dc" font-size="15">K1 owner rule</text><text x="34" y="104" fill="#b8f2c4" font-size="12">76/76 tests (OT122)</text><text x="34" y="122" fill="#b8f2c4" font-size="12">56/56 provider probes (OT123)</text>
+    <rect x="225" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="239" y="80" fill="#f2e9dc" font-size="15">R1 unload check</text><text x="239" y="104" fill="#b8f2c4" font-size="12">10/10 archive/delete (OT123)</text><text x="239" y="122" fill="#b8f2c4" font-size="12">302 route, 401 token revoked</text>
+    <rect x="430" y="52" width="190" height="80" rx="10" fill="#1d3a24"/><text x="444" y="80" fill="#f2e9dc" font-size="15">PRIV sweep</text><text x="444" y="104" fill="#b8f2c4" font-size="12">0 real hits (1391 files)</text><text x="444" y="122" fill="#b8f2c4" font-size="12">4 packs, 101 clips, 4 shots</text>
+  </svg>
+  <figcaption>Results at a glance.</figcaption>
+  </figure>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>Other findings</th></tr>
+    <tr><td>security</td><td>pass</td><td>0</td><td>0</td></tr>
+  </table>
+
+  <h2>Checks</h2>
+  <table>
+    <tr><th>Area</th><th>Check</th><th>Expected</th><th>Measured</th><th>Pass</th><th>Kind</th></tr>
+    <tr><td>K1 nice-0 tests</td><td><code>test/settings-owner.test.mjs</code>, <code>test/build-cache-owner.test.mjs</code>, <code>test/settings.test.mjs</code>, <code>test/settings-routing.test.mjs</code>, <code>test/home-settings.test.mjs</code>, <code>test/provider.test.mjs</code>, <code>test/project-gone.test.mjs</code> in OT122 at nice 0 on clean <code>git archive c28504461</code></td><td>All pass, 0 fail, 0 skip</td><td>76 of 76 pass, 0 fail, 0 skip (settings-owner 6/6, build-cache-owner 4/4, settings 10/10, settings-routing 2/2, home-settings 37/37, provider 10/10, project-gone 7/7)</td><td>yes</td><td>-</td></tr>
+    <tr><td>K1 provider owner rule</td><td>OT123 probe at nice 0 on the 21st orch-wide key (<code>provider</code>) and the <code>tts.provider</code> carve-out (<code>lib/home.mjs:67</code>): 5 <code>heldKeys</code> checks, 26 token/main-orch/bogus calls on root and <code>/p/proja</code>, 7 nice-11 agent-shell calls (curl, setsid, bad value, tokenless jo + S5 log lines), 6 mixed-key precedence calls, 3 owner sets, 3 mark-off nice-10 calls, 3 in-process lookup hang/throw/null calls</td><td>Every non-owner refused with exact S1-S5 text and <code>config.json</code> byte-for-byte; owner saves; <code>tts</code> with <code>provider</code> still guarded and never clobbers <code>config.provider</code></td><td>56 of 56 pass in OT123 (0 leaks, <code>config.json</code> byte-for-byte on every refusal)</td><td>yes</td><td>-</td></tr>
+    <tr><td>K1 diff audit</td><td>Code review of all 18 K1 provider files (<code>lib/server.mjs</code>, <code>lib/home.mjs</code>, <code>lib/settings.mjs</code>, <code>lib/runner.mjs</code>, <code>lib/rnd.mjs</code>, <code>lib/provider.mjs</code>, <code>bin/rnd-guard.mjs</code>, <code>lib/config.mjs</code>, <code>lib/doctor.mjs</code>, <code>lib/engine.mjs</code>, <code>bin/jo.mjs</code>, <code>web/settings.js</code>, tests and docs)</td><td>No owner-rule bypass, no secrets, no unsafe routes, no broken Claude guard or nice mark</td><td>0 new HTTP routes (<code>lib/server.mjs</code> only extends <code>readableLog</code>); 0 secrets or hardcoded paths; <code>provider</code> allowlisted to <code>claude|agy</code>; <code>agyBin</code>/<code>claudeBin</code> not in <code>ORCH_KEYS</code>/<code>PROJECT_KEYS</code>; <code>buildLaunch</code> uses argv arrays and <code>--no-server</code>; <code>bin/rnd-guard.mjs</code> keeps exit-2 stderr guard for Claude</td><td>yes</td><td>-</td></tr>
+    <tr><td>R1 archive and delete unload</td><td>OT123 probe at nice 0 + code review of <code>lib/engine.mjs:240,344-354,446-469</code>, <code>lib/home.mjs:193-194</code>, <code>lib/projects.mjs:220</code>: project-token auth on <code>project.archive</code>/<code>project.delete</code>, delete-before-archive refusal, missing-folder retention across <code>project.order</code>, archive-while-gone refusal, <code>project.archive</code> and <code>project.delete</code> on present and returned projects</td><td>Missing folder stays loaded; <code>project.archive</code> and <code>project.delete</code> always unload <code>projects</code> and <code>scopes</code>, stop <code>/p/&lt;id&gt;/api/state</code> JSON, block <code>/p/&lt;id&gt;/api/cmd</code>, and revoke the project's agent tokens</td><td>10 of 10 pass in OT123: archived/deleted projects logged <code>project &lt;id&gt; archived or gone</code>, answered <code>302 /#/projects</code> on <code>/p/&lt;id&gt;/api/cmd</code> and <code>401 unknown agent token</code> for the old token on root <code>/api/cmd</code>, and stayed unloaded across refreshes</td><td>yes</td><td>-</td></tr>
+    <tr><td>PRIV sweep</td><td>Whole-tree sweep on clean <code>git archive c28504461</code>, all 39 changed/new files (18 K1 files, R1/V1/DOC files, 1.10.0 records, 1.10.1 doc), 4 decoded video packs, 101 voice clips, 4 screenshots, unpushed commits</td><td>0 real project ids/names, logins, real names, hosts, addresses, emails, home paths or secrets</td><td>0 real hits (see Privacy table below)</td><td>yes</td><td>-</td></tr>
+  </table>
+
+  <h2>Privacy (PRIV)</h2>
+  <table>
+    <tr><th>What</th><th>Count</th><th>How</th><th>New real hits</th></tr>
+    <tr><td>Changed and new files vs 1.10.0</td><td>39 files (all 18 K1 files, R1/V1/DOC, 1.10.0 records, 1.10.1 doc)</td><td>30 machine and project patterns from <code>jo project list</code> + home-path, email, LAN/Tailscale IP, Tailscale host and secret regexes</td><td>0</td></tr>
+    <tr><td>Whole build tree vs <code>a73f18f33</code></td><td>1391 files</td><td>Same scan diffed against parent <code>a73f18f33</code></td><td>0 (5 new matches were TSVG generator meta tags in the 4 new packs and placeholder <code>Owner &lt;owner@example.invalid&gt;</code>)</td></tr>
+    <tr><td>Decoded video packs</td><td>4 new packs (12 text files: <code>main.tsvg</code>, <code>source.tsvg</code>, manifests)</td><td>Base64 <code>#tsvg-pkg</code> unzipped and scanned</td><td>0 (only standing TSVG theme label <code>TaskManager</code>)</td></tr>
+    <tr><td>Voice clips heard</td><td>101 voice clips (478.2 s across 4 packs; plus 4 built-in <code>bright.m4a</code> tracks)</td><td>Every pack's clips merged in order and listened to in full</td><td>0</td></tr>
+    <tr><td>Screenshots</td><td>4 PNGs in <code>knowledge/releases/1.10.0/qaqc/shots/</code></td><td>High-resolution visual inspection of every shot</td><td>0 (only placeholder Owner, Alpha, Beta, temp path, <code>orch@noreply.invalid</code>)</td></tr>
+    <tr><td>Unpushed git history</td><td>2 commits (<code>a73f18f33</code>, <code>c28504461</code>)</td><td><code>git log --format=fuller origin/main..main</code></td><td>0 (both authored and committed by <code>orch &lt;orch@noreply.invalid&gt;</code>)</td></tr>
+  </table>
+  <p>Standing not-a-hit list, word for word: the TSVG player's library address, About/libBase link and font name in every packed video page. Also not hits: the TSVG generator meta tag and <code>TaskManager</code> theme label, documented placeholder emails, hostnames and RFC 6598 CGNAT range, and standing unchanged items from 1.10.0.</p>
+
+  <h2>How</h2>
+  <p>All runtime checks ran on a clean <code>git archive</code> of build commit <code>c28504461</code> inside owner-test runs OT122 and OT123 at normal priority (nice 0, load 235 to 406), with each scratch engine using its own <code>ORCH_HOME</code>, free loopback ports and <code>JO_CLEANUP_ROOT</code>; nothing touched the live engine (W1). In OT122, all 7 test suites passed 76 of 76 with 0 skips; the initial probe run failed 2 assertions because an unloaded project's <code>/p/&lt;id&gt;/api/cmd</code> returns <code>302 /#/projects</code> rather than 401/404. After updating the probe to assert <code>302</code> on <code>/p/&lt;id&gt;</code> and <code>401 unknown agent token</code> on root <code>/api/cmd</code>, OT123 passed 66 of 66 (exit 0 in 41 s).</p>
+
+  <h2>Findings</h2>
+  <p>None. Notes (Out per owner decision C287, not graded as 1.10.1 failures): in the shipped K1 provider files, <code>lib/provider.mjs</code> <code>buildLaunch</code> does not yet pass <code>opts.hooks</code> (<code>rnd-guard</code>) for <code>agy</code> sessions, and <code>readConversationId</code>'s value is joined into <code>agyBrainDir</code> when checking or copying native transcripts; both belong to future provider feature work. Every other 1.10.0 security row stands as graded in 1.10.0 (975 cases, 0 real failures).</p>
+</main>
+</body>
+</html>
