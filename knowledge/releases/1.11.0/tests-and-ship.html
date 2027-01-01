@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests and ship · 1.11.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="resilience.html">Resilience</a><a href="stability-and-security.html">Stability and security</a><a href="tests-and-ship.html" class="on">Tests and ship</a></nav>
+<main class="doc">
+  <h1>Tests, docs, privacy, and ship</h1>
+  <p class="sub">T1, V1, DOC, PRIV, W1, O1, inner interfaces, and the exact owned-paths list for 1.11.0.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Tests and ship" src="assets/tests-and-ship.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Test gates, version bump, docs updates, privacy sweep, live-doctor compatibility before restart, and the O1 restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>What must be true</th><th>Grade</th></tr>
+    <tr><td>T1</td><td>New <code>test/disk-resilience.test.mjs</code> and <code>test/doctor-load.test.mjs</code>, updated <code>test/provider.test.mjs</code>, <code>test/quick-release.test.mjs</code> and the 4 L1 files; 0 fail in agent <code>npm test</code>; 3 of 3 whole-suite nice-0 owner-test runs pass on a clean git archive.</td><td>Gate</td></tr>
+    <tr><td>V1</td><td><code>package.json</code> version <code>1.11.0</code> and <code>test/answer-rules.test.mjs</code> updated in the same task; clean git archive passes <code>npm test</code>.</td><td>Gate</td></tr>
+    <tr><td>DOC</td><td><code>docs/architecture.html</code>, <code>docs/concepts.html</code>, <code>docs/cli.html</code>, <code>docs/config.html</code> updated for F1 to F4, D1 to D4, new env knobs, and new test table rows.</td><td>Gate (docs)</td></tr>
+    <tr><td>PRIV</td><td>0 real project ids/names, logins, real names, hosts, addresses, emails, or home paths across every changed/new file, old lines included, and all decoded video packs and voice clips.</td><td>Gate (security)</td></tr>
+    <tr><td>W1</td><td>Live engine runs <code>1.10.0</code>/<code>1.10.1</code> until restart; <code>lib/doctor.mjs</code> is read live every 120 s by launchd so it stays valid at every save and compatible with <code>1.10.x</code> state files.</td><td>Gate</td></tr>
+    <tr><td>O1</td><td>One release operation (<code>restart: true</code>) telling the owner once in the main room and the 1.11.0 thread to restart orch onto 1.11.0.</td><td>Deploy op</td></tr>
+  </table>
+
+  <h2>T1 Tests</h2>
+  <ul>
+    <li><strong>New test files</strong>:
+      <ul>
+        <li><code>test/disk-resilience.test.mjs</code>: covers F1 to F4 (home soft save, 500 + undo on mutating home commands, read-only home commands + <code>settings.set</code>/<code>tts.set</code> exemption, <code>engine.pid</code> and status soft writes, logger write-error safety, <code>registry.refresh()</code> per-project <code>openStore</code> catch for corrupt JSON / unwritable dir / migration copy failure, recovery lines, cleanup K5).</li>
+        <li><code>test/doctor-load.test.mjs</code>: covers D1 to D5 (dead PID immediate restart, alive PID + slow HTTP + fresh heartbeat = 0 strikes, alive PID + stale heartbeat = 3 strikes, active owner test = 6 strikes, dead PID with active owner test = run 1 restart, read-only <code>jo doctor</code>, <code>ORCH_HOME/down</code>). Uses scratch <code>ORCH_HOME</code> and stubbed restart handler; never touches live launchd or <code>~/.orch</code>.</li>
+      </ul>
+    </li>
+    <li><strong>Updated test files</strong>:
+      <ul>
+        <li><code>test/provider.test.mjs</code>: covers P1 to P4 (valid UUID/alphanumeric IDs, traversal payloads, NUL/space/encoded/overlong inputs, symlinked conversation dir and symlinked transcript file).</li>
+        <li><code>test/lead-message.test.mjs</code>, <code>test/owner-test-developer.test.mjs</code>, <code>test/owner-test.test.mjs</code>, <code>test/qaqc-mode.test.mjs</code>: covers L1 to L3 (load-stable <code>JO_ORIGIN_MS</code> and retry timing).</li>
+        <li><code>test/quick-release.test.mjs</code>: covers Q1 to Q3 (K2 process-end cleanup within 60 s gate, elapsed ms reported vs 10 s target).</li>
+      </ul>
+    </li>
+    <li><strong>Agent-session run</strong>: whole <code>npm test</code> has 0 failures (skips allowed, each with its reason).</li>
+    <li><strong>QAQC gate (nice 0 on clean git archive via <code>jo owner-test run</code>)</strong>:
+      <ul>
+        <li>Whole <code>npm test</code>: 3 of 3 runs, 0 failures.</li>
+        <li>Each of the 4 L1 files: 5 of 5 dedicated runs, 0 failures.</li>
+        <li><code>test/quick-release.test.mjs</code>: 10 of 10 dedicated runs inside the owner-test runner, 0 failures (all K2 cases &lt;= 60 s; report elapsed ms vs 10 s target).</li>
+        <li><code>test/disk-resilience.test.mjs</code>, <code>test/doctor-load.test.mjs</code>, <code>test/provider.test.mjs</code>: 5 of 5 runs, 0 failures.</li>
+        <li>Mutation checks: reverting home soft-save fails <code>test/disk-resilience.test.mjs</code>; reverting doctor strike/heartbeat logic fails <code>test/doctor-load.test.mjs</code>; reverting <code>readConversationId</code> validation/symlink check fails <code>test/provider.test.mjs</code>.</li>
+      </ul>
+    </li>
+    <li><strong>Developer proof fallback under live-engine doctor restarts (1.10.0 M1396)</strong>: if the old live engine restarts under heavy load and kills developer owner-test runs (exit 125 <code>orch stopped</code>), developers may prove T1 on a <code>/tmp/&lt;agent&gt;</code> copy of the working tree with a scratch engine at the lowest nice the session reaches. Stopped runs are never results; never ask the owner to pause the doctor; QAQC grades at nice 0 on the clean build commit.</li>
+  </ul>
+
+  <h2>V1 Version</h2>
+  <p><code>package.json</code> <code>"version": "1.11.0"</code> and <code>test/answer-rules.test.mjs</code> (which asserts the version) in the same task. A clean <code>git archive</code> checkout of the build commit passes <code>npm test</code>.</p>
+
+  <h2>DOC Docs</h2>
+  <p>Any extra engine.log line, env var, or state file a task adds beyond the Interfaces table is documented by the task that adds it, in these files:</p>
+  <table>
+    <tr><th>File</th><th>What changes</th></tr>
+    <tr><td><code>docs/architecture.html</code></td><td>Under <strong>The tick</strong> and <strong>The hub and the registry</strong>: home store soft-save (<code>home: cannot save its state (&lt;code&gt;); skipped until it can</code>, <code>home: saving again</code>, <code>500 Could not save home state: &lt;code&gt;.</code>), <code>engine.pid</code> and status soft writes, and per-project <code>openStore</code> fault catch inside <code>registry.refresh()</code> (<code>cannot open its state</code>, <code>opened again</code>, K5). Under state/ORCH_HOME files: <code>doctor-strikes.json</code>. Under the <strong>Tests</strong> table: add rows for <code>test/disk-resilience.test.mjs</code>, <code>test/doctor-load.test.mjs</code>, and <code>test/provider.test.mjs</code>, and add <code>fake-agy.mjs</code> to the stand-ins row.</td></tr>
+    <tr><td><code>docs/concepts.html</code></td><td>Under <strong>The doctor and the main orch</strong>: update heartbeat limit to 180 s for an alive engine, 3 HTTP probe attempts, 3 consecutive strikes before restarting a wedged alive PID (6 while an owner test runs), and immediate restart when the PID is dead.</td></tr>
+    <tr><td><code>docs/cli.html</code></td><td>Under <code>jo doctor [--fix]</code>: document load-aware retries, fresh-heartbeat patience, strike threshold, active owner-test protection, and immediate restart for a dead PID. Keep the Quick run line (<code>Every process of the run is ended within 60 s of its end (the limit; 10 s is the target).</code>) accurate.</td></tr>
+    <tr><td><code>docs/config.html</code></td><td>Under <code>#env</code>: document <code>JO_DOCTOR_PROBE_MS</code>, <code>JO_DOCTOR_RETRY_MS</code>, <code>JO_DOCTOR_HEARTBEAT_MS</code>, and <code>JO_DOCTOR_STRIKES</code> with defaults, valid ranges, and out-of-range fallback.</td></tr>
+  </table>
+
+  <h2>Interfaces</h2>
+  <table>
+    <tr><th>What</th><th>Written by</th><th>Read by</th></tr>
+    <tr><td><code>engine.log</code>: <code>home: cannot save its state (&lt;code&gt;); skipped until it can</code> and <code>home: saving again</code></td><td><code>lib/store.mjs</code> / <code>lib/engine.mjs</code></td><td>owner, QAQC</td></tr>
+    <tr><td>API <code>500 Could not save home state: &lt;code&gt;.</code></td><td><code>lib/server.mjs</code> / <code>lib/engine.mjs</code></td><td>jo, the page, QAQC</td></tr>
+    <tr><td><code>engine.log</code>: <code>engine.pid: cannot write (&lt;code&gt;); retrying on tick</code> and <code>engine.pid: written</code></td><td><code>lib/engine.mjs</code></td><td>owner, QAQC</td></tr>
+    <tr><td><code>engine.log</code>: <code>status: cannot write status file (&lt;code&gt;)</code> and <code>status: writing again</code></td><td><code>lib/status.mjs</code></td><td>owner, QAQC</td></tr>
+    <tr><td><code>engine.log</code>: <code>project &lt;id&gt;: cannot open its state (&lt;reason&gt;); skipped until it can</code> and <code>project &lt;id&gt;: opened again</code></td><td><code>lib/engine.mjs</code> (<code>registry.refresh</code>)</td><td>owner, QAQC</td></tr>
+    <tr><td><code>ORCH_HOME/doctor-strikes.json</code> (<code>{ pid, strikes, at, reason }</code>)</td><td><code>lib/doctor.mjs</code> (<code>--fix</code> only, soft write)</td><td><code>lib/doctor.mjs</code>, tests</td></tr>
+    <tr><td><code>JO_DOCTOR_PROBE_MS</code>, <code>JO_DOCTOR_RETRY_MS</code>, <code>JO_DOCTOR_HEARTBEAT_MS</code>, <code>JO_DOCTOR_STRIKES</code></td><td>test environment only</td><td><code>lib/doctor.mjs</code></td></tr>
+    <tr><td><code>readConversationId</code> / <code>agyBrainDir</code> validation helper</td><td><code>lib/provider.mjs</code></td><td><code>lib/provider.mjs</code>, <code>lib/runner.mjs</code>, <code>lib/server.mjs</code> (any transcript caller)</td></tr>
+  </table>
+
+  <h2>PRIV Privacy</h2>
+  <ul>
+    <li>Every line of every changed or new file — old lines included, plus <code>knowledge/releases/1.11.0/</code> and all decoded video packs and voice clips — holds no real project id or name, login, real name, host, address, email, or home path.</li>
+    <li>Each task builds its names list from <code>jo project list</code> and the machine into <code>/tmp/&lt;agent id&gt;/names.txt</code> (never inside the repository) and greps its files; QAQC repeats the sweep over a clean <code>git archive</code> of the build commit, including decoded video packs and voices.</li>
+    <li>Placeholders: <code>Alpha</code>, <code>Beta</code>, <code>projA</code>, <code>projB</code>, <code>projC</code>, <code>projD</code>, <code>"another project"</code>, <code>"Owner"</code>.</li>
+    <li><strong>Standing not-a-hit list, for developers and QAQC alike, word for word</strong>: the TSVG player's library address, About/libBase link and font name in every packed video page.</li>
+  </ul>
+
+  <h2>W1 Before the restart</h2>
+  <ul>
+    <li>The live engine runs <code>1.10.0</code> (or <code>1.10.1</code> once restarted) until the owner restarts onto <code>1.11.0</code>. QAQC grades every row on clean <code>git archive</code> scratch engines only, never on the live engine.</li>
+    <li><strong>Live doctor caution</strong>: launchd (<code>dev.orch.doctor</code>) runs <code>node bin/jo.mjs doctor --fix</code> every 120 s from this working tree, importing <code>lib/doctor.mjs</code> fresh each time. Developers editing <code>lib/doctor.mjs</code> must keep it syntactically valid (<code>node --check</code>) at every save and backward-compatible with the live <code>1.10.x</code> <code>home/state.json</code> and <code>status.json</code>.</li>
+  </ul>
+
+  <h2>O1 The restart</h2>
+  <p>One release operation, marked <code>"restart": true</code> (replaces any still-pending 1.10.1 O1 restart note). Text to the owner, word for word, once, in the main room (<code>jo room join</code>) and the 1.11.0 thread:</p>
+  <pre>Restart orch to load 1.11.0: the engine now stays up if the disk fills on home saves, engine.pid, status writes or a broken project load; the doctor no longer restarts a slow-but-alive engine during high load or active owner tests; Quick-release cleanup finishes faster under load; and agy transcript lookups are locked inside the brain folder. If you have not restarted since 1.10.1 yet, this also loads 1.10.0/1.10.1 (owner rule on all orch-wide settings, gone-project resilience, and provider setting); look over home Settings once after the restart. Nothing migrates. Reload every open orch tab.</pre>
+  <p>Check after the owner's restart: <code>jo status</code> shows <code>orch 1.11.0</code> and no O1 restart due; <code>jo doctor</code> reports healthy without restarting; a tokenless agent-shell (<code>env -u JO_TOKEN</code>) <code>jo settings set maxDevs 0</code> answers <code>Only the owner can change orch-wide settings, on the page or from their own terminal.</code> and <code>config.json</code> is unchanged. The owner restarts; no agent runs <code>jo up</code>, <code>jo down</code>, <code>launchctl</code> or kills a process.</p>
+
+  <h2>Files owned</h2>
+  <table>
+    <tr><th>Exact paths</th><th>Rows</th></tr>
+    <tr><td><code>lib/store.mjs</code>, <code>lib/engine.mjs</code>, <code>lib/status.mjs</code>, <code>lib/server.mjs</code>, <code>test/disk-resilience.test.mjs</code> (new), <code>test/project-gone.test.mjs</code></td><td>F1 to F4, T1</td></tr>
+    <tr><td><code>lib/doctor.mjs</code>, <code>test/doctor-load.test.mjs</code> (new)</td><td>D1 to D5, T1</td></tr>
+    <tr><td><code>lib/lead.mjs</code>, <code>test/quick-release.test.mjs</code></td><td>Q1 to Q3, T1</td></tr>
+    <tr><td><code>lib/provider.mjs</code>, <code>lib/runner.mjs</code>, <code>test/provider.test.mjs</code></td><td>P1 to P4, T1 (note: if <code>lib/server.mjs</code> also resolves <code>agyBrainDir</code>, coordinate ownership with F1–F4 task)</td></tr>
+    <tr><td><code>test/lead-message.test.mjs</code>, <code>test/owner-test-developer.test.mjs</code>, <code>test/owner-test.test.mjs</code>, <code>test/qaqc-mode.test.mjs</code></td><td>L1 to L3, T1</td></tr>
+    <tr><td><code>package.json</code>, <code>test/answer-rules.test.mjs</code></td><td>V1</td></tr>
+    <tr><td><code>docs/architecture.html</code>, <code>docs/concepts.html</code>, <code>docs/cli.html</code>, <code>docs/config.html</code></td><td>DOC</td></tr>
+    <tr><td><code>knowledge/releases/1.11.0/index.html</code>, <code>knowledge/releases/1.11.0/resilience.html</code>, <code>knowledge/releases/1.11.0/stability-and-security.html</code>, <code>knowledge/releases/1.11.0/tests-and-ship.html</code>, <code>knowledge/releases/1.11.0/assets/doc.css</code>, <code>knowledge/releases/1.11.0/assets/index.html</code>, <code>knowledge/releases/1.11.0/assets/resilience.html</code>, <code>knowledge/releases/1.11.0/assets/stability-and-security.html</code>, <code>knowledge/releases/1.11.0/assets/tests-and-ship.html</code></td><td>1.11.0 release document (product owner files; must be owned so the build commit includes them)</td></tr>
+    <tr><td><code>knowledge/releases/1.10.1/index.html</code>, <code>knowledge/releases/1.10.1/what-happened.html</code>, <code>knowledge/releases/1.10.1/assets/what-happened.html</code></td><td>1.10.1 story record (written by the 1.10.1 story job after ship; owned unchanged except any PRIV fix so the build commit includes it)</td></tr>
+  </table>
+</main>
+</body>
+</html>

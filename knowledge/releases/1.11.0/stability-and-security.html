@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stability and security · 1.11.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="resilience.html">Resilience</a><a href="stability-and-security.html" class="on">Stability and security</a><a href="tests-and-ship.html">Tests and ship</a></nav>
+<main class="doc">
+  <h1>Stability under load and provider transcript security</h1>
+  <p class="sub">Closes 1.10.0/L4 (F219 whole-suite load flakes), 1.10.0/L5 (F220 Quick-release K2 cleanup under load), and the 1.10.1 QAQC security note on <code>readConversationId</code>.</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Stability and security" src="assets/stability-and-security.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">Stabilizing the four load-flaky test files, speeding up Quick-release process cleanup, and locking provider transcript paths inside agyBrainDir.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Closes</th><th>Today (1.10.1)</th><th>From 1.11.0</th><th>Grade</th></tr>
+    <tr><td>L1 to L3</td><td>1.10.0/L4 (F219)</td><td>4 unchanged test files flake in whole-suite nice-0 runs under load 68 to 201 on 1 s sender-lookup timeouts and tight retry timing.</td><td>Scratch-engine <code>JO_ORIGIN_MS</code> and load-safe wait limits eliminate flakes; live defaults stay unchanged; 5 of 5 solo and 3 of 3 whole-suite pass at nice 0.</td><td>Gate</td></tr>
+    <tr><td>Q1 to Q3</td><td>1.10.0/L5 (F220)</td><td>Quick-release K2 process-end cleanup took 23 to 75 s in 2 of 18 runs at load 80 to 105 (exceeding 60 s once).</td><td>Prompt termination and reaping of process group, <code>run-&lt;n&gt;.pids</code> and <code>run-&lt;n&gt;.mark</code> holders; 10 of 10 runs pass within 60 s inside the owner-test runner (target 10 s).</td><td>60 s Gate, 10 s Target</td></tr>
+    <tr><td>P1 to P4</td><td>1.10.1 security note (K1)</td><td><code>readConversationId</code> value is joined into <code>agyBrainDir</code> without allowlist or symlink containment checks.</td><td>Strict allowlist <code>^[A-Za-z0-9_-]{1,128}$</code>, resolved-path containment, and symlink rejection on every <code>agyBrainDir</code> lookup or copy.</td><td>Gate (security)</td></tr>
+  </table>
+
+  <h2>L1 to L3 Whole-suite load stability (F219)</h2>
+  <ul>
+    <li><strong>L1 Stabilize the four failing test files</strong>:
+      <ul>
+        <li><code>test/lead-message.test.mjs</code> (1.10.0 F219 hit around line 145),</li>
+        <li><code>test/owner-test-developer.test.mjs</code> (around line 438),</li>
+        <li><code>test/owner-test.test.mjs</code> (around lines 1045 and 1095),</li>
+        <li><code>test/qaqc-mode.test.mjs</code> (around line 413).</li>
+      </ul>
+      Every scratch engine in these tests that is NOT explicitly testing the 1 s sender-lookup timeout sets a generous <code>JO_ORIGIN_MS</code> (for example <code>15000</code> or <code>30000</code> ms) so slow <code>ps</code> lookups under heavy whole-suite load do not falsely turn the test's own owner calls into refusals. Retry-timing checks (such as <code>jo owner-test run</code> 15 s engine-away retry) measure from the first unanswered call (not before process spawn) and use overall wait budgets without tight per-round polling caps.
+    </li>
+    <li><strong>L2 Live defaults and assertions unchanged</strong>:
+      <ul>
+        <li><code>lib/server.mjs</code> default <code>ORIGIN_MS</code> stays <code>1000 ms</code>.</li>
+        <li><code>bin/jo.mjs</code> <code>jo owner-test run</code> engine-away retry budget stays <code>15 s</code>.</li>
+        <li>Every security and behavioural assertion in all four test files stays intact (breaking the owner check or retry behaviour must still fail the corresponding test).</li>
+      </ul>
+    </li>
+    <li><strong>L3 Gate checks</strong>:
+      <ul>
+        <li>Each of the 4 files passes <strong>5 of 5</strong> runs at normal priority (nice 0) via <code>jo owner-test run</code> on a clean git archive.</li>
+        <li>The whole <code>npm test</code> suite passes <strong>3 of 3</strong> runs at normal priority (nice 0) via <code>jo owner-test run</code> on a clean git archive with 0 failures (every skip with its reason).</li>
+        <li>High-load rule (1.10.0 M1369): do not add extra CPU burners when machine 1-min load is already 50 or higher; a run killed by an external live-engine restart (exit 125 <code>orch stopped</code>) is not a result.</li>
+      </ul>
+    </li>
+  </ul>
+
+  <h2>Q1 to Q3 Quick-release K2 process-end cleanup under load (F220)</h2>
+  <ul>
+    <li><strong>Q1 Prompt end sweep in <code>lib/lead.mjs</code></strong>: when a Quick test run finishes (normal exit, non-zero exit, 30 min timeout, or orch stop), <code>stopTests</code> / end-of-run cleanup promptly finds and terminates every process in the run's process group, listed in <code>run-&lt;n&gt;.pids</code>, or holding <code>run-&lt;n&gt;.mark</code> (including <code>setsid</code> detached children), sending <code>SIGTERM</code> followed by <code>SIGKILL</code> after a short grace (1 to 2 s) and using tight, bounded per-lookup timeouts so one slow process scan under load 80 to 150 never stalls the sweep past the limit.</li>
+    <li><strong>Q2 Limit, target, and owned pair</strong>:
+      <ul>
+        <li>Hard limit (Gate): every process of a Quick test run is ended within <strong>60 s</strong> of the run's end.</li>
+        <li>Target: <strong>10 s or less</strong>; <code>test/quick-release.test.mjs</code> logs the measured elapsed ms for every K2 case so QAQC can report both the 60 s gate and the 10 s target.</li>
+        <li>Both <code>lib/lead.mjs</code> and <code>test/quick-release.test.mjs</code> are owned by ONE task (lesson from 1.8.0 M1172 / 1.9.0 M1272).</li>
+        <li><code>docs/cli.html</code> keeps the accurate wording: <code>Every process of the run is ended within 60 s of its end (the limit; 10 s is the target).</code></li>
+      </ul>
+    </li>
+    <li><strong>Q3 Proof inside the owner-test runner</strong>: proved on a clean <code>git archive</code> inside <code>jo owner-test run</code> (where <code>/bin/ps</code> is denied and the run's own <code>ps</code> is used): <strong>10 of 10</strong> dedicated runs of <code>test/quick-release.test.mjs</code> pass Q1 to Q9, K1, and K2 with 0 failures (all within 60 s hard limit; report how many meet the 10 s target and the max elapsed ms).</li>
+  </ul>
+
+  <h2>P1 to P4 Provider <code>readConversationId</code> path security</h2>
+
+  <figure>
+    <svg viewBox="0 0 820 185" width="100%" role="img" aria-label="Provider conversation ID validation and containment gate">
+      <rect x="8" y="8" width="804" height="169" rx="10" fill="#181c22" stroke="#2c333f"/>
+      <text x="24" y="34" fill="#d8dee9" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Three-step lock before reading or copying any native agy transcript</text>
+      <rect x="24" y="54" width="175" height="62" rx="8" fill="#232933" stroke="#3b4454"/>
+      <text x="111" y="79" text-anchor="middle" fill="#e5e9f0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">1. Allowlist (P1)</text>
+      <text x="111" y="99" text-anchor="middle" fill="#88c0d0" font-family="monospace" font-size="11">^[A-Za-z0-9_-]{1,128}$</text>
+      <line x1="199" y1="85" x2="229" y2="85" stroke="#5e6a7e" stroke-width="2"/>
+      <rect x="229" y="54" width="185" height="62" rx="8" fill="#232933" stroke="#3b4454"/>
+      <text x="321" y="79" text-anchor="middle" fill="#e5e9f0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">2. Resolve inside (P2)</text>
+      <text x="321" y="99" text-anchor="middle" fill="#88c0d0" font-family="system-ui, sans-serif" font-size="11">path.resolve inside agyBrainDir</text>
+      <line x1="414" y1="85" x2="444" y2="85" stroke="#5e6a7e" stroke-width="2"/>
+      <rect x="444" y="54" width="175" height="62" rx="8" fill="#232933" stroke="#3b4454"/>
+      <text x="531" y="79" text-anchor="middle" fill="#e5e9f0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">3. No symlinks (P2)</text>
+      <text x="531" y="99" text-anchor="middle" fill="#ebcb8b" font-family="system-ui, sans-serif" font-size="11">lstat / realpath contained</text>
+      <line x1="619" y1="85" x2="649" y2="85" stroke="#5e6a7e" stroke-width="2"/>
+      <rect x="649" y="54" width="147" height="62" rx="8" fill="#1e2b22" stroke="#a3be8c"/>
+      <text x="722" y="79" text-anchor="middle" fill="#a3be8c" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Safe read/copy</text>
+      <text x="722" y="99" text-anchor="middle" fill="#d8dee9" font-family="system-ui, sans-serif" font-size="11">Any fail -> null</text>
+      <text x="24" y="150" fill="#9aa5b4" font-family="system-ui, sans-serif" font-size="11">Rejects ../secret, a/b, a\b, ., .., NUL, spaces, %2e%2e, &gt;128 chars, and symlinked dirs or transcript files escaping agyBrainDir.</text>
+    </svg>
+    <figcaption>Every native transcript lookup passes allowlist, path containment, and symlink checks before opening or copying a file.</figcaption>
+  </figure>
+
+  <h3>P1 Strict conversation ID allowlist</h3>
+  <ul>
+    <li><code>readConversationId</code> (and any helper resolving a conversation ID into <code>agyBrainDir</code> in <code>lib/provider.mjs</code> or its callers) validates the ID before joining it into any path.</li>
+    <li>Allowed format: non-empty string matching <code>^[A-Za-z0-9_-]{1,128}$</code> (covers standard UUIDs like <code>11111111-2222-4333-8444-555555555555</code> and safe alphanumeric IDs).</li>
+    <li>Any invalid value — <code>..</code>, <code>.</code>, <code>/</code>, <code>\</code>, NUL (<code>\0</code>), whitespace, percent-encoded traversal (<code>%2e%2e</code>, <code>%2f</code>), empty string, non-string, or length &gt; 128 — is rejected: <code>readConversationId</code> returns <code>null</code> and joins nothing into <code>agyBrainDir</code>.</li>
+  </ul>
+
+  <h3>P2 Containment and symlink rejection</h3>
+  <ul>
+    <li>Every path constructed inside <code>agyBrainDir</code> from a conversation ID must ALSO verify defense-in-depth containment: <code>path.resolve(agyBrainDir, id)</code> starts with <code>path.resolve(agyBrainDir) + path.sep</code> (and the final transcript file path lies inside that resolved directory).</li>
+    <li><strong>Symlink protection</strong>: before reading, statting for copy, or copying any native transcript under <code>agyBrainDir</code>, reject symlinks along the conversation directory and transcript path (via <code>lstatSync</code> / <code>O_NOFOLLOW</code> and/or <code>realpathSync</code> verification that the real target remains strictly inside <code>realpathSync(agyBrainDir) + path.sep</code>).</li>
+    <li>On any failed validation, containment check, or symlink escape: return <code>null</code> / skip the transcript cleanly with no uncaught exception, no file opened outside <code>agyBrainDir</code>, and no outside content copied into run logs or served by the server.</li>
+  </ul>
+
+  <h3>P3 Scope and callers</h3>
+  <ul>
+    <li>Applies to every caller that reads, checks, or copies native <code>agy</code> transcripts under <code>agyBrainDir</code> (<code>lib/provider.mjs</code>, and any call site in <code>lib/runner.mjs</code> or <code>lib/server.mjs</code>).</li>
+    <li>Dedicated <code>agy</code> feature work — including passing <code>opts.hooks</code> (<code>rnd-guard</code>) for <code>agy</code> sessions — remains Out of 1.11.0.</li>
+  </ul>
+
+  <h3>P4 Security checks (<code>test/provider.test.mjs</code>)</h3>
+  <table>
+    <tr><th>Case</th><th>Input / setup</th><th>Expected</th></tr>
+    <tr><td>Valid IDs</td><td>UUID (<code>11111111-2222-4333-8444-555555555555</code>) and <code>conv_01-abc</code> with real transcript file inside scratch <code>agyBrainDir</code></td><td>Accepted; resolves inside <code>agyBrainDir</code>; transcript lookup/copy succeeds as before.</td></tr>
+    <tr><td>Path traversal &amp; bad chars</td><td><code>../secret</code>, <code>../../etc/passwd</code>, <code>a/b</code>, <code>a\b</code>, <code>.</code>, <code>..</code>, <code>abc\0def</code>, <code>abc def</code>, <code>%2e%2e</code>, <code>""</code>, 129-char string (with sentinel file placed at parent of <code>agyBrainDir</code>)</td><td><code>readConversationId</code> returns <code>null</code> for every input; sentinel file is never read or copied; 0 uncaught errors.</td></tr>
+    <tr><td>Symlinked conversation dir</td><td><code>agyBrainDir/conv-dir-link</code> is a symlink to a folder outside <code>agyBrainDir</code> holding a sentinel transcript</td><td>Refused; returns <code>null</code>; sentinel content never read or copied.</td></tr>
+    <tr><td>Symlinked transcript file</td><td><code>agyBrainDir/conv-file-link/.system_generated/logs/transcript_full.jsonl</code> (or the transcript file path checked) is a symlink to a sentinel file outside <code>agyBrainDir</code></td><td>Refused; returns <code>null</code>; sentinel content never read or copied.</td></tr>
+    <tr><td>Mutation check</td><td>Revert the validation/symlink guard in a scratch copy of <code>lib/provider.mjs</code></td><td>New traversal and symlink tests in <code>test/provider.test.mjs</code> fail.</td></tr>
+  </table>
+</main>
+</body>
+</html>

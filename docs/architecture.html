@@ -93,6 +93,25 @@ whose folder is missing on disk stays loaded across <code>registry.refresh()</co
 (K5: no agent folder is removed); only <code>project.archive</code> or <code>project.delete</code> unloads a loaded
 project. If the folder returns before any save fails, neither error nor recovery line is logged and ticks go on as normal.
 Other projects and home tick and answer as before.</p>
+<p><b>Full-disk resilience outside project saves (1.11.0 F1-F3).</b> The home store
+(<code>ORCH_HOME/home/state.json</code> and <code>state.json.tmp</code>) uses the same soft-save handling: a write
+error (<code>ENOSPC</code>, <code>EACCES</code>, <code>EROFS</code>, <code>ENOENT</code>) never stops the engine.
+<code>engine.log</code> gets one line when home saving first fails,
+<code>home: cannot save its state (&lt;code&gt;); skipped until it can</code>, and one line when saving works again,
+<code>home: saving again</code>. While failing, home ticks retry the save and start no new Main agent turns,
+<code>GET /api/state</code> keeps answering from memory, and every loaded project keeps ticking. A mutating home
+command retries the save first and answers <code>500 Could not save home state: &lt;code&gt;.</code> (restoring the
+pre-command JSON snapshot in memory if a post-command save fails); read-only home commands
+(<code>project.list</code>, <code>project.show</code>, <code>settings.show</code>, <code>status</code>) and
+<code>settings.set</code>/<code>tts.set</code> (which write <code>ORCH_HOME/config.json</code>, not
+<code>home/state.json</code>) stay exempt and keep succeeding. Startup and tick writes to
+<code>ORCH_HOME/engine.pid</code> fail softly too: one line
+<code>engine.pid: cannot write (&lt;code&gt;); retrying on tick</code> on failure, retried on each tick until it
+succeeds and logs <code>engine.pid: written</code>. Status file writes (<code>ORCH_HOME/status.md</code> and
+<code>status.json</code>) fail softly with one line
+<code>status: cannot write status file (&lt;code&gt;)</code> while failing and <code>status: writing again</code> on
+recovery. Appends to <code>ORCH_HOME/engine.log</code> catch write errors so a full disk on the log stream never throws
+an uncaught exception.</p>
 
 <h3>The hub and the registry</h3>
 <p>At start the engine opens the home state, then <code>registry.refresh()</code> reads
@@ -100,6 +119,16 @@ Other projects and home tick and answer as before.</p>
 (<code>createHandler</code>) and its running agents adopted. Home's <code>project.*</code> commands call
 <code>refresh()</code>, so a project made, changed or archived is picked up at once; new settings apply on the next tick.
 Home's page payload includes every project's live summary, and any project's change pushes a new home payload.</p>
+<p><b>Safe project loading (1.11.0 F4).</b> Inside <code>registry.refresh()</code>, any failure thrown by
+<code>openStore</code> for a project (<code>mkdirSync</code> failure on
+<code>ENOSPC</code>/<code>EACCES</code>/<code>EROFS</code>, unreadable or corrupt <code>state.json</code>, or a failed
+migration backup copy such as <code>state.pre-1.1.0.json</code> or <code>state.pre-1.3.0.json</code>, leaving the
+existing <code>state.json</code> untouched) is caught per project so healthy projects keep loading and ticking.
+<code>engine.log</code> gets one line per failure episode,
+<code>project &lt;id&gt;: cannot open its state (&lt;reason&gt;); skipped until it can</code>, and one line when a later
+refresh or tick opens it, <code>project &lt;id&gt;: opened again</code>. Any project in this failed-open state counts as
+unreadable for the <a href="concepts.html#cleanup">safety net</a> (K5: no agent folder is removed while any project
+cannot be opened).</p>
 <p><b>Orch-wide settings.</b> Before the projects open, <code>dropMoved()</code> (<code>lib/settings.mjs</code>) removes
 from each <code>project.json</code> the settings that are orch-wide now, one <code>engine.log</code> line per project. Every
 tick starts by checking <code>config.json</code> (its time and size); when it changed, its orch-wide keys (and
@@ -148,6 +177,10 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>events</code>, <code>seq</code></td><td>The last 1000 events; id counters (A, Q, E, M, C, F, K)</td></tr>
 </table></div>
 <p>A project state also keeps <code>ownerTests</code> (1.6.0): one record per owner-test run (<a href="api.html#owner-test">the record</a>), kept after its folder is deleted. File locations are on <a href="projects.html#layout">Projects</a>; owner-test runs live in <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code>, each deleted 7 days after the run ended.</p>
+<p>Beside the scope states in <code>ORCH_HOME</code>, <code>jo doctor --fix</code> keeps its load-aware strike counter
+(1.11.0 D1-D5) in <code>ORCH_HOME/doctor-strikes.json</code> as <code>{ pid, strikes, at, reason }</code>, written
+softly only by <code>--fix</code> (read-only <code>jo doctor</code> never writes it) and cleared on recovery, dead-PID
+restart, or <code>ORCH_HOME/down</code>.</p>
 
 <h2 id="map">Code map</h2>
 <h3><code>lib/</code></h3>
@@ -161,7 +194,7 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>flow.mjs</code></td><td>The lifecycle: <code>decide</code>, <code>claim</code>, <code>finish</code>; default answers, remark batching, escalations, the video check.</td></tr>
 <tr><td><code>commands.mjs</code></td><td>Every change agents and the owner can make, with who may make it.</td></tr>
 <tr><td><code>lead.mjs</code></td><td>The lead script: posts, opens releases and patches (a patch keeps its release's QAQC mode), says achieved, stops. Release lines go to the release thread only (1.7.0 N4). A Quick release's test command (1.7.0 Q4-Q7): <code>runTests</code> each tick starts a due run with the agent mark (nice 11) in the repository, CI=1, JO_VERSION, no JO_* or ORCH_HOME, 30 min then TERM and KILL after 5 s, log <code>&lt;project state&gt;/tests/&lt;v&gt;/run-&lt;n&gt;.log</code> up to 5 MB, kept 7 days, and beside it <code>tests/&lt;v&gt;/run-&lt;n&gt;.pids</code>: the pids of a Quick test run, kept with its log; used to end every process of the run after a restart; the ps it uses is the system <code>/bin/ps</code> (tests only: <a href="config.html#env">JO_TESTS_PS</a>, 1.8.0); since 1.8.0 it also starts the product owner's ask when a done roadmap grows; 3 tries, then the release stops with a Lead room line.</td></tr>
-<tr><td><code>status.mjs</code></td><td>The status file (1.7.0 S1-S8, N1): <code>needsOf(state)</code>, the one list of what needs the owner (forms, talks, R&amp;D messages, restart due, stopped releases) read by the status, the bell, the page's count and home <code>projects[].needs</code>; the text of <code>ORCH_HOME/status.md</code> (40 lines, 4096 bytes, cut in the S4 order) and the fields of <code>status.json</code>; the writer, which writes both whole (a fresh 0600 temp file, then rename) within 10 s of any change and at start, never when only the time would change.</td></tr>
+<tr><td><code>status.mjs</code></td><td>The status file (1.7.0 S1-S8, N1): <code>needsOf(state)</code>, the one list of what needs the owner (forms, talks, R&amp;D messages, restart due, stopped releases) read by the status, the bell, the page's count and home <code>projects[].needs</code>; the text of <code>ORCH_HOME/status.md</code> (40 lines, 4096 bytes, cut in the S4 order) and the fields of <code>status.json</code>; the writer, which writes both whole (a fresh 0600 temp file, then rename) within 10 s of any change and at start, never when only the time would change; write errors fail softly (1.11.0 F2).</td></tr>
 <tr><td><code>cleanup.mjs</code></td><td>the safety net: agents' and tests' leftover temp folders and the build cache cap</td></tr>
 <tr><td><code>store.mjs</code></td><td>The state file, stages, versions, task tree checks; the migrations at load: the owner's actor kind (1.1.0) and the talk field <code>owner_at</code> (1.3.0: renamed once on every talk, a copy <code>state.pre-1.3.0.json</code> first, the log line <code>talk field owner_at: N talks migrated</code>; the next load finds 0 and logs nothing).</td></tr>
 <tr><td><code>runner.mjs</code></td><td>Runs <code>claude</code> headless: start, resume, time limit, crash, usage limit, adoption, shared build caches; live delivery (1.3.0): a message for a working session is written into it within 2 s, once.</td></tr>
@@ -171,7 +204,7 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>git.mjs</code></td><td>The lead's git: commit a release's paths, tag, ship.</td></tr>
 <tr><td><code>ownertest.mjs</code></td><td>The owner-test runner (1.6.0): <code>ownerTest.*</code> checks, the run folder <code>ORCH_HOME/owner-tests/&lt;project&gt;/&lt;OTn&gt;/</code> (build/ from <code>git archive</code> of the build commit, input/, home/, tmp/, orch-home/, state/, log.txt, result.json), the fixed environment (with <code>OT_PS</code>, the run's own ps, first on <code>PATH</code> as <code>&lt;run&gt;/.bin</code>) and two free loopback ports, the macOS confinement, the orch-wide queue (2 running, 10 waiting), time limit and 5 MB log cap, stops when the release leaves qaqc or orch stops, the thread line, and since 1.8.0 developer runs (a developer with its task in build; build/ is a copy of the working tree, <code>OT_SOURCE</code>, the record fields <code>role</code>, <code>task</code>, <code>source</code>; when orch stops every process of a running run is ended before the engine exits), deletion 7 days after the end. Every process of a run is an agent to <code>originOf</code> (<code>lib/server.mjs</code>). When a run ends (1.7.0 C5) the engine asks the kernel which processes are in the run's own sandbox and ends them with the ones it tracked; engine.log says <code>owner test &lt;project&gt; &lt;OTn&gt;: ended &lt;N&gt; processes found by its sandbox</code>, or <code>owner test &lt;project&gt; &lt;OTn&gt;: the sandbox look failed (&lt;why&gt;)</code>. At engine start the same look ends leftovers of ended runs, each logged as <code>owner test &lt;project&gt; &lt;OTn&gt;: ended pid &lt;pid&gt; left from the last engine</code>. See <a href="api.html#owner-test">API</a>.</td></tr>
 <tr><td><code>runner.mjs</code>, <code>git.mjs</code>: the agent mark</td><td>Every agent session and every git command and ship command the engine runs carry the agent mark, so whatever they start, at any depth, is an agent: only the owner, on the page or from a terminal they opened, may decide an R&amp;D message; a tokenless decision from an agent is refused <code>400 Only the owner can decide an R&amp;D message, on the page.</code> (the commit itself is still made). An engine started too nice to place the mark logs once <code>agent mark off: engine runs at nice N; restart orch at normal priority</code> and refuses every tokenless decision.</td></tr>
-<tr><td><code>doctor.mjs</code></td><td>The watchdog, the main orch wake, launchd install.</td></tr>
+<tr><td><code>doctor.mjs</code></td><td>The load-aware watchdog (<code>ORCH_HOME/doctor-strikes.json</code>, 1.11.0 D1-D5), the main orch wake, launchd install.</td></tr>
 <tr><td><code>bell.mjs</code></td><td>Rings on this machine for exactly what needs the owner (1.7.0 N2: <code>needsOf</code>): at once, then every <code>bellEveryMin</code>; <code>$BELL_TEXT</code> holds the project name and the need lines.</td></tr>
 <tr><td><code>mdfy.mjs</code></td><td>HTML documents to compact Markdown; document pages and checks.</td></tr>
 <tr><td><code>tts.mjs</code></td><td>Read-aloud: the voice setting, the Kokoro worker, its clip cache.</td></tr>
@@ -288,8 +321,11 @@ gets no copy (the 1.2.9 rule, M685). The load rewrites the older name once (<cod
 <tr><td><code>test/settings-owner.test.mjs</code></td><td>S1-S5, S7 (1.10.0): the owner rule for every orch-wide key through a scratch engine with real tokens over HTTP and jo, on the root and on <code>/p/&lt;id&gt;</code>: every token kind and the main orch get <code>Only the owner changes orch-wide settings.</code>; an engine at nice 10 the mark-off texts; a tokenless child at nice 11 (curl, jo with <code>JO_TOKEN</code> removed, after setsid) the owner text for all 18 shared keys and <code>tts.set</code>, S3 precedence, S5 lines; a lookup that hangs the owner text; the owner saves; <code>jo help</code> prints the S7 block.</td></tr>
 <tr><td><code>test/project-gone.test.mjs</code></td><td>E1-E4 (1.10.0) and R1a-R1f (1.10.1): a scratch engine with two projects; one's folder moved away, then made read only: the same engine, one line out and one back, 500 to its commands with nothing stored, the other project starts a job, K5 at the next sweep and no agent folder removed until it can be read; missing-folder projects stay loaded across <code>registry.refresh()</code> whether or not a save has failed yet, and only <code>project.archive</code> or <code>project.delete</code> unloads a project.</td></tr>
 <tr><td><code>test/brief-cleanup.test.mjs</code></td><td>R2: every brief the engine builds carries the cleanup rule</td></tr>
+<tr><td><code>test/disk-resilience.test.mjs</code></td><td>F1 to F4 (1.11.0): home store soft-save and 500 with undo on mutating home commands, read-only and <code>settings.set</code>/<code>tts.set</code> exemption, <code>engine.pid</code> and status soft writes, logger write-error safety, and safe <code>openStore</code> in <code>registry.refresh()</code> with K5 cleanup protection.</td></tr>
+<tr><td><code>test/doctor-load.test.mjs</code></td><td>D1 to D5 (1.11.0): load-aware <code>jo doctor --fix</code> on scratch <code>ORCH_HOME</code> (dead PID immediate restart, alive PID + slow HTTP + fresh heartbeat = 0 strikes, stale heartbeat 3 strikes, active owner test 6 strikes, read-only doctor, <code>ORCH_HOME/down</code>).</td></tr>
+<tr><td><code>test/provider.test.mjs</code></td><td>K1 (1.10.1) and P1 to P4 (1.11.0): multi-provider launch, transcript handoff, and strict <code>readConversationId</code> allowlist, <code>agyBrainDir</code> containment, and symlink rejection.</td></tr>
 <tr><td><code>test-env.mjs</code></td><td>Preload that <code>npm test</code> loads before every test file: clears <code>JO_*</code> and <code>ORCH_HOME</code> so no test reaches live data.</td></tr>
-<tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code> and the Kokoro worker.</td></tr>
+<tr><td><code>brain.mjs</code>, <code>rnd-brain.mjs</code>, <code>fake-claude.mjs</code>, <code>fake-agy.mjs</code>, <code>tts-worker.mjs</code></td><td>Stand-ins for <code>claude</code>, <code>agy</code> and the Kokoro worker.</td></tr>
 </table></div>
 
   </div></main>

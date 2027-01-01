@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resilience · 1.11.0</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="resilience.html" class="on">Resilience</a><a href="stability-and-security.html">Stability and security</a><a href="tests-and-ship.html">Tests and ship</a></nav>
+<main class="doc">
+  <h1>Resilience: full disk, broken project loads, and high-load doctor</h1>
+  <p class="sub">Closes 1.10.0/L1, L2 (full-disk crashes outside project saves and broken project loads) and 1.10.0/L3 (high-load doctor restarts killing owner tests).</p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: Resilience" src="assets/resilience.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">How home saves, engine.pid, status writes, registry.refresh, and jo doctor --fix stay steady on a full disk or at load 400+.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Closes</th><th>Today (1.10.1)</th><th>From 1.11.0</th><th>Grade</th></tr>
+    <tr><td>F1, F2</td><td>1.10.0/L1, L2</td><td>ENOSPC or EACCES on <code>home/state.json.tmp</code> or status file throws and stops the engine.</td><td>Home store and status writer fail softly: 1 log line out, 1 line back, 500 on mutating home commands with undo, projects keep ticking.</td><td>Gate</td></tr>
+    <tr><td>F3</td><td>1.10.0/L1, L2</td><td>ENOSPC on <code>engine.pid</code> at startup (or log append) throws and stops the engine.</td><td><code>engine.pid</code> fails softly, retries on ticks until written; logger write errors never throw uncaught.</td><td>Gate</td></tr>
+    <tr><td>F4</td><td>1.10.0/L2</td><td><code>openStore</code> failure (<code>mkdirSync</code>, migration copy, corrupt JSON) throws out of <code>registry.refresh()</code> and crashes the engine.</td><td>Caught per project: 1 log line out, 1 line on recovery, healthy projects keep loading and ticking, cleanup logs K5 and deletes nothing.</td><td>Gate</td></tr>
+    <tr><td>D1 to D5</td><td>1.10.0/L3</td><td><code>jo doctor --fix</code> restarts the live engine on a single slow HTTP probe under load 400+, killing active owner tests (37 of 51 runs stopped in 1.10.0).</td><td>Alive PID gets 3 HTTP attempts, fresh heartbeat (&lt; 180 s) never restarts, 3 strikes for wedged alive PID (6 while an owner test runs); dead PID still restarts on run 1.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>F1 to F4 Full-disk and broken-load resilience</h2>
+
+  <h3>F1 Home store soft save</h3>
+  <ul>
+    <li>The home scope store (<code>ORCH_HOME/home/state.json</code> and its temporary file <code>state.json.tmp</code>) uses soft-save error handling just like project stores from 1.10.0 E1.</li>
+    <li>Any write error (<code>ENOSPC</code>, <code>EACCES</code>, <code>EROFS</code>, <code>ENOENT</code>) during a tick save or command save never throws out of the engine process.</li>
+    <li>The in-memory home state stays intact, <code>GET /api/state</code> keeps answering <code>200 application/json</code> from memory, and every loaded project continues ticking and answering normally.</li>
+  </ul>
+
+  <h3>F2 Home commands, status writes, log lines, and recovery</h3>
+  <table>
+    <tr><th>Event</th><th>Exact behaviour and log / response text</th></tr>
+    <tr><td>Home save first fails</td><td><code>engine.log</code> writes one line: <code>home: cannot save its state (&lt;code&gt;); skipped until it can</code>. No repeated line per tick while it stays failing. Home ticks retry the save and start no new Main agent turns while failing.</td></tr>
+    <tr><td>Mutating home command while failing (e.g. <code>project.order</code>, <code>project.create</code>, <code>project.update</code>, <code>project.archive</code>, <code>project.delete</code>, home <code>rnd.*</code>)</td><td>Retries the save before running the command. If still failing, answers <code>500</code> with <code>Could not save home state: &lt;code&gt;.</code> and mutates nothing. If the save fails after a non-awaited mutating home command runs, the pre-command JSON snapshot is restored in memory and the same <code>500</code> text is returned.</td></tr>
+    <tr><td>Read-only home commands and config writes while home save fails</td><td>Read-only commands (<code>project.list</code>, <code>project.show</code>, <code>settings.show</code>, <code>status</code>) succeed from memory. <code>settings.set</code> and <code>tts.set</code> write <code>ORCH_HOME/config.json</code>, not <code>home/state.json</code>, and never return the home-save <code>500</code> (matching 1.10.0 M1402).</td></tr>
+    <tr><td>Home save succeeds again</td><td>Full in-memory home state writes atomically to disk, <code>engine.log</code> writes one line: <code>home: saving again</code>, and home ticks resume normally.</td></tr>
+    <tr><td>Status file write fails (<code>ORCH_HOME/status.md</code>, <code>status.json</code>)</td><td>Never throws out of the engine. Writes one <code>engine.log</code> line: <code>status: cannot write status file (&lt;code&gt;)</code> while failing, and one line: <code>status: writing again</code> when a write succeeds again.</td></tr>
+  </table>
+
+  <h3>F3 <code>engine.pid</code> and logger soft writes</h3>
+  <ul>
+    <li>Writing <code>ORCH_HOME/engine.pid</code> at startup (and any PID refresh) catches write errors (<code>ENOSPC</code>, <code>EACCES</code>, <code>EROFS</code>). On failure, the engine stays up, logs one line <code>engine.pid: cannot write (&lt;code&gt;); retrying on tick</code>, and retries on each tick until it succeeds, then logs one line <code>engine.pid: written</code>.</li>
+    <li>Appending to <code>ORCH_HOME/engine.log</code> catches write errors (<code>ENOSPC</code>, <code>EACCES</code>, <code>EROFS</code>) so a full disk on the log file never throws an uncaught exception that terminates the engine.</li>
+  </ul>
+
+  <h3>F4 Safe <code>openStore</code> inside <code>registry.refresh()</code></h3>
+  <ul>
+    <li>When <code>registry.refresh()</code> loads a project folder for the first time (at startup or when a new folder appears under <code>ORCH_HOME/projects/</code>), any failure thrown by <code>openStore</code> is caught for that project:
+      <ul>
+        <li><code>mkdirSync</code> failure (<code>ENOSPC</code>, <code>EACCES</code>, <code>EROFS</code>),</li>
+        <li>unreadable or corrupt <code>state.json</code> (<code>SyntaxError</code>, <code>EACCES</code>, <code>EISDIR</code>),</li>
+        <li>migration copy write failure (<code>state.pre-1.1.0.json</code> or <code>state.pre-1.3.0.json</code> on <code>ENOSPC</code>, <code>EACCES</code>, <code>EROFS</code> — the store never overwrites or corrupts the existing <code>state.json</code> on disk if its backup copy fails).</li>
+      </ul>
+    </li>
+    <li>The broken project is skipped for that refresh; every other healthy project and home load and tick normally.</li>
+    <li><code>engine.log</code> writes one line per broken project per failure episode (no line on every tick or refresh): <code>project &lt;id&gt;: cannot open its state (&lt;reason&gt;); skipped until it can</code>.</li>
+    <li>When a later <code>registry.refresh()</code> or tick succeeds in opening that project (space freed, permissions restored, or valid JSON replaced), the project loads normally and logs one line: <code>project &lt;id&gt;: opened again</code>.</li>
+    <li><strong>Cleanup safety net (K5)</strong>: any project currently failing <code>openStore</code> is included in <code>unreadableProjects()</code>, so a cleanup sweep logs K5 (<code>cleanup: agent folders skipped this sweep: project &lt;id&gt; could not be read</code>) and removes 0 agent folders (matching 1.10.0 E4).</li>
+  </ul>
+
+  <h3>F1 to F4 Checks (<code>test/disk-resilience.test.mjs</code>)</h3>
+  <table>
+    <tr><th>Check (scratch engine of the build, own <code>ORCH_HOME</code> and <code>JO_CLEANUP_ROOT</code>)</th><th>Expected</th></tr>
+    <tr><td>Make <code>ORCH_HOME/home</code> read-only (<code>chmod 0500</code>, triggers <code>EACCES</code>) while running with <code>projA</code> and <code>projB</code></td><td>Engine PID unchanged across 3+ ticks; 1 <code>home: cannot save its state (EACCES); skipped until it can</code> line; <code>GET /api/state</code> 200 JSON; <code>project.order</code> returns <code>500 Could not save home state: EACCES.</code> with order unchanged in memory; <code>project.list</code> 200; <code>projA</code>/<code>projB</code> tick normally.</td></tr>
+    <tr><td>Restore <code>chmod 0700</code> on <code>ORCH_HOME/home</code></td><td>Within 2 ticks: 1 <code>home: saving again</code> line, disk <code>home/state.json</code> updated, <code>project.order</code> returns 200.</td></tr>
+    <tr><td>Simulate <code>ENOSPC</code> / unwritable path on <code>engine.pid</code>, status file, and <code>engine.log</code></td><td>Engine stays alive (no uncaught exception); 1 fail line and 1 recovery line for <code>engine.pid</code> and status file when writable again.</td></tr>
+    <tr><td>Add <code>projC</code> with corrupt JSON in <code>state.json</code> and <code>projD</code> with unwritable state folder (<code>chmod 0500</code>); start engine or trigger refresh, run 3+ ticks and a cleanup sweep</td><td>Engine stays up; <code>projA</code> and <code>projB</code> load and tick; exactly 1 <code>cannot open its state</code> line each for <code>projC</code> and <code>projD</code>; cleanup sweep writes K5 and removes 0 agent folders; fixing <code>projC</code> and <code>projD</code> loads both and writes 1 <code>opened again</code> line each.</td></tr>
+    <tr><td>Repeat</td><td>5 of 5.</td></tr>
+  </table>
+
+  <h2>D1 to D5 Load-aware <code>jo doctor --fix</code></h2>
+
+  <figure>
+    <svg viewBox="0 0 820 230" width="100%" role="img" aria-label="Doctor decision flow under high load">
+      <rect x="8" y="8" width="804" height="214" rx="10" fill="#181c22" stroke="#2c333f"/>
+      <text x="24" y="34" fill="#d8dee9" font-family="system-ui, sans-serif" font-size="14" font-weight="600">jo doctor --fix decision path (alive PID vs dead PID)</text>
+      <rect x="24" y="54" width="150" height="58" rx="8" fill="#232933" stroke="#3b4454"/>
+      <text x="99" y="79" text-anchor="middle" fill="#e5e9f0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">ORCH_HOME/down?</text>
+      <text x="99" y="98" text-anchor="middle" fill="#88c0d0" font-family="system-ui, sans-serif" font-size="11">Yes: do nothing</text>
+      <line x1="174" y1="83" x2="206" y2="83" stroke="#5e6a7e" stroke-width="2"/>
+      <rect x="206" y="54" width="155" height="58" rx="8" fill="#232933" stroke="#3b4454"/>
+      <text x="283" y="79" text-anchor="middle" fill="#e5e9f0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">PID alive?</text>
+      <text x="283" y="98" text-anchor="middle" fill="#bf616a" font-family="system-ui, sans-serif" font-size="11">No: restart run 1</text>
+      <line x1="361" y1="83" x2="393" y2="83" stroke="#5e6a7e" stroke-width="2"/>
+      <rect x="393" y="54" width="185" height="58" rx="8" fill="#232933" stroke="#3b4454"/>
+      <text x="485" y="79" text-anchor="middle" fill="#e5e9f0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">HTTP 3x 10s or HB &lt; 180s?</text>
+      <text x="485" y="98" text-anchor="middle" fill="#a3be8c" font-family="system-ui, sans-serif" font-size="11">Yes: 0 strikes, stay up</text>
+      <line x1="578" y1="83" x2="610" y2="83" stroke="#5e6a7e" stroke-width="2"/>
+      <rect x="610" y="54" width="186" height="58" rx="8" fill="#2a2420" stroke="#d08770"/>
+      <text x="703" y="79" text-anchor="middle" fill="#ebcb8b" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Stale + HTTP failed</text>
+      <text x="703" y="98" text-anchor="middle" fill="#d8dee9" font-family="system-ui, sans-serif" font-size="11">3 strikes (6 w/ owner test)</text>
+      <rect x="24" y="138" width="772" height="66" rx="8" fill="#1e242c" stroke="#2c333f"/>
+      <text x="40" y="164" fill="#d8dee9" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Strike counter stored softly in ORCH_HOME/doctor-strikes.json (only by --fix)</text>
+      <text x="40" y="186" fill="#9aa5b4" font-family="system-ui, sans-serif" font-size="11">Normal: 3 consecutive misses (~6 min) before restart · Active owner test: 6 consecutive misses (~12 min) · Dead PID: immediate restart</text>
+    </svg>
+    <figcaption>Doctor priority order: a dead engine restarts at once, while a slow-but-alive engine under load or an active owner test is protected.</figcaption>
+  </figure>
+
+  <h3>D1 Decision matrix for <code>jo doctor --fix</code></h3>
+  <p>The doctor evaluates the engine state in strict priority order on every run:</p>
+  <table>
+    <tr><th>Order</th><th>Condition</th><th>Action (<code>--fix</code>)</th><th>Strikes (<code>ORCH_HOME/doctor-strikes.json</code>)</th></tr>
+    <tr><td>1</td><td><code>ORCH_HOME/down</code> exists</td><td>Do nothing; report engine intentionally down.</td><td>Clear to 0.</td></tr>
+    <tr><td>2</td><td>No <code>engine.pid</code> or PID is not alive (<code>kill(pid, 0)</code> fails with <code>ESRCH</code>)</td><td>Restart engine immediately on run 1 (same as today).</td><td>Clear to 0 after restart.</td></tr>
+    <tr><td>3</td><td>PID is alive and HTTP <code>GET /api/state</code> returns 200 within up to 3 attempts (timeout <code>JO_DOCTOR_PROBE_MS</code> default 10000 ms, gap <code>JO_DOCTOR_RETRY_MS</code> default 5000 ms)</td><td>Healthy; no restart.</td><td>Reset to 0.</td></tr>
+    <tr><td>4</td><td>PID is alive, all 3 HTTP attempts failed/timed out, AND <code>home/state.json</code> <code>engine.heartbeat_at</code> is less than <code>JO_DOCTOR_HEARTBEAT_MS</code> old (default 180000 ms = 180 s)</td><td>Do NOT restart. Log: <code>doctor: engine pid &lt;pid&gt; is alive and ticking (heartbeat &lt;n&gt;s ago), page slow under load; not restarting</code>.</td><td>Reset to 0.</td></tr>
+    <tr><td>5</td><td>PID is alive, all 3 HTTP attempts failed, AND heartbeat is stale (&gt;= 180 s or unreadable), AND an owner-test run is actively running (active <code>running</code> entry in <code>status.json</code> / <code>home/state.json</code> / <code>owner-tests/</code>)</td><td>Increment strike (limit = <code>2 * strikesLimit</code>, default 6). Below limit: do NOT restart; log <code>doctor: engine pid &lt;pid&gt; slow during active owner test &lt;OTn&gt; (strike &lt;k&gt; of &lt;limit&gt;); skipping restart</code>. At limit: restart engine and clear strikes.</td><td>Persist strike count, PID, timestamp.</td></tr>
+    <tr><td>6</td><td>PID is alive, all 3 HTTP attempts failed, heartbeat is stale (&gt;= 180 s or unreadable), no active owner-test run</td><td>Increment strike (limit = <code>JO_DOCTOR_STRIKES</code>, default 3). Below limit: do NOT restart; log <code>doctor: engine pid &lt;pid&gt; unresponsive (strike &lt;k&gt; of &lt;limit&gt;); waiting before restart</code>. At limit: restart engine and clear strikes.</td><td>Persist strike count, PID, timestamp.</td></tr>
+  </table>
+
+  <h3>D2 Strike continuity and soft persistence</h3>
+  <ul>
+    <li>A strike increments the stored count only when <code>doctor-strikes.json</code> holds the same <code>pid</code> and its last strike timestamp is within 15 minutes; otherwise the count starts at 1.</li>
+    <li><code>ORCH_HOME/doctor-strikes.json</code> is written softly: if writing fails (e.g. <code>ENOSPC</code>), <code>jo doctor --fix</code> logs a warning and skips restarting an alive PID rather than crashing or blindly restarting.</li>
+    <li>Read-only <code>jo doctor</code> (without <code>--fix</code>) never writes <code>doctor-strikes.json</code> and never restarts the engine; it prints the live state (including slow-but-ticking or current strike count).</li>
+  </ul>
+
+  <h3>D3 Tests-only environment knobs</h3>
+  <table>
+    <tr><th>Variable</th><th>Default</th><th>Valid range</th><th>Out of range</th></tr>
+    <tr><td><code>JO_DOCTOR_PROBE_MS</code></td><td>10000 (10 s)</td><td>200 to 60000 ms</td><td>Falls back to 10000 ms</td></tr>
+    <tr><td><code>JO_DOCTOR_RETRY_MS</code></td><td>5000 (5 s)</td><td>0 to 30000 ms</td><td>Falls back to 5000 ms</td></tr>
+    <tr><td><code>JO_DOCTOR_HEARTBEAT_MS</code></td><td>180000 (180 s)</td><td>1000 to 1800000 ms</td><td>Falls back to 180000 ms</td></tr>
+    <tr><td><code>JO_DOCTOR_STRIKES</code></td><td>3</td><td>1 to 10</td><td>Falls back to 3</td></tr>
+  </table>
+
+  <h3>D4 Active owner-test detection</h3>
+  <ul>
+    <li><code>lib/doctor.mjs</code> checks for an active owner-test run without needing HTTP to answer (because HTTP may be the slow path under load): it reads <code>ORCH_HOME/status.json</code> (if present and fresh) and/or scans project states / <code>ORCH_HOME/owner-tests/</code> active run markers written by the runner.</li>
+    <li>Backward compatibility (W1): if running against a <code>1.10.0</code>/<code>1.10.1</code> live engine whose files have no active owner-test record, active count is 0 and no error is thrown.</li>
+  </ul>
+
+  <h3>D5 Checks (<code>test/doctor-load.test.mjs</code>)</h3>
+  <table>
+    <tr><th>Case (scratch <code>ORCH_HOME</code>, short env timings, test restart callback/stub — never live launchd)</th><th>Expected</th></tr>
+    <tr><td>1. Dead PID (not running)</td><td>Restart triggered on run 1; strikes cleared.</td></tr>
+    <tr><td>2. Alive PID + hanging HTTP + fresh heartbeat (&lt; limit)</td><td>3 consecutive <code>--fix</code> runs: 0 restarts, 0 strikes, logs alive-and-ticking message.</td></tr>
+    <tr><td>3. Alive PID + hanging HTTP + stale heartbeat, no owner test</td><td>Runs 1 and 2: 0 restarts (strikes 1/3, 2/3). Healthy check after run 2 resets strikes to 0. Three consecutive stale failures trigger restart on run 3 and reset strikes.</td></tr>
+    <tr><td>4. Alive PID + hanging HTTP + stale heartbeat + active owner test <code>OT9</code></td><td>Runs 1 to 5: 0 restarts (logs <code>OT9</code>, strikes 1/6 to 5/6). Run 6 triggers restart. If PID dies while <code>OT9</code> is recorded running, restarts on run 1 immediately.</td></tr>
+    <tr><td>5. Read-only <code>jo doctor</code> (no <code>--fix</code>)</td><td>0 restarts, no <code>doctor-strikes.json</code> created or changed.</td></tr>
+    <tr><td>6. <code>ORCH_HOME/down</code> present with dead PID</td><td>0 restarts, strikes cleared.</td></tr>
+  </table>
+</main>
+</body>
+</html>

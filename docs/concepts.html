@@ -314,8 +314,15 @@ document and of the Product Knowledge embeds its own video; a job that leaves a 
 <h2 id="doctor">The doctor and the main orch</h2>
 <p>The doctor (<code>jo doctor --fix</code>, every 2 minutes from launchd after <code>jo install</code>) checks the whole engine:</p>
 <ul>
-  <li>the engine process is alive, its heartbeat is under 90 s old, and <code>/api/state</code> answers. If not, it
-  restarts the engine (unless you took it down with <code>jo down</code>); running agents are adopted;</li>
+  <li>the engine process: if <code>ORCH_HOME/down</code> exists (<code>jo down</code>), it does nothing and clears
+  strikes; if <code>engine.pid</code> is missing or its PID is dead, it restarts the engine immediately on run 1 (even
+  if an owner test is recorded running) and running agents are adopted. For an alive PID it probes
+  <code>GET /api/state</code> up to 3 times (10 s timeout, 5 s apart): a 200 answer is healthy and resets strikes to 0;
+  if all 3 fail while <code>home/state.json</code> <code>engine.heartbeat_at</code> is under 180 s old, the engine is
+  alive and ticking under load so it does not restart and resets strikes to 0; if all 3 fail and the heartbeat is 180 s
+  or older (or unreadable), it increments consecutive strikes in <code>ORCH_HOME/doctor-strikes.json</code> (same PID,
+  within 15 minutes, written softly) and restarts only at 3 consecutive strikes (6 while an owner test is actively
+  running);</li>
   <li>for each enabled project: an engine loop error, an open escalation, an agent silent for over an hour, an agent
   waiting over 30 minutes on something that is not a question to the owner, or a release nobody worked on for 30 minutes
   while the owner has nothing to answer.</li>

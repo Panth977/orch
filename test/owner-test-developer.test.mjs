@@ -136,10 +136,12 @@ function scratch({ ownerTests = 'off', records = [] } = {}) {
 function writeConfig(home, ownerTests) {
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ owner: 'Owner', demo: false, ownerTests }, null, 2) + '\n');
 }
+const ORIGIN_TEST_MS = 60_000;
+const ORIGIN_LATE_TEST = `not known within ${ORIGIN_TEST_MS / 1000} s`;
 async function engineOn(home, extra = {}) {
   for (let i = 0; i < 6; i++) {
     const port = await freePort();
-    const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), FAKE_PLAN: path.join(home, 'no-plan.json'), JO_TICK_MS: '300', JO_BELL_CMD: '', JO_ORIGIN_MS: '60000', ...extra });
+    const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), FAKE_PLAN: path.join(home, 'no-plan.json'), JO_TICK_MS: '300', JO_BELL_CMD: '', JO_ORIGIN_MS: String(ORIGIN_TEST_MS), ...extra });
     const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
     eng.done = new Promise((r) => eng.once('exit', r));
     const end = Date.now() + 60_000;
@@ -459,10 +461,22 @@ test('D8, D10: log for the developer who ran it, QAQC and the owner; list and jo
       assert.deepEqual([jj.status, jj.stderr.trim()], [1, T.log], `${who} jo`);
     }
     for (const id of ['OT1', 'OT2', 'OT3']) assert.equal((await log(id, { token: TOK.qa })).body.result.text, `log of ${id}\n`, `QAQC reads ${id}`);
-    // the owner: only when the sender lookup says owner (an agent session's engine has the mark off: never the owner)
-    const owner = await log('OT2', {});
-    if (MARK_OFF) assert.deepEqual([owner.status, owner.body.error], [400, T.log]);
-    else assert.equal(owner.body.result.text, 'log of OT2\n', 'the owner');
+    // the owner: only when the sender lookup says owner (an agent session's engine has the mark off: never the owner).
+    // Under heavy whole-suite load inside an owner-test run, the run's ps can answer busy/empty (1.11.0 L1, F219), so
+    // retry the owner's tokenless call within an overall 60 s budget while it gets T.log, never on another error.
+    if (MARK_OFF) {
+      const owner = await log('OT2', {});
+      assert.deepEqual([owner.status, owner.body.error], [400, T.log]);
+    } else {
+      let owner;
+      for (const end = Date.now() + 60_000; ;) {
+        owner = await log('OT2', {});
+        if (owner.status !== 400 || owner.body?.error !== T.log || Date.now() >= end) break;
+        await sleep(500);
+      }
+      assert.equal(owner.status, 200, JSON.stringify(owner.body));
+      assert.equal(owner.body.result.text, 'log of OT2\n', 'the owner');
+    }
     // list: every agent of the project; the third column is the aspect or the task
     const l = c.jo(['owner-test', 'list'], { token: TOK.dev2 });
     assert.equal(l.status, 0, l.stderr);
@@ -607,8 +621,18 @@ test('D1, D3, D5, D6, D7, D9, 16a: developer runs on a scratch engine at normal 
       const f = c.joAsync(['owner-test', 'run', long(23)], { token: TOK.dev1 });
       await c.until('full queued', async () => (await c.state()).ownerTests.some((x) => x.agent === 'A10' && x.state === 'queued' && !x.copying));
       const fid = (await c.state()).ownerTests.find((x) => x.agent === 'A10' && x.state === 'queued').id;
-      // 1.8.0 is dropped by the owner while its run is queued: stopped, no thread line
-      assert.equal((await c.post(c.P, 'release.drop', { version: '1.8.0', why: 'test' })).status, 200);
+      // 1.8.0 is dropped by the owner while its run is queued: stopped, no thread line.
+      // Retry only when the engine logged a sender-lookup timeout/busy failure under heavy load (1.11.0 L1).
+      const logLines = () => { try { return fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+      let dropped;
+      for (const end = Date.now() + 60_000; ;) {
+        const before = logLines().length;
+        dropped = await c.post(c.P, 'release.drop', { version: '1.8.0', why: 'test' });
+        if (dropped.status === 200 || Date.now() >= end) break;
+        if (!logLines().slice(before).some((l) => l.endsWith(`release.drop 1.8.0 refused: tokenless sender is ${ORIGIN_LATE_TEST}`))) break;
+        await sleep(500);
+      }
+      assert.equal(dropped.status, 200, JSON.stringify(dropped.body));
       const rf = await f;
       assert.equal(rf.status, 125);
       assert.equal(rf.stdout.trim().split('\n').at(-1), `${fid} stopped: 1.8.0 left build.`);

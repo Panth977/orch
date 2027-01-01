@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { apply } from '../lib/commands.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { decide } from '../lib/flow.mjs';
-import { buildLaunch, claudeSessionFile, copyTranscript, migrateScope, normalizeResult, permissionArgs, resolveModel, agyTranscriptFile } from '../lib/provider.mjs';
-import { deliverLive, poll, readResult, resumeAgent, startJob } from '../lib/runner.mjs';
+import { agyBrainDir, agyTranscriptFile, buildLaunch, claudeSessionFile, copyTranscript, migrateScope, normalizeResult, parseAgyTranscript, permissionArgs, readConversationId, resolveAgyTranscriptFile, resolveModel, sessionExists, validConversationId } from '../lib/provider.mjs';
+import { adopt, deliverLive, poll, readResult, resumeAgent, startJob } from '../lib/runner.mjs';
 import { newSession, pollRnd, post } from '../lib/rnd.mjs';
 import { readableLog } from '../lib/server.mjs';
 import { orchSettings, saveSetting } from '../lib/settings.mjs';
@@ -378,6 +378,277 @@ test('readResult ignores agy idle-close stream-input-cancelled result after a co
     assert.equal(rBare.is_error, true);
     assert.match(rBare.result, /stream input cancelled/);
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('P1-P4: valid agy conversation IDs resolve inside agyBrainDir and copy transcripts', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-p4-valid-'));
+  try {
+    const agyData = path.join(dir, 'agy-data');
+    const brainRoot = path.resolve(agyData, 'brain');
+    const cfg = loadConfig({ stateDir: dir, repo: dir, provider: 'agy', agyDataDir: agyData });
+
+    for (const id of ['11111111-2222-4333-8444-555555555555', 'conv_01-abc', 'a', 'z'.repeat(128)]) {
+      assert.equal(validConversationId(id), id);
+
+      const log = path.join(dir, `run-${id.slice(0, 12)}.jsonl`);
+      fs.writeFileSync(log, `${JSON.stringify({ event: 'init', conversation_id: id })}\n`);
+      assert.equal(readConversationId(log), id);
+
+      const bDir = agyBrainDir(cfg, id);
+      const tFile = agyTranscriptFile(cfg, id);
+      assert.ok(bDir && bDir.startsWith(brainRoot + path.sep), `brain dir inside root for ${id}`);
+      assert.ok(tFile && tFile.startsWith(bDir + path.sep), `transcript inside brain dir for ${id}`);
+
+      fs.mkdirSync(path.dirname(tFile), { recursive: true });
+      fs.writeFileSync(tFile, [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: `Prompt for ${id}` }),
+        JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', content: `Answer for ${id}` }),
+      ].join('\n') + '\n');
+
+      assert.equal(resolveAgyTranscriptFile(cfg, id), tFile);
+      assert.equal(sessionExists(cfg, id, 'agy'), true);
+
+      const h = copyTranscript(cfg, { id: 'A1', role: 'developer', job: 'build', session_id: id, runs: 1 }, 'agy', 'claude');
+      assert.equal(h.entries, 2);
+      assert.equal(h.source, tFile);
+      assert.match(h.inline, new RegExp(`Answer for ${id.slice(0, 20)}`));
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('P1-P4: path traversal and invalid conversation IDs are rejected with no sentinel read', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-p4-traversal-'));
+  try {
+    const agyData = path.join(dir, 'agy-data');
+    const brainRoot = path.join(agyData, 'brain');
+    fs.mkdirSync(brainRoot, { recursive: true });
+
+    // Place a sentinel transcript at the parent of brainRoot (<agyData>/secret/...), matching "../secret".
+    const sentinel = 'SENTINEL_TRAVERSAL_DO_NOT_LEAK_42';
+    const sentinelFile = path.join(agyData, 'secret', '.system_generated', 'logs', 'transcript_full.jsonl');
+    fs.mkdirSync(path.dirname(sentinelFile), { recursive: true });
+    fs.writeFileSync(sentinelFile, `${JSON.stringify({ step_index: 0, type: 'PLANNER_RESPONSE', content: sentinel })}\n`);
+
+    const cfg = loadConfig({ stateDir: dir, repo: dir, provider: 'agy', agyDataDir: agyData, agyBin: '/bin/agy' });
+    const badInputs = [
+      '../secret',
+      '../../etc/passwd',
+      'a/b',
+      'a\\b',
+      '.',
+      '..',
+      'abc\0def',
+      'abc def',
+      ' conv_01',
+      'conv_01 ',
+      'conv\n01',
+      '%2e%2e',
+      '%2f',
+      '',
+      'a'.repeat(129),
+      null,
+      undefined,
+      123,
+      {},
+      ['conv-1'],
+    ];
+
+    let idx = 0;
+    for (const bad of badInputs) {
+      idx += 1;
+      assert.equal(validConversationId(bad), null, `validConversationId should reject ${JSON.stringify(bad)}`);
+      assert.equal(agyBrainDir(cfg, bad), null, `agyBrainDir should reject ${JSON.stringify(bad)}`);
+      assert.equal(agyTranscriptFile(cfg, bad), null, `agyTranscriptFile should reject ${JSON.stringify(bad)}`);
+      assert.equal(resolveAgyTranscriptFile(cfg, bad), null, `resolveAgyTranscriptFile should reject ${JSON.stringify(bad)}`);
+      assert.equal(sessionExists(cfg, bad, 'agy'), false, `sessionExists should reject ${JSON.stringify(bad)}`);
+
+      // Run logs carrying bad conversation_id in init, result, and step_update must return null.
+      for (const line of [
+        JSON.stringify({ event: 'init', conversation_id: bad }),
+        JSON.stringify({ event: 'result', result: { conversation_id: bad, status: 'SUCCESS', response: 'ok' } }),
+        JSON.stringify({ event: 'step_update', step_update: { conversation_id: bad, step_index: 1 } }),
+      ]) {
+        const log = path.join(dir, `bad-${idx}.jsonl`);
+        fs.writeFileSync(log, `${line}\n`);
+        assert.equal(readConversationId(log), null, `readConversationId should reject ${JSON.stringify(bad)}`);
+      }
+
+      // normalizeResult strips invalid conversation_id on both agy and claude envelopes.
+      const nrAgy = normalizeResult({ event: 'result', result: { conversation_id: bad, status: 'SUCCESS', response: 'ok' } });
+      assert.equal(nrAgy.conversation_id, null);
+      const nrClaude = normalizeResult({ type: 'result', is_error: false, result: 'ok', conversation_id: bad });
+      assert.equal(nrClaude.conversation_id, null);
+
+      // buildLaunch never passes an invalid sessionId to --conversation.
+      const built = buildLaunch(cfg, { systemText: 'SYS', prompt: 'GO', resume: true, sessionId: bad, streaming: true });
+      assert.ok(!built.args.includes('--conversation'), `buildLaunch must not pass --conversation for ${JSON.stringify(bad)}`);
+
+      // copyTranscript skips invalid IDs cleanly with 0 uncaught errors and never reads sentinel.
+      const h = copyTranscript(cfg, { id: `A${idx}`, role: 'developer', job: 'build', session_id: bad, runs: 1 }, 'agy', 'claude');
+      assert.equal(h.entries, 0);
+      assert.equal(h.source, null);
+      assert.ok(!h.inline.includes(sentinel));
+      assert.ok(!fs.readFileSync(h.file, 'utf8').includes(sentinel));
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('P2-P4: symlinks along conversation dir, intermediate dirs, transcript file, or brain root are rejected', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-p4-symlink-'));
+  try {
+    const agyData = path.join(dir, 'agy-data');
+    const brainRoot = path.join(agyData, 'brain');
+    fs.mkdirSync(brainRoot, { recursive: true });
+    const cfg = loadConfig({ stateDir: dir, repo: dir, provider: 'agy', agyDataDir: agyData });
+
+    const outside = path.join(dir, 'outside');
+    const sentinel = 'SENTINEL_SYMLINK_ESCAPE_DO_NOT_LEAK_99';
+    const outsideTranscript = path.join(outside, '.system_generated', 'logs', 'transcript_full.jsonl');
+    fs.mkdirSync(path.dirname(outsideTranscript), { recursive: true });
+    fs.writeFileSync(outsideTranscript, `${JSON.stringify({ step_index: 0, type: 'PLANNER_RESPONSE', content: sentinel })}\n`);
+
+    // 1) Symlinked conversation directory: brain/conv-dir-link -> outside
+    fs.symlinkSync(outside, path.join(brainRoot, 'conv-dir-link'));
+    assert.equal(agyBrainDir(cfg, 'conv-dir-link'), null);
+    assert.equal(agyTranscriptFile(cfg, 'conv-dir-link'), null);
+    assert.equal(resolveAgyTranscriptFile(cfg, 'conv-dir-link'), null);
+    assert.equal(sessionExists(cfg, 'conv-dir-link', 'agy'), false);
+    assert.deepEqual(parseAgyTranscript(path.join(brainRoot, 'conv-dir-link', '.system_generated', 'logs', 'transcript_full.jsonl')), []);
+    const hDir = copyTranscript(cfg, { id: 'A10', role: 'developer', job: 'build', session_id: 'conv-dir-link', runs: 1 }, 'agy', 'claude');
+    assert.equal(hDir.entries, 0);
+    assert.equal(hDir.source, null);
+    assert.ok(!hDir.inline.includes(sentinel));
+    assert.ok(!fs.readFileSync(hDir.file, 'utf8').includes(sentinel));
+
+    // 2) Symlinked transcript file: brain/conv-file-link/.system_generated/logs/transcript_full.jsonl -> outsideTranscript
+    const fileLinkParent = path.join(brainRoot, 'conv-file-link', '.system_generated', 'logs');
+    fs.mkdirSync(fileLinkParent, { recursive: true });
+    const fileLink = path.join(fileLinkParent, 'transcript_full.jsonl');
+    fs.symlinkSync(outsideTranscript, fileLink);
+    assert.equal(agyTranscriptFile(cfg, 'conv-file-link'), null);
+    assert.equal(resolveAgyTranscriptFile(cfg, 'conv-file-link'), null);
+    assert.equal(sessionExists(cfg, 'conv-file-link', 'agy'), false);
+    assert.deepEqual(parseAgyTranscript(fileLink), []);
+    const hFile = copyTranscript(cfg, { id: 'A11', role: 'developer', job: 'build', session_id: 'conv-file-link', runs: 1 }, 'agy', 'claude');
+    assert.equal(hFile.entries, 0);
+    assert.equal(hFile.source, null);
+    assert.ok(!hFile.inline.includes(sentinel));
+    assert.ok(!fs.readFileSync(hFile.file, 'utf8').includes(sentinel));
+
+    // 3) Symlinked intermediate .system_generated directory
+    const midDir = path.join(brainRoot, 'conv-sysgen-link');
+    fs.mkdirSync(midDir, { recursive: true });
+    fs.symlinkSync(path.join(outside, '.system_generated'), path.join(midDir, '.system_generated'));
+    assert.equal(agyTranscriptFile(cfg, 'conv-sysgen-link'), null);
+    assert.equal(resolveAgyTranscriptFile(cfg, 'conv-sysgen-link'), null);
+    assert.equal(sessionExists(cfg, 'conv-sysgen-link', 'agy'), false);
+    assert.deepEqual(parseAgyTranscript(path.join(midDir, '.system_generated', 'logs', 'transcript_full.jsonl')), []);
+    const hMid = copyTranscript(cfg, { id: 'A12', role: 'developer', job: 'build', session_id: 'conv-sysgen-link', runs: 1 }, 'agy', 'claude');
+    assert.equal(hMid.entries, 0);
+    assert.equal(hMid.source, null);
+    assert.ok(!fs.readFileSync(hMid.file, 'utf8').includes(sentinel));
+
+    // 4) Symlinked intermediate logs directory
+    const logsParent = path.join(brainRoot, 'conv-logs-link', '.system_generated');
+    fs.mkdirSync(logsParent, { recursive: true });
+    fs.symlinkSync(path.join(outside, '.system_generated', 'logs'), path.join(logsParent, 'logs'));
+    assert.equal(agyTranscriptFile(cfg, 'conv-logs-link'), null);
+    assert.equal(resolveAgyTranscriptFile(cfg, 'conv-logs-link'), null);
+    assert.equal(sessionExists(cfg, 'conv-logs-link', 'agy'), false);
+    assert.deepEqual(parseAgyTranscript(path.join(logsParent, 'logs', 'transcript_full.jsonl')), []);
+    const hLogs = copyTranscript(cfg, { id: 'A13', role: 'developer', job: 'build', session_id: 'conv-logs-link', runs: 1 }, 'agy', 'claude');
+    assert.equal(hLogs.entries, 0);
+    assert.equal(hLogs.source, null);
+    assert.ok(!fs.readFileSync(hLogs.file, 'utf8').includes(sentinel));
+
+    // 5) Symlinked brain root directory itself
+    const symData = path.join(dir, 'sym-agy-data');
+    fs.mkdirSync(symData, { recursive: true });
+    const outsideBrain = path.join(dir, 'outside-brain');
+    const outsideConvFile = path.join(outsideBrain, 'conv-ok', '.system_generated', 'logs', 'transcript_full.jsonl');
+    fs.mkdirSync(path.dirname(outsideConvFile), { recursive: true });
+    fs.writeFileSync(outsideConvFile, `${JSON.stringify({ step_index: 0, type: 'PLANNER_RESPONSE', content: sentinel })}\n`);
+    fs.symlinkSync(outsideBrain, path.join(symData, 'brain'));
+    const symCfg = loadConfig({ stateDir: dir, repo: dir, provider: 'agy', agyDataDir: symData });
+    assert.equal(agyBrainDir(symCfg, 'conv-ok'), null);
+    assert.equal(agyTranscriptFile(symCfg, 'conv-ok'), null);
+    assert.equal(sessionExists(symCfg, 'conv-ok', 'agy'), false);
+    const hRoot = copyTranscript(symCfg, { id: 'A14', role: 'developer', job: 'build', session_id: 'conv-ok', runs: 1 }, 'agy', 'claude');
+    assert.equal(hRoot.entries, 0);
+    assert.equal(hRoot.source, null);
+    assert.ok(!fs.readFileSync(hRoot.file, 'utf8').includes(sentinel));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('P3: runner adopt/poll/resumeAgent and rnd pollRnd drop invalid conversation IDs', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-p3-callers-'));
+  try {
+    const plan = path.join(dir, 'agy-plan.json');
+    fs.writeFileSync(plan, JSON.stringify({ i: 0, steps: ['done'], calls: [] }));
+    process.env.FAKE_AGY_PLAN = plan;
+    const agyData = path.join(dir, 'agy-data');
+    const cfg = loadConfig({
+      stateDir: dir, repo: dir, provider: 'agy', agyBin: FAKE_AGY, agyDataDir: agyData,
+      liveSettleMs: 50, assumeSessions: true,
+    });
+    const state = newState({ major: 1 });
+    state.engine.paused = false;
+    state.setup = { done: true };
+    apply(state, 'release.start', { title: 'Sec' }, { kind: 'main' });
+    state.releases[0].doc = 'knowledge/releases/1.0.0/index.html';
+
+    // 1) adopt() ignores invalid conversation_id in log and clears tampered session_id.
+    const badLog = path.join(dir, 'runs', 'A1-1.jsonl');
+    fs.mkdirSync(path.dirname(badLog), { recursive: true });
+    fs.writeFileSync(badLog, [
+      JSON.stringify({ event: 'init', conversation_id: '../secret' }),
+      JSON.stringify({ event: 'result', result: { conversation_id: '../secret', status: 'ERROR', error: 'boom' } }),
+    ].join('\n') + '\n');
+    const a = {
+      id: 'A1', role: 'product-owner', job: 'plan', release: '1.0.0', status: 'running',
+      provider: 'agy', session_id: '../secret', token: 'tok1', pid: 999_999, runs: 1, resumes: 0,
+      log: badLog,
+    };
+    state.agents.push(a);
+    adopt(cfg, state);
+    assert.equal(a.session_id, null);
+    assert.equal(a.status, 'resume');
+
+    // 2) resumeAgent() with tampered session_id starts fresh without passing --conversation ../secret.
+    a.session_id = '../secret';
+    resumeAgent(cfg, state, a);
+    await until('resumed agy finishes', () => { poll(cfg, state); return a.status === 'done'; });
+    const rec = JSON.parse(fs.readFileSync(plan, 'utf8'));
+    assert.equal(rec.calls.length, 1);
+    assert.ok(!rec.calls[0].args.includes('--conversation'));
+    assert.ok(validConversationId(a.session_id), 'new valid conversation_id captured');
+
+    // 3) pollRnd() clears tampered session_id and ignores invalid conversation_id in log.
+    const s = newSession(state, 'Sec R&D');
+    s.provider = 'agy';
+    s.started = true;
+    s.status = 'running';
+    s.pid = 999_999;
+    s.runs = 1;
+    s.session_id = '../../etc/passwd';
+    s.log = path.join(dir, 'rnd', 'R1-1.jsonl');
+    fs.mkdirSync(path.dirname(s.log), { recursive: true });
+    fs.writeFileSync(s.log, [
+      JSON.stringify({ event: 'init', conversation_id: '../../etc/passwd' }),
+      JSON.stringify({ event: 'result', result: { conversation_id: '../../etc/passwd', status: 'SUCCESS', response: 'short ok' } }),
+    ].join('\n') + '\n');
+    pollRnd(cfg, state);
+    assert.equal(s.session_id, null);
+  } finally {
+    delete process.env.FAKE_AGY_PLAN;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

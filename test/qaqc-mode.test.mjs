@@ -391,10 +391,26 @@ function scratch() {
   return { dir, home, plan };
 }
 
+const ORIGIN_TEST_MS = 60_000;
+const ORIGIN_LATE_TEST = `not known within ${ORIGIN_TEST_MS / 1000} s`;
+const logLines = (home) => { try { return fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+// Retries a tokenless owner jo call within an overall budget ONLY when the engine logged a sender-lookup timeout/busy
+// refusal under heavy whole-suite load (1.11.0 L1, F219), never on any real security refusal.
+async function ownerJo(home, run, prefix, budgetMs = 120_000) {
+  const end = Date.now() + budgetMs;
+  for (;;) {
+    const before = logLines(home).length;
+    const r = run();
+    if (r.status === 0 || markOff() || Date.now() >= end) return r;
+    if (!logLines(home).slice(before).some((l) => l.endsWith(`${prefix} refused: tokenless sender is ${ORIGIN_LATE_TEST}`))) return r;
+    await sleep(500);
+  }
+}
+
 async function engineOn(home, plan) {
   for (let i = 0; i < 6; i++) {
     const port = await freePort();
-    const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan, JO_ORIGIN_MS: '60000' });
+    const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan, JO_ORIGIN_MS: String(ORIGIN_TEST_MS) });
     const eng = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
     eng.done = new Promise((r) => eng.on('exit', r));
     let gone = false;
@@ -415,7 +431,7 @@ test('M2, M4, M10 on a scratch engine: real tokens through jo and HTTP, jo show 
   const { eng, port } = await engineOn(home, plan);
   const ROOT = `http://127.0.0.1:${port}`;
   const P = `${ROOT}/p/alpha`;
-  const jo = (args, token) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: P, ...(token ? { JO_TOKEN: token } : {}) }), encoding: 'utf8', timeout: 60_000 });
+  const jo = (args, token) => spawnSync(process.execPath, [JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: P, ...(token ? { JO_TOKEN: token } : {}) }), encoding: 'utf8', timeout: ORIGIN_TEST_MS + 60_000 });
   const post = async (base, name, args, { token, main } = {}) => {
     const headers = { 'content-type': 'application/json', origin: ROOT, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) };
     const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args }) });
@@ -469,8 +485,8 @@ test('M2, M4, M10 on a scratch engine: real tokens through jo and HTTP, jo show 
     }
     assert.equal(getProject(home, 'alpha').settings.qaqcMode, undefined);
     // the owner's own tokenless call: the mark-off text in an agent session, accepted at normal priority
-    const om = jo(['release', 'mode', '1.2.0', 'full', '--why', 'Owner says so']);
-    const op = jo(['project', 'update', 'alpha', '--qaqc-mode', 'full']);
+    const om = await ownerJo(home, () => jo(['release', 'mode', '1.2.0', 'full', '--why', 'Owner says so']), 'release.mode 1.2.0');
+    const op = await ownerJo(home, () => jo(['project', 'update', 'alpha', '--qaqc-mode', 'full']), 'project.update qaqcMode alpha');
     if (markOff()) {
       assert.equal(om.status, 1);
       assert.ok(om.stderr.includes(MARK_OFF_TEXT), om.stderr);
@@ -610,7 +626,7 @@ test('K5 on a scratch engine: import by the main orch, an agent token, a tokenle
     return { status: r.status, body: await r.json() };
   };
   // jo from a process at the agent mark (nice 11 above the engine, as every agent session's children) and from this one
-  const jo = (args, { agent = false } = {}) => spawnSync(agent ? '/usr/bin/nice' : process.execPath, [...(agent ? ['-n', '11', process.execPath] : []), JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port) }), encoding: 'utf8', timeout: 90_000 });
+  const jo = (args, { agent = false } = {}) => spawnSync(agent ? '/usr/bin/nice' : process.execPath, [...(agent ? ['-n', '11', process.execPath] : []), JO, ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port) }), encoding: 'utf8', timeout: ORIGIN_TEST_MS + 60_000 });
   const projects = () => fs.readdirSync(path.join(home, 'projects')).sort();
   try {
     const from = oldFolder(dir, 'imp', { qaqcMode: 'quick', test: 'true' });
@@ -631,7 +647,7 @@ test('K5 on a scratch engine: import by the main orch, an agent token, a tokenle
     assert.equal(t.status, 200, JSON.stringify(t.body));
     assert.equal(t.body.result.settings.test, 'npm test');
     // the owner's own tokenless call: the mark-off text in an agent session, created at normal priority
-    const own = jo(['project', 'import', '--from', from]);
+    const own = await ownerJo(home, () => jo(['project', 'import', '--from', from]), 'project.import qaqcMode');
     if (markOff()) {
       assert.equal(own.status, 1);
       assert.ok(own.stderr.includes(MARK_OFF_TEXT), own.stderr);
@@ -673,7 +689,7 @@ async function keyEngine({ nice = false } = {}) {
     // An engine at nice 10 or more runs with the agent mark off (1.3.0 G1g): wrap the spawn in /usr/bin/nice.
     for (let i = 0; i < 6 && !started; i++) {
       const port = await freePort();
-      const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan, JO_ORIGIN_MS: '60000' });
+      const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'fake-claude.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', FAKE_PLAN: plan, JO_ORIGIN_MS: String(ORIGIN_TEST_MS) });
       const eng = spawn('/usr/bin/nice', ['-n', '10', process.execPath, path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
       eng.done = new Promise((r) => eng.on('exit', r));
       let gone = false;
@@ -802,7 +818,7 @@ test('C6: mark on, project.update qaqcMode on /p/<id>: a tokenless agent sender 
       assert.equal(r.body.error, ONLY_OWNER, `${who} project.update at /p/${id}`);
     }
     const script = `fetch(process.argv[1] + '/api/cmd', { method: 'POST', headers: { 'content-type': 'application/json', origin: process.argv[2] }, body: JSON.stringify({ name: 'project.update', args: { id: 'alpha', settings: { qaqcMode: 'full' } } }) }).then(async (r) => console.log(JSON.stringify({ status: r.status, body: await r.json() })))`;
-    const r = spawnSync('/usr/bin/nice', ['-n', '11', process.execPath, '-e', script, `${k.ROOT}/p/alpha`, k.ROOT], { env: cleanEnv(), encoding: 'utf8', timeout: 90_000 });
+    const r = spawnSync('/usr/bin/nice', ['-n', '11', process.execPath, '-e', script, `${k.ROOT}/p/alpha`, k.ROOT], { env: cleanEnv(), encoding: 'utf8', timeout: ORIGIN_TEST_MS + 60_000 });
     const out = JSON.parse(r.stdout.trim());
     assert.equal(out.status, 400, r.stderr);
     assert.equal(out.body.error, markOff() ? MARK_OFF_TEXT : ONLY_OWNER, 'mark on: the owner text; this engine at the agent nice: the mark-off text');

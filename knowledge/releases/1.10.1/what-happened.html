@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happened in 1.10.1</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html">Overview</a><a href="what-happened.html" class="on">What happened</a></nav>
+<main class="doc">
+  <h1>What happened in 1.10.1</h1>
+  <p class="sub">1.10.1 "Patch of 1.10.0" · achieved and shipped as <code>v1.10.1</code>: security and behaviour both passed with 0 real failures and 0 findings to later · 10.5 h wall time (about 3.1 h active work), $0 reported on Antigravity CLI (1.10.0–1.10.1 chain: 73.5 h wall, $68.53)</p>
+
+  <iframe class="video" title="Video: what happened in 1.10.1" src="assets/what-happened.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">The patch in under five minutes: F218 fixed cleanly, 18 provider files shipped as known case K1 per C287, zero QAQC findings, and the overnight K41 wait plus auth outage that dominated the clock.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>What</th><th>Number</th></tr>
+    <tr><td>Tasks</td><td>2 planned, 0 added while building, 2 of 2 done on the first attempt, 0 reworked, no dependencies</td></tr>
+    <tr><td>Time</td><td>10.5 h opened to achieved (~3.1 h active work): planning 7.8 h (7.2 h overnight wait on K41 + ~15 min Antigravity auth outage E13 + ~23 min active), tasking 0.1 h (4 min), build 0.8 h (47 min), QAQC 1.2 h (75 min: security 24 min, behaviour 74 min), deploy 0.0 h (2 min), knowledge 0.6 h (35 min). Chain 1.10.0–1.10.1: 73.5 h wall (~11.1 h active)</td></tr>
+    <tr><td>Cost</td><td>$0 reported across 11 runs (all ran on Antigravity CLI <code>agy</code>, which does not report per-run USD). Full 1.10.0–1.10.1 chain reported: $68.53 (all from 1.10.0 on Claude Code)</td></tr>
+    <tr><td>QAQC (Full)</td><td>Security pass (0 real, 0 to later: OT122 76/76 nice-0 tests, OT123 66/66 probes, PRIV 0 hits across 1,391 files and 101 voice clips). Behaviour pass (0 real, 0 to later: 18/18 checks, R1a 5/5, parent control fails, 4/7 mutant fail)</td></tr>
+    <tr><td>Thread</td><td>28 items: 2 developer decisions (both accepted: M1443, M1444), 0 rejected, 2 lessons, 0 later items filed</td></tr>
+    <tr><td>Owner</td><td>0 questions, 0 forms, 2 talks: K41 (decision C287 to ship all 18 provider files as K1) and K42 (O1 restart notice C290)</td></tr>
+    <tr><td>Owner tests</td><td>OT117 to OT125 (9 total, 0 stopped by doctor restarts vs 37/51 in 1.10.0): 4 by developer T1 (3 whole-suite load flakes + OT120 solo pass); 5 by QAQC (OT121/OT125 load flakes + OT124 solo 9/9 pass; OT122 76/76 tests + probe typo fixed in OT123 66/66 pass)</td></tr>
+    <tr><td>Git and ship</td><td>Build commit <code>c28504461</code>, Product Knowledge commit <code>7decb1a86</code>, tagged <code>v1.10.1</code> and live on GitHub (<code>origin/main</code>)</td></tr>
+  </table>
+
+  <h2>The outcome</h2>
+  <p>1.10.1 fixed the single real failure from 1.10.0 (<code>F218</code> in <code>lib/engine.mjs</code>): <code>registry.refresh()</code> now unloads a missing-folder project only on <code>project.archive</code> or <code>project.delete</code>, never on <code>!store.failing</code>, and <code>homeHandle</code> skips <code>wake()</code> on <code>project.order</code> and read-only home commands so a folder that returns before the next tick triggers 0 failure lines. Per owner decision <code>C287</code>, it also carried all 18 uncommitted multi-provider files cleanly as known case <code>K1</code> (making <code>provider</code> the 21st owner-ruled orch-wide key). Both QAQC aspects passed with 0 real failures and 0 items to later, O1 posted the restart notice, Product Knowledge updated across 8 pages, and <code>v1.10.1</code> shipped to GitHub — achieving the full 1.10.0–1.10.1 chain.</p>
+
+  <h2>What went right</h2>
+  <ul>
+    <li>Fast, clean execution after planning cleared: 4-minute tasking for 2 disjoint parallel tasks, 47-minute build with 0 mid-build tasks and 0 rework, 2-minute deploy, and 35-minute Product Knowledge update across 8 pages and 8 re-baked videos.</li>
+    <li>Behaviour QAQC passed 18 of 18 checks on clean <code>git archive c28504461</code>: R1a passed 5 of 5 rounds, R1b through R1f passed, parent <code>a73f18f33</code> reproduced F218 as the control, the mutation check failed 4 of 7 tests as expected, and every 1.10.1 and K1 test file passed 5 of 5 nice-0 runs.</li>
+    <li>Security QAQC passed in 24 minutes: 76 of 76 nice-0 tests (0 skips) in OT122, 66 of 66 probes in OT123 (56 K1 <code>provider</code> owner-rule probes + 10 R1 archive/delete unload probes), and 0 real privacy hits across 1,391 files, 4 decoded packs, 101 voice clips, and 4 screenshots after T2 swapped 4 comment-only real project ids before commit (M1443).</li>
+    <li>Zero doctor-restart interruptions: 0 of 9 owner tests were stopped with exit 125 (down from 37 of 51 stopped in 1.10.0).</li>
+  </ul>
+
+  <h2>What went wrong</h2>
+  <table>
+    <tr><th>Pattern</th><th>Count</th><th>Cost</th><th>Why</th></tr>
+    <tr><td>Overnight owner wait plus auth outage in planning</td><td>1 wait (8 rings) + 1 outage (E13, 03:37–04:42Z)</td><td>7.4 h of 7.8 h planning (7.2 h wait + ~15 min recovery)</td><td>A619 found 18 uncommitted provider files and waited overnight on K41 for C287; when C287 landed at 04:38Z, an Antigravity CLI auth failure hit run 17 with <code>num_turns: 0</code> after <code>room.take()</code> had already marked C287 read and <code>poll()</code> overwrote <code>next_prompt</code>, requiring main orch to manually retry A619</td></tr>
+    <tr><td>High-load flakes on unchanged Out tests</td><td>5 of 7 whole-suite OTs exited 1 (OT117–119, OT121, OT125)</td><td>~1 h of extra build and QAQC time (solo reruns OT120 10 m, OT124 19 m)</td><td>Under load 192 to 400, unchanged Out files (<code>lead-message</code>, <code>owner-test</code>, <code>owner-test-developer</code>, <code>provider</code>, <code>quick-release</code>) flaked in whole-suite runs while passing 100% alone (OT120 67/67, OT124 9/9)</td></tr>
+    <tr><td>Unstated R1c tick-wake edge and real ids in K1 comments</td><td>2 build decisions (M1443, M1444) + 1 probe typo (OT122)</td><td>1 remark run + 41 s rerun (OT123), 0 rework</td><td>R1c asserted 0 fail lines before the next tick without stating whether <code>project.order</code> wakes ticks; 4 uncommitted K1 comments held real project ids; security's initial probe expected 401/404 instead of <code>302 /#/projects</code></td></tr>
+    <tr><td>Chain price of one missed edge in 1.10.0</td><td>1 patch release (1.10.1)</td><td>10.5 h wall (~3.1 h active), 11 runs</td><td>1.10.0 tested gone folders only after a failing tick, missing the pre-tick <code>registry.refresh()</code> race (F218)</td></tr>
+  </table>
+
+  <h2>How each wrong thing is fixed in memory</h2>
+  <table>
+    <tr><th>Wrong thing</th><th>Persona Memory line</th></tr>
+    <tr><td>F218 lazy-flag drop race</td><td>Developer: never guard a drop decision on a lazily-set failure flag (<code>store.failing</code>) that another path can hit before a tick; decide by the real removal reason (archived or deleted) and test concurrent callers before the next tick.</td></tr>
+    <tr><td>R1c wake edge and K1 PRIV comments</td><td>Product owner: check <code>git status</code> before planning; state up front which commands wake project ticks in pre-tick rows; name comment vs id placeholders for PRIV swaps in known-case files; always swap <code>tsvg new</code> template theme labels to <code>Light</code>/<code>Dark</code>. Task manager: accept skipping <code>wake()</code> on <code>project.order</code> and read-only home commands, and accept comment-only PRIV swaps on K1 files.</td></tr>
+    <tr><td>Antigravity auth outage dropping C287 (E13)</td><td>Main orch: probe <code>agy -p="reply with ok"</code> first, and check <code>state.json</code> <code>chat</code> plus the agent's <code>transcript_full.jsonl</code> when an auth failure hits a room-resumed run so the owner's reply is not lost.</td></tr>
+    <tr><td>QAQC memory</td><td>Unchanged (0 real failures, 0 findings to later).</td></tr>
+    <tr><td>Still not fixed</td><td>Engine reply-drop bug from E13 (<code>room.take()</code> marks a reply read before the run succeeds and <code>poll()</code> overwrites <code>next_prompt</code> on <code>num_turns: 0</code> — runbook only, no code fix yet); two security Out notes in shipped <code>lib/provider.mjs</code> (<code>buildLaunch</code> does not pass <code>rnd-guard</code> hooks for <code>agy</code>; <code>readConversationId</code> joins into <code>agyBrainDir</code>); open <code>1.10.0/L1</code> to <code>L5</code> later items (ENOSPC outside project saves, high-load doctor restarts, load flakes F219, Quick K2 10 s target F220); live engine still runs <code>1.10.0</code> (pid <code>91243</code>) until restart O1.</td></tr>
+  </table>
+
+  <h2>QAQC in one picture</h2>
+  <table>
+    <tr><th>Aspect</th><th>Verdict</th><th>Real failures</th><th>To later</th><th>Key proof (build <code>c28504461</code>)</th></tr>
+    <tr><td>Security</td><td class="pass">pass</td><td>0</td><td>0</td><td>24 min: OT122 76/76 nice-0 tests (0 skip), OT123 66/66 K1 provider owner-rule and R1 unload probes, PRIV 0 hits across 1,391 files, 4 packs, 101 clips, 4 shots</td></tr>
+    <tr><td>Behaviour</td><td class="pass">pass</td><td>0</td><td>0</td><td>74 min: 18/18 checks pass, R1a 5/5, parent <code>a73f18f</code> fails, 4/7 mutant fail, all 1.10.1 + K1 files 5/5 nice-0, OT124 9/9 solo pass, agent suite 782 pass / 0 fail</td></tr>
+  </table>
+
+  <h2>How the documents changed and your part</h2>
+  <ul>
+    <li><strong>Release document</strong> (<code>knowledge/releases/1.10.1/index.html</code>): frozen after planning with 0 build-time edits; both developer decisions (M1443, M1444) matched their rows cleanly.</li>
+    <li><strong>Product Knowledge</strong> (<code>7decb1a86</code>): updated 8 of 9 pages (<code>voice-and-offline.html</code> unchanged) and re-baked 8 videos with <code>Light</code>/<code>Dark</code> theme labels (0 privacy hits; <code>jo doc check knowledge</code> clean across 247 pages and 247 videos). Now records the full 1.10.0–1.10.1 chain: 21 owner-ruled orch-wide settings, gone-folder survival, the 9th QAQC kind <code>earlier</code>, 71 test files (832 nice-0 tests), and roadmap 11 of 11.</li>
+    <li><strong>Your part</strong>: 0 forms, 0 questions, 2 talks — K41 (your C287 decision to ship all 18 provider files as known case K1) and K42 (deploy O1 restart notice C290).</li>
+  </ul>
+
+  <h2>What is next</h2>
+  <p><code>v1.10.1</code> is committed, tagged, and pushed to GitHub. Your one action now is to restart orch once (O1) so the live engine moves from <code>1.10.0</code> (pid <code>91243</code>) to <code>1.10.1</code>, activating the owner rule across all 21 settings and gone-folder survival, then reload open tabs. With the roadmap at 11 of 11, the product owner next weighs <code>1.10.0/L1</code> to <code>L5</code>, the E13 reply-drop fix, and full multi-provider feature/security review.</p>
+</main>
+</body>
+</html>

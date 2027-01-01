@@ -109,8 +109,8 @@ test('AR4: the document style frames a playground at full width, 520 px tall', (
   assert.match(rule[1], /display: block/);
 });
 
-test('V1: the version is 1.10.1', () => {
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.10.1');
+test('V1: the version is 1.11.0', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '1.11.0');
 });
 
 // Release 1.6.0 C3 (1.5.0 F165): roles/qaqc.md opened its failures-file example fence and never closed it, so the

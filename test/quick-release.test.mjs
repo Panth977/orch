@@ -12,7 +12,7 @@
 // The owner-rule pieces jo cannot reach from an agent session (the agent mark is off at nice 11) run through apply()
 // with the owner actor the engine would build.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -32,16 +32,22 @@ const lead = await import('../lib/lead.mjs');
 // (the live runner until the owner restarts) leaves 4 before each line, /bin/ps none.
 const SLEEP_LINE = (tag) => `^ */bin/sleep 600\\.${tag}$`;
 // A count of ps -A -o command= lines matching a grep pattern; null when ps did not answer (inside an owner-test run the
-// run's ps can say "busy" under load): a ps that failed is never read as 0 found.
-const psCount = (pattern) => { const r = spawnSync('/bin/sh', ['-c', `out=$(ps -A -o command=) || exit 9; printf '%s\\n' "$out" | grep -c '${pattern}'`], { encoding: 'utf8' }); return r.status === 9 ? null : r.stdout.trim(); };
-const psCountNow = async (pattern) => { for (let i = 0; i < 40; i++) { const c = psCount(pattern); if (c != null) return c; await sleep(250); } return null; };
-// 1.9.0 C9 (F209): the gate for "nothing of the run is left" is one overall limit of 60 s; the time it took is printed and
-// 10 s stays the product's target: a miss is printed, never a fail (a loaded machine inside the runner took longer).
+// run's ps can say "busy" under load): a ps that failed is never read as 0 found. Async so polling gone() in this
+// process never blocks the event loop while lib/lead.mjs runProcs().sweep() runs (1.11.0 Q1/Q2).
+const psCount = (pattern) => new Promise((ok) => {
+  execFile('/bin/sh', ['-c', `out=$(ps -A -o command=) || exit 9; printf '%s\\n' "$out" | grep -c '${pattern}'`], { encoding: 'utf8', timeout: 10_000, maxBuffer: 64 * 1024 * 1024, killSignal: 'SIGKILL' }, (e, out) => {
+    if (e && (e.code !== 1 || e.killed || e.signal)) return ok(null);
+    ok(String(out ?? '').trim());
+  });
+});
+const psCountNow = async (pattern) => { for (let i = 0; i < 40; i++) { const c = await psCount(pattern); if (c != null) return c; await sleep(250); } return null; };
+// 1.9.0 C9 (F209), 1.11.0 Q2 (F220): the gate for "nothing of the run is left" is one overall limit of 60 s; the time
+// it took is printed and 10 s stays the product's target: a miss is printed, never a fail.
 const GONE_LIMIT_MS = 60_000;
 const GONE_TARGET_MS = 10_000;
 async function gone(what, done, t0 = Date.now()) {
   const end = t0 + GONE_LIMIT_MS;
-  while (Date.now() < end && !(await done())) await sleep(100);
+  while (Date.now() < end && !(await done())) await sleep(200);
   const ms = Date.now() - t0;
   const ok = await done();
   console.log(`${what}: ${ok ? 'nothing left' : 'still left'} after ${ms} ms${ok && ms > GONE_TARGET_MS ? ' (target 10 s missed)' : ''}`);
@@ -424,7 +430,7 @@ test('K1: a stop is not a failed try; the same try runs again at the next start 
         assert.notEqual(await psCountNow(mine), '0', 'SIGKILL: the old run is still going until the next start');
       } else {
         assert.equal(after, before + 1, `${sig}: the K1 line once`);
-        await until(`${sig}: the run's processes ended`, () => leftovers() === '0', 10_000);
+        await until(`${sig}: the run's processes ended`, async () => (await leftovers()) === '0', 10_000);
       }
     }
     ({ eng } = await start());
@@ -433,7 +439,7 @@ test('K1: a stop is not a failed try; the same try runs again at the next start 
     assert.deepEqual(r.tests.map((x) => [x.n, x.exit]), [[1, 0]], 'try 1 passed, stored once');
     assert.equal(r.thread.filter((m) => /^Test command for 1\.0\.0 started \(try 1 of 3\)/.test(m.text)).length, 6, 'the usual start line at each start');
     assert.ok(r.thread.some((m) => /^Test command passed on 1\.0\.0 \(try 1 of 3\)/.test(m.text)));
-    assert.ok((await gone('K1: K2 after the passed try', () => leftovers() === '0')).ok, 'K2: nothing of the run 60 s after its end');
+    assert.ok((await gone('K1: K2 after the passed try', async () => (await leftovers()) === '0')).ok, 'K2: nothing of the run 60 s after its end');
   } finally {
     if (eng) { const gone = new Promise((ok) => (eng.exitCode != null ? ok() : eng.on('exit', ok))); eng.kill('SIGTERM'); await gone; }
     spawnSync('/usr/bin/pkill', ['-KILL', '-f', `\\.${tag}$`]);
@@ -457,6 +463,7 @@ test('K2: every process of a run ends after its end (target 10 s, limit 60 s: se
     'setsid, exit 0': (tag) => [`${setsid(tag)} sleep 1; exit 0`, 0], // sh stays 1 s so orch can see the child
   };
   const others = [];
+  const k2Times = [];
   try {
     for (const [name, make] of Object.entries(cases)) {
       for (let i = 0; i < 5; i++) {
@@ -476,13 +483,17 @@ test('K2: every process of a run ends after its end (target 10 s, limit 60 s: se
         const cfg = { test: cmd, repo: dir, stateDir, testLimitMs: limit, projectId: 'k2' };
         await new Promise((ok) => lead.runTests(cfg, s, { save: ok }));
         assert.equal(r.tests?.[0]?.exit, want, `${name} #${i + 1}: the result is the command's exit`);
-        const g = await gone(`K2 ${name} #${i + 1}`, () => count(tag) === '1');
+        const g = await gone(`K2 ${name} #${i + 1}`, async () => (await count(tag)) === '1');
+        k2Times.push({ name, n: i + 1, ms: g.ms, ok: g.ok });
         assert.equal(await psCountNow(SLEEP_LINE(tag)), '1', `${name} #${i + 1}: only the process outside the run is left ${g.ms} ms after the end (limit 60 s)`);
         assert.equal(other.exitCode, null, `${name} #${i + 1}: the unrelated sleep still runs`);
         try { process.kill(other.pid, 0); } catch { assert.fail(`${name} #${i + 1}: the unrelated sleep was ended`); }
         other.kill('SIGKILL');
       }
     }
+    const maxMs = Math.max(...k2Times.map((x) => x.ms));
+    const metTarget = k2Times.filter((x) => x.ok && x.ms <= GONE_TARGET_MS).length;
+    console.log(`K2 summary: ${k2Times.filter((x) => x.ok).length}/${k2Times.length} within 60 s gate, ${metTarget}/${k2Times.length} met 10 s target, max ${maxMs} ms`);
   } finally {
     for (const o of others) { try { o.kill('SIGKILL'); } catch {} }
     spawnSync('/usr/bin/pkill', ['-KILL', '-f', `^/bin/sleep 600\\.${tagBase}`]);
@@ -558,8 +569,8 @@ test('R3: the end sweep ends a setsid child no look saw, by the mark (target 10 
       const procs = lead.runProcs(sh.pid, path.join(dir, `run-${i}.pids`), { lookMs: 600_000, mark, since: t0 });
       await new Promise((ok) => sh.on('exit', ok));
       await sleep(300);
-      const left = () => spawnSync('/bin/sh', ['-c', `ps -A -o command= | grep -c '${SLEEP_LINE(tag)}'`], { encoding: 'utf8' }).stdout.trim();
-      assert.equal(left(), '1', `#${i + 1}: the setsid child runs after its parent left`);
+      const left = () => psCount(SLEEP_LINE(tag));
+      assert.equal(await psCountNow(SLEEP_LINE(tag)), '1', `#${i + 1}: the setsid child runs after its parent left`);
       // outside a run /bin/ps answers at once, so the first look (50 ms) is over before the child starts; inside one the
       // run's ps may take long enough to see it, which proves nothing either way
       if (!process.env.JO_TESTS_PS) {
@@ -568,8 +579,8 @@ test('R3: the end sweep ends a setsid child no look saw, by the mark (target 10 
       }
       const t1 = Date.now();
       await procs.sweep();
-      const leftAtEnd = left() !== '0'; // the sweep ended at its own limit with the child still there (a loaded run)
-      const g = await gone(`R3 #${i + 1}`, () => left() === '0', t1);
+      const leftAtEnd = (await psCountNow(SLEEP_LINE(tag))) !== '0'; // the sweep ended at its own limit with the child still there (a loaded run)
+      const g = await gone(`R3 #${i + 1}`, async () => (await left()) === '0', t1);
       assert.ok(g.ok, `#${i + 1}: still left ${g.ms} ms after the end (limit 60 s)`);
       // the mark goes when the sweep saw nothing left; a sweep that ended first keeps it for the next start (lib/lead.mjs)
       if (leftAtEnd) console.log(`R3 #${i + 1}: the sweep ended with the child still there; mark ${fs.existsSync(mark) ? 'kept' : 'gone'}`);
@@ -577,6 +588,37 @@ test('R3: the end sweep ends a setsid child no look saw, by the mark (target 10 
     }
   } finally {
     spawnSync('/usr/bin/pkill', ['-KILL', '-f', `^/bin/sleep 600\\.${tagBase}`]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 1.11.0 Q1: sweep sends SIGTERM first, then SIGKILL after a short grace (1 to 2 s), even when a setsid child ignores SIGTERM.
+test('Q1: end sweep sends SIGTERM then SIGKILL after grace (1 to 2 s) for a SIGTERM-ignoring setsid child', { timeout: 120_000 }, async () => {
+  assert.ok(lead.RUN_GRACE_MS >= 1000 && lead.RUN_GRACE_MS <= 2000, `RUN_GRACE_MS ${lead.RUN_GRACE_MS} must be 1 to 2 s`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-q1-'));
+  const tag = `${process.pid % 1000}${Date.now() % 100000}`;
+  const gotTerm = path.join(dir, 'got-term');
+  const script = path.join(dir, `stubborn-${tag}.pl`);
+  // A setsid child that records SIGTERM and keeps sleeping until SIGKILL ends it (sleep 600 while 1 survives EINTR).
+  fs.writeFileSync(script, `use POSIX; setsid(); $SIG{TERM} = sub { open my $f, ">", "${gotTerm}"; print $f "term\\n"; close $f; }; sleep 600 while 1;\n`);
+  const pat = `[s]tubborn-${tag}\\.pl`;
+  try {
+    const s = newState();
+    const r = makeRelease({ id: '1.0.0', title: 'Small' });
+    Object.assign(r, { stage: 'build', qaqcMode: QUICK(), testMax: 3 });
+    r.tasks.push(T1('done'));
+    r.testRun = { status: 'due', n: 1, pid: null, started_at: null };
+    s.releases.push(r);
+    const stateDir = path.join(dir, 'state');
+    fs.mkdirSync(stateDir, { recursive: true });
+    const cfg = { test: `/usr/bin/perl '${script}' & sleep 1; exit 0`, repo: dir, stateDir, testLimitMs: 10_000, projectId: 'q1' };
+    await new Promise((ok) => lead.runTests(cfg, s, { save: ok }));
+    assert.equal(r.tests?.[0]?.exit, 0);
+    const g = await gone('Q1 stubborn setsid', async () => (await psCount(pat)) === '0');
+    assert.ok(g.ok, `Q1 stubborn setsid still left after ${g.ms} ms (limit 60 s)`);
+    assert.ok(fs.existsSync(gotTerm), 'Q1: the child received SIGTERM before SIGKILL');
+  } finally {
+    spawnSync('/usr/bin/pkill', ['-KILL', '-f', `stubborn-${tag}\\.pl`]);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.11.0 Stay up on a full disk and under load</title>
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<nav class="pages"><a href="index.html" class="on">Overview</a><a href="resilience.html">Resilience</a><a href="stability-and-security.html">Stability and security</a><a href="tests-and-ship.html">Tests and ship</a></nav>
+<main class="doc">
+  <h1>1.11.0 Stay up on a full disk and under load</h1>
+  <p class="sub">Close every 1.10.0 later item (L1 to L5) and harden provider transcript lookups against leaving the brain folder.</p>
+
+  <p><strong>QAQC: Full. Why: it hardens provider transcript path lookups against traversal and symlinks leaving agyBrainDir (risk: file-routes) and stabilizes owner-check tests and engine resilience (risk: owner-check).</strong></p>
+
+  <h2>Video</h2>
+  <iframe class="video" title="Video: 1.11.0 Stay up on a full disk and under load" src="assets/index.html" loading="lazy" allowfullscreen></iframe>
+  <p class="caption">What 1.11.0 delivers, every row and check, what is out, and the restart note.</p>
+
+  <h2>Summary</h2>
+  <table>
+    <tr><th>Row</th><th>Closes</th><th>What must be true</th><th>How QAQC checks it</th><th>Grade</th></tr>
+    <tr><td>F1 to F4</td><td>1.10.0/L1, L2</td><td>The engine stays up on a full or unwritable disk outside project saves: home store soft-saves with 500 on mutating commands, <code>engine.pid</code> and status writes retry softly, logger errors never crash, and <code>openStore</code> failures inside <code>registry.refresh()</code> are caught per project.</td><td>Scratch engine fault checks on <a href="resilience.html">Resilience</a> (unwritable home, ENOSPC, corrupt/unwritable new project), 5 of 5.</td><td>Gate</td></tr>
+    <tr><td>D1 to D5</td><td>1.10.0/L3</td><td><code>jo doctor --fix</code> stops restarting a slow-but-alive engine at high load: 3 HTTP probe attempts, fresh heartbeat (&lt; 180 s) never counts as dead, 3 consecutive strikes required for a wedged alive PID (6 while an owner test runs), dead PID still restarts on run 1.</td><td><code>test/doctor-load.test.mjs</code> on scratch <code>ORCH_HOME</code> covering all 6 doctor cases (never touches live launchd).</td><td>Gate</td></tr>
+    <tr><td>L1 to L3</td><td>1.10.0/L4 (F219)</td><td>The four unchanged owner-check and retry-timing test files stop flaking in whole-suite owner-test runs under load, without weakening any live engine default or security assertion.</td><td>5 of 5 dedicated nice-0 runs per file and 3 of 3 whole-suite nice-0 runs via <code>jo owner-test run</code> on a clean git archive.</td><td>Gate</td></tr>
+    <tr><td>Q1 to Q3</td><td>1.10.0/L5 (F220)</td><td>Quick-release K2 process-end cleanup ends every process (including <code>setsid</code> children) within the 60 s hard limit in 10 of 10 runs under load, targeting 10 s or less.</td><td>10 of 10 nice-0 runs of <code>test/quick-release.test.mjs</code> inside the owner-test runner; report elapsed ms against 10 s target.</td><td>60 s Gate, 10 s Target</td></tr>
+    <tr><td>P1 to P4</td><td>1.10.1 QAQC security note (K1)</td><td><code>readConversationId</code> allows only <code>^[A-Za-z0-9_-]{1,128}$</code>, verifies containment inside <code>agyBrainDir</code>, and refuses symlinks pointing outside <code>agyBrainDir</code>.</td><td><code>test/provider.test.mjs</code> traversal and symlink-escape tests plus security code review of all <code>agyBrainDir</code> callers.</td><td>Gate (security)</td></tr>
+    <tr><td>T1, V1, DOC, PRIV, W1, O1</td><td>-</td><td>Tests, version <code>1.11.0</code>, docs, whole-tree privacy sweep, live-doctor compatibility before restart, and restart note O1.</td><td><a href="tests-and-ship.html">Tests and ship</a>.</td><td>Gate</td></tr>
+  </table>
+
+  <h2>Pages</h2>
+  <table>
+    <tr><th>Page</th><th>Rows</th></tr>
+    <tr><td><a href="resilience.html">Resilience</a></td><td>F1 to F4 (full-disk home store, <code>engine.pid</code>, status file, safe <code>openStore</code> in <code>registry.refresh()</code>), D1 to D5 (load-aware <code>jo doctor --fix</code>).</td></tr>
+    <tr><td><a href="stability-and-security.html">Stability and security</a></td><td>L1 to L3 (load-stable owner-check tests), Q1 to Q3 (Quick-release K2 process-end cleanup under load), P1 to P4 (<code>readConversationId</code> validation and symlink containment).</td></tr>
+    <tr><td><a href="tests-and-ship.html">Tests and ship</a></td><td>T1, V1, DOC, PRIV, W1, O1, interfaces, exact files owned.</td></tr>
+  </table>
+
+  <h2>Decided by the product owner</h2>
+  <p>This release closes all five 1.10.0 later items (L1 to L5) and the 1.10.1 QAQC security note on <code>readConversationId</code>. No owner question round is needed; the details below are settled inside those items.</p>
+  <table>
+    <tr><th>Detail</th><th>Decision</th></tr>
+    <tr><td>Home store soft-save errors (F1, F2)</td><td>Mirror 1.10.0 project store behaviour (E1 to E3): 1 log line out (<code>home: cannot save its state (&lt;code&gt;); skipped until it can</code>), 1 log line back (<code>home: saving again</code>), <code>500 Could not save home state: &lt;code&gt;.</code> on mutating home commands with pre-command memory snapshot restored; read-only home commands keep answering from memory; <code>settings.set</code> and <code>tts.set</code> write <code>config.json</code> and never return this 500.</td></tr>
+    <tr><td><code>engine.pid</code> and status file soft writes (F2, F3)</td><td>Write failures on <code>engine.pid</code>, <code>status.md</code>/<code>status.json</code>, or <code>engine.log</code> never throw out of the engine. <code>engine.pid</code> retries on ticks until written (1 fail line, 1 recovery line). Status file writes log 1 fail line and 1 recovery line.</td></tr>
+    <tr><td><code>openStore</code> failure in <code>registry.refresh()</code> (F4)</td><td>Caught per project so one corrupt or unwritable project never crashes orch or blocks healthy projects. 1 log line per failure episode (<code>project &lt;id&gt;: cannot open its state (&lt;reason&gt;); skipped until it can</code>), 1 line on recovery (<code>project &lt;id&gt;: opened again</code>). Counts as unreadable in the cleanup safety net (triggers K5, removes 0 agent folders).</td></tr>
+    <tr><td>Doctor patience thresholds (D1)</td><td>Dead engine PID still restarts on run 1 (unless <code>ORCH_HOME/down</code> exists). An alive PID gets 3 HTTP probe attempts (10 s timeout, 5 s apart). If HTTP fails while PID is alive and <code>heartbeat_at</code> is under 180 s old, it is slow-but-ticking: 0 strikes, no restart. If BOTH HTTP fails and heartbeat is 180 s or older, <code>jo doctor --fix</code> requires 3 consecutive strikes in <code>ORCH_HOME/doctor-strikes.json</code> before restarting, or 6 strikes while an owner-test run is active.</td></tr>
+    <tr><td>Live defaults unchanged (L2)</td><td><code>lib/server.mjs</code> <code>ORIGIN_MS</code> stays 1000 ms and <code>bin/jo.mjs</code> <code>jo owner-test run</code> retry budget stays 15 s. Only test harness timeouts and scratch-engine <code>JO_ORIGIN_MS</code> adjust in L1.</td></tr>
+    <tr><td>Quick-release K2 limit vs target (Q2)</td><td>Hard limit stays 60 s (Gate: 10 of 10 runs pass); 10 s remains the Target (reported per run; a miss under extreme load is reported, never weakens the 60 s gate). Both <code>lib/lead.mjs</code> and <code>test/quick-release.test.mjs</code> are owned by one task.</td></tr>
+    <tr><td><code>readConversationId</code> allowlist (P1, P2)</td><td>Strict single-segment allowlist <code>^[A-Za-z0-9_-]{1,128}$</code> plus resolved-path containment inside <code>agyBrainDir</code> and symlink rejection. Invalid or escaping values return <code>null</code> without opening or copying any file.</td></tr>
+    <tr><td>Live <code>lib/doctor.mjs</code> safety (W1)</td><td>Because launchd runs <code>node bin/jo.mjs doctor --fix</code> every 120 s from this tree, <code>lib/doctor.mjs</code> is read live and must stay valid on disk at every save and compatible with <code>1.10.0</code>/<code>1.10.1</code> state files.</td></tr>
+    <tr><td>Restart note O1</td><td>Replaces any still-pending 1.10.1 O1 note in one restart message; tells the owner once in the main room and the 1.11.0 thread.</td></tr>
+  </table>
+
+  <h2>Out</h2>
+  <ul>
+    <li><strong>Dedicated <code>agy</code> provider feature work</strong>: passing <code>opts.hooks</code> (<code>rnd-guard</code>) for <code>agy</code> sessions, full <code>agy</code> user documentation, or changing default <code>provider</code> — belongs to a future provider release, not 1.11.0.</li>
+    <li><strong>OS file-permission isolation of <code>ORCH_HOME/config.json</code></strong>: agents run as the same OS user; known note from 1.10.0 security, out of 1.11.0.</li>
+    <li><strong>External disk-filling processes</strong>: orch cannot stop outside tools or user builds from filling the host disk; F1 to F4 ensure orch itself stays alive through burst fills and recovers when space returns.</li>
+    <li><strong>Changing <code>web/</code> page UI or settings</strong>: no page layout, CSS, or Settings changes in 1.11.0.</li>
+    <li><strong>Other unchanged tests outside L1/Q1</strong> that are already documented as known occasional flakes under extreme host load (<code>setup-from</code> N4 to N6, <code>frame-limit</code> F1, <code>settings-routing</code>, <code>owner-test-confine</code> S5): not a 1.11.0 failure unless a file fails alone 3 of 3.</li>
+    <li><strong>Any new user feature</strong>: anything newly discovered while building goes to <code>jo later</code>.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -112,8 +112,11 @@ async function noneLeft(home) {
   assert.deepEqual(left, [], 'no R&D stand-in outlives its engine');
 }
 
+const ORIGIN_TEST_MS = 60_000;
+const ORIGIN_LATE_TEST = `not known within ${ORIGIN_TEST_MS / 1000} s`;
 function engine(home, port) {
-  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '' });
+  // 1.11.0 L1 (F219): generous sender-lookup limit so heavy whole-suite load does not time out the test's owner calls.
+  const env = cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_HTTPS_PORT: '0', JO_CLAUDE_BIN: path.join(HERE, 'rnd-brain.mjs'), JO_TICK_MS: '300', JO_BELL_CMD: '', JO_ORIGIN_MS: String(ORIGIN_TEST_MS) });
   const p = spawn(process.execPath, [path.join(HERE, '../lib/engine.mjs')], { env, stdio: 'ignore' });
   p.done = new Promise((r) => p.on('exit', r));
   return p;
@@ -142,25 +145,27 @@ async function ticks(base, n) {
   for (let i = 0; i < n; i++) for (;;) { const h = await beat(); if (h !== seen) { seen = h; break; } await sleep(100); }
 }
 
-test('R&D messages: send, refusals, approve, edit, reject, delivered once, counts, outcome, restart', { timeout: 240_000, skip: MARK_OFF }, async () => {
+test('R&D messages: send, refusals, approve, edit, reject, delivered once, counts, outcome, restart', { timeout: 300_000, skip: MARK_OFF }, async () => {
   const { dir, home, clone } = scratch();
   // Set by on(): a restart that finds its port taken moves to a new one, and every helper below reads these.
   let port, ROOT, A, B, eng;
   const on = (x) => { ({ eng, port } = x); ROOT = `http://127.0.0.1:${port}`; A = `${ROOT}/p/proja`; B = `${ROOT}/p/projb`; };
-  const until = async (what, fn, ms = 30_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
+  const until = async (what, fn, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await sleep(150); } throw new Error(`timed out: ${what}`); };
   const state = async (base) => (await (await fetch(`${base}/api/state`)).json()).state;
-  const jo = (args, { url = A, token, main = false } = {}) => spawnSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: url, ...(token ? { JO_TOKEN: token } : {}), ...(main ? { JO_MAIN: '1' } : {}) }), encoding: 'utf8', timeout: 30_000, cwd: clone });
+  const jo = (args, { url = A, token, main = false } = {}) => spawnSync(process.execPath, [path.join(HERE, '../bin/jo.mjs'), ...args], { env: cleanEnv({ ORCH_HOME: home, JO_PORT: String(port), JO_URL: url, ...(token ? { JO_TOKEN: token } : {}), ...(main ? { JO_MAIN: '1' } : {}) }), encoding: 'utf8', timeout: 60_000, cwd: clone });
   const cmd = async (base, name, args, { token, main = false, cid } = {}) => {
     const headers = { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(main ? { 'x-jo-actor': 'main' } : {}) };
+    const end = Date.now() + 120_000;
     for (let i = 0; ; i++) {
       const before = refusals().length;
       const r = await fetch(`${base}/api/cmd`, { method: 'POST', headers, body: JSON.stringify({ name, args, ...(cid ? { cid } : {}) }) });
       const got = { status: r.status, body: await r.json() };
-      // The owner's tokenless decision, refused because the engine's 1 s sender lookup ran out (a loaded machine):
-      // refused as it must be, but not decided on the sender, so it goes again (as agent-origin's ownerTries, 1.3.1 C3).
-      if (token || main || got.body?.error !== ONLY_OWNER_DECIDES || i >= 10) return got;
+      // The owner's tokenless decision, refused only because the sender lookup ran out or the run's ps was busy
+      // under heavy load (1.11.0 L1, F219): retried within an overall budget, never on any other refusal.
+      if (token || main || got.body?.error !== ONLY_OWNER_DECIDES) return got;
       await until('its refusal line', () => refusals().length > before); // the log line is written beside the answer
-      if (!refusals().at(-1).endsWith('tokenless sender is not known within 1 s')) return got;
+      if (!refusals().slice(before).some((l) => l.endsWith(`tokenless sender is ${ORIGIN_LATE_TEST}`)) || Date.now() >= end) return got;
+      await sleep(Math.min(500 * (i + 1), 3000));
     }
   };
   const refusals = () => { try { return fs.readFileSync(path.join(home, 'engine.log'), 'utf8').split('\n').filter((l) => / refused: tokenless sender is /.test(l)); } catch { return []; } };
@@ -409,7 +414,8 @@ test('R&D messages: send, refusals, approve, edit, reject, delivered once, count
     // G1 over the whole run: one delivery per approval (RM1, RM2, RM6 and the restored RM5), none for the rest.
     assert.deepEqual((await rndItems()).map((m) => m.via.id).sort(), ['RM1', 'RM2', 'RM5', 'RM6']);
   } finally {
-    eng?.kill('SIGTERM');
+    if (eng) { eng.kill('SIGTERM'); await eng.done; }
+    await noneLeft(home);
+    fs.rmSync(dir, { recursive: true, force: true });
   }
-  await noneLeft(home);
 });
